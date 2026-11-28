@@ -2702,6 +2702,9 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 .wiz-step.now .wiz-n { background: var(--series-1); color: var(--accent-ink); }
 .wiz-step.done .wiz-n { background: var(--good); color: var(--accent-ink); }
 .wiz-account { display: grid; gap: 8px; justify-items: start; font-size: 13px; }
+.wiz-over-box { display: grid; gap: 6px; justify-items: start; }
+.wiz-over.armed { color: var(--critical); }
+.wiz-over-note { margin: 0; max-width: 34ch; font-size: 12.5px; }
 .wiz-account .site-hint { margin: 0; }
 .wiz-mine { margin: 4px 0 0; padding-left: 18px; }
 .wiz-checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: wiz; }

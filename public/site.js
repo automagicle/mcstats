@@ -517,7 +517,7 @@
   function frame(title, sub, ...body) {
     main.replaceChildren(
       h('div', { class: 'wiz' },
-        h('nav', { class: 'wiz-nav' }, stepper(), W.me?.email ? accountLine() : null),
+        h('nav', { class: 'wiz-nav' }, stepper(), startOver(), W.me?.email ? accountLine() : null),
         h('section', { class: 'card site-card wiz-panel' },
           h('h1', { class: 'site-title', text: title }),
           sub ? h('p', { class: 'site-sub', text: sub }) : null,
@@ -525,6 +525,48 @@
     // not a choice's radio (Fabric or Paper): focused, it would look picked before anything is
     const first = main.querySelector('.wiz-panel input:not([type=radio]), .wiz-panel select, .wiz-panel textarea');
     if (first && !first.readOnly) first.focus();
+  }
+
+  // Start over: while the server being set up has never sent anything, it can be thrown away (its name and
+  // address are free again) and setup begins again at naming one. The first click asks; the second does it.
+  function startOver() {
+    const s = W.server;
+    if (!s?.info || s.info.first_upload_at || s.info.legacy) return null;
+    const btn = h('button', { type: 'button', class: 'btn btn-quiet wiz-over', text: 'Start over' });
+    const note = h('p', { class: 'site-hint wiz-over-note', hidden: true });
+    let armed = null;
+    btn.addEventListener('click', async () => {
+      if (!armed) {
+        btn.textContent = `Yes, throw away ${s.name}`;
+        btn.classList.add('armed');
+        note.textContent = `This deletes ${s.name} and frees ${location.host}/${s.slug}. You’ll start again from naming a server.`;
+        note.hidden = false;
+        armed = setTimeout(() => {
+          armed = null;
+          btn.textContent = 'Start over';
+          btn.classList.remove('armed');
+          note.hidden = true;
+        }, 6000);
+        return;
+      }
+      clearTimeout(armed);
+      btn.disabled = true;
+      try {
+        await api(`/api/site/servers/${s.slug}/discard`, {});
+      } catch (e) {
+        note.textContent = e.message || 'It couldn’t be thrown away. Try again.';
+        btn.disabled = false;
+        return;
+      }
+      W.server = null;
+      W.key = null;
+      W.me = await api('/api/site/me').catch(() => W.me);
+      const url = new URL(location.href);
+      url.search = '?fresh=1';
+      history.replaceState(null, '', url);
+      show(2);
+    });
+    return h('div', { class: 'wiz-over-box' }, btn, note);
   }
 
   function accountLine() {
