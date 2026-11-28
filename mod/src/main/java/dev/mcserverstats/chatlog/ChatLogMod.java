@@ -62,6 +62,7 @@ public final class ChatLogMod {
 	private final GearReporter gear;
 	private final McstatsMenus menus;
 	private final AdvancementReporter advancements;
+	private final TrackingNotice notice;
 	private volatile MinecraftServer server;
 	private static volatile MinecraftServer current; // the same, for the static helpers
 	private static volatile ChatLogMod instance; // for the whisper and system-message hooks
@@ -142,6 +143,8 @@ public final class ChatLogMod {
 		McstatsCommands.load(dir.resolve("mcstats-commands-off.txt")); // the ones switched off on the dashboard (2.4.0)
 		menus = new McstatsMenus(profiles, link::page, new Accounts(link));
 		advancements = new AdvancementReporter(uploader);
+		// "this server's stats are tracked by mcstats", every 15 minutes and on each join
+		notice = new TrackingNotice(link::page, this::unlogged);
 	}
 
 	public LiveviewMod liveview() {
@@ -164,6 +167,7 @@ public final class ChatLogMod {
 		uploader.add("server", null, null, null, null, "Server started");
 		link.start();
 		advancements.sendTree(s);
+		notice.started();
 	}
 
 	// When it starts to stop (Fabric SERVER_STOPPING; Paper: onDisable).
@@ -187,8 +191,10 @@ public final class ChatLogMod {
 		McstatsCommands.register(dispatcher, menus);
 	}
 
-	// A player joined: operators hear about a newer mod each time they join (UpdateNotice).
+	// A player joined: they're told the server's stats are tracked by mcstats (TrackingNotice), and operators
+	// hear about a newer mod each time they join (UpdateNotice).
 	public void joined(ServerPlayer player) {
+		notice.joined(player);
 		tellUpdate(player);
 	}
 
@@ -199,6 +205,7 @@ public final class ChatLogMod {
 		gear.tick(s);
 		ChestGui.runQueued(s);
 		advancements.tick(s);
+		notice.tick(s);
 		logSentToEveryone(s);
 	}
 
