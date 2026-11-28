@@ -17,6 +17,7 @@
 //   GET  /downloads/*.jar                  mod downloads, one per address and file a day
 // and accounts.seen_day (src/account.js) for active accounts. See README, "Site analytics".
 import { accountOf } from './account.js';
+import { GTAG } from './gtag.js';
 import { isSuper } from './roles.js';
 import { cleanEmail, EMAIL_RE } from './session.js';
 import { ipKey, limit, tooMany } from './limiter.js';
@@ -57,7 +58,7 @@ function notAuthorized(url, email) {
   const what = email
     ? `<p class="site-sub">You’re signed in as <b>${esc(email)}</b>, which can’t see this page. <a href="/">Back to mcstats</a></p>`
     : `<p class="site-sub">This page is only for some mcstats accounts. <a href="${next}">Sign in</a> if you have one of them.</p>`;
-  const html = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8">
+  const html = `<!doctype html><html lang="en" data-theme="dark"><head>${GTAG}<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Not authorized · mcstats</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Jersey+15&display=swap">
