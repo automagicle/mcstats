@@ -25,6 +25,8 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
   the recorded data by time, so nothing is copied or deleted (see [Seasons](#seasons)).
 - **Privacy**: looking at a server needs its join password (or the owner can make it public); chatting from the
   website and the admin pages need an mcstats account (email and password) that's a member of that server. The mod's uploads need that server's key.
+  Every page also loads Google Tag Manager (`GTM-P48FXVKN`), so Google sets its own cookies and doesn't honour Do Not
+  Track; mcstats's own counting stays cookie-free (see [Site analytics](#site-analytics)).
 
 The look of the dashboard (colors, type, the 2px pixel shapes, spacing, components) is written down in [DESIGN.md](DESIGN.md).
 
@@ -596,6 +598,11 @@ oldest first, and keeping each answer in `server_census`. A cron runs it every h
 on the page asks every server now; the page asks the stale ones by itself when it opens.
 
 **Privacy**, which is the point of doing it this way:
+
+- **Google Tag Manager** runs alongside this, on every page (`GTM-P48FXVKN`, right after `<head>` in `public/*.html`
+  and from `src/gtag.js` on the pages the Worker writes). That's Google's tracking, not mcstats's: it sets Google's
+  cookies, sends page views to Google and ignores Do Not Track and Global Privacy Control. Everything below is
+  mcstats's own counting, which keeps none of that.
 
 - **Devices** are counted without being told apart. Each browser keeps, in its own `localStorage` (`mcs_seen`), the
   day, week and month it was last counted (for any page, signed in, and a server's dashboard), and sends those back
