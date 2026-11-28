@@ -25,8 +25,9 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
   the recorded data by time, so nothing is copied or deleted (see [Seasons](#seasons)).
 - **Privacy**: looking at a server needs its join password (or the owner can make it public); chatting from the
   website and the admin pages need an mcstats account (email and password) that's a member of that server. The mod's uploads need that server's key.
-  Every page also loads Google Tag Manager (`GTM-P48FXVKN`), so Google sets its own cookies and doesn't honour Do Not
-  Track; mcstats's own counting stays cookie-free (see [Site analytics](#site-analytics)).
+  Every page also loads the Google tag for Google Analytics (`GTM-P48FXVKN`, GA4 `G-1J0SWWSYH3`), so Google sets its
+  own cookies and doesn't honour Do Not Track; mcstats's own counting stays cookie-free (see
+  [Site analytics](#site-analytics) and [Analytics events](#analytics-events)).
 
 The look of the dashboard (colors, type, the 2px pixel shapes, spacing, components) is written down in [DESIGN.md](DESIGN.md).
 
@@ -599,8 +600,8 @@ on the page asks every server now; the page asks the stale ones by itself when i
 
 **Privacy**, which is the point of doing it this way:
 
-- **Google Tag Manager** runs alongside this, on every page (`GTM-P48FXVKN`, right after `<head>` in `public/*.html`
-  and from `src/gtag.js` on the pages the Worker writes). That's Google's tracking, not mcstats's: it sets Google's
+- **Google Analytics** runs alongside this, on every page (the Google tag `GTM-P48FXVKN`, right after `<head>` in
+  `public/*.html` and from `src/gtag.js` on the pages the Worker writes; see [Analytics events](#analytics-events)). That's Google's tracking, not mcstats's: it sets Google's
   cookies, sends page views to Google and ignores Do Not Track and Global Privacy Control. Everything below is
   mcstats's own counting, which keeps none of that.
 
@@ -629,9 +630,10 @@ fills in from then on.
 
 ## Analytics events
 
-Every page loads Google Tag Manager (`GTM-P48FXVKN`, the standard snippet, first thing in `<head>`; `src/gtag.js` for
-the pages the Worker writes) and `public/track.js`, which pushes events onto `window.dataLayer`. Tag Manager decides
-what to do with them; GA4 is set up there, not in this code. The events say what kind of thing happened and where it
+Every page loads the Google tag (`GTM-P48FXVKN`, first thing in `<head>`; `src/gtag.js` for the pages the Worker
+writes). It's the tag Google Analytics made for the GA4 property `G-1J0SWWSYH3`, not a Tag Manager workspace, so
+there's no Tag Manager account to set up: it sends page views, scrolls and outbound clicks by itself. `public/track.js`
+sends the events below with `gtag('event', …)`, which the tag passes to GA4. The events say what kind of thing happened and where it
 started, never who: no email, server name, server address, key or file name goes to Google.
 
 | Event | When | Parameters |
@@ -651,33 +653,21 @@ started, never who: no email, server name, server address, key or file name goes
   (`sessionStorage` `mcs_from`), or `direct`. So a `sign_up` with `ui_location: header`, `cta: create` came from the
   header's "Create a server".
 - Events fire after the server says yes, not on the button press, so a wrong password isn't a `login`. The page waits
-  for Tag Manager (at most 0.8 s) before moving on, so the event isn't lost to the navigation.
+  for the tag (at most 0.8 s) before moving on, and GA4 sends with a beacon, so the event isn't lost to the navigation.
 - Not covered: join links (`/<server>/join/<token>` is a redirect from the Worker, before any page), and players added
   by email who sign in (that's a `login`). The site's own download count (Site analytics) also counts command-line
   downloads and browsers that block Google, so it's the one to trust for totals.
 
-**Setting it up in Tag Manager** (tagmanager.google.com, container `GTM-P48FXVKN`):
-
-1. **Variables → User-Defined → New → Data Layer Variable**, one each for `cta`, `ui_location`, `from_page`, `method`,
-   `loader`, `mc_version`, `mod_version` and `server_visibility` (name each one the same as the key, version 2).
-2. **Triggers → New → Custom Event**, event name `cta_click|mod_download|login|sign_up|password_reset|server_join|server_create`,
-   "Use regex matching" on, all custom events.
-3. **Tags → New → Google Analytics: GA4 Event**, measurement ID `G-…` (or the existing Google tag), event name
-   `{{Event}}`, and an event parameter for each variable from step 1 (parameter `cta`, value `{{cta}}`, and so on).
-   Trigger: the one from step 2. One tag covers every event, and any added later with the same keys.
-4. Make sure a **Google tag** with the GA4 measurement ID fires on **Initialization – All Pages** (that's what sends
-   page views).
-5. **Preview** with mcstats.live, click around, sign in; the events show in Tag Assistant and in GA4's DebugView.
-   Then **Submit** to publish.
-
-**In GA4** (analytics.google.com):
+**In GA4** (analytics.google.com, property `G-1J0SWWSYH3`), the only setup there is:
 
 1. **Admin → Custom definitions → Create custom dimension**, scope Event, for `ui_location`, `from_page`, `cta`,
    `method`, `loader`, `mc_version` and `server_visibility`. Parameters only show in reports once they're registered,
    and only from then on.
 2. **Admin → Events** (after the events have arrived once, up to a day): mark `sign_up`, `server_create` and
    `mod_download` as **key events**.
-3. Reports: **Explore → Free form**, rows `Event name` and `ui_location`, filtered to `sign_up` or `server_create`,
+3. To watch events arrive: **Reports → Realtime** (a minute or so), or **Admin → DebugView** with the
+   [Tag Assistant](https://tagassistant.google.com) extension on. Reports outside Realtime take up to a day.
+4. Reports: **Explore → Free form**, rows `Event name` and `ui_location`, filtered to `sign_up` or `server_create`,
    shows which buttons lead to accounts and servers. A **Funnel exploration** of `cta_click` (cta `create`) →
    `sign_up` → `server_create` shows where people drop off.
 

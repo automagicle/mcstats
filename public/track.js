@@ -1,4 +1,4 @@
-// Events for Google Tag Manager, which hands them to GA4 (README, "Analytics events"). Each one says what kind of thing
+// Events for Google Analytics (GA4), sent through the Google tag every page loads (README, "Analytics events"). Each one says what kind of thing
 // happened and where it started, never who: no email, no server's name or address, no file or key.
 //
 //   cta_click      a link to /join, /new, /account or /mod was clicked   cta, ui_location, from_page
@@ -14,9 +14,9 @@
 (() => {
   const w = window;
   w.dataLayer = w.dataLayer || [];
+  // the Google tag reads gtag() commands (arguments objects) off the data layer, not plain { event } objects
+  const gtag = w.gtag || function gtag() { w.dataLayer.push(arguments); };
   const KEY = 'mcs_from';
-  // every key, every time: GTM's data layer remembers keys between pushes, so one event's loader can't leak into the next
-  const BLANK = { cta: null, ui_location: null, from_page: null, method: null, loader: null, mc_version: null, mod_version: null, server_visibility: null };
 
   const PAGES = { '/': 'home', '/join': 'join', '/new': 'new', '/account': 'account', '/servers': 'servers', '/mod': 'mod', '/site-analytics': 'site_analytics' };
   const pageType = () => PAGES[location.pathname.replace(/\/+$/, '') || '/'] || 'server';
@@ -36,10 +36,11 @@
   };
 
   const push = (event, params) => new Promise((resolve) => {
-    // resolves once GTM has run the event's tags, or after a moment if GTM is blocked or slow, so a page can wait
-    // for it before moving on without ever being held up
+    // resolves once the event is sent, or after a moment if the tag is blocked or slow, so a page can wait for it
+    // before moving on without ever being held up
     const t = setTimeout(resolve, 800);
-    w.dataLayer.push({ ...BLANK, ...params, event, eventCallback: () => { clearTimeout(t); resolve(); }, eventTimeout: 800 });
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ''));
+    gtag('event', event, { ...clean, event_callback: () => { clearTimeout(t); resolve(); }, event_timeout: 800 });
   });
 
   const lastFrom = () => {
