@@ -627,6 +627,60 @@ on the page asks every server now; the page asks the stale ones by itself when i
 Counting starts when this is deployed: accounts, servers and Discord links have their whole history already, the rest
 fills in from then on.
 
+## Analytics events
+
+Every page loads Google Tag Manager (`GTM-P48FXVKN`, the standard snippet, first thing in `<head>`; `src/gtag.js` for
+the pages the Worker writes) and `public/track.js`, which pushes events onto `window.dataLayer`. Tag Manager decides
+what to do with them; GA4 is set up there, not in this code. The events say what kind of thing happened and where it
+started, never who: no email, server name, server address, key or file name goes to Google.
+
+| Event | When | Parameters |
+|---|---|---|
+| `cta_click` | a link to `/join`, `/new`, `/account` or `/mod` is clicked | `cta` (`join`, `create`, `sign_in`, `get_mod`), `ui_location`, `from_page` |
+| `mod_download` | a mod jar's download button is clicked | `loader` (`fabric`, `paper`), `mc_version`, `mod_version`, `ui_location`, `from_page` |
+| `login` | signing in works | `method` (`password`) |
+| `sign_up` | an account is made (the code or the emailed link, then a password) | `method` (`email_code`, `email_link`) |
+| `password_reset` | an existing account sets a new password the same way | `method` |
+| `server_join` | the join form lets someone in | `method` (`password`) |
+| `server_create` | a server is made on `/new` | `server_visibility` (`public`, `private`) |
+
+- **`ui_location`** is where the link was: a `data-where` on it or around it (`private_card` and `page_end` on the
+  homepage), else `header`, `footer`, the section's id (`hero`), or `page`. **`from_page`** is `home`, `join`, `new`,
+  `account`, `servers`, `mod` or `server` (any server's own pages).
+- The last five events also carry the `cta`, `ui_location` and `from_page` of the last such link clicked in that tab
+  (`sessionStorage` `mcs_from`), or `direct`. So a `sign_up` with `ui_location: header`, `cta: create` came from the
+  header's "Create a server".
+- Events fire after the server says yes, not on the button press, so a wrong password isn't a `login`. The page waits
+  for Tag Manager (at most 0.8 s) before moving on, so the event isn't lost to the navigation.
+- Not covered: join links (`/<server>/join/<token>` is a redirect from the Worker, before any page), and players added
+  by email who sign in (that's a `login`). The site's own download count (Site analytics) also counts command-line
+  downloads and browsers that block Google, so it's the one to trust for totals.
+
+**Setting it up in Tag Manager** (tagmanager.google.com, container `GTM-P48FXVKN`):
+
+1. **Variables → User-Defined → New → Data Layer Variable**, one each for `cta`, `ui_location`, `from_page`, `method`,
+   `loader`, `mc_version`, `mod_version` and `server_visibility` (name each one the same as the key, version 2).
+2. **Triggers → New → Custom Event**, event name `cta_click|mod_download|login|sign_up|password_reset|server_join|server_create`,
+   "Use regex matching" on, all custom events.
+3. **Tags → New → Google Analytics: GA4 Event**, measurement ID `G-…` (or the existing Google tag), event name
+   `{{Event}}`, and an event parameter for each variable from step 1 (parameter `cta`, value `{{cta}}`, and so on).
+   Trigger: the one from step 2. One tag covers every event, and any added later with the same keys.
+4. Make sure a **Google tag** with the GA4 measurement ID fires on **Initialization – All Pages** (that's what sends
+   page views).
+5. **Preview** with mcstats.live, click around, sign in; the events show in Tag Assistant and in GA4's DebugView.
+   Then **Submit** to publish.
+
+**In GA4** (analytics.google.com):
+
+1. **Admin → Custom definitions → Create custom dimension**, scope Event, for `ui_location`, `from_page`, `cta`,
+   `method`, `loader`, `mc_version` and `server_visibility`. Parameters only show in reports once they're registered,
+   and only from then on.
+2. **Admin → Events** (after the events have arrived once, up to a day): mark `sign_up`, `server_create` and
+   `mod_download` as **key events**.
+3. Reports: **Explore → Free form**, rows `Event name` and `ui_location`, filtered to `sign_up` or `server_create`,
+   shows which buttons lead to accounts and servers. A **Funnel exploration** of `cta_click` (cta `create`) →
+   `sign_up` → `server_create` shows where people drop off.
+
 ## Local development
 
 ```bash

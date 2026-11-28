@@ -106,6 +106,7 @@
       busy(go, async () => {
         try {
           const r = await api('/api/site/join', { server: name.value, password: pass.value });
+          await window.mcsTrack?.('server_join', { method: 'password' });
           location.assign(r.url);
         } catch (x) {
           say(err, x.message);
@@ -187,6 +188,7 @@
       email.addEventListener('input', () => { address = email.value; });
       submit(form, go, async () => {
         const r = await api('/api/account/login', { email: email.value, password: pw.value }).catch((x) => { pw.select(); throw x; });
+        await window.mcsTrack?.('login', { method: 'password' });
         await done(r.email);
       });
       draw(null, form, link('Create an account', () => askCode('create')), link('Forgot password?', () => askCode('forgot')));
@@ -223,6 +225,7 @@
         if (pw.value !== again.value) { again.select(); throw new Error(MISMATCH); }
         const r = await api('/api/account/password', { email: address, code: codeIn.value, password: pw.value, confirm: again.value })
           .catch((x) => { (x.field === 'code' ? codeIn : x.field === 'confirm' ? again : pw).select(); throw x; });
+        await window.mcsTrack?.(r.created ? 'sign_up' : 'password_reset', { method: what === 'link' ? 'email_link' : 'email_code' });
         await done(r.email);
       });
       draw(what === 'create' ? 'Create an account' : what === 'forgot' ? 'Forgot password' : null, form,
@@ -656,6 +659,7 @@
           try { body.tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* the Worker falls back */ }
           if (visibility === 'private') Object.assign(body, { password: pass.value, confirm: confirm.value });
           const r = await api('/api/site/servers', body);
+          window.mcsTrack?.('server_create', { server_visibility: visibility });
           W.me = await api('/api/site/me');
           W.server = { slug: r.server.slug };
           await refreshServer();

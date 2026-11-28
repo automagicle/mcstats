@@ -289,6 +289,7 @@
       const d = list.find((x) => x.file === ver.value);
       link.href = `/downloads/${encodeURIComponent(d.file)}`;
       link.setAttribute('download', d.file);
+      Object.assign(link.dataset, { loader: edition, mc: d.label, version: d.version }); // for the mod_download event (track.js)
       link.textContent = `Download mcstats ${d.version} for ${ed.name}`;
       hint.textContent = [d.file, `Minecraft ${d.label}`, edition === 'paper' ? 'Paper plugin' : 'Fabric mod', 'server side', d.java && `Java ${d.java.replace('>=', '')}+`].filter(Boolean).join(' · ');
     };
