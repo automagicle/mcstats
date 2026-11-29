@@ -24,7 +24,7 @@ export async function handleDiscord(request, env, url, ctx) {
   if (p === '/api/discord/oauth' && request.method === 'GET') return oauth(request, env, url, origin);
   if (p === '/api/discord/connect') return connect(request, env, url, origin);
   const head = /^\/api\/discord\/head\/([0-9a-f]{32})\.png$/.exec(p);
-  if (head && request.method === 'GET') return serveHead(env, head[1]);
+  if (head && request.method === 'GET') return serveHead(env, head[1], url.searchParams.get('n'));
   const sprite = /^\/api\/discord\/sprite\/([a-z0-9_]+)\.png$/.exec(p);
   if (sprite && request.method === 'GET') return serveIcon(env, sprite[1]);
   if (p === '/api/discord/chart.png' && request.method === 'GET') return serveChart(url);

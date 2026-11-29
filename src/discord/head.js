@@ -1,21 +1,26 @@
-// GET /api/discord/head/<uuid>.png: a player's face (with the hat layer), 64×64, for webhook avatars and embed
-// thumbnails. Discord fetches these itself, so unlike the dashboard's skins they need no sign-in. It takes a
-// Mojang uuid only, never a name, and says nothing about which servers that player plays on (skins are public
-// at Mojang anyway). Made from the same cached skin the dashboard's player pages use (src/mcassets.js).
+// GET /api/discord/head/<uuid>.png[?n=<name>]: a player's face (with the hat layer), 64×64, for webhook avatars and
+// embed thumbnails. Discord fetches these itself, so unlike the dashboard's skins they need no sign-in. It says
+// nothing about which servers that player plays on (skins are public at Mojang anyway). Made from the same cached
+// skin the dashboard's player pages use (src/mcassets.js).
+//
+// A Mojang uuid (version 4) is looked up by uuid only, and the name is ignored: when Mojang is busy it asks mirrors
+// by the same uuid. An offline-mode server's uuids (version 3, made from the name) mean nothing to Mojang, so then
+// the face is looked up by the name, as the dashboard does; without one it's the default face.
 import { serveSkin } from '../mcassets.js';
 import { encodePng } from './png.js';
 
 const SIZE = 64;
+const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 
-export async function serveHead(env, uuid) {
+export async function serveHead(env, uuid, name = null) {
   if (!/^[0-9a-f]{32}$/.test(uuid)) return new Response('Not found', { status: 404 });
+  const byName = uuid[12] !== '4' && NAME_RE.test(name || '') ? name : null;
   const cache = caches.default;
-  // v3: faces cached before may be someone else's (the old fallback asked for the skin by a placeholder name)
-  const key = new Request(`https://mcstats-cache.invalid/discord-head/v3/${uuid}`);
+  // v4: faces cached before may be wrong (someone else's, or the default face for an offline-mode uuid)
+  const key = new Request(`https://mcstats-cache.invalid/discord-head/v4/${uuid}${byName ? `/${byName.toLowerCase()}` : ''}`);
   const hit = await cache.match(key);
   if (hit) return hit;
-  // by uuid only: when Mojang is busy it asks mirrors by the same uuid, never by a name
-  const skin = await serveSkin(env, null, uuid);
+  const skin = byName ? await serveSkin(env, byName, null) : await serveSkin(env, null, uuid);
   let png = null;
   if (skin.ok) {
     try {

@@ -379,6 +379,32 @@ describe('pieces', () => {
     expect(back.pixel(20, 20)).toEqual([238, 180, 159, 255]);
   });
 
+  it('looks an offline-mode player’s face up by name', async () => {
+    const solid = async (rgb) => {
+      const px = new Uint8Array(64 * 64 * 4);
+      for (let i = 0; i < px.length; i += 4) px.set([...rgb, 255], i);
+      return new Response(await png.encodePng(64, 64, px), { headers: { 'Content-Type': 'image/png' } });
+    };
+    const offline = 'a1b2c3d4e5f63a7b8c9d0e1f2a3b4c5d'; // version 3: made from the name, unknown to Mojang
+    const real = 'da14632d5c52486b8e669e836cd919bd';
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input, init) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.endsWith('/lookup/name/Offliner_')) return Response.json({ id: real, name: 'Offliner_' });
+      if (url === `https://sessionserver.mojang.com/session/minecraft/profile/${real}`) {
+        const textures = btoa(JSON.stringify({ textures: { SKIN: { url: 'http://textures.minecraft.net/texture/abc' } } }));
+        return Response.json({ id: real, properties: [{ name: 'textures', value: textures }] });
+      }
+      if (url === 'https://textures.minecraft.net/texture/abc') return solid([20, 220, 240]);
+      if (url.startsWith('https://sessionserver.mojang.com/')) return new Response(null, { status: 204 });
+      return inner(input, init);
+    });
+    const res = await SELF.fetch(`${ORIGIN}/api/discord/head/${offline}.png?v=4&n=Offliner_`);
+    expect(res.status).toBe(200);
+    const face = await png.decodePng(new Uint8Array(await res.arrayBuffer()));
+    expect(face.pixel(20, 20)).toEqual([20, 220, 240, 255]);
+  });
+
   it('asks a mirror by uuid, never someone else’s skin by name, when Mojang is busy', async () => {
     const solid = async (rgb) => {
       const px = new Uint8Array(64 * 64 * 4);
@@ -396,7 +422,7 @@ describe('pieces', () => {
       if (/minotar\.net|mc-heads\.net/.test(url)) return solid([255, 0, 0]);
       return inner(input, init);
     });
-    const res = await SELF.fetch(`${ORIGIN}/api/discord/head/${uuid}.png?v=3`);
+    const res = await SELF.fetch(`${ORIGIN}/api/discord/head/${uuid}.png?v=4`);
     expect(res.status).toBe(200);
     const face = await png.decodePng(new Uint8Array(await res.arrayBuffer()));
     expect(face.pixel(20, 20)).toEqual([10, 200, 30, 255]);

@@ -315,7 +315,7 @@ export class DiscordRelay extends DurableObject {
     for (const g of groups) {
       const first = g[0];
       const body = first.single
-        ? { content: clip(first.line, 2000), username: chatUsername(first.it), ...(faceUrl(srv, first.it.uuid) ? { avatar_url: faceUrl(srv, first.it.uuid) } : {}) }
+        ? { content: clip(first.line, 2000), username: chatUsername(first.it), ...(faceUrl(srv, first.it.uuid, first.it.name) ? { avatar_url: faceUrl(srv, first.it.uuid, first.it.name) } : {}) }
         : { content: clip(g.map((x) => x.line).join('\n'), 2000), ...(f.webhook_id ? { username: feed === 'events' ? srv.name.slice(0, 80) : 'Minecraft chat' } : {}) };
       const r = await this.post(srv, feed, f, body);
       const seqs = g.map((x) => x.it.seq);
