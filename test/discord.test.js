@@ -371,6 +371,14 @@ describe('pieces', () => {
     expect((await SELF.fetch(`${ORIGIN}/api/discord/sprite/not-a-sprite.png`)).status).toBe(404);
   });
 
+  it('ignores an old skin’s solid hat layer, as the game does', async () => {
+    const skin = new Uint8Array(64 * 32 * 4);
+    for (let i = 0; i < skin.length; i += 4) skin.set([0, 0, 0, 255], i); // every pixel opaque black, hat included
+    for (let y = 8; y < 16; y++) for (let x = 8; x < 16; x++) skin.set([238, 180, 159, 255], (y * 64 + x) * 4);
+    const back = await png.decodePng(await png.face(await png.encodePng(64, 32, skin)));
+    expect(back.pixel(20, 20)).toEqual([238, 180, 159, 255]);
+  });
+
   it('asks a mirror by uuid, never someone else’s skin by name, when Mojang is busy', async () => {
     const solid = async (rgb) => {
       const px = new Uint8Array(64 * 64 * 4);
@@ -388,7 +396,7 @@ describe('pieces', () => {
       if (/minotar\.net|mc-heads\.net/.test(url)) return solid([255, 0, 0]);
       return inner(input, init);
     });
-    const res = await SELF.fetch(`${ORIGIN}/api/discord/head/${uuid}.png?v=2`);
+    const res = await SELF.fetch(`${ORIGIN}/api/discord/head/${uuid}.png?v=3`);
     expect(res.status).toBe(200);
     const face = await png.decodePng(new Uint8Array(await res.arrayBuffer()));
     expect(face.pixel(20, 20)).toEqual([10, 200, 30, 255]);

@@ -588,7 +588,8 @@ behind the server's password, so there's a small public route:
 - The skin is looked up by uuid only. When Mojang's session server is busy (it rate-limits Cloudflare's shared
   addresses), it asks mirrors by the same uuid (crafatar.com, mc-heads.net, minotar.net), never by a name, so a
   busy Mojang can't produce someone else's face. A uuid Mojang doesn't know (offline mode) gets the default face.
-  The URLs carry `?v=2` so Discord's image cache drops faces fetched wrong before.
+  An old 64×32 skin whose hat layer has no see-through pixels is drawn without it, as the game does.
+  The URLs carry `?v=3` so Discord's image cache drops faces fetched wrong before.
 
 ## Bridge (Discord → game)
 

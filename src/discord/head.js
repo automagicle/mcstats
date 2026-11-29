@@ -10,8 +10,8 @@ const SIZE = 64;
 export async function serveHead(env, uuid) {
   if (!/^[0-9a-f]{32}$/.test(uuid)) return new Response('Not found', { status: 404 });
   const cache = caches.default;
-  // v2: faces cached before may be someone else's (the old fallback asked for the skin by a placeholder name)
-  const key = new Request(`https://mcstats-cache.invalid/discord-head/v2/${uuid}`);
+  // v3: faces cached before may be someone else's (the old fallback asked for the skin by a placeholder name)
+  const key = new Request(`https://mcstats-cache.invalid/discord-head/v3/${uuid}`);
   const hit = await cache.match(key);
   if (hit) return hit;
   // by uuid only: when Mojang is busy it asks mirrors by the same uuid, never by a name
@@ -34,13 +34,17 @@ export async function serveHead(env, uuid) {
 async function face(bytes) {
   const img = await decodePng(bytes);
   if (!img || img.width < 64 || img.height < 32) return null;
+  // Like the game: an old 64×32 skin's hat layer counts only if some of it is see-through. Otherwise it's
+  // leftover paint (Notch's skin has it solid black) and would cover the whole face.
+  let hatLayer = img.height >= 64;
+  for (let y = 0; y < 16 && !hatLayer; y++) for (let x = 32; x < 64 && !hatLayer; x++) if (img.pixel(x, y)[3] < 128) hatLayer = true;
   const out = new Uint8Array(SIZE * SIZE * 4);
   const scale = SIZE / 8;
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 8; x++) {
       const base = img.pixel(8 + x, 8 + y);
       const hat = img.pixel(40 + x, 8 + y);
-      const a = hat[3] / 255;
+      const a = hatLayer ? hat[3] / 255 : 0;
       const px = [0, 1, 2].map((i) => Math.round(hat[i] * a + base[i] * (1 - a))).concat(255);
       for (let dy = 0; dy < scale; dy++) {
         for (let dx = 0; dx < scale; dx++) out.set(px, ((y * scale + dy) * SIZE + (x * scale + dx)) * 4);
