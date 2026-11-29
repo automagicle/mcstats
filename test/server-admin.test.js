@@ -206,3 +206,40 @@ describe('the address and the password', () => {
     expect((await call('/sa-open')).status).toBe(302);
   });
 });
+
+describe('search engines (src/seo.js)', () => {
+  it('only a public server can be made indexable; its pages then say so and the sitemap lists it', async () => {
+    const a = await makeServer('sa-search');
+    const owner = await idCookie(a, a.owner);
+    const robots = async () => /<meta name="robots" content="([^"]+)">/.exec(await page(a.slug, owner))[1];
+    const sitemap = async () => (await call('/sitemap.xml')).text();
+    expect(await (await settings(a, owner)).json()).toMatchObject({ public: false, indexable: false });
+    // private: refused, and its pages stay out of search
+    const refused = await settings(a, owner, { indexable: true });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).field).toBe('indexable');
+    expect(await robots()).toBe('noindex, nofollow');
+    // public but not asked: still out
+    expect((await settings(a, owner, { public: true })).status).toBe(200);
+    expect(await robots()).toBe('noindex, nofollow');
+    expect(await sitemap()).not.toContain(`/${a.slug}<`);
+    // a member who isn't an owner or admin can't turn it on
+    const member = await invite(a, 'search-member@example.org', 'member');
+    expect((await settings(a, member, { indexable: true })).status).toBe(403);
+    // the owner says yes
+    const on = await settings(a, owner, { indexable: true });
+    expect(on.status).toBe(200);
+    expect(await on.json()).toMatchObject({ public: true, indexable: true });
+    const html = await page(a.slug, null);
+    expect(html).toContain('<meta name="robots" content="index, follow">');
+    expect(html).toMatch(new RegExp(`<link rel="canonical" href="https?://[^"]+/${a.slug}">`));
+    expect(await sitemap()).toContain(`/${a.slug}</loc>`);
+    // made private again: out of search, and it stays off if it's made public later
+    expect((await settings(a, owner, { public: false })).status).toBe(200);
+    expect(await (await settings(a, owner)).json()).toMatchObject({ public: false, indexable: false });
+    expect(await sitemap()).not.toContain(`/${a.slug}</loc>`);
+    expect((await settings(a, owner, { public: true })).status).toBe(200);
+    expect(await (await settings(a, owner)).json()).toMatchObject({ public: true, indexable: false });
+    expect(await robots()).toBe('noindex, nofollow');
+  });
+});

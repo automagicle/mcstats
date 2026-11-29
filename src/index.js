@@ -26,6 +26,7 @@ import { noteServer, saveServer, unsaveServer } from './myservers.js';
 import { accountOf, handleAccount } from './account.js';
 import { handleOps } from './ops.js';
 import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './directory.js';
+import { canonicalOf, indexable, sitemap } from './seo.js';
 import { joinByLink } from './joinlink.js';
 import { tenantEnv, tenantStub } from './tenantenv.js';
 import { remoteDb } from './sql.js';
@@ -247,6 +248,12 @@ async function server(request, env, url, ctx, slug, rest) {
     .on('html', { element(e) { for (const [k, v] of Object.entries(lookAttrs(look))) e.setAttribute(k, v); } })
     .on('head', { element(e) { e.prepend(script, { html: true }); } })
     .on('title', { element(e) { e.setInnerContent(row.name); } })
+    // search engines: only a public server whose owner said yes (src/seo.js); every other server page stays noindex
+    .on('meta[name="robots"]', { element(e) {
+      if (!indexable(g.settings)) return;
+      e.setAttribute('content', 'index, follow');
+      e.after(`<link rel="canonical" href="${canonicalOf(env, url)}"><meta name="description" content="${ogDesc.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)}">`, { html: true });
+    } })
     .on('meta[property="og:title"]', { element(e) { e.setAttribute('content', row.name); } })
     .on('meta[property="og:description"]', { element(e) { e.setAttribute('content', ogDesc); } })
     .on('meta[property="og:image"]', { element(e) { if (ogImage) e.setAttribute('content', ogImage); } })
@@ -280,6 +287,7 @@ export default {
 
     if (ing) return ingest(request, env, url, ctx, ing[1]);
     if (p === '/api/site/visit') return recordVisit(request, env, url);
+    if (p === '/sitemap.xml') return sitemap(env, url);
     if (p.startsWith('/api/site/')) return handleSite(request, env, url);
     if (p.startsWith('/api/site-analytics/')) return handleSiteAnalytics(request, env, url);
     if (isSitePage(p)) return sitePage(request, env, url);

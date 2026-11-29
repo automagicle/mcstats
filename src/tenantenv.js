@@ -5,7 +5,7 @@
 //   DB                      this server's SQLite (sql.js: local inside its Tenant object, remote elsewhere)
 //   LINK, PRESENCE, LIVEVIEW the Durable Object namespaces, scoped: idFromName('server') is this server's
 //                           instance (named by the server's id), never another's
-//   MC_SERVER, TZ_NAME, CURRENT_SEASON, SEASONn_START, SEASONn_OPENS, CHAT_RESETS, PUBLIC, ACCENT, TAB_STYLE, LAYOUT, ABOUT
+//   MC_SERVER, TZ_NAME, CURRENT_SEASON, SEASONn_START, SEASONn_OPENS, CHAT_RESETS, PUBLIC, INDEXABLE, ACCENT, TAB_STYLE, LAYOUT, ABOUT
 //                           this server's settings (ACCENT and TAB_STYLE are how its pages look: src/look.js;
 //                           LAYOUT how they're arranged and ABOUT its description: src/layout.js)
 //   COMMANDS_OFF, COMMANDS_FOLD  which /mcstats commands are switched off, and whether the Activity page's
@@ -17,7 +17,7 @@
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|CURRENT_SEASON|CHAT_RESETS|PUBLIC|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|ADDONS|ADDON_OPTS|COMMANDS_OFF|COMMANDS_FOLD|SEASON\d{1,2}_(START|OPENS))$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|ADDONS|ADDON_OPTS|COMMANDS_OFF|COMMANDS_FOLD|SEASON\d{1,2}_(START|OPENS))$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

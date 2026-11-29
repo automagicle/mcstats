@@ -3375,3 +3375,7 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .dsc-code { display: block; padding: 8px 10px; background: var(--surface-2); font-size: 13px; user-select: all; overflow-wrap: anywhere; }
 .dsc-notice { padding: 12px 16px; margin-bottom: 16px; border-left: 4px solid var(--series-1); }
 @media (max-width: 640px) { .dsc-feed { grid-template-columns: 1fr; } .dsc-feed-state { text-align: left; } }
+
+/* Admin → Server: a checkbox that can't be used right now (the search engines one, while the server is private) */
+.srv-check-off { color: var(--muted); cursor: not-allowed; }
+.srv-check-off input { cursor: not-allowed; }

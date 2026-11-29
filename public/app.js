@@ -6884,7 +6884,7 @@ function tzNow(tz) {
 const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
 
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
-const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, addons: [...d.addons],
+const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, addons: [...d.addons],
   tz: d.tz || 'UTC',
   addon_opts: Object.fromEntries((d.addon_options || []).map((o) => [`${o.addon}.${o.key}`, o.on])),
   about: d.about || '', banner: d.banner || '', icon: undefined, layout: fullLayout(d.layout) });
@@ -6899,6 +6899,7 @@ function srvChanges() {
   if (f.name.trim() !== d.name) out.push(`Name: ${d.name} → ${f.name.trim() || '(empty)'}`);
   if (f.slug.trim().toLowerCase() !== d.slug) out.push(`Address: /${d.slug} → /${f.slug.trim().toLowerCase()} (old links stop working, the join link included, and everyone joins again)`);
   if (f.public !== d.public) out.push(f.public ? 'Public: anyone with the address can look' : 'Private: looking needs the join password');
+  if (f.indexable !== !!d.indexable) out.push(f.indexable ? 'Search engines: may list its pages in search results' : 'Search engines: asked not to list its pages');
   if (f.password) out.push(d.has_password ? 'A new join password (everyone who joined with the old one joins again)' : 'A join password');
   if (f.tz !== (d.tz || 'UTC')) out.push(`Time zone: ${tzLabel(d.tz || 'UTC')} → ${tzLabel(f.tz)} (how times read; nothing recorded changes)`);
   if (f.accent !== d.accent) out.push(`Accent: ${accentName(d.accent)} → ${accentName(f.accent)}`);
@@ -6951,6 +6952,7 @@ async function srvSave() {
   if (f.name.trim() !== d.name) body.name = f.name.trim();
   if (f.slug.trim().toLowerCase() !== d.slug) body.slug = f.slug.trim().toLowerCase();
   if (f.public !== d.public) body.public = f.public;
+  if (f.indexable !== !!d.indexable) body.indexable = f.indexable;
   if (f.password) Object.assign(body, { password: f.password, confirm: f.confirm });
   if (f.tz !== (d.tz || 'UTC')) body.tz = f.tz;
   if (f.accent !== d.accent) body.accent = f.accent;
@@ -7292,7 +7294,8 @@ function renderServerAdmin(focusKey) {
   const vis = (pub, title, about) => {
     const radio = el('input', { type: 'radio', name: 'srv-vis', class: 'wiz-vis-radio', 'data-fk': `srv:vis:${pub}`, disabled: owner ? null : '' });
     radio.checked = f.public === pub;
-    radio.addEventListener('change', () => { f.public = pub; redraw(`srv:vis:${pub}`); });
+    // a private server can't be in search results, so making it private turns that off too (src/serveradmin.js)
+    radio.addEventListener('change', () => { f.public = pub; if (!pub) f.indexable = false; redraw(`srv:vis:${pub}`); });
     return el('label', { class: 'wiz-vis-opt' }, radio, el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
   };
   const pass = (key, label) => text(key, { type: 'password', autocomplete: 'new-password', maxlength: '200', placeholder: label, 'aria-label': label, disabled: owner ? null : '' });
@@ -7304,6 +7307,7 @@ function renderServerAdmin(focusKey) {
       ownerOnly || (d.has_password
         ? 'Leave empty to keep the one it has. 8 characters or more. A new one makes everyone who joined with the old one join again.'
         : 'This server has none yet. 8 characters or more; it needs one before it can be made private.'), srv.errors.confirm ? 'confirm' : 'password'),
+    searchField(f, owner, ownerOnly, field, redraw),
     joinLinkField(d, field));
 
   /* ---- how its pages look ---- */
@@ -7376,6 +7380,29 @@ function renderServerAdmin(focusKey) {
   root.replaceChildren(...(formErr ? [formErr] : []), details, access, look, ...(seasonsCard ? [seasonsCard] : []), ...(addonOpts ? [addonOpts] : []), ...(extras ? [extras] : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
+}
+
+// Admin → Server → Who can see it: whether search engines may list a public server's pages (src/seo.js). Off unless
+// the owner turns it on, and only while the server is public; turning it on asks first, since it can't quickly be undone.
+const SEARCH_WARNING = 'Show this server in search engines?\n\n'
+  + 'Google, Bing and other search engines will be allowed to crawl its pages and list them in search results. '
+  + 'Anyone could then find it by searching for its name or its players, without being given the address. '
+  + 'What they’d see is what anyone with the address already can: its name and description, the players’ names, playtimes, deaths and advancements, and the chat if it’s shown.\n\n'
+  + 'You can turn this off again, but search engines can take days or weeks to drop pages they’ve listed.';
+function searchField(f, owner, ownerOnly, field, redraw) {
+  const box = el('input', { type: 'checkbox', 'data-fk': 'srv:indexable', disabled: owner && f.public ? null : '' });
+  box.checked = f.public && f.indexable;
+  box.addEventListener('change', () => {
+    if (box.checked && !confirm(SEARCH_WARNING)) { box.checked = false; return; }
+    f.indexable = box.checked;
+    redraw('srv:indexable');
+  });
+  const label = el('label', { class: `srv-check${f.public ? '' : ' srv-check-off'}` }, box, el('span', { text: 'Make it findable in search engines like Google' }));
+  return field('Search engines', label, ownerOnly || (f.public
+    ? (f.indexable
+      ? 'Search engines may list its pages. New pages can take a few days to show up in results.'
+      : 'Off: search engines are asked not to list its pages, even though it’s public.')
+    : 'Only a public server can be shown in search engines. Make it Public above to turn this on.'), 'indexable');
 }
 
 // Admin → Server → Who can see it: the join link, one address that lets players in without typing the server's

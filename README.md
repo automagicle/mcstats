@@ -1,7 +1,7 @@
 # mcstats
 ### Check it out at [mcstats.live](https://mcstats.live/?utm_source=github-readme)!
 
-[mcstats](https://mcstats.live/?utm_source=github-readme) is a powerful tool for tracking and sharing server activity with both admins and players.
+[mcstats](https://mcstats.live/?utm_source=github-readme) gives your Minecraft server a free stats page: who played and for how long, the full chat log, deaths and advancements, a live view of the world, and a Discord bot, for admins and players alike.
 
 Beyond its accessible, browser-based statistics dashboard, mcstats offers several advanced features. These include Liveview, which allows admins to inspect players' inventories directly through their browser; a chat log that gives users on the website the ability to view and interact with the in-game chat; and a fully integrated Discord bot that makes server stats accessible to the entire community.
 
@@ -202,6 +202,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Name** | admins | Shown at the top of its pages and in emails. |
 | **Icon** | admins | A square picture, dropped on the box or picked with the button, cropped to a 128px PNG. The game's own 64×64 `server-icon.png` stays sharp. It sits beside the name in the About header on Activity, and it becomes the browser tab's icon. |
 | **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout can switch it off altogether. |
+| **Search engines** | owners and admins | Off by default. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, and it's listed in `/sitemap.xml` (src/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
 | **Address** (`/<address>`) | owners and admins | Moves the server: the old address stops existing (its join link too) and everyone joins again at the new one (cookies are per address). It can't be a name the site uses or may come to use (`RESERVED` in `src/directory.js`). Whoever moves it is let in at the new address straight away. The first server can't be moved while the old shared `CHAT_INGEST_TOKEN` is still set, because that token finds it by its address. At most 5 moves a day. |
 | **Private or public** | owners and admins | A public server can only be made private once it has a join password. |
 | **Join password** | owners and admins | 8 characters or more. A new one makes everyone who joined with the old one join again. |

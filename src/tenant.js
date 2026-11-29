@@ -33,7 +33,7 @@ const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
 
 // Settings anyone with access may see (the page and /new show them). The rest stay inside.
-const PUBLIC_SETTINGS = ['TZ_NAME', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'ACCENT', 'TAB_STYLE'];
+const PUBLIC_SETTINGS = ['TZ_NAME', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE'];
 
 export class Tenant extends DurableObject {
   constructor(ctx, env) {
@@ -206,7 +206,7 @@ export class Tenant extends DurableObject {
       } else if (k === 'MC_SERVER') {
         if (v && !ADDRESS_RE.test(v)) return { error: 'The server address is a host name or IP, with :port if it isn’t 25565.' };
         clean[k] = v;
-      } else if (k === 'PUBLIC') {
+      } else if (k === 'PUBLIC' || k === 'INDEXABLE') {
         clean[k] = v === '1' || v === 'true' ? '1' : '';
       } else if (k === 'ACCENT') {
         const a = cleanAccent(v);

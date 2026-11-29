@@ -11,6 +11,8 @@
 //                                                                               page's commands box starts closed
 //                                                                               (src/commands.js)
 //                            and { slug, public, password + confirm }           owners
+//                            and { indexable: bool }                            owners: let search engines index a
+//                                                                               public server's pages (src/seo.js)
 //                            and { addon_options: { addon: { key: bool } } }   admins: the options of the add-ons it
 //                                                                               has (src/addons.js)
 //                            and { addons: [ids] }                              the site's operators
@@ -48,6 +50,8 @@ function state(t, row, perms) {
     name: row.name,
     slug: row.slug,
     public: t.settings.PUBLIC === '1',
+    // search engines may index its pages: only ever on while it's public (src/seo.js)
+    indexable: t.settings.PUBLIC === '1' && t.settings.INDEXABLE === '1',
     has_password: row.has_password !== 0,
     // the link that lets players in without typing the name and password (src/joinlink.js), as a path on this site; null when there's none
     join_link: t.joinLink() ? joinLinkPath(row.slug, t.joinLink()) : null,
@@ -139,8 +143,8 @@ export async function handleServerAdmin(t, request, url, who) {
     }
   }
 
-  const ownerOnly = ['slug', 'public', 'password', 'banner'].filter((k) => has(k) && b[k] !== '');
-  if (ownerOnly.length && !owner) return json({ error: 'Only the server’s owners and admins can change its address, password, who can see it, or whether the header shows.' }, 403);
+  const ownerOnly = ['slug', 'public', 'password', 'banner', 'indexable'].filter((k) => has(k) && b[k] !== '');
+  if (ownerOnly.length && !owner) return json({ error: 'Only the server’s owners and admins can change its address, password, who can see it, whether search engines may index it, or whether the header shows.' }, 403);
   if (has('addons') && !perms.super) return json({ error: 'forbidden' }, 403);
 
   const password = typeof b.password === 'string' ? b.password : '';
@@ -154,6 +158,16 @@ export async function handleServerAdmin(t, request, url, who) {
     if (!pub && row.has_password === 0 && !password) return bad('Set a join password to make it private, so players can still get in.', 'password');
     if (pub !== (t.settings.PUBLIC === '1')) patch.PUBLIC = pub ? '1' : '';
   }
+  // search engines: only a public server, and a server made private stops being indexable (so making it public
+  // again later doesn't put it back in search without being asked)
+  const willBePublic = 'PUBLIC' in patch ? patch.PUBLIC === '1' : t.settings.PUBLIC === '1';
+  let indexable = null;
+  if (has('indexable')) {
+    const on = b.indexable === true || b.indexable === '1';
+    if (on && !willBePublic) return bad('Only a public server can be shown in search engines. Make it public first.', 'indexable');
+    indexable = on;
+  } else if (!willBePublic && t.settings.INDEXABLE === '1') indexable = false;
+  if (indexable !== null && indexable !== (t.settings.INDEXABLE === '1')) patch.INDEXABLE = indexable ? '1' : '';
   let slug = null;
   if (has('slug') && String(b.slug).trim().toLowerCase() !== row.slug) {
     slug = String(b.slug).trim().toLowerCase();
@@ -199,6 +213,10 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('addon_options')) await t.setAddonOptions(b.addon_options);
   const sets = [];
   if (patch.NAME) sets.push(t.env.DIRECTORY.prepare('UPDATE servers SET name = ? WHERE id = ?').bind(patch.NAME, t.id));
+  if ('INDEXABLE' in patch) {
+    sets.push(t.env.DIRECTORY.prepare('UPDATE servers SET indexable = ? WHERE id = ?').bind(patch.INDEXABLE ? 1 : 0, t.id));
+    console.log(`server: ${who.email} ${patch.INDEXABLE ? 'let search engines index' : 'stopped search engines indexing'} ${row.slug}`);
+  }
   if (password) {
     const h = await hashPassword(password);
     sets.push(t.env.DIRECTORY.prepare('UPDATE servers SET join_salt = ?, join_hash = ?, join_iter = ?, has_password = 1 WHERE id = ?').bind(h.join_salt, h.join_hash, h.join_iter, t.id));

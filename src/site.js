@@ -261,9 +261,14 @@ export async function handleSite(request, env, url) {
     if ('PUBLIC' in patch && !['1', 'true', true].includes(patch.PUBLIC) && row.has_password === 0 && !password) {
       return json({ error: 'Set a join password to make it private, so players can still get in.', field: 'password' }, 400);
     }
+    // search engines are only set from Admin → Server (src/serveradmin.js), and a server made private stops being indexable
+    delete patch.INDEXABLE;
+    const toPrivate = 'PUBLIC' in patch && !['1', 'true', true].includes(patch.PUBLIC);
+    if (toPrivate) patch.INDEXABLE = '';
     const out = await stub.updateSettings(patch);
     if (out.error) return json({ error: out.error }, 400);
     const sets = [];
+    if (toPrivate) sets.push(env.DIRECTORY.prepare('UPDATE servers SET indexable = 0 WHERE id = ?').bind(row.id));
     if (patch.NAME) sets.push(env.DIRECTORY.prepare('UPDATE servers SET name = ? WHERE id = ?').bind(String(patch.NAME).trim(), row.id));
     if (password) {
       // a new password ends every viewer session made with the old one (their cookies carry its stamp)
