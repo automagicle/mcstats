@@ -370,4 +370,28 @@ describe('pieces', () => {
     expect((await SELF.fetch(`${ORIGIN}/api/discord/chart.png?t=line&v=nope`)).status).toBe(400);
     expect((await SELF.fetch(`${ORIGIN}/api/discord/sprite/not-a-sprite.png`)).status).toBe(404);
   });
+
+  it('asks a mirror by uuid, never someone else’s skin by name, when Mojang is busy', async () => {
+    const solid = async (rgb) => {
+      const px = new Uint8Array(64 * 64 * 4);
+      for (let i = 0; i < px.length; i += 4) px.set([...rgb, 255], i);
+      return new Response(await png.encodePng(64, 64, px), { headers: { 'Content-Type': 'image/png' } });
+    };
+    const uuid = '0123456789abcdef0123456789abcdef';
+    const asked = [];
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input, init) => {
+      const url = typeof input === 'string' ? input : input.url;
+      asked.push(url);
+      if (url.startsWith('https://sessionserver.mojang.com/')) return new Response('', { status: 429 });
+      if (url === `https://crafatar.com/skins/${uuid}`) return solid([10, 200, 30]);
+      if (/minotar\.net|mc-heads\.net/.test(url)) return solid([255, 0, 0]);
+      return inner(input, init);
+    });
+    const res = await SELF.fetch(`${ORIGIN}/api/discord/head/${uuid}.png?v=2`);
+    expect(res.status).toBe(200);
+    const face = await png.decodePng(new Uint8Array(await res.arrayBuffer()));
+    expect(face.pixel(20, 20)).toEqual([10, 200, 30, 255]);
+    expect(asked.some((u) => /\/Steve$/i.test(u))).toBe(false);
+  });
 });

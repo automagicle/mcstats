@@ -276,11 +276,32 @@ async function defaultSkin(env) {
   return data ? png(data, 3600, { 'X-Skin-Model': 'classic', 'X-Skin-Default': '1' }) : json({ error: 'no skin' }, 404);
 }
 
-export async function serveSkin(env, name, uuid) {
-  if (!NAME_RE.test(name)) return json({ error: 'bad name' }, 400);
-  const known = /^[0-9a-f]{32}$/.test(uuid || '') ? uuid : null;
+// Mirrors of Mojang's skins, asked by uuid when Mojang itself is busy (its session server rate-limits
+// Cloudflare's shared addresses). Asking by uuid means a busy Mojang can never hand back someone else's skin.
+const SKIN_MIRRORS = [
+  (id) => `https://crafatar.com/skins/${id}`,
+  (id) => `https://mc-heads.net/skin/${id}`,
+  (id) => `https://minotar.net/skin/${id}`,
+];
+
+async function fetchPng(url) {
   try {
-    const res = await cached(`skin/${known || name.toLowerCase()}`, 3600, async () => {
+    const res = await fetch(url);
+    if (res.ok && (res.headers.get('Content-Type') || '').startsWith('image/png')) return res;
+  } catch (err) {
+    console.error(`skin mirror ${url}:`, err.message);
+  }
+  return null;
+}
+
+// name may be null for callers that only have a uuid (the Discord bot's faces): then there's no fallback by name.
+export async function serveSkin(env, name, uuid) {
+  if (name != null && !NAME_RE.test(name)) return json({ error: 'bad name' }, 400);
+  const known = /^[0-9a-f]{32}$/.test(uuid || '') ? uuid : null;
+  if (!known && name == null) return json({ error: 'bad uuid' }, 400);
+  try {
+    // skin2/: entries under skin/ may hold a wrong skin from the old fallback by a placeholder name
+    const res = await cached(`skin2/${known || name.toLowerCase()}`, 3600, async () => {
       const id = known ?? await profileId(name);
       if (id === null) return defaultSkin(env);
       if (id) {
@@ -291,10 +312,19 @@ export async function serveSkin(env, name, uuid) {
           if (!skin?.url) return defaultSkin(env);
           const image = await fetch(skin.url.replace(/^http:/, 'https:'));
           if (image.ok) return png(image.body, 3600, { 'X-Skin-Model': skin.metadata?.model === 'slim' ? 'slim' : 'classic' });
+        } else if ((profile.status === 204 || profile.status === 404) && name == null) {
+          return defaultSkin(env); // not a Mojang account (an offline-mode uuid), and no name to try
+        } else if (profile.status !== 204 && profile.status !== 404) {
+          // Mojang is busy: ask a mirror by the same uuid
+          for (const mirror of SKIN_MIRRORS) {
+            const image = await fetchPng(mirror(id));
+            if (image) return png(image.body, 3600, { 'X-Skin-Model': 'unknown' });
+          }
         }
       }
-      const image = await fetch(`https://minotar.net/skin/${name}`);
-      if (!image.ok) return json({ error: 'skin unavailable' }, 502);
+      if (name == null) return json({ error: 'skin unavailable' }, 502);
+      const image = await fetchPng(`https://minotar.net/skin/${name}`);
+      if (!image) return json({ error: 'skin unavailable' }, 502);
       return png(image.body, 3600, { 'X-Skin-Model': 'unknown' });
     });
     return res.ok ? png(res.body, 3600, { 'X-Skin-Model': res.headers.get('X-Skin-Model') || 'unknown' }) : res;

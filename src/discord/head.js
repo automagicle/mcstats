@@ -10,11 +10,12 @@ const SIZE = 64;
 export async function serveHead(env, uuid) {
   if (!/^[0-9a-f]{32}$/.test(uuid)) return new Response('Not found', { status: 404 });
   const cache = caches.default;
-  const key = new Request(`https://mcstats-cache.invalid/discord-head/${uuid}`);
+  // v2: faces cached before may be someone else's (the old fallback asked for the skin by a placeholder name)
+  const key = new Request(`https://mcstats-cache.invalid/discord-head/v2/${uuid}`);
   const hit = await cache.match(key);
   if (hit) return hit;
-  // the name is only used when Mojang can't be asked by uuid; any valid one does
-  const skin = await serveSkin(env, 'Steve', uuid);
+  // by uuid only: when Mojang is busy it asks mirrors by the same uuid, never by a name
+  const skin = await serveSkin(env, null, uuid);
   let png = null;
   if (skin.ok) {
     try {

@@ -15,7 +15,8 @@ const footer = (srv) => ({ text: `mcstats · ${clip(srv.name, 60)}${srv.season >
 export const embedColor = (srv) => color(srv.settings.ACCENT);
 const originOf = (srv) => new URL(srv.page).origin;
 const hexOf = (srv) => (embedColor(srv) >>> 0).toString(16).padStart(6, '0').slice(-6);
-export const faceUrl = (srv, uuid) => (uuid ? `${originOf(srv)}/api/discord/head/${String(uuid).replace(/-/g, '')}.png` : null);
+// ?v=2 so Discord's image cache drops faces fetched wrong before (they could be someone else's)
+export const faceUrl = (srv, uuid) => (uuid ? `${originOf(srv)}/api/discord/head/${String(uuid).replace(/-/g, '').toLowerCase()}.png?v=2` : null);
 export const spriteUrl = (srv, name) => `${originOf(srv)}/api/discord/sprite/${name}.png`;
 export const playerUrl = (srv, uuid) => (uuid ? `${srv.page}#/player/${uuid}` : srv.page);
 const headOf = (srv, uuid) => faceUrl(srv, uuid) || spriteUrl(srv, 'player');
