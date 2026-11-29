@@ -1,8 +1,12 @@
-# mcserverstats
+# mcstats
+### Check it out at [mcstats.live](https://mcstats.live/?utm_source=github-readme)!
 
-Tracks who's on Minecraft servers and when, and shows each server on its own private dashboard. Many servers
-use one site at the same time; each has its own page (`/<server>`), its own password, its own data and its own
-members, and none can see or change another's (see [How servers are kept apart](#how-servers-are-kept-apart)).
+[mcstats](https://mcstats.live/?utm_source=github-readme) is a powerful tool for tracking and sharing server activity with both admins and players.
+
+Beyond its accessible, browser-based statistics dashboard, mcstats offers several advanced features. These include Liveview, which allows admins to inspect players' inventories directly through their browser; a chat log that gives users on the website the ability to view and interact with the in-game chat; and a fully integrated Discord bot that makes server stats accessible to the entire community.
+
+Many servers use one site at the same time; each has its own page (`/<server>`), its own password, its own data and its own
+members. None can see or change another's (see [How servers are kept apart](#how-servers-are-kept-apart)).
 It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay on at home.
 
 - **Collector**: each server's Durable Object sets its own alarm to ask [mcstatus.io](https://mcstatus.io) about its Minecraft server every minute, and records the player count plus each named player's session in its own SQLite. The server mod's own list of who's online is added to it, and a server with no address set (it's optional) is checked from the mod's list alone, from its first upload on.
