@@ -15,10 +15,17 @@ const footer = (srv) => ({ text: `mcstats · ${clip(srv.name, 60)}${srv.season >
 export const embedColor = (srv) => color(srv.settings.ACCENT);
 const originOf = (srv) => new URL(srv.page).origin;
 const hexOf = (srv) => (embedColor(srv) >>> 0).toString(16).padStart(6, '0').slice(-6);
-export const faceUrl = (srv, uuid) => (uuid ? `${originOf(srv)}/api/discord/head/${String(uuid).replace(/-/g, '')}.png` : null);
+// ?v= so Discord's image cache drops faces fetched wrong before. The name goes along for offline-mode servers,
+// whose uuids Mojang doesn't know: then the face is looked up by name, like the dashboard's skins.
+export const faceUrl = (srv, uuid, name) => {
+  if (!uuid) return null;
+  const id = String(uuid).replace(/-/g, '').toLowerCase();
+  const n = /^[A-Za-z0-9_]{1,16}$/.test(name || '') ? `&n=${name}` : '';
+  return `${originOf(srv)}/api/discord/head/${id}.png?v=4${n}`;
+};
 export const spriteUrl = (srv, name) => `${originOf(srv)}/api/discord/sprite/${name}.png`;
 export const playerUrl = (srv, uuid) => (uuid ? `${srv.page}#/player/${uuid}` : srv.page);
-const headOf = (srv, uuid) => faceUrl(srv, uuid) || spriteUrl(srv, 'player');
+const headOf = (srv, uuid, name) => faceUrl(srv, uuid, name) || spriteUrl(srv, 'player');
 
 const chartName = (n) => String(n ?? '').replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16) || 'Player';
 const safeName = (n) => nameMd(n).replace(/\\_/g, '_');
@@ -88,7 +95,7 @@ export function onlineFaces(srv, online, teams = new Map(), em = EM) {
       url: playerUrl(srv, p.uuid),
       description: `${how}${team ? `\n${esc(team)}` : ''}`,
       color: embedColor(srv),
-      thumbnail: { url: headOf(srv, p.uuid) },
+      thumbnail: { url: headOf(srv, p.uuid, p.name) },
     };
   });
 }
@@ -203,7 +210,7 @@ export function playerEmbed(srv, c, tab = 'playtime', em = EM) {
     description: clip(head.filter((x) => x != null).join('\n'), 4000),
     color: embedColor(srv),
     footer: footer(srv),
-    thumbnail: { url: headOf(srv, c.uuid) },
+    thumbnail: { url: headOf(srv, c.uuid, c.name) },
     fields,
     ...(chart ? { image: { url: chart } } : {}),
   };
@@ -295,7 +302,7 @@ export function seenEmbed(srv, { name, uuid, online, since, last }, em = EM) {
     url: playerUrl(srv, uuid),
     description,
     color: embedColor(srv),
-    thumbnail: { url: headOf(srv, uuid) },
+    thumbnail: { url: headOf(srv, uuid, name) },
     footer: footer(srv),
   };
 }
@@ -317,7 +324,7 @@ export function deathsEmbed(srv, name, list, em = EM) {
     color: embedColor(srv),
     description: lines.length ? clip(lines.join('\n'), 4000) : 'No deaths this season.',
     footer: footer(srv),
-    thumbnail: { url: one ? headOf(srv, list[0].uuid) : spriteUrl(srv, 'skull') },
+    thumbnail: { url: one ? headOf(srv, list[0].uuid, list[0].name) : spriteUrl(srv, 'skull') },
     ...(causes.length ? { image: { url: barChartUrl(originOf(srv), causes.map((c) => c[0]), causes.map((c) => c[1]), embedColor(srv), { max: causes[0][1] }) } } : {}),
   };
 }
@@ -362,7 +369,7 @@ export function digestEmbed(srv, d, em = EM) {
     fields,
   };
   if (d.values?.length) embed.image = { url: lineChartUrl(originOf(srv), d.values, embedColor(srv)) };
-  if (d.top?.[0]) embed.thumbnail = { url: headOf(srv, d.top[0].uuid) };
+  if (d.top?.[0]) embed.thumbnail = { url: headOf(srv, d.top[0].uuid, d.top[0].name) };
   return embed;
 }
 

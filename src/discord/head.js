@@ -1,20 +1,26 @@
-// GET /api/discord/head/<uuid>.png: a player's face (with the hat layer), 64×64, for webhook avatars and embed
-// thumbnails. Discord fetches these itself, so unlike the dashboard's skins they need no sign-in. It takes a
-// Mojang uuid only, never a name, and says nothing about which servers that player plays on (skins are public
-// at Mojang anyway). Made from the same cached skin the dashboard's player pages use (src/mcassets.js).
+// GET /api/discord/head/<uuid>.png[?n=<name>]: a player's face (with the hat layer), 64×64, for webhook avatars and
+// embed thumbnails. Discord fetches these itself, so unlike the dashboard's skins they need no sign-in. It says
+// nothing about which servers that player plays on (skins are public at Mojang anyway). Made from the same cached
+// skin the dashboard's player pages use (src/mcassets.js).
+//
+// A Mojang uuid (version 4) is looked up by uuid only, and the name is ignored: when Mojang is busy it asks mirrors
+// by the same uuid. An offline-mode server's uuids (version 3, made from the name) mean nothing to Mojang, so then
+// the face is looked up by the name, as the dashboard does; without one it's the default face.
 import { serveSkin } from '../mcassets.js';
 import { encodePng } from './png.js';
 
 const SIZE = 64;
+const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 
-export async function serveHead(env, uuid) {
+export async function serveHead(env, uuid, name = null) {
   if (!/^[0-9a-f]{32}$/.test(uuid)) return new Response('Not found', { status: 404 });
+  const byName = uuid[12] !== '4' && NAME_RE.test(name || '') ? name : null;
   const cache = caches.default;
-  const key = new Request(`https://mcstats-cache.invalid/discord-head/${uuid}`);
+  // v4: faces cached before may be wrong (someone else's, or the default face for an offline-mode uuid)
+  const key = new Request(`https://mcstats-cache.invalid/discord-head/v4/${uuid}${byName ? `/${byName.toLowerCase()}` : ''}`);
   const hit = await cache.match(key);
   if (hit) return hit;
-  // the name is only used when Mojang can't be asked by uuid; any valid one does
-  const skin = await serveSkin(env, 'Steve', uuid);
+  const skin = byName ? await serveSkin(env, byName, null) : await serveSkin(env, null, uuid);
   let png = null;
   if (skin.ok) {
     try {
@@ -33,13 +39,17 @@ export async function serveHead(env, uuid) {
 async function face(bytes) {
   const img = await decodePng(bytes);
   if (!img || img.width < 64 || img.height < 32) return null;
+  // Like the game: an old 64×32 skin's hat layer counts only if some of it is see-through. Otherwise it's
+  // leftover paint (Notch's skin has it solid black) and would cover the whole face.
+  let hatLayer = img.height >= 64;
+  for (let y = 0; y < 16 && !hatLayer; y++) for (let x = 32; x < 64 && !hatLayer; x++) if (img.pixel(x, y)[3] < 128) hatLayer = true;
   const out = new Uint8Array(SIZE * SIZE * 4);
   const scale = SIZE / 8;
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 8; x++) {
       const base = img.pixel(8 + x, 8 + y);
       const hat = img.pixel(40 + x, 8 + y);
-      const a = hat[3] / 255;
+      const a = hatLayer ? hat[3] / 255 : 0;
       const px = [0, 1, 2].map((i) => Math.round(hat[i] * a + base[i] * (1 - a))).concat(255);
       for (let dy = 0; dy < scale; dy++) {
         for (let dx = 0; dx < scale; dx++) out.set(px, ((y * scale + dy) * SIZE + (x * scale + dx)) * 4);

@@ -585,6 +585,13 @@ behind the server's password, so there's a small public route:
   says.
 - It takes a UUID only, never a name, and says nothing about which servers that player plays on. Skins are public
   at Mojang anyway. It's cached at the edge for a day, so a new skin shows within a day.
+- The skin is looked up by uuid only. When Mojang's session server is busy (it rate-limits Cloudflare's shared
+  addresses), it asks mirrors by the same uuid (crafatar.com, mc-heads.net, minotar.net), never by a name, so a
+  busy Mojang can't produce someone else's face. Offline-mode servers' uuids (version 3, made from the name) mean
+  nothing to Mojang, so face URLs also carry `&n=<name>`, and for a non-version-4 uuid the face is looked up by that
+  name, as the dashboard's skins are. A version-4 uuid ignores the name.
+  An old 64×32 skin whose hat layer has no see-through pixels is drawn without it, as the game does.
+  The URLs carry `?v=4` so Discord's image cache drops faces fetched wrong before.
 
 ## Bridge (Discord → game)
 
