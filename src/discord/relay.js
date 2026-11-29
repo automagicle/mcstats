@@ -25,7 +25,7 @@ import { loadEmojis } from './emoji.js';
 import { getConfig, getFeeds, getLink, noteFeed, setBroken } from './store.js';
 import { openServer } from './server.js';
 import { daySummary, lastHours, onlineNow, teamsOf } from './data.js';
-import { digestEmbed, eventLine, faceUrl, NO_PINGS, onlineEmbed } from './render.js';
+import { digestEmbeds, eventLine, faceUrl, NO_PINGS, onlineEmbed } from './render.js';
 import { clip, dayStart, esc, hourIn } from './text.js';
 
 const SECOND = 1000;
@@ -419,7 +419,7 @@ export class DiscordRelay extends DurableObject {
     this.set('digest_day', day);
     const d = await daySummary(srv, secs).catch((err) => { console.error('discord digest:', err.message); return null; });
     if (!d) return; // nobody played: no post
-    await this.post(srv, 'digest', f, { embeds: [digestEmbed(srv, d, em)], ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) });
+    await this.post(srv, 'digest', f, { embeds: digestEmbeds(srv, d, em), ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) });
   }
 }
 

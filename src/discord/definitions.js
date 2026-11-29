@@ -29,7 +29,7 @@ export const COMMANDS = [
         type: 3, name: 'by', description: 'What to rank by (playtime if left out)',
         choices: [
           { name: 'Playtime', value: 'playtime' }, { name: 'Kills', value: 'kills' }, { name: 'Deaths', value: 'deaths' },
-          { name: 'K/D', value: 'kd' }, { name: 'Advancements', value: 'advancements' },
+          { name: 'KDR', value: 'kd' }, { name: 'Advancements', value: 'advancements' },
         ],
       },
       PERIOD,

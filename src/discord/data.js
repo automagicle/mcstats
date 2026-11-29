@@ -219,7 +219,7 @@ export async function daySummary(srv, at = now()) {
   const values = [];
   for (let ts = from + 3600; ts <= to; ts += 3600) values.push(byHour.get(Math.floor(ts / 3600) * 3600) || 0);
   const out = {
-    from, to, players: lb.length, secs: lb.reduce((n, p) => n + p.secs, 0), top: lb.slice(0, 3), peak, peak_at: peakAt, values,
+    from, to, players: lb.length, secs: lb.reduce((n, p) => n + p.secs, 0), top: lb.slice(0, 8), peak, peak_at: peakAt, values,
     new_players: lb.filter((p) => p.first_seen >= from && p.first_seen < to).map((p) => p.name),
   };
   if (srv.config.share.deaths && srv.hasMod) {

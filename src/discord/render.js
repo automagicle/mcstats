@@ -20,18 +20,11 @@ export const spriteUrl = (srv, name) => `${originOf(srv)}/api/discord/sprite/${n
 export const playerUrl = (srv, uuid) => (uuid ? `${srv.page}#/player/${uuid}` : srv.page);
 const headOf = (srv, uuid) => faceUrl(srv, uuid) || spriteUrl(srv, 'player');
 
+const chartName = (n) => String(n ?? '').replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16) || 'Player';
 const safeName = (n) => nameMd(n).replace(/\\_/g, '_');
 
 function brand(srv, em) {
   return { name: `${em.mcstats} mcstats`.slice(0, 256), icon_url: spriteUrl(srv, 'mcstats') };
-}
-
-// A row of bar emoji, filled in proportion to value/max. A sliver still shows when value is above zero.
-export function meter(em, value, max, width = 10) {
-  let n = max > 0 ? Math.round((Number(value) || 0) / max * width) : 0;
-  if (value > 0 && n < 1) n = 1;
-  n = Math.max(0, Math.min(width, n));
-  return em.bar.repeat(n) + em.bar_empty.repeat(width - n);
 }
 
 const STATE = {
@@ -64,12 +57,11 @@ export function onlineEmbed(srv, online, { today = null, teams = new Map(), live
   if (online.players.length > 24) lines.push(`and ${online.players.length - 24} more`);
   if (online.status === 'up' && online.online > online.players.length) lines.push(`and ${online.online - online.players.length} not named by the server`);
   if (online.status === 'up' && !online.online) lines.push('Nobody’s on right now.');
-  const cap = online.max ? `\n${meter(em, online.online, online.max, 12)} ${online.online}${of}` : '';
   const fields = [];
   if (online.status === 'up') fields.push({ name: `${em.grass} Online`, value: `**${online.online}**${of}`, inline: true });
   if (today) fields.push({ name: `${em.clock} Peak today`, value: `**${today.peak}**`, inline: true });
   if (srv.season > 1) fields.push({ name: 'Season', value: `**${srv.season}**`, inline: true });
-  const desc = [lines.join('\n') + cap];
+  const desc = [lines.join('\n')];
   if (online.status === 'down' && online.status_api?.last?.ts) desc.push(`Last checked ${stamp(online.status_api.last.ts)}`);
   const embed = {
     author: brand(srv, em),
@@ -135,6 +127,11 @@ const CAUSE_ICON = {
   void: 'pearl', border: 'barrier', magic: 'potion', wither: 'wither', sonic: 'sculk', lightning: 'bolt',
   crush: 'anvil', suffocation: 'grass', starve: 'apple', freeze: 'snow', thorns: 'thorn', other: 'skull', player: 'sword',
 };
+const CAUSE_CHART = {
+  melee: 'Mobs', shot: 'Shot', explosion: 'Blast', fall: 'Fall', fire: 'Fire', lava: 'Lava', drown: 'Drown',
+  void: 'Void', border: 'Border', magic: 'Magic', wither: 'Wither', sonic: 'Warden', lightning: 'Bolt',
+  crush: 'Crush', suffocation: 'Wall', starve: 'Starve', freeze: 'Freeze', thorns: 'Thorns', other: 'Other', player: 'Players',
+};
 
 // The item emoji for a death, from its cause and mob when we have them, otherwise from the sentence.
 export function deathIcon(em, e) {
@@ -172,32 +169,32 @@ export function playerEmbed(srv, c, tab = 'playtime', em = EM) {
   const fields = [];
   let chart = null;
   if (tab === 'combat' && c.combat) {
-    const kd = c.combat.deaths ? (c.combat.kills / c.combat.deaths).toFixed(1) : c.combat.kills ? '∞' : '0';
     fields.push(
       { name: `${em.sword} Kills`, value: `**${c.combat.kills}**`, inline: true },
       { name: `${em.skull} Deaths`, value: `**${c.combat.deaths}**`, inline: true },
-      { name: `${em.diamond} K/D`, value: `**${kd}**`, inline: true },
+      { name: `${em.diamond} KDR`, value: `**${kdr(c.combat.kills, c.combat.deaths)}**`, inline: true },
     );
     const causes = Object.entries(c.combat.causes).sort((a, b) => b[1] - a[1]).slice(0, 6);
-    const most = causes[0]?.[1] || 0;
     if (causes.length) {
-      head.push('', causes.map(([k, n]) => `${deathIcon(em, { cause: k === 'player' ? 'melee' : k, killer: k === 'player' ? 'x' : null })} ${meter(em, n, most, 8)} **${n}** ${k === 'player' ? 'by players' : labelCause(k)}`).join('\n'));
+      head.push('', causes.map(([k, n]) => `${deathIcon(em, { cause: k === 'player' ? 'melee' : k, killer: k === 'player' ? 'x' : null })} **${n}** ${k === 'player' ? 'by players' : labelCause(k)}`).join('\n'));
     }
     chart = barChartUrl(originOf(srv), ['Kills', 'Deaths'], [c.combat.kills, c.combat.deaths], embedColor(srv));
   } else if (tab === 'advancements' && c.advancements) {
     fields.push({ name: `${em.star} Done`, value: `**${c.advancements.count}** of ${c.advancements.of}`, inline: true });
     if (c.advancements.newest) head.push(`Newest: **${esc(c.advancements.newest.title)}** (${stamp(c.advancements.newest.at)})`);
-    head.push(meter(em, c.advancements.count, c.advancements.of || 1, 12));
-    chart = barChartUrl(originOf(srv), ['Done', 'Left'], [c.advancements.count, Math.max(0, c.advancements.of - c.advancements.count)], embedColor(srv));
+    const left = Math.max(0, c.advancements.of - c.advancements.count);
+    chart = barChartUrl(originOf(srv), ['Done', 'Left'], [c.advancements.count, left], embedColor(srv), { max: c.advancements.of || 1 });
   } else {
     fields.push(
       { name: `${em.clock} Season`, value: `**${hours(c.season_secs)}**${c.season_rank ? `\n#${c.season_rank} of ${c.season_players}` : ''}`, inline: true },
       { name: `${em.book} All time`, value: `**${hours(c.all_secs)}**`, inline: true },
     );
-    if (c.season_top) head.push(`${meter(em, c.season_secs, c.season_top, 12)} of the leader`);
-    if (c.combat) fields.push({ name: `${em.sword} Combat`, value: `**${c.combat.kills}** kills · **${c.combat.deaths}** deaths`, inline: true });
+    if (c.combat) fields.push({ name: `${em.diamond} KDR`, value: `**${kdr(c.combat.kills, c.combat.deaths)}**\n${c.combat.kills} kills · ${c.combat.deaths} deaths`, inline: true });
     if (c.advancements) fields.push({ name: `${em.star} Advancements`, value: `**${c.advancements.count}** of ${c.advancements.of}`, inline: true });
-    if (c.season_top) chart = barChartUrl(originOf(srv), [String(c.name).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16) || 'You', 'Top'], [c.season_secs / 3600, c.season_top / 3600], embedColor(srv));
+    if (c.season_top) {
+      const name = chartName(c.name);
+      chart = barChartUrl(originOf(srv), [name, 'Top'], [c.season_secs / 3600, c.season_top / 3600], embedColor(srv), { unit: 'H', max: c.season_top / 3600 });
+    }
   }
   return {
     author: brand(srv, em),
@@ -210,6 +207,14 @@ export function playerEmbed(srv, c, tab = 'playtime', em = EM) {
     fields,
     ...(chart ? { image: { url: chart } } : {}),
   };
+}
+
+function kdr(kills, deaths) {
+  const k = Number(kills) || 0;
+  const d = Number(deaths) || 0;
+  if (!d) return k ? '∞' : '0';
+  const n = k / d;
+  return n >= 10 ? n.toFixed(1) : n.toFixed(2);
 }
 
 function labelCause(k) {
@@ -233,7 +238,7 @@ export function playerButtons(srv, c, tab = 'playtime', em = EM) {
   return [row(...buttons, linkButton('View on mcstats', playerUrl(srv, c.uuid), em.btn('compass', '🧭')))];
 }
 
-export const TOP_WORDS = { playtime: 'Playtime', kills: 'Kills', deaths: 'Deaths', kd: 'K/D', advancements: 'Advancements' };
+export const TOP_WORDS = { playtime: 'Playtime', kills: 'Kills', deaths: 'Deaths', kd: 'KDR', advancements: 'Advancements' };
 const TOP_ICON = { playtime: 'clock', kills: 'sword', deaths: 'skull', kd: 'diamond', advancements: 'star' };
 
 function place(em, i) {
@@ -247,10 +252,9 @@ function place(em, i) {
 export function topEmbed(srv, by, periodWords, rows, page = 0, em = EM) {
   const start = page * 10;
   const shown = rows.slice(start, start + 10);
-  const most = shown[0]?.n || 0;
-  const lines = shown.map((r, i) => `${place(em, start + i)} **${nameMd(r.name)}**\n${meter(em, r.n, most, 8)} ${r.value}`);
+  const lines = shown.map((r, i) => `${place(em, start + i)} **${nameMd(r.name)}**  ${r.value}`);
   const icon = em[TOP_ICON[by]] || em.trophy;
-  const names = shown.map((r) => String(r.name).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16)).filter(Boolean);
+  const names = shown.map((r) => chartName(r.name));
   const embed = {
     author: brand(srv, em),
     title: clip(`${icon} ${TOP_WORDS[by]} · ${periodWords} · ${srv.name}`, 256),
@@ -260,7 +264,11 @@ export function topEmbed(srv, by, periodWords, rows, page = 0, em = EM) {
     description: lines.length ? clip(lines.join('\n'), 4000) : 'Nobody yet.',
   };
   if (names.length === shown.length && shown.some((r) => r.n > 0)) {
-    embed.image = { url: barChartUrl(originOf(srv), names, shown.map((r) => r.n), embedColor(srv), { rank: true }) };
+    embed.image = { url: barChartUrl(originOf(srv), names, shown.map((r) => r.n), embedColor(srv), {
+      rank: start === 0,
+      unit: by === 'playtime' ? 'H' : '',
+      max: rows[0]?.n || 0,
+    }) };
   }
   return embed;
 }
@@ -292,10 +300,16 @@ export function seenEmbed(srv, { name, uuid, online, since, last }, em = EM) {
   };
 }
 
-// /deaths.
+// /deaths. The lines keep their icons; the picture groups what did them.
 export function deathsEmbed(srv, name, list, em = EM) {
   const lines = list.map((d) => `${deathIcon(em, d)} ${esc(d.text)} · ${stamp(d.ts)}`);
   const one = name && list[0]?.uuid && list.every((d) => d.name && d.name.toLowerCase() === name.toLowerCase());
+  const counts = new Map();
+  for (const d of list) {
+    const key = d.killer ? 'Players' : (CAUSE_CHART[d.cause] || 'Other');
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const causes = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   return {
     author: brand(srv, em),
     title: clip(`${em.skull} Latest deaths${name ? ` · ${name}` : ''} · ${srv.name}`, 256),
@@ -304,6 +318,7 @@ export function deathsEmbed(srv, name, list, em = EM) {
     description: lines.length ? clip(lines.join('\n'), 4000) : 'No deaths this season.',
     footer: footer(srv),
     thumbnail: { url: one ? headOf(srv, list[0].uuid) : spriteUrl(srv, 'skull') },
+    ...(causes.length ? { image: { url: barChartUrl(originOf(srv), causes.map((c) => c[0]), causes.map((c) => c[1]), embedColor(srv), { max: causes[0][1] }) } } : {}),
   };
 }
 
@@ -326,12 +341,11 @@ export function digestEmbed(srv, d, em = EM) {
   const fields = [
     { name: `${em.grass} Players`, value: `**${d.players}**`, inline: true },
     { name: `${em.clock} Played`, value: `**${hours(d.secs)}**`, inline: true },
-    { name: 'Peak', value: `**${d.peak}**${d.peak_at ? ` at ${stamp(d.peak_at, 't')}` : ''}`, inline: true },
+    { name: `${em.trophy} Peak`, value: `**${d.peak}**${d.peak_at ? ` at ${stamp(d.peak_at, 't')}` : ''}`, inline: true },
   ];
   const lines = [];
   if (d.top?.length) {
-    const most = d.top[0].secs || 0;
-    lines.push(d.top.map((p, i) => `${place(em, i)} **${nameMd(p.name)}** ${meter(em, p.secs, most, 6)} ${dur(p.secs)}`).join('\n'));
+    lines.push(d.top.slice(0, 3).map((p, i) => `${place(em, i)} **${nameMd(p.name)}**  ${dur(p.secs)}`).join('\n'));
   }
   if (d.deaths != null) lines.push(`${em.skull} ${plural(d.deaths, 'death')}${d.top_killer ? ` · ${em.sword} most kills **${nameMd(d.top_killer.name)}** (${d.top_killer.kills})` : ''}`);
   const fresh = [];
@@ -350,6 +364,21 @@ export function digestEmbed(srv, d, em = EM) {
   if (d.values?.length) embed.image = { url: lineChartUrl(originOf(srv), d.values, embedColor(srv)) };
   if (d.top?.[0]) embed.thumbnail = { url: headOf(srv, d.top[0].uuid) };
   return embed;
+}
+
+// The daily post: the summary, with its icons, and a playtime picture scaled to that day's top.
+export function digestEmbeds(srv, d, em = EM) {
+  const embeds = [digestEmbed(srv, d, em)];
+  const top = (d.top || []).filter((p) => p.secs > 0).slice(0, 8);
+  const names = top.map((p) => chartName(p.name));
+  if (top.length && names.length === top.length) {
+    embeds.push({
+      title: `${em.clock} Playtime`,
+      color: embedColor(srv),
+      image: { url: barChartUrl(originOf(srv), names, top.map((p) => p.secs / 3600), embedColor(srv), { rank: true, unit: 'H', max: top[0].secs / 3600 }) },
+    });
+  }
+  return embeds;
 }
 
 // /mcstats help, once the guild is linked.
