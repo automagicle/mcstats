@@ -15,6 +15,8 @@
 //   POST /api/site/servers/<slug>/invite    { email, role }  add an admin or member, and email them
 //   POST /api/site/servers/<slug>/joinlink  { on }     a new join link (the one before stops working), or none (src/joinlink.js)
 //   POST /api/site/servers/<slug>/open      let in to the server's own pages (the viewer cookie)
+//   POST /api/site/servers/<slug>/discard   start over: the server is thrown away, if the mod has never sent
+//                                           anything (its name and address are free again). Its owner only.
 //   GET  /api/site/mine, POST /api/site/mine/order, /mine/remove   the account's own list of servers (src/myservers.js)
 // Everything but /join and /mod needs an mcstats account to be signed in (src/account.js); everything under
 // /servers/<slug> is for that server's owner (or a super admin) only.
@@ -222,6 +224,17 @@ export async function handleSite(request, env, url) {
     if (!Number.isInteger(n)) return json({ error: 'bad step' }, 400);
     await setStep(n);
     return json(await state());
+  }
+
+  if (action === '/discard') {
+    if (row.owner_email !== email) return json({ error: 'Only the server’s owner can start it over.' }, 403);
+    const out = await stub.discardUnused();
+    if (out.error) return json({ error: 'This server has already sent stats, so it can’t be thrown away from here.' }, 409);
+    await env.DIRECTORY.batch(['account_servers', 'wizard', 'api_keys', 'discord_guilds', 'server_census', 'servers']
+      .map((t) => env.DIRECTORY.prepare(`DELETE FROM ${t} WHERE ${t === 'servers' ? 'id' : 'server_id'} = ?`).bind(row.id)));
+    forgetSlug(row.slug);
+    console.log(`site: ${email} started over, throwing away ${row.slug}`);
+    return json({ ok: true });
   }
 
   if (action === '/key') {

@@ -101,6 +101,18 @@ export class Tenant extends DurableObject {
     return this.db.run(ops);
   }
 
+  // Throws away a server that was never used, for starting setup over (/new): everything it has is
+  // emptied. Refused once the mod has sent anything, or for the server from before servers had their own.
+  async discardUnused() {
+    if (this.settings.FIRST_UPLOAD_AT || this.settings.LEGACY === '1') return { error: 'in use' };
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    // left empty, as a server that was never made
+    migrate(this.ctx.storage);
+    this.load();
+    return { ok: true };
+  }
+
   // Makes the server (or finishes making it, if that was interrupted): its name, its owner, its first settings.
   async setup({ slug, name, owner, settings = {}, legacy = false, paused = false }) {
     this.ctx.storage.transactionSync(() => {
