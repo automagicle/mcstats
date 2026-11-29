@@ -65,6 +65,16 @@
     ? { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }
     : { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const monthLabel = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  // the day of a moment (unix seconds) in the analytics' time zone, as the server counts it
+  const tsDay = (ts) => {
+    try {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: D?.tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date(ts * 1000)).map((x) => [x.type, x.value]));
+      return `${p.year}-${p.month}-${p.day}`;
+    } catch {
+      return new Date(ts * 1000).toISOString().slice(0, 10);
+    }
+  };
   const ago = (ts) => {
     const s = Math.max(0, Math.round(Date.now() / 1000 - ts));
     if (s < 90) return 'just now';
@@ -772,8 +782,77 @@
     for (const metric of ['accounts', 'servers']) cols.append(baselineEditor(metric, sup));
     out.push(card('Baselines', sup ? 'A line on the Growth charts, taken off for “above baseline”' : 'Set by the site’s super admins', cols,
       h('p', { class: 'sa-note' }, 'The baseline on a day is the latest one from on or before it; one with no date counts from the start. Use it for your own test accounts and servers, or the numbers at a launch, and set a new one when that changes.')));
+    out.push(tzCard(sup));
     if (sup) out.push(accessCard());
     return out;
+  }
+
+  // ----- the time zone days are counted in: a region, then a place in it (as Admin → Server picks a server's) -----
+  // "America/Argentina/Buenos_Aires" reads "America / Argentina / Buenos Aires".
+  const tzLabel = (tz) => tz.replace(/_/g, ' ').replace(/\//g, ' / ');
+  const tzRegion = (tz) => (tz.includes('/') ? tz.slice(0, tz.indexOf('/')) : 'UTC');
+  function tzRegions(...also) {
+    let all = [];
+    try { all = Intl.supportedValuesOf('timeZone'); } catch { /* an old browser: just the ones given */ }
+    const out = {};
+    for (const tz of [...new Set([...all, ...also])].sort()) {
+      if (tz !== 'UTC' && !tz.includes('/')) continue;
+      (out[tzRegion(tz)] ||= []).push(tz);
+    }
+    out.UTC = ['UTC'];
+    return out;
+  }
+  // the time there now and how far it is from UTC: { time: 'Fri 4:19 PM', offset: 'UTC−8' }, or null
+  function tzNow(tz) {
+    try {
+      const now = new Date();
+      const time = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(now);
+      const gmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(now).find((x) => x.type === 'timeZoneName')?.value || 'GMT';
+      return { time, offset: gmt.replace('GMT', 'UTC').replace('-', '−') };
+    } catch {
+      return null;
+    }
+  }
+  const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
+  let tzDraft = null; // the zone picked and not saved yet
+  function tzCard(sup) {
+    const saved = D.tz || 'UTC';
+    const there = (tz) => { const n = tzNow(tz); return n ? `It’s ${n.time} there now (${n.offset}).` : ''; };
+    const who = D.tz_set ? ` Set by ${D.tz_set.by.split('@')[0]}, ${dayLabel(tsDay(D.tz_set.at))}.` : ' Never set, so UTC.';
+    const note = 'A day starts at midnight there, for every count from now on. Days already counted stay as they were, so the day it changes can look short or long.';
+    if (!sup) return card('Time zone', 'Set by the site’s super admins', h('p', {}, h('b', { text: tzLabel(saved) }), ` ${there(saved)}${who}`), h('p', { class: 'sa-note', text: note }));
+    const pick = tzDraft ?? saved;
+    const mine = browserTz();
+    const regions = tzRegions(saved, pick, ...(mine ? [mine] : []));
+    const region = tzRegion(pick);
+    const select = (label, options, value, onPick) => {
+      const box = h('select', { class: 'adm-input sa-tz-select', 'aria-label': label }, options.map(([v, text]) => h('option', { value: v, text })));
+      box.value = value;
+      box.addEventListener('change', () => onPick(box.value));
+      return box;
+    };
+    const regionBox = select('Region', Object.keys(regions).map((r) => [r, r]), region, (r) => {
+      // a new region starts at this browser's own place when it's in there, else its first
+      tzDraft = mine && tzRegion(mine) === r ? mine : regions[r][0];
+      render();
+    });
+    const placeBox = region === 'UTC' ? null : select('Place', regions[region].map((z) => [z, tzLabel(z.slice(region.length + 1))]), pick, (z) => { tzDraft = z; render(); });
+    const useMine = mine && mine !== pick ? h('button', { type: 'button', class: 'btn btn-quiet', text: `Use mine (${tzLabel(mine)})`, onclick: () => { tzDraft = mine; render(); } }) : null;
+    const err = h('p', { class: 'sa-err', hidden: true });
+    const save = h('button', { type: 'button', class: 'btn btn-primary', text: 'Save', disabled: pick === saved || null, onclick: async () => {
+      save.disabled = true;
+      err.hidden = true;
+      try {
+        await api('/api/site-analytics/settings', { tz: pick });
+        tzDraft = null;
+        await load(); // today, and where the week and month start, may have moved
+      } catch (e) {
+        err.textContent = e.message; err.hidden = false; save.disabled = false;
+      }
+    } });
+    return card('Time zone', 'The zone the days, weeks and months here are counted in',
+      h('div', { class: 'sa-form sa-tz' }, regionBox, placeBox, useMine, save), err,
+      h('p', { class: 'sa-note', text: `${there(pick)}${pick === saved ? who : ` Now ${tzLabel(saved)}.`} ${note}` }));
   }
 
   function baselineEditor(metric, sup) {
@@ -784,7 +863,7 @@
       h('div', { class: 'sa-sub-h' }, `${name}: `, h('span', { class: 'sa-big', text: now == null ? 'none' : fmt(now) })),
       list.length ? h('ul', { class: 'sa-list' }, list.map((b) => h('li', {},
         h('span', { class: 'grow' }, h('b', { text: fmt(b.value) }), ` ${b.from_day ? `from ${dayLabel(b.from_day, true)}` : 'from the start'}`, b.note ? h('span', { class: 'meta', text: ` · ${b.note}` }) : null),
-        h('span', { class: 'meta', text: `${b.set_by.split('@')[0]}, ${dayLabel(new Date(b.set_at * 1000).toISOString().slice(0, 10))}` }),
+        h('span', { class: 'meta', text: `${b.set_by.split('@')[0]}, ${dayLabel(tsDay(b.set_at))}` }),
         sup ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', onclick: async (ev) => {
           ev.target.disabled = true;
           try { D.baselines = (await api('/api/site-analytics/baselines', { remove: b.id })).baselines; render(); } catch (err) { ev.target.disabled = false; alert(err.message); }
@@ -833,7 +912,7 @@
       ...A.viewers.map((v) => h('li', {},
         h('span', { class: 'grow', text: v.email }),
         h('span', { class: `sa-tag${v.has_account ? '' : ''}`, text: v.has_account ? 'Can view' : 'No account yet' }),
-        h('span', { class: 'meta', text: `added by ${v.added_by.split('@')[0]}, ${dayLabel(new Date(v.added_at * 1000).toISOString().slice(0, 10))}` }),
+        h('span', { class: 'meta', text: `added by ${v.added_by.split('@')[0]}, ${dayLabel(tsDay(v.added_at))}` }),
         h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', onclick: async (ev) => {
           ev.target.disabled = true;
           try { D.access = await api('/api/site-analytics/viewers', { email: v.email, remove: true }); render(); } catch (e) { ev.target.disabled = false; alert(e.message); }

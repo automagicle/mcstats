@@ -258,3 +258,41 @@ describe('mod downloads', () => {
     expect(await count(`dl:cli:${other}`)).toBe(1);
   });
 });
+
+describe('the time zone days are counted in', () => {
+  // the day of now in a zone, as the Worker works it out
+  const dayIn = (tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const set = (cookie, tz) => call('/api/site-analytics/settings', { method: 'POST', cookie, body: { tz } });
+
+  it('is UTC until a super admin picks a place, and counts land on that place’s day from then on', async () => {
+    const op = await accountCookie(OPERATOR);
+    expect(await data(op)).toMatchObject({ tz: 'UTC', tz_set: null });
+    // a zone as far from UTC as there is, so its day is often not UTC's
+    const tz = 'Pacific/Kiritimati';
+    const res = await set(op, tz);
+    expect(res.status, await res.clone().text()).toBe(200);
+    const d = await data(op);
+    expect(d).toMatchObject({ tz, today: dayIn(tz), tz_set: { by: OPERATOR } });
+    const before = await count('dev:a:d', dayIn(tz));
+    const visit = await call('/api/site/visit', { method: 'POST', body: { a: {}, s: null, b: null, n: true } });
+    expect(await visit.json()).toMatchObject({ periods: { d: dayIn(tz) } });
+    expect(await count('dev:a:d', dayIn(tz))).toBe(before + 1);
+    // back to UTC for everything after this
+    expect((await set(op, 'UTC')).status).toBe(200);
+    expect(await data(op)).toMatchObject({ tz: 'UTC', today: today() });
+  });
+
+  it('takes only a real zone, and only from a super admin', async () => {
+    const op = await accountCookie(OPERATOR);
+    for (const bad of ['Mars/Olympus', 'EST', '', 'Etc/GMT+5']) {
+      const res = await set(op, bad);
+      expect(res.status, bad).toBe(400);
+      expect(await res.json()).toMatchObject({ field: 'tz' });
+    }
+    const viewer = 'tz-viewer@example.org';
+    expect((await call('/api/site-analytics/viewers', { method: 'POST', cookie: op, body: { email: viewer } })).status).toBe(200);
+    expect((await set(await accountCookie(viewer), 'Europe/London')).status).toBe(403);
+    expect((await set(await accountCookie('stranger@example.org'), 'Europe/London')).status).toBe(403);
+    expect((await data(op)).tz).toBe('UTC');
+  });
+});

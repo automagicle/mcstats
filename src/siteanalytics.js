@@ -7,6 +7,7 @@
 //                                        older than `since` (unix seconds): { asked, failed, left }
 //   POST /api/site-analytics/baselines   { metric, value, from_day?, note? } | { remove: id }   super admins only
 //   POST /api/site-analytics/viewers     { email } | { email, remove: true }                     super admins only
+//   POST /api/site-analytics/settings    { tz }  the time zone days are counted in, from now on  super admins only
 //
 // Viewers are the super admins (the SUPER_ADMIN_EMAIL secret) and the accounts they add (site_viewers), signed
 // in to their mcstats account. Everyone else gets a plain "not authorized" (403): the page says so (with a way to
@@ -21,9 +22,9 @@ import { GTAG } from './gtag.js';
 import { isSuper } from './roles.js';
 import { cleanEmail, EMAIL_RE } from './session.js';
 import { ipKey, limit, tooMany } from './limiter.js';
-import { json } from './util.js';
+import { cleanTz, json } from './util.js';
 import { aggregate, BATCH, refreshCensus, refreshDiscordCount, saveSnapshot } from './census.js';
-import { bump, DAY_RE, periodsOf, utcDay } from './sitecounts.js';
+import { bump, DAY_RE, forgetSiteTz, periodsOf, siteDay, siteTz } from './sitecounts.js';
 import { discordReady } from './discord/api.js';
 import { MOD } from './modinfo.gen.js';
 
@@ -127,6 +128,12 @@ async function history(env) {
   return { accounts: pairs(accounts), servers: pairs(servers), discord: pairs(discord) };
 }
 
+// Who set the time zone and when: { by, at }, or null while it's never been set (UTC).
+async function tzSet(env) {
+  const row = await env.DIRECTORY.prepare("SELECT set_by, set_at FROM site_settings WHERE key = 'analytics_tz'").first().catch(() => null);
+  return row ? { by: row.set_by, at: row.set_at } : null;
+}
+
 async function data(env, me) {
   const db = env.DIRECTORY;
   const totals = await aggregate(env);
@@ -139,9 +146,10 @@ async function data(env, me) {
     db.prepare("SELECT day, metric, n FROM site_counts WHERE metric LIKE 'dl:%' ORDER BY day").all(),
     baselines(env),
   ]);
-  const today = utcDay();
+  const tz = await siteTz(env);
+  const today = await siteDay(env);
   return {
-    me, today, periods: periodsOf(today), now: now(),
+    me, today, periods: periodsOf(today), now: now(), tz, tz_set: await tzSet(env),
     totals,
     history: hist,
     snapshots: snaps.results.map((r) => { try { return [r.day, JSON.parse(r.data)]; } catch { return [r.day, {}]; } }),
@@ -203,6 +211,16 @@ export async function handleSiteAnalytics(request, env, url) {
     return json({ ok: true, baselines: await baselines(env) });
   }
 
+  if (path === '/settings') {
+    const tz = cleanTz(b.tz);
+    if (!tz) return json({ error: 'Pick a time zone by place, like Europe/London.', field: 'tz' }, 400);
+    await env.DIRECTORY.prepare("INSERT INTO site_settings (key, value, set_by, set_at) VALUES ('analytics_tz', ?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, set_by = excluded.set_by, set_at = excluded.set_at")
+      .bind(tz, me.email, now()).run();
+    forgetSiteTz();
+    console.log(`site analytics: ${me.email} set the time zone to ${tz}`);
+    return json({ ok: true, tz, tz_set: await tzSet(env) });
+  }
+
   if (path === '/viewers') {
     const email = cleanEmail(b.email);
     if (!EMAIL_RE.test(email)) return json({ error: 'That isn’t an email address.', field: 'email' }, 400);
@@ -227,7 +245,7 @@ export async function handleSiteAnalytics(request, env, url) {
 // A browser remembers (in its own localStorage, public/visit.js) which day, week and month it was last counted
 // in, separately for any visit (a), a visit while signed in (s) and a visit to a server's dashboard (b). It sends
 // those back once a day, and whichever is older than the current period adds 1 to that period's counter; the
-// answer says which periods to remember now. The periods are the Worker's (UTC), so a browser with its clock
+// answer says which periods to remember now. The periods are the Worker's (in the site analytics' time zone), so a browser with its clock
 // wrong is still counted once. Nothing comes with it that tells one browser from another: no id, no cookie of
 // its own, and the address only ever as an unreadable rate-limit key (src/limiter.js) that isn't kept.
 // "Signed in" is checked here, from the account cookie, not taken from the browser.
@@ -248,7 +266,7 @@ export async function recordVisit(request, env, url) {
   const lim = await limit(env, [[`visit:${await ipKey(env, request)}`, 60, 3600]]);
   if (!lim.ok) return tooMany(lim.retry);
   const signedIn = !!(await accountOf(request, env));
-  const p = periodsOf(utcDay());
+  const p = periodsOf(await siteDay(env));
   const counted = {};
   const pairs = [];
   for (const kind of KINDS) {
@@ -288,5 +306,5 @@ async function countDownload(request, env, file) {
   const kind = /^Mozilla\//.test(ua) ? 'web' : 'cli';
   const once = await limit(env, [[`dl:${file}:${await ipKey(env, request)}`, 1, 86400]]);
   if (!once.ok) return;
-  await bump(env, [[utcDay(), `dl:${kind}:${file}`]]);
+  await bump(env, [[await siteDay(env), `dl:${kind}:${file}`]]);
 }

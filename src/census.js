@@ -13,7 +13,7 @@
 import { emailTag } from './session.js';
 import { tenantStub } from './tenantenv.js';
 import { discord, discordReady } from './discord/api.js';
-import { periodsOf, setCount, utcDay } from './sitecounts.js';
+import { periodsOf, setCount, siteDay } from './sitecounts.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
@@ -48,7 +48,7 @@ export async function refreshDiscordCount(env) {
   const r = await discord(env, 'GET', '/applications/@me').catch(() => null);
   const n = r?.ok ? Number(r.data?.approximate_guild_count) : NaN;
   if (!Number.isFinite(n)) return null;
-  await setCount(env, utcDay(), 'discord:guilds', n);
+  await setCount(env, await siteDay(env), 'discord:guilds', n);
   return n;
 }
 
@@ -103,7 +103,7 @@ const tally = (obj, key, by = 1) => { obj[key] = (obj[key] || 0) + by; };
 export async function aggregate(env) {
   const db = env.DIRECTORY;
   const t = now();
-  const today = utcDay(t);
+  const today = await siteDay(env, t);
   const p = periodsOf(today);
   const [servers, accounts, census, guilds] = await db.batch([
     db.prepare('SELECT s.id, s.created_at, s.has_password, w.step FROM servers s LEFT JOIN wizard w ON w.server_id = s.id'),
@@ -225,7 +225,7 @@ export function snapshotOf(a) {
 export async function saveSnapshot(env, a) {
   await env.DIRECTORY.prepare(
     'INSERT INTO site_snapshots (day, data, taken_at) VALUES (?, ?, ?) ON CONFLICT (day) DO UPDATE SET data = excluded.data, taken_at = excluded.taken_at'
-  ).bind(utcDay(), JSON.stringify(snapshotOf(a)), now()).run();
+  ).bind(await siteDay(env), JSON.stringify(snapshotOf(a)), now()).run();
 }
 
 // The hourly run (src/index.js scheduled): the stalest batch of servers, the bot's Discord count, then today's snapshot.
