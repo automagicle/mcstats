@@ -10,6 +10,9 @@ mod/.gradle
 roster-*.json
 *-backup.sql
 
+# Minecraft's own textures, generated for Discord upload (node scripts/discord-emojis.mjs). Not ours to commit.
+discord-emojis/*.png
+
 # the Paper plugin builds (mod/paper/<mc>/, mod/paper.gradle)
 mod/paper/*/build/
 mod/paper/*/.gradle/

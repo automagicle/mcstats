@@ -21,6 +21,7 @@ import { scoped, siblingEnv } from '../tenantenv.js';
 import { serverById } from '../directory.js';
 import { describeDeath } from '../combat.js';
 import { discord, problem } from './api.js';
+import { loadEmojis } from './emoji.js';
 import { getConfig, getFeeds, getLink, noteFeed, setBroken } from './store.js';
 import { openServer } from './server.js';
 import { daySummary, lastHours, onlineNow, teamsOf } from './data.js';
@@ -262,14 +263,15 @@ export class DiscordRelay extends DurableObject {
     const now = Date.now();
     // stale posts go rather than turning up late
     this.sql.exec("DELETE FROM outbox WHERE (feed = 'chat' AND at < ?) OR at < ?", now - CHAT_MAX_AGE, now - EVENT_MAX_AGE);
+    const em = await loadEmojis(this.raw);
     for (const feed of ['chat', 'events']) {
       const f = srv.feeds[feed];
       if (!f) { this.sql.exec('DELETE FROM outbox WHERE feed = ?', feed); continue; }
-      await this.flush(srv, feed, f, now);
+      await this.flush(srv, feed, f, now, em);
     }
-    if (this.get('welcome') && Object.keys(srv.feeds).length) await this.sendWelcome(srv);
-    await this.statusMessage(srv, now);
-    await this.digest(srv, now);
+    if (this.get('welcome') && Object.keys(srv.feeds).length) await this.sendWelcome(srv, em);
+    await this.statusMessage(srv, now, em);
+    await this.digest(srv, now, em);
     await this.schedule(srv);
   }
 
@@ -288,7 +290,7 @@ export class DiscordRelay extends DurableObject {
     return f.webhook_id || f.channel_id;
   }
 
-  async flush(srv, feed, f, now) {
+  async flush(srv, feed, f, now, em) {
     const bucket = this.bucketOf(f);
     if ((this.buckets.get(bucket) || 0) > now) return;
     const rows = this.sql.exec('SELECT seq, kind, at, tries, body FROM outbox WHERE feed = ? AND due <= ? ORDER BY seq LIMIT 60', feed, now).toArray();
@@ -301,7 +303,7 @@ export class DiscordRelay extends DurableObject {
       let cur = [];
       let len = 0;
       for (const it of items) {
-        const line = feed === 'events' ? eventLine(it) : chatLine(it, !f.webhook_id || items.length > BATCH_AFTER);
+        const line = feed === 'events' ? eventLine(it, em) : chatLine(it, !f.webhook_id || items.length > BATCH_AFTER);
         if (cur.length && len + line.length + 1 > 1900) { groups.push(cur); cur = []; len = 0; }
         cur.push({ it, line });
         len += line.length + 1;
@@ -372,26 +374,26 @@ export class DiscordRelay extends DurableObject {
       : discord(this.raw, 'DELETE', `/channels/${t.channel}/messages/${t.id}`);
   }
 
-  async sendWelcome(srv) {
+  async sendWelcome(srv, em) {
     this.set('welcome', null);
     const [feed, f] = Object.entries(srv.feeds).find(([k]) => k !== 'chat') || Object.entries(srv.feeds)[0];
     const words = { status: 'the status message', events: 'joins, deaths and advancements', chat: 'the game’s chat', digest: 'a daily summary' };
     const here = Object.entries(srv.feeds).filter(([, x]) => x.channel_id === f.channel_id).map(([k]) => words[k]);
     await this.post(srv, feed, f, {
-      content: `👋 mcstats is connected to **${esc(srv.name)}**. This channel gets ${here.join(', ')}. Try \`/online\`, \`/player\` or \`/top\`.`,
+      content: `${em.mcstats} mcstats is connected to **${esc(srv.name)}**. This channel gets ${here.join(', ')}. Try \`/online\`, \`/player\` or \`/top\`.`,
       ...(f.webhook_id ? { username: 'mcstats' } : {}),
     });
   }
 
   // The status message: one message, edited in place.
-  async statusMessage(srv, now) {
+  async statusMessage(srv, now, em) {
     const f = srv.feeds.status;
     if (!f) return;
     const due = this.get('status_due') ?? (this.get('status_at') || 0) + STATUS_EVERY;
     if (due > now) return;
     if ((this.buckets.get(this.bucketOf(f)) || 0) > now) return;
     const [online, today, teams] = await Promise.all([onlineNow(srv), lastHours(srv, 24).catch(() => null), teamsOf(srv)]);
-    const body = { embeds: [onlineEmbed(srv, online, { today, teams, live: true })], ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) };
+    const body = { embeds: [onlineEmbed(srv, online, { today, teams, live: true, em })], ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) };
     this.set('status_at', now);
     this.set('status_due', null);
     const msg = this.get('status_msg');
@@ -407,7 +409,7 @@ export class DiscordRelay extends DurableObject {
   }
 
   // The daily summary, once a day at its hour in the server's time zone, for the day before.
-  async digest(srv, now) {
+  async digest(srv, now, em) {
     const f = srv.feeds.digest;
     if (!f) return;
     const secs = Math.floor(now / 1000);
@@ -417,7 +419,7 @@ export class DiscordRelay extends DurableObject {
     this.set('digest_day', day);
     const d = await daySummary(srv, secs).catch((err) => { console.error('discord digest:', err.message); return null; });
     if (!d) return; // nobody played: no post
-    await this.post(srv, 'digest', f, { embeds: [digestEmbed(srv, d)], ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) });
+    await this.post(srv, 'digest', f, { embeds: [digestEmbed(srv, d, em)], ...(f.webhook_id ? { username: srv.name.slice(0, 80) } : {}) });
   }
 }
 

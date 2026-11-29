@@ -137,6 +137,7 @@ export async function playerCard(srv, name) {
     first_seen: all.find((p) => same(p.name, row.name))?.first_seen ?? row.first_seen,
     last_seen: row.last_seen, online: !!on, since: on?.since ?? null,
     season_secs: rank >= 0 ? season[rank].secs : 0, season_rank: rank >= 0 ? rank + 1 : null, season_players: season.length,
+    season_top: season[0]?.secs || 0,
     all_secs: all.find((p) => same(p.name, row.name))?.secs ?? row.secs,
   };
   if (share.deaths && srv.hasMod) {
@@ -197,7 +198,9 @@ export async function recentDeaths(srv, player = null, n = 10) {
   const q = new URLSearchParams({ season: String(srv.season), limit: String(n) });
   if (player) q.set('player', player);
   const r = await srv.view(`/api/combat/log?${q}`);
-  return r.results.map((d) => ({ ts: Math.floor(d.ts / 1000), text: d.text, name: d.name, killer: d.killer }));
+  return r.results.map((d) => ({
+    ts: Math.floor(d.ts / 1000), text: d.text, name: d.name, killer: d.killer, cause: d.cause, mob: d.mob, uuid: d.uuid,
+  }));
 }
 
 // A day's summary, for the daily post: the day before `at` in the server's time zone. null when nobody played.
@@ -208,9 +211,15 @@ export async function daySummary(srv, at = now()) {
   if (!lb.length) return null;
   const hourly = await srv.view(`/api/hourly?from=${from}&to=${to - 1}`);
   let peak = 0, peakAt = null;
-  for (const [ts, , , , p] of hourly.rows) if (p > peak) { peak = p; peakAt = ts; }
+  const byHour = new Map();
+  for (const [ts, , , , p] of hourly.rows) {
+    byHour.set(ts, p);
+    if (p > peak) { peak = p; peakAt = ts; }
+  }
+  const values = [];
+  for (let ts = from + 3600; ts <= to; ts += 3600) values.push(byHour.get(Math.floor(ts / 3600) * 3600) || 0);
   const out = {
-    from, to, players: lb.length, secs: lb.reduce((n, p) => n + p.secs, 0), top: lb.slice(0, 3), peak, peak_at: peakAt,
+    from, to, players: lb.length, secs: lb.reduce((n, p) => n + p.secs, 0), top: lb.slice(0, 3), peak, peak_at: peakAt, values,
     new_players: lb.filter((p) => p.first_seen >= from && p.first_seen < to).map((p) => p.name),
   };
   if (srv.config.share.deaths && srv.hasMod) {

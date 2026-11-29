@@ -1,0 +1,16 @@
+These are Minecraft's own item textures, scaled up. Upload each PNG to
+Discord Developer Portal → your app → Emoji, named exactly as the file without .png.
+
+mcstats.png  →  :mcstats:
+grass.png  →  :grass:
+player.png  →  :player:
+clock.png  →  :clock:
+sword.png  →  :sword:
+skull.png  →  :skull:
+star.png  →  :star:
+compass.png  →  :compass:
+diamond.png  →  :diamond:
+book.png  →  :book:
+emerald.png  →  :emerald:
+bow.png  →  :bow:
+tnt.png  →  :tnt:

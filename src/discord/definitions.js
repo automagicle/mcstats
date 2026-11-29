@@ -17,13 +17,13 @@ const PERIOD = {
 const base = { contexts: [0], integration_types: [0] };
 
 export const COMMANDS = [
-  { ...base, name: 'online', description: 'Who’s on the Minecraft server right now' },
-  { ...base, name: 'server', description: 'The server at a glance: up or down, today, this week' },
-  { ...base, name: 'player', description: 'One player’s stats', options: [player('Their Minecraft name')] },
-  { ...base, name: 'me', description: 'Your own stats (link your player first with /mcstats connect)' },
-  { ...base, name: 'seen', description: 'When a player was last on', options: [player('Their Minecraft name')] },
+  { ...base, name: 'online', description: 'Who is on right now, with heads and a chart of today' },
+  { ...base, name: 'server', description: 'Up or down, a chart of today, and this week' },
+  { ...base, name: 'player', description: 'Stats, a head and bars for one player', options: [player('Their Minecraft name')] },
+  { ...base, name: 'me', description: 'Your own head and stats (link with /mcstats connect)' },
+  { ...base, name: 'seen', description: 'When a player was last on, with their head', options: [player('Their Minecraft name')] },
   {
-    ...base, name: 'top', description: 'The top 10',
+    ...base, name: 'top', description: 'Rankings, drawn as a chart',
     options: [
       {
         type: 3, name: 'by', description: 'What to rank by (playtime if left out)',
@@ -35,7 +35,7 @@ export const COMMANDS = [
       PERIOD,
     ],
   },
-  { ...base, name: 'deaths', description: 'The latest deaths', options: [player('Only deaths of (or kills by) this player', false)] },
+  { ...base, name: 'deaths', description: 'The latest deaths, and what did them', options: [player('Only deaths of (or kills by) this player', false)] },
   { ...base, name: 'dashboard', description: 'A link to the server’s mcstats dashboard' },
   {
     ...base, name: 'say', description: 'Send a message to the game’s chat',

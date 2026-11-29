@@ -3,9 +3,9 @@
 // Mojang uuid only, never a name, and says nothing about which servers that player plays on (skins are public
 // at Mojang anyway). Made from the same cached skin the dashboard's player pages use (src/mcassets.js).
 import { serveSkin } from '../mcassets.js';
+import { encodePng } from './png.js';
 
 const SIZE = 64;
-const enc = new TextEncoder();
 
 export async function serveHead(env, uuid) {
   if (!/^[0-9a-f]{32}$/.test(uuid)) return new Response('Not found', { status: 404 });
@@ -57,12 +57,8 @@ async function inflate(data) {
   const s = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
-async function deflate(data) {
-  const s = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'));
-  return new Uint8Array(await new Response(s).arrayBuffer());
-}
 
-async function decodePng(b) {
+export async function decodePng(b) {
   if (b.length < 33 || readU32(b, 0) !== 0x89504e47) return null;
   let i = 8, width = 0, height = 0, depth = 0, type = 0, interlace = 0, palette = null, trns = null;
   const idat = [];
@@ -78,81 +74,62 @@ async function decodePng(b) {
     i += 12 + len;
   }
   const channels = { 2: 3, 6: 4, 3: 1, 0: 1, 4: 2 }[type];
-  if (depth !== 8 || interlace || !channels || width > 1024 || height > 1024) return null;
+  // Item textures in the client jar are often 4-bit palettes (the nether star, emerald, TNT).
+  if (![1, 2, 4, 8].includes(depth) || interlace || !channels || width > 1024 || height > 1024) return null;
+  if ((type === 2 || type === 6) && depth !== 8) return null;
   const joined = new Uint8Array(idat.reduce((n, d) => n + d.length, 0));
   let at = 0;
   for (const d of idat) { joined.set(d, at); at += d.length; }
   const raw = await inflate(joined);
-  const stride = width * channels;
-  const px = new Uint8Array(height * stride);
+  const rowBytes = Math.ceil(width * channels * depth / 8);
+  const bpp = Math.max(1, Math.ceil(channels * depth / 8));
+  const packed = new Uint8Array(height * rowBytes);
   for (let y = 0; y < height; y++) {
-    const f = raw[y * (stride + 1)];
-    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    for (let x = 0; x < stride; x++) {
-      const a = x >= channels ? px[y * stride + x - channels] : 0;
-      const up = y ? px[(y - 1) * stride + x] : 0;
-      const ul = y && x >= channels ? px[(y - 1) * stride + x - channels] : 0;
+    const f = raw[y * (rowBytes + 1)];
+    const line = raw.subarray(y * (rowBytes + 1) + 1, (y + 1) * (rowBytes + 1));
+    for (let x = 0; x < rowBytes; x++) {
+      const left = x >= bpp ? packed[y * rowBytes + x - bpp] : 0;
+      const up = y ? packed[(y - 1) * rowBytes + x] : 0;
+      const ul = y && x >= bpp ? packed[(y - 1) * rowBytes + x - bpp] : 0;
       let v = line[x];
-      if (f === 1) v += a;
+      if (f === 1) v += left;
       else if (f === 2) v += up;
-      else if (f === 3) v += (a + up) >> 1;
+      else if (f === 3) v += (left + up) >> 1;
       else if (f === 4) {
-        const p = a + up - ul, pa = Math.abs(p - a), pb = Math.abs(p - up), pc = Math.abs(p - ul);
-        v += pa <= pb && pa <= pc ? a : pb <= pc ? up : ul;
+        const p = left + up - ul, pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - ul);
+        v += pa <= pb && pa <= pc ? left : pb <= pc ? up : ul;
       }
-      px[y * stride + x] = v & 255;
+      packed[y * rowBytes + x] = v & 255;
     }
   }
+  const sample = (x, y, ch) => {
+    const bit = (x * channels + ch) * depth;
+    const byte = packed[y * rowBytes + (bit >> 3)];
+    const rawV = (byte >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
+    if (type === 3 || depth === 8) return rawV;
+    if (depth === 4) return rawV * 17;
+    if (depth === 2) return rawV * 85;
+    return rawV ? 255 : 0;
+  };
   const pixel = (x, y) => {
-    const o = y * stride + x * channels;
-    if (type === 6) return [px[o], px[o + 1], px[o + 2], px[o + 3]];
-    if (type === 2) return [px[o], px[o + 1], px[o + 2], 255];
-    if (type === 0) return [px[o], px[o], px[o], 255];
-    if (type === 4) return [px[o], px[o], px[o], px[o + 1]];
-    const c = px[o];
+    if (type === 6) return [sample(x, y, 0), sample(x, y, 1), sample(x, y, 2), sample(x, y, 3)];
+    if (type === 2) {
+      const rgb = [sample(x, y, 0), sample(x, y, 1), sample(x, y, 2)];
+      const transparent = trns && trns.length >= 6 && depth === 8
+        && rgb[0] === (trns[0] << 8 | trns[1]) && rgb[1] === (trns[2] << 8 | trns[3]) && rgb[2] === (trns[4] << 8 | trns[5]);
+      return [...rgb, transparent ? 0 : 255];
+    }
+    if (type === 0) {
+      const v = sample(x, y, 0);
+      // Greyscale textures (the grass overlay) mark one shade transparent in tRNS.
+      const transparent = trns && trns.length >= 2 && depth === 8 && v === (trns[0] << 8 | trns[1]);
+      return [v, v, v, transparent ? 0 : 255];
+    }
+    if (type === 4) return [sample(x, y, 0), sample(x, y, 0), sample(x, y, 0), sample(x, y, 1)];
+    const c = sample(x, y, 0);
     return palette ? [palette[c * 3], palette[c * 3 + 1], palette[c * 3 + 2], trns && c < trns.length ? trns[c] : 255] : [0, 0, 0, 0];
   };
   return { width, height, pixel };
-}
-
-const CRC = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-function crc32(bytes) {
-  let c = 0xffffffff;
-  for (const b of bytes) c = CRC[(c ^ b) & 255] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function chunk(kind, data) {
-  const out = new Uint8Array(12 + data.length);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, data.length);
-  out.set(enc.encode(kind), 4);
-  out.set(data, 8);
-  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
-  return out;
-}
-
-async function encodePng(width, height, rgba) {
-  const ihdr = new Uint8Array(13);
-  const v = new DataView(ihdr.buffer);
-  v.setUint32(0, width);
-  v.setUint32(4, height);
-  ihdr.set([8, 6, 0, 0, 0], 8);
-  const raw = new Uint8Array(height * (width * 4 + 1));
-  for (let y = 0; y < height; y++) raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
-  const parts = [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', await deflate(raw)), chunk('IEND', new Uint8Array())];
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
 }
 
 export const _test = { decodePng, encodePng, face };

@@ -6,11 +6,15 @@
 //   GET  /api/discord/oauth            Discord sends the browser back here after adding the bot
 //   GET/POST /api/discord/connect      linking a Discord account to a player
 //   GET  /api/discord/head/<uuid>.png  a player's face, for webhook avatars and thumbnails (src/discord/head.js)
+//   GET  /api/discord/sprite/<name>.png  a Minecraft item texture, scaled up (src/discord/icons.js)
+//   GET  /api/discord/chart.png          a bar or hourly chart for an embed (src/discord/chart.js)
 import { json } from '../util.js';
 import { uploadOrigin } from '../site.js';
 import { handleInteraction } from './interactions.js';
 import { connect, install, oauth } from './install.js';
 import { serveHead } from './head.js';
+import { serveIcon } from './icons.js';
+import { serveChart } from './chart.js';
 
 export async function handleDiscord(request, env, url, ctx) {
   const p = url.pathname;
@@ -21,5 +25,8 @@ export async function handleDiscord(request, env, url, ctx) {
   if (p === '/api/discord/connect') return connect(request, env, url, origin);
   const head = /^\/api\/discord\/head\/([0-9a-f]{32})\.png$/.exec(p);
   if (head && request.method === 'GET') return serveHead(env, head[1]);
+  const sprite = /^\/api\/discord\/sprite\/([a-z0-9_]+)\.png$/.exec(p);
+  if (sprite && request.method === 'GET') return serveIcon(env, sprite[1]);
+  if (p === '/api/discord/chart.png' && request.method === 'GET') return serveChart(url);
   return json({ error: 'not found' }, 404);
 }

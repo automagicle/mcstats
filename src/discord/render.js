@@ -1,108 +1,268 @@
-// What the bot's messages look like: the embeds and lines shared by the commands (src/discord/commands.js)
-// and the feeds (src/discord/relay.js). DISCORD.md has an example of each.
-import { ago, CAUSE_WORDS, clip, color, dur, esc, hours, nameMd, plural, spark, stamp } from './text.js';
+// What the bot's messages look like: embeds, charts and emoji for the commands (src/discord/commands.js)
+// and the feeds (src/discord/relay.js). Custom emoji come from the app (src/discord/emoji.js); the pictures
+// are the pixel sprites, and the graphs are PNG charts Discord fetches itself (src/discord/chart.js).
+import { barChartUrl, lineChartUrl } from './chart.js';
+import { EM } from './emoji.js';
+import { clip, color, dur, esc, hours, nameMd, plural, stamp } from './text.js';
 
 export const NO_PINGS = { parse: [] };
 export const LINK = 5; // button style: a link
 
-export const linkButton = (label, url) => ({ type: 2, style: LINK, label, url });
+export const linkButton = (label, url, emoji = null) => ({ type: 2, style: LINK, label, url, ...(emoji ? { emoji } : {}) });
 export const row = (...components) => ({ type: 1, components });
 
 const footer = (srv) => ({ text: `mcstats · ${clip(srv.name, 60)}${srv.season > 1 ? ` · Season ${srv.season}` : ''}` });
 export const embedColor = (srv) => color(srv.settings.ACCENT);
-export const faceUrl = (srv, uuid) => (uuid ? `${new URL(srv.page).origin}/api/discord/head/${uuid.replace(/-/g, '')}.png` : null);
+const originOf = (srv) => new URL(srv.page).origin;
+const hexOf = (srv) => (embedColor(srv) >>> 0).toString(16).padStart(6, '0').slice(-6);
+export const faceUrl = (srv, uuid) => (uuid ? `${originOf(srv)}/api/discord/head/${String(uuid).replace(/-/g, '')}.png` : null);
+export const spriteUrl = (srv, name) => `${originOf(srv)}/api/discord/sprite/${name}.png`;
 export const playerUrl = (srv, uuid) => (uuid ? `${srv.page}#/player/${uuid}` : srv.page);
+const headOf = (srv, uuid) => faceUrl(srv, uuid) || spriteUrl(srv, 'player');
+
+const safeName = (n) => nameMd(n).replace(/\\_/g, '_');
+
+function brand(srv, em) {
+  return { name: `${em.mcstats} mcstats`.slice(0, 256), icon_url: spriteUrl(srv, 'mcstats') };
+}
+
+// A row of bar emoji, filled in proportion to value/max. A sliver still shows when value is above zero.
+export function meter(em, value, max, width = 10) {
+  let n = max > 0 ? Math.round((Number(value) || 0) / max * width) : 0;
+  if (value > 0 && n < 1) n = 1;
+  n = Math.max(0, Math.min(width, n));
+  return em.bar.repeat(n) + em.bar_empty.repeat(width - n);
+}
 
 const STATE = {
-  up: ['🟢', 'is up'], down: ['🔴', 'is offline'], paused: ['⏸️', 'is paused'], unknown: ['⚪', 'hasn’t been checked lately'],
+  up: ['status_up', 'is up'],
+  down: ['status_down', 'is offline'],
+  paused: ['status_paused', 'is paused'],
+  unknown: ['status_unknown', 'hasn’t been checked lately'],
 };
 
-// /online, and the status message.
-export function onlineEmbed(srv, online, { today = null, teams = new Map(), live = false } = {}) {
-  const [dot, words] = STATE[online.status] || STATE.unknown;
+function dot(em, status) {
+  if (status === 'up') return em.emerald;
+  const [name] = STATE[status] || STATE.unknown;
+  return em[name];
+}
+
+// /online, and the one status message that stays edited in a channel.
+export function onlineEmbed(srv, online, { today = null, teams = new Map(), live = false, em = EM } = {}) {
+  const mark = dot(em, online.status);
+  const words = (STATE[online.status] || STATE.unknown)[1];
   const of = online.max ? ` of ${online.max}` : '';
-  const title = online.status === 'up' ? `${dot} ${srv.name}: ${online.online}${of} online` : `${dot} ${srv.name} ${words}`;
+  const title = online.status === 'up'
+    ? `${mark} ${srv.name}: ${online.online}${of} online`
+    : `${mark} ${srv.name} ${words}`;
   const t = Date.now() / 1000;
-  const lines = online.players.slice(0, 40).map((p) => {
+  const lines = online.players.slice(0, 24).map((p) => {
     const team = teams.get(p.name.toLowerCase());
-    return `**${nameMd(p.name)}**${p.since ? ` · ${dur(t - p.since)}` : ''}${team ? ` · ${esc(team)}` : ''}`;
+    const how = p.since ? dur(t - p.since) : 'online';
+    return `**${nameMd(p.name)}** · ${how}${team ? ` · ${esc(team)}` : ''}`;
   });
-  if (online.players.length > 40) lines.push(`and ${online.players.length - 40} more`);
+  if (online.players.length > 24) lines.push(`and ${online.players.length - 24} more`);
   if (online.status === 'up' && online.online > online.players.length) lines.push(`and ${online.online - online.players.length} not named by the server`);
   if (online.status === 'up' && !online.online) lines.push('Nobody’s on right now.');
-  const desc = [lines.join('\n')];
-  if (today) desc.push(`Today \`${spark(today.values)}\` peak ${today.peak}`);
+  const cap = online.max ? `\n${meter(em, online.online, online.max, 12)} ${online.online}${of}` : '';
+  const fields = [];
+  if (online.status === 'up') fields.push({ name: `${em.grass} Online`, value: `**${online.online}**${of}`, inline: true });
+  if (today) fields.push({ name: `${em.clock} Peak today`, value: `**${today.peak}**`, inline: true });
+  if (srv.season > 1) fields.push({ name: 'Season', value: `**${srv.season}**`, inline: true });
+  const desc = [lines.join('\n') + cap];
   if (online.status === 'down' && online.status_api?.last?.ts) desc.push(`Last checked ${stamp(online.status_api.last.ts)}`);
-  return {
-    title: clip(title, 256), description: clip(desc.filter(Boolean).join('\n\n'), 4000), color: embedColor(srv), url: srv.page,
-    footer: footer(srv), ...(live ? { timestamp: new Date().toISOString() } : {}),
+  const embed = {
+    author: brand(srv, em),
+    title: clip(title, 256),
+    description: clip(desc.filter(Boolean).join('\n\n'), 4000) || ' ',
+    color: embedColor(srv),
+    url: srv.page,
+    footer: footer(srv),
+    ...(fields.length ? { fields } : {}),
+    ...(live ? { timestamp: new Date().toISOString() } : {}),
   };
+  if (today?.values?.length) embed.image = { url: lineChartUrl(originOf(srv), today.values, embedColor(srv)) };
+  return embed;
+}
+
+// One small card per person who's on, with their head. Kept to a handful so the message stays a page.
+export function onlineFaces(srv, online, teams = new Map(), em = EM) {
+  const t = Date.now() / 1000;
+  return online.players.slice(0, 8).map((p) => {
+    const team = teams.get(p.name.toLowerCase());
+    const how = p.since ? `on for ${dur(t - p.since)}` : 'online now';
+    return {
+      title: clip(safeName(p.name), 256),
+      url: playerUrl(srv, p.uuid),
+      description: `${how}${team ? `\n${esc(team)}` : ''}`,
+      color: embedColor(srv),
+      thumbnail: { url: headOf(srv, p.uuid) },
+    };
+  });
 }
 
 // /server.
-export function serverEmbed(srv, { online, today, week }) {
-  const [dot, words] = STATE[online.status] || STATE.unknown;
-  const bits = [`${dot} ${online.status === 'up' ? `Up · ${online.online} online` : words.replace(/^is /, '').replace(/^./, (c) => c.toUpperCase())}`];
+export function serverEmbed(srv, { online, today, week, stats = false, em = EM }) {
+  const mark = dot(em, online.status);
+  const words = (STATE[online.status] || STATE.unknown)[1];
+  const state = online.status === 'up' ? `Up · ${online.online} online` : words.replace(/^is /, '').replace(/^./, (c) => c.toUpperCase());
+  const bits = [`${mark} **${state}**`];
   if (srv.settings.MC_SERVER) bits.push(`\`${esc(srv.settings.MC_SERVER).replace(/\\/g, '')}\``);
-  const lines = [bits.join(' · ')];
-  if (today) lines.push(`Today \`${spark(today.values)}\` peak ${today.peak}`);
-  lines.push(`This week: ${plural(week.players, 'player')} · ${hours(week.secs)} played`);
-  return {
-    title: clip(`${srv.name}${srv.season > 1 ? ` · Season ${srv.season}` : ''}`, 256), url: srv.page,
-    description: lines.join('\n'), color: embedColor(srv), footer: footer(srv),
+  const fields = [];
+  if (stats && today) fields.push({ name: `${em.clock} Peak today`, value: `**${today.peak}**`, inline: true });
+  if (stats && week) {
+    fields.push({ name: `${em.grass} This week`, value: `**${week.players}** ${week.players === 1 ? 'player' : 'players'}`, inline: true });
+    fields.push({ name: `${em.clock} Played`, value: `**${hours(week.secs)}**`, inline: true });
+  }
+  const embed = {
+    author: brand(srv, em),
+    title: clip(`${srv.name}${srv.season > 1 ? ` · Season ${srv.season}` : ''}`, 256),
+    url: srv.page,
+    description: bits.join('\n'),
+    color: embedColor(srv),
+    footer: footer(srv),
+    ...(fields.length ? { fields } : {}),
   };
+  if (stats && today?.values?.length) embed.image = { url: lineChartUrl(originOf(srv), today.values, embedColor(srv)) };
+  return embed;
 }
 
 const TAB = { playtime: 'Playtime', combat: 'Combat', advancements: 'Advancements' };
+const TAB_EMOJI = { playtime: ['clock', '🕒'], combat: ['sword', '⚔'], advancements: ['star', '★'] };
+
+const CAUSE_ICON = {
+  melee: 'sword', shot: 'bow', explosion: 'tnt', fall: 'feather', fire: 'fire', lava: 'lava', drown: 'water',
+  void: 'pearl', border: 'barrier', magic: 'potion', wither: 'wither', sonic: 'sculk', lightning: 'bolt',
+  crush: 'anvil', suffocation: 'grass', starve: 'apple', freeze: 'snow', thorns: 'thorn', other: 'skull', player: 'sword',
+};
+
+// The item emoji for a death, from its cause and mob when we have them, otherwise from the sentence.
+export function deathIcon(em, e) {
+  const blob = `${e.mob || ''} ${e.text || ''}`.toLowerCase();
+  if (blob.includes('creeper')) return em.creeper;
+  if (e.killer || /slain|was killed by/i.test(e.text || '')) return em.sword;
+  if (e.cause && CAUSE_ICON[e.cause]) return em[CAUSE_ICON[e.cause]];
+  const text = String(e.text || '');
+  if (/shot|arrow/i.test(text)) return em.bow;
+  if (/lava/i.test(text)) return em.lava;
+  if (/burn|fire|flames/i.test(text)) return em.fire;
+  if (/drown/i.test(text)) return em.water;
+  if (/fell|fall|high place|ground/i.test(text)) return em.feather;
+  if (/blew up|explod/i.test(text)) return em.tnt;
+  if (/void|out of the world/i.test(text)) return em.pearl;
+  if (/magic|potion|witch/i.test(text)) return em.potion;
+  if (/wither/i.test(text)) return em.wither;
+  if (/starv/i.test(text)) return em.apple;
+  if (/froze|freeze/i.test(text)) return em.snow;
+  if (/lightning/i.test(text)) return em.bolt;
+  if (/sonic|warden/i.test(text)) return em.sculk;
+  if (/thorn/i.test(text)) return em.thorn;
+  if (/anvil|squashed|crush/i.test(text)) return em.anvil;
+  return em.skull;
+}
 
 // /player and /me. tab: playtime (the default), combat or advancements.
-export function playerEmbed(srv, c, tab = 'playtime') {
+export function playerEmbed(srv, c, tab = 'playtime', em = EM) {
   const head = [];
-  if (c.team) head.push(`${esc(c.team)} team`);
+  if (c.team) head.push(esc(c.team));
   if (c.first_seen) head.push(`first seen ${stamp(c.first_seen, 'D')}`);
-  head.push(c.online ? `on now${c.since ? ` (${dur(Date.now() / 1000 - c.since)})` : ''}` : c.last_seen ? `last seen ${stamp(c.last_seen)}` : 'not seen lately');
-  const lines = [head.join(' · '), ''];
+  head.push(c.online
+    ? `${em.emerald} on now${c.since ? ` (${dur(Date.now() / 1000 - c.since)})` : ''}`
+    : c.last_seen ? `last seen ${stamp(c.last_seen)}` : 'not seen lately');
+  const fields = [];
+  let chart = null;
   if (tab === 'combat' && c.combat) {
     const kd = c.combat.deaths ? (c.combat.kills / c.combat.deaths).toFixed(1) : c.combat.kills ? '∞' : '0';
-    lines.push(`**Kills** ${c.combat.kills} · **Deaths** ${c.combat.deaths} · **K/D** ${kd}`);
-    const causes = Object.entries(c.combat.causes).sort((a, b) => b[1] - a[1]).slice(0, 6)
-      .map(([k, n]) => `${n} ${k === 'player' ? 'by players' : CAUSE_WORDS[k] || k}`);
-    if (causes.length) lines.push(`Died: ${causes.join(' · ')}`);
+    fields.push(
+      { name: `${em.sword} Kills`, value: `**${c.combat.kills}**`, inline: true },
+      { name: `${em.skull} Deaths`, value: `**${c.combat.deaths}**`, inline: true },
+      { name: `${em.diamond} K/D`, value: `**${kd}**`, inline: true },
+    );
+    const causes = Object.entries(c.combat.causes).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const most = causes[0]?.[1] || 0;
+    if (causes.length) {
+      head.push('', causes.map(([k, n]) => `${deathIcon(em, { cause: k === 'player' ? 'melee' : k, killer: k === 'player' ? 'x' : null })} ${meter(em, n, most, 8)} **${n}** ${k === 'player' ? 'by players' : labelCause(k)}`).join('\n'));
+    }
+    chart = barChartUrl(originOf(srv), ['Kills', 'Deaths'], [c.combat.kills, c.combat.deaths], embedColor(srv));
   } else if (tab === 'advancements' && c.advancements) {
-    lines.push(`**${c.advancements.count}** of ${c.advancements.of} advancements this season`);
-    if (c.advancements.newest) lines.push(`Newest: ★ ${esc(c.advancements.newest.title)} (${stamp(c.advancements.newest.at)})`);
+    fields.push({ name: `${em.star} Done`, value: `**${c.advancements.count}** of ${c.advancements.of}`, inline: true });
+    if (c.advancements.newest) head.push(`Newest: **${esc(c.advancements.newest.title)}** (${stamp(c.advancements.newest.at)})`);
+    head.push(meter(em, c.advancements.count, c.advancements.of || 1, 12));
+    chart = barChartUrl(originOf(srv), ['Done', 'Left'], [c.advancements.count, Math.max(0, c.advancements.of - c.advancements.count)], embedColor(srv));
   } else {
-    lines.push(`**This season** ${hours(c.season_secs)}${c.season_rank ? ` · #${c.season_rank} of ${c.season_players}` : ''}`);
-    lines.push(`**All time** ${hours(c.all_secs)}`);
-    if (c.combat) lines.push(`**Combat** ${c.combat.kills} kills · ${c.combat.deaths} deaths`);
-    if (c.advancements) lines.push(`**Advancements** ${c.advancements.count} of ${c.advancements.of}`);
+    fields.push(
+      { name: `${em.clock} Season`, value: `**${hours(c.season_secs)}**${c.season_rank ? `\n#${c.season_rank} of ${c.season_players}` : ''}`, inline: true },
+      { name: `${em.book} All time`, value: `**${hours(c.all_secs)}**`, inline: true },
+    );
+    if (c.season_top) head.push(`${meter(em, c.season_secs, c.season_top, 12)} of the leader`);
+    if (c.combat) fields.push({ name: `${em.sword} Combat`, value: `**${c.combat.kills}** kills · **${c.combat.deaths}** deaths`, inline: true });
+    if (c.advancements) fields.push({ name: `${em.star} Advancements`, value: `**${c.advancements.count}** of ${c.advancements.of}`, inline: true });
+    if (c.season_top) chart = barChartUrl(originOf(srv), [String(c.name).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16) || 'You', 'Top'], [c.season_secs / 3600, c.season_top / 3600], embedColor(srv));
   }
-  const face = faceUrl(srv, c.uuid);
   return {
-    title: nameMd(c.name).replace(/\\_/g, '_'), url: playerUrl(srv, c.uuid), description: lines.join('\n'),
-    color: embedColor(srv), footer: footer(srv), ...(face ? { thumbnail: { url: face } } : {}),
+    author: brand(srv, em),
+    title: clip(safeName(c.name), 256),
+    url: playerUrl(srv, c.uuid),
+    description: clip(head.filter((x) => x != null).join('\n'), 4000),
+    color: embedColor(srv),
+    footer: footer(srv),
+    thumbnail: { url: headOf(srv, c.uuid) },
+    fields,
+    ...(chart ? { image: { url: chart } } : {}),
   };
+}
+
+function labelCause(k) {
+  const words = {
+    melee: 'by mobs', shot: 'shot', explosion: 'explosions', fall: 'falling', fire: 'fire', lava: 'lava', drown: 'drowning',
+    void: 'the void', border: 'the border', magic: 'magic', wither: 'wither', sonic: 'the warden', lightning: 'lightning',
+    crush: 'crushed', suffocation: 'suffocation', starve: 'starving', freeze: 'freezing', thorns: 'thorns', other: 'other',
+  };
+  return words[k] || k;
 }
 
 // The tab buttons under a player card (stateless: the player and tab are in the custom_id).
-export function playerButtons(srv, c, tab = 'playtime') {
+export function playerButtons(srv, c, tab = 'playtime', em = EM) {
   const tabs = ['playtime', ...(c.combat ? ['combat'] : []), ...(c.advancements ? ['advancements'] : [])];
   const buttons = tabs.length > 1
-    ? tabs.map((t) => ({ type: 2, style: t === tab ? 1 : 2, label: TAB[t], custom_id: `player:v1:${t}:${c.name}`, disabled: t === tab }))
+    ? tabs.map((t) => {
+      const [ename, unicode] = TAB_EMOJI[t];
+      return { type: 2, style: t === tab ? 1 : 2, label: TAB[t], emoji: em.btn(ename, unicode), custom_id: `player:v1:${t}:${c.name}`, disabled: t === tab };
+    })
     : [];
-  return [row(...buttons, linkButton('View on mcstats', playerUrl(srv, c.uuid)))];
+  return [row(...buttons, linkButton('View on mcstats', playerUrl(srv, c.uuid), em.btn('compass', '🧭')))];
 }
 
 export const TOP_WORDS = { playtime: 'Playtime', kills: 'Kills', deaths: 'Deaths', kd: 'K/D', advancements: 'Advancements' };
+const TOP_ICON = { playtime: 'clock', kills: 'sword', deaths: 'skull', kd: 'diamond', advancements: 'star' };
 
-// /top: rows [{ name, value (shown) }], already ranked.
-export function topEmbed(srv, by, periodWords, rows, page = 0) {
+function place(em, i) {
+  if (i === 0) return em.rank1;
+  if (i === 1) return em.rank2;
+  if (i === 2) return em.rank3;
+  return `\`${String(i + 1).padStart(2)}\``;
+}
+
+// /top. rows are [{ name, value (shown), n (a number for the bar) }], already ranked.
+export function topEmbed(srv, by, periodWords, rows, page = 0, em = EM) {
   const start = page * 10;
-  const lines = rows.slice(start, start + 10).map((r, i) => `\`${String(start + i + 1).padStart(2)}\` **${nameMd(r.name)}** · ${r.value}`);
-  return {
-    title: clip(`${TOP_WORDS[by]} · ${periodWords} · ${srv.name}`, 256), url: srv.page, color: embedColor(srv), footer: footer(srv),
-    description: lines.length ? lines.join('\n') : 'Nobody yet.',
+  const shown = rows.slice(start, start + 10);
+  const most = shown[0]?.n || 0;
+  const lines = shown.map((r, i) => `${place(em, start + i)} **${nameMd(r.name)}**\n${meter(em, r.n, most, 8)} ${r.value}`);
+  const icon = em[TOP_ICON[by]] || em.trophy;
+  const names = shown.map((r) => String(r.name).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 16)).filter(Boolean);
+  const embed = {
+    author: brand(srv, em),
+    title: clip(`${icon} ${TOP_WORDS[by]} · ${periodWords} · ${srv.name}`, 256),
+    url: srv.page,
+    color: embedColor(srv),
+    footer: footer(srv),
+    description: lines.length ? clip(lines.join('\n'), 4000) : 'Nobody yet.',
   };
+  if (names.length === shown.length && shown.some((r) => r.n > 0)) {
+    embed.image = { url: barChartUrl(originOf(srv), names, shown.map((r) => r.n), embedColor(srv), { rank: true }) };
+  }
+  return embed;
 }
 
 export function topButtons(by, period, total, page) {
@@ -115,32 +275,104 @@ export function topButtons(by, period, total, page) {
   return nav.length ? [row(...nav)] : [];
 }
 
+// /seen.
+export function seenEmbed(srv, { name, uuid, online, since, last }, em = EM) {
+  const who = safeName(name);
+  const description = online
+    ? `${em.emerald} **${nameMd(name)}** is on **${esc(srv.name)}** now${since ? `, for ${dur(Date.now() / 1000 - since)}` : ''}.`
+    : `**${nameMd(name)}** was last on **${esc(srv.name)}** ${stamp(last)} (${stamp(last, 'f')}).`;
+  return {
+    author: brand(srv, em),
+    title: clip(who, 256),
+    url: playerUrl(srv, uuid),
+    description,
+    color: embedColor(srv),
+    thumbnail: { url: headOf(srv, uuid) },
+    footer: footer(srv),
+  };
+}
+
+// /deaths.
+export function deathsEmbed(srv, name, list, em = EM) {
+  const lines = list.map((d) => `${deathIcon(em, d)} ${esc(d.text)} · ${stamp(d.ts)}`);
+  const one = name && list[0]?.uuid && list.every((d) => d.name && d.name.toLowerCase() === name.toLowerCase());
+  return {
+    author: brand(srv, em),
+    title: clip(`${em.skull} Latest deaths${name ? ` · ${name}` : ''} · ${srv.name}`, 256),
+    url: `${srv.page}#/combat`,
+    color: embedColor(srv),
+    description: lines.length ? clip(lines.join('\n'), 4000) : 'No deaths this season.',
+    footer: footer(srv),
+    thumbnail: { url: one ? headOf(srv, list[0].uuid) : spriteUrl(srv, 'skull') },
+  };
+}
+
 // One feed line for an event from the game (src/discord/relay.js).
-export function eventLine(e) {
+export function eventLine(e, em = EM) {
   const who = e.name ? `**${nameMd(e.name)}**` : '';
   switch (e.kind) {
     case 'join': return `▶ ${who} joined${e.online != null ? ` (${e.online} online)` : ''}`;
     case 'leave': return `◀ ${who} left${e.secs ? ` after ${dur(e.secs)}` : ''}`;
-    case 'death': return `☠ ${esc(e.text)}`;
-    case 'advancement': return `★ ${esc(e.text)}`;
-    case 'server': return `${/stop|down|offline|clos/i.test(e.text) ? '🔴' : '🟢'} ${esc(e.text)}`;
-    case 'season': return `🏁 **Season ${e.n}** has started`;
+    case 'death': return `${deathIcon(em, e)} ${esc(e.text)}`;
+    case 'advancement': return `${em.star} ${esc(e.text)}`;
+    case 'server': return `${/stop|down|offline|clos/i.test(e.text) ? em.status_down : em.emerald} ${esc(e.text)}`;
+    case 'season': return `**Season ${e.n}** has started`;
     default: return esc(e.text);
   }
 }
 
 // The daily summary.
-export function digestEmbed(srv, d) {
-  const lines = [
-    `${plural(d.players, 'player')} · ${hours(d.secs)} played · peak ${d.peak}${d.peak_at ? ` at ${stamp(d.peak_at, 't')}` : ''}`,
-    `**Most time** ${d.top.map((p) => `${nameMd(p.name)} ${dur(p.secs)}`).join(' · ')}`,
+export function digestEmbed(srv, d, em = EM) {
+  const fields = [
+    { name: `${em.grass} Players`, value: `**${d.players}**`, inline: true },
+    { name: `${em.clock} Played`, value: `**${hours(d.secs)}**`, inline: true },
+    { name: 'Peak', value: `**${d.peak}**${d.peak_at ? ` at ${stamp(d.peak_at, 't')}` : ''}`, inline: true },
   ];
-  if (d.deaths != null) lines.push(`**Combat** ${plural(d.deaths, 'death')}${d.top_killer ? ` · most kills ${nameMd(d.top_killer.name)} (${d.top_killer.kills})` : ''}`);
+  const lines = [];
+  if (d.top?.length) {
+    const most = d.top[0].secs || 0;
+    lines.push(d.top.map((p, i) => `${place(em, i)} **${nameMd(p.name)}** ${meter(em, p.secs, most, 6)} ${dur(p.secs)}`).join('\n'));
+  }
+  if (d.deaths != null) lines.push(`${em.skull} ${plural(d.deaths, 'death')}${d.top_killer ? ` · ${em.sword} most kills **${nameMd(d.top_killer.name)}** (${d.top_killer.kills})` : ''}`);
   const fresh = [];
-  if (d.advancements) fresh.push(`★ ${plural(d.advancements, 'advancement')}`);
+  if (d.advancements) fresh.push(`${em.star} ${plural(d.advancements, 'advancement')}`);
   if (d.new_players.length) fresh.push(`${plural(d.new_players.length, 'new player')}: ${d.new_players.slice(0, 8).map(nameMd).join(', ')}`);
-  if (fresh.length) lines.push(`**New** ${fresh.join(' · ')}`);
-  return { title: clip(`Yesterday on ${srv.name}`, 256), url: srv.page, description: lines.join('\n'), color: embedColor(srv), footer: footer(srv) };
+  if (fresh.length) lines.push(fresh.join(' · '));
+  const embed = {
+    author: brand(srv, em),
+    title: clip(`Yesterday on ${srv.name}`, 256),
+    url: srv.page,
+    description: clip(lines.join('\n\n'), 4000) || 'A quiet day.',
+    color: embedColor(srv),
+    footer: footer(srv),
+    fields,
+  };
+  if (d.values?.length) embed.image = { url: lineChartUrl(originOf(srv), d.values, embedColor(srv)) };
+  if (d.top?.[0]) embed.thumbnail = { url: headOf(srv, d.top[0].uuid) };
+  return embed;
 }
 
-export const sinceWords = (secs) => ago(secs);
+// /mcstats help, once the guild is linked.
+export function helpEmbed(srv, em = EM) {
+  const s = srv.config.share;
+  const lines = [
+    `Linked to **${esc(srv.name)}**.`,
+    '',
+    '`/online` who’s on, with heads and today’s chart',
+    '`/server` up or down, the day, this week',
+    '`/dashboard` the link',
+    ...(s.stats ? ['`/player` `/seen` `/top` `/me` stats, heads and bars'] : []),
+    ...(s.deaths && srv.hasMod ? ['`/deaths` the latest deaths · `/top by:kills`'] : []),
+    ...(srv.config.bridge.say !== 'off' ? ['`/say` send a message into the game'] : []),
+    '`/mcstats connect` link your Discord account to your player',
+    '`/mcstats status` `/mcstats setup` for people with Manage Server',
+  ];
+  return {
+    author: brand(srv, em),
+    title: 'mcstats',
+    description: clip(lines.join('\n'), 4000),
+    color: embedColor(srv),
+    url: srv.page,
+    thumbnail: { url: spriteUrl(srv, 'mcstats') },
+  };
+}

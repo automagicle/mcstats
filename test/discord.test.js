@@ -266,7 +266,7 @@ describe('feeds', () => {
     expect(chatPost.body.content).toContain('\\*\\*bold\\*\\*');
     expect(chatPost.body.allowed_mentions).toEqual({ parse: [] });
     expect(contents.some((c) => c.includes('from discord'))).toBe(false); // no echo
-    expect(contents.some((c) => c.includes('☠ Steve was slain by Alex'))).toBe(true);
+    expect(contents.some((c) => c.includes('Steve was slain by Alex'))).toBe(true);
     expect(discord.posts.some((p) => p.body.embeds?.[0]?.title?.includes('Server dc-feeds'))).toBe(true); // the status message
 
     // an admin deletes the chat line on the dashboard: it comes off Discord too
@@ -334,5 +334,40 @@ describe('pieces', () => {
     const back = await png.decodePng(face);
     expect(back.width).toBe(64);
     expect(back.pixel(10, 10)).toEqual([200, 100, 50, 255]);
+  });
+
+  it('serves a pixel sprite and a chart', async () => {
+    const sprite = await SELF.fetch(`${ORIGIN}/api/discord/sprite/mcstats.png`);
+    expect(sprite.status).toBe(200);
+    expect(sprite.headers.get('Content-Type')).toBe('image/png');
+    const drawn = await png.decodePng(new Uint8Array(await sprite.arrayBuffer()));
+    expect(drawn.width).toBe(128);
+    // The grass-block side: a green strip along the top, dirt underneath.
+    let grass = 0;
+    for (let y = 0; y < 24; y += 4) {
+      for (let x = 0; x < drawn.width; x += 4) {
+        const p = drawn.pixel(x, y);
+        if (p[1] > 80 && p[1] > p[0] && p[1] > p[2]) grass++;
+      }
+    }
+    expect(grass).toBeGreaterThan(10);
+
+    const chart = await SELF.fetch(`${ORIGIN}/api/discord/chart.png?t=line&v=0,1,4,2,8&c=3d8a26`);
+    expect(chart.headers.get('Content-Type')).toBe('image/png');
+    const img = await png.decodePng(new Uint8Array(await chart.arrayBuffer()));
+    expect(img.width).toBeGreaterThan(100);
+    let green = 0;
+    for (let y = 0; y < img.height; y += 3) {
+      for (let x = 0; x < img.width; x += 3) {
+        const p = img.pixel(x, y);
+        if (p[1] > 100 && p[1] > p[0] && p[1] > p[2]) green++;
+      }
+    }
+    expect(green).toBeGreaterThan(8);
+
+    const bars = await SELF.fetch(`${ORIGIN}/api/discord/chart.png?t=bars&n=Steve,Alex&v=12,4&c=3d8a26&rank=1`);
+    expect(bars.status).toBe(200);
+    expect((await SELF.fetch(`${ORIGIN}/api/discord/chart.png?t=line&v=nope`)).status).toBe(400);
+    expect((await SELF.fetch(`${ORIGIN}/api/discord/sprite/not-a-sprite.png`)).status).toBe(404);
   });
 });

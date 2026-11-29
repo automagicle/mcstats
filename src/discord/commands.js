@@ -12,8 +12,9 @@ import {
   advancementTotals, closest, combatTotals, isName, lastHours, leaderboard, onlineNow, PERIOD_WORDS, playerCard, recentDeaths, suggestNames, teamsOf,
 } from './data.js';
 import {
-  embedColor, linkButton, onlineEmbed, playerButtons, playerEmbed, row, serverEmbed, topButtons, topEmbed,
+  deathsEmbed, helpEmbed, linkButton, onlineEmbed, onlineFaces, playerButtons, playerEmbed, row, seenEmbed, serverEmbed, topButtons, topEmbed,
 } from './render.js';
+import { EM, loadEmojis } from './emoji.js';
 import { clip, esc, hours, nameMd, stamp } from './text.js';
 import { cleanCode, getFeeds, playerOf, PRESETS, setLink, unlinkPlayer, useCode } from './store.js';
 import { linkGuild, openServer } from './server.js';
@@ -36,51 +37,54 @@ async function unknownPlayer(srv, name) {
   return private_(`Nobody called **${nameMd(name)}** has played on **${esc(srv.name)}**.${guess ? ` Did you mean **${nameMd(guess)}**?` : ''}`);
 }
 
-const dashboardRow = (srv) => row(linkButton('Open dashboard', srv.page));
 const hasManage = (perms) => !!(perms & (P.MANAGE_GUILD | P.ADMINISTRATOR));
 
 // ---------- for everyone ----------
 
 const COMMANDS = {
-  async online({ srv }) {
+  async online({ srv, em = EM }) {
     const [online, today, teams] = await Promise.all([onlineNow(srv), lastHours(srv, 24).catch(() => null), teamsOf(srv)]);
-    return { embeds: [onlineEmbed(srv, online, { today: srv.config.share.stats ? today : null, teams })], components: [dashboardRow(srv)] };
+    const shown = srv.config.share.stats ? today : null;
+    return {
+      embeds: [onlineEmbed(srv, online, { today: shown, teams, em }), ...onlineFaces(srv, online, teams, em)].slice(0, 10),
+      components: [row(linkButton('Open dashboard', srv.page, em.btn('compass', '🧭')))],
+    };
   },
 
-  async server({ srv }) {
+  async server({ srv, em = EM }) {
     const online = await onlineNow(srv);
     let today = null, week = { players: 0, secs: 0 };
-    if (srv.config.share.stats) {
+    const stats = !!srv.config.share.stats;
+    if (stats) {
       const lb = await leaderboard(srv, 'week');
       today = await lastHours(srv, 24).catch(() => null);
       week = { players: lb.length, secs: lb.reduce((n, p) => n + p.secs, 0) };
     }
-    const embed = serverEmbed(srv, { online, today, week });
-    if (!srv.config.share.stats) embed.description = embed.description.split('\n').slice(0, 1).join('\n');
-    const buttons = [linkButton('Open dashboard', srv.page)];
-    if (srv.config.share.joinlink && srv.settings.JOIN_LINK && !srv.isPublic) buttons.push(linkButton('Join link', `${srv.page}/join/${srv.settings.JOIN_LINK}`));
+    const embed = serverEmbed(srv, { online, today, week, stats, em });
+    const buttons = [linkButton('Open dashboard', srv.page, em.btn('compass', '🧭'))];
+    if (srv.config.share.joinlink && srv.settings.JOIN_LINK && !srv.isPublic) buttons.push(linkButton('Join link', `${srv.page}/join/${srv.settings.JOIN_LINK}`, em.btn('door', '▶')));
     return { embeds: [embed], components: [row(...buttons)] };
   },
 
-  async player({ srv, opts }) {
+  async player({ srv, opts, em = EM }) {
     if (!srv.config.share.stats) return notShared(srv, 'player stats');
     const name = String(opts.name || '').trim();
     if (!isName(name)) return private_('That isn’t a Minecraft name.');
     const card = await playerCard(srv, name);
     if (!card) return unknownPlayer(srv, name);
-    return { embeds: [playerEmbed(srv, card)], components: playerButtons(srv, card) };
+    return { embeds: [playerEmbed(srv, card, 'playtime', em)], components: playerButtons(srv, card, 'playtime', em) };
   },
 
-  async me({ srv, user }) {
+  async me({ srv, user, em = EM }) {
     const linked = await playerOf(srv.db, user.id);
     if (!linked) return private_(`Your Discord account isn’t linked to a player on **${esc(srv.name)}** yet. Use \`/mcstats connect\`.`);
     if (!srv.config.share.stats) return notShared(srv, 'player stats');
     const card = await playerCard(srv, linked.name);
     if (!card) return private_(`**${nameMd(linked.name)}** hasn’t played on **${esc(srv.name)}** yet.`);
-    return { embeds: [playerEmbed(srv, card)], components: playerButtons(srv, card), ephemeral: true };
+    return { embeds: [playerEmbed(srv, card, 'playtime', em)], components: playerButtons(srv, card, 'playtime', em), ephemeral: true };
   },
 
-  async seen({ srv, opts }) {
+  async seen({ srv, opts, em = EM }) {
     if (!srv.config.share.stats) return notShared(srv, 'player stats');
     const name = String(opts.name || '').trim();
     if (!isName(name)) return private_('That isn’t a Minecraft name.');
@@ -88,65 +92,59 @@ const COMMANDS = {
     const on = online.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
     const row_ = all.find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (!row_ && !on) return unknownPlayer(srv, name);
-    const who = `**${nameMd(on?.name || row_.name)}**`;
-    if (on) return say(`🟢 ${who} is on **${esc(srv.name)}** now${on.since ? `, for ${hours(Date.now() / 1000 - on.since)}` : ''}.`);
-    return say(`${who} was last on **${esc(srv.name)}** ${stamp(row_.last_seen)} (${stamp(row_.last_seen, 'f')}).`);
+    const who = on?.name || row_.name;
+    if (on) return { embeds: [seenEmbed(srv, { name: who, uuid: on.uuid || row_?.uuid, online: true, since: on.since }, em)] };
+    return { embeds: [seenEmbed(srv, { name: who, uuid: row_.uuid, online: false, last: row_.last_seen }, em)] };
   },
 
-  async top({ srv, opts }, page = 0) {
+  async top({ srv, opts, em = EM }, page = 0) {
     const by = ['playtime', 'kills', 'deaths', 'kd', 'advancements'].includes(opts.by) ? opts.by : 'playtime';
     const period = ['today', 'week', 'season', 'all'].includes(opts.period) ? opts.period : 'season';
     if (!srv.config.share.stats) return notShared(srv, 'stats');
     let rows;
     if (by === 'playtime') {
-      rows = (await leaderboard(srv, period)).map((p) => ({ name: p.name, value: hours(p.secs) }));
+      rows = (await leaderboard(srv, period)).map((p) => ({ name: p.name, value: hours(p.secs), n: p.secs / 3600 }));
     } else if (by === 'advancements') {
       if (!srv.config.share.advancements) return notShared(srv, 'advancements');
       if (!srv.hasMod) return needsMod(srv, 'advancements');
       const { players, titles } = await advancementTotals(srv);
       rows = [...players.values()].filter((p) => p.done.size).sort((a, b) => b.done.size - a.done.size)
-        .map((p) => ({ name: p.name, value: `${p.done.size} of ${titles.size}` }));
+        .map((p) => ({ name: p.name, value: `${p.done.size} of ${titles.size}`, n: p.done.size }));
     } else {
       if (!srv.config.share.deaths) return notShared(srv, 'kills and deaths');
       if (!srv.hasMod) return needsMod(srv, 'kills or deaths');
       const all = [...(await combatTotals(srv, period)).values()];
       if (by === 'kd') {
         rows = all.filter((p) => p.kills + p.deaths >= 3).map((p) => ({ ...p, kd: p.kills / Math.max(1, p.deaths) }))
-          .sort((a, b) => b.kd - a.kd || b.kills - a.kills).map((p) => ({ name: p.name, value: `${p.kd.toFixed(2)} (${p.kills}/${p.deaths})` }));
+          .sort((a, b) => b.kd - a.kd || b.kills - a.kills).map((p) => ({ name: p.name, value: `${p.kd.toFixed(2)} (${p.kills}/${p.deaths})`, n: p.kd }));
       } else {
-        rows = all.filter((p) => p[by]).sort((a, b) => b[by] - a[by]).map((p) => ({ name: p.name, value: String(p[by]) }));
+        rows = all.filter((p) => p[by]).sort((a, b) => b[by] - a[by]).map((p) => ({ name: p.name, value: String(p[by]), n: p[by] }));
       }
     }
     const words = by === 'advancements' ? PERIOD_WORDS.season : PERIOD_WORDS[period];
     const last = Math.max(0, Math.ceil(Math.min(rows.length, 50) / 10) - 1);
     const p = Math.min(Math.max(0, page), last);
-    return { embeds: [topEmbed(srv, by, words, rows, p)], components: topButtons(by, period, rows.length, p) };
+    return { embeds: [topEmbed(srv, by, words, rows, p, em)], components: topButtons(by, period, rows.length, p) };
   },
 
-  async deaths({ srv, opts }) {
+  async deaths({ srv, opts, em = EM }) {
     if (!srv.config.share.deaths) return notShared(srv, 'deaths');
     if (!srv.hasMod) return needsMod(srv, 'deaths');
     const name = opts.name ? String(opts.name).trim() : null;
     if (name && !isName(name)) return private_('That isn’t a Minecraft name.');
     const list = await recentDeaths(srv, name, 10);
-    const lines = list.map((d) => `☠ ${esc(d.text)} · ${stamp(d.ts)}`);
-    return {
-      embeds: [{
-        title: clip(`Latest deaths${name ? ` · ${name}` : ''} · ${srv.name}`, 256), url: `${srv.page}#/combat`, color: embedColor(srv),
-        description: lines.length ? clip(lines.join('\n'), 4000) : 'No deaths this season.',
-      }],
-    };
+    return { embeds: [deathsEmbed(srv, name, list, em)] };
   },
 
-  async dashboard({ srv }) {
-    const buttons = [linkButton('Open dashboard', srv.page)];
+  async dashboard({ srv, em = EM }) {
+    const buttons = [linkButton('Open dashboard', srv.page, em.btn('compass', '🧭'))];
     const join = srv.config.share.joinlink && srv.settings.JOIN_LINK && !srv.isPublic;
-    if (join) buttons.push(linkButton('Join (no password needed)', `${srv.page}/join/${srv.settings.JOIN_LINK}`));
+    if (join) buttons.push(linkButton('Join (no password needed)', `${srv.page}/join/${srv.settings.JOIN_LINK}`, em.btn('door', '▶')));
     const how = srv.isPublic ? 'Anyone can look.' : join ? 'The Join button lets you in without the password.' : 'It asks for the server’s join password.';
-    return private_(`**${esc(srv.name)}** on mcstats: ${srv.page}\n${how}`, { components: [row(...buttons)] });
+    return private_(`${em.mcstats} **${esc(srv.name)}** on mcstats: ${srv.page}\n${how}`, { components: [row(...buttons)] });
   },
 
-  async say({ env, srv, user, opts }) {
+  async say({ env, srv, user, opts, em = EM }) {
     const mode = srv.config.bridge.say;
     if (mode === 'off') return private_(`**${esc(srv.name)}** doesn’t take chat from Discord. An owner can switch it on (Admin → Discord).`);
     const text = String(opts.text || '').trim();
@@ -164,8 +162,8 @@ const COMMANDS = {
       }
     }
     const r = await sendFromDiscord(srv.env, { name, guest, key: `discord:${user.id}`, text });
-    if (r.status === 200) return private_(`Sent to **${esc(srv.name)}** as **${nameMd(name)}**${guest ? '*' : ''}.`);
-    if (r.status === 202) return private_(`Sent to **${esc(srv.name)}**, but the server didn’t confirm it yet.`);
+    if (r.status === 200) return private_(`${em.chat} Sent to **${esc(srv.name)}** as **${nameMd(name)}**${guest ? '*' : ''}.`);
+    if (r.status === 202) return private_(`${em.chat} Sent to **${esc(srv.name)}**, but the server didn’t confirm it yet.`);
     return private_(r.body?.error ? esc(r.body.error) : 'The server didn’t take that message.');
   },
 };
@@ -179,19 +177,9 @@ export function atLeast(version, want) {
 // ---------- /mcstats ----------
 
 const MCSTATS = {
-  async help({ srv }) {
-    if (!srv) return private_(`**mcstats** brings a Minecraft server’s stats into Discord.\n\n${NOT_LINKED}`);
-    const s = srv.config.share;
-    const lines = [
-      `This Discord server is linked to **${esc(srv.name)}** (${srv.page}).`, '',
-      '`/online` who’s on now · `/server` the server at a glance · `/dashboard` the link',
-      ...(s.stats ? ['`/player` `/seen` `/top` stats for any player · `/me` yours'] : []),
-      ...(s.deaths && srv.hasMod ? ['`/deaths` the latest deaths · `/top by:kills`'] : []),
-      ...(srv.config.bridge.say !== 'off' ? ['`/say` send a message into the game'] : []),
-      '`/mcstats connect` link your Discord account to your player',
-      '`/mcstats status` `/mcstats setup` for people with Manage Server',
-    ];
-    return private_(lines.join('\n'));
+  async help({ srv, em = EM }) {
+    if (!srv) return private_(`${em.mcstats} **mcstats** brings a Minecraft server’s stats into Discord.\n\n${NOT_LINKED}`);
+    return { embeds: [helpEmbed(srv, em)], ephemeral: true };
   },
 
   async connect({ env, srv, user, origin }) {
@@ -243,15 +231,15 @@ const MCSTATS = {
     return wizard(env, srv, i.guild_id);
   },
 
-  async status({ env, srv, i }) {
+  async status({ env, srv, i, em = EM }) {
     const [info, feeds, relay, mod] = await Promise.all([
       guildInfo(env, i.guild_id), getFeeds(srv.db), relayOf(env, srv.row.id).state().catch(() => null), linkStatus(srv.env),
     ]);
     const chan = new Map((info.channels || []).map((x) => [x.id, x]));
     const lines = [`Linked to **${esc(srv.name)}** (${srv.page})${srv.link?.linked_at ? ` since ${stamp(srv.link.linked_at, 'D')}` : ''}.`];
     if (srv.link?.broken) lines.push(`⚠️ Posting stopped: ${esc(srv.link.broken)} Set it up again with \`/mcstats setup\`.`);
-    lines.push(mod?.linked ? `🟢 The Minecraft server’s mod is connected (${esc(mod.version || 'unknown version')}).`
-      : srv.hasMod ? '🔴 The Minecraft server’s mod isn’t connected right now: no chat, deaths or `/say` until it is.' : '⚪ The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.');
+    lines.push(mod?.linked ? `${em.emerald} The Minecraft server’s mod is connected (${esc(mod.version || 'unknown version')}).`
+      : srv.hasMod ? `${em.status_down} The Minecraft server’s mod isn’t connected right now: no chat, deaths or \`/say\` until it is.` : `${em.status_unknown} The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.`);
     lines.push('');
     if (!Object.keys(feeds).length) lines.push('No feeds: only commands. `/mcstats setup` picks some.');
     for (const [feed, f] of Object.entries(feeds)) {
@@ -341,6 +329,8 @@ const PRESET_HELP = {
 // ---------- buttons and menus ----------
 
 export async function component(c) {
+  const em = await loadEmojis(c.env);
+  c = { ...c, em };
   const { env, srv, i, perms } = c;
   const id = i.data.custom_id || '';
   const [kind, version, ...rest] = id.split(':');
@@ -350,7 +340,7 @@ export async function component(c) {
     if (!srv.config.share.stats) return notShared(srv, 'player stats');
     const card = await playerCard(srv, name.join(':'));
     if (!card) return private_('That player isn’t here any more.');
-    return { update: true, embeds: [playerEmbed(srv, card, tab)], components: playerButtons(srv, card, tab) };
+    return { update: true, embeds: [playerEmbed(srv, card, tab, em)], components: playerButtons(srv, card, tab, em) };
   }
   if (kind === 'top') {
     const [by, period, page] = rest;
@@ -398,6 +388,8 @@ export async function component(c) {
 // The answer to a slash command: a message as above.
 export async function command(c) {
   const { srv, i, perms } = c;
+  const em = await loadEmojis(c.env);
+  c = { ...c, em };
   const name = i.data.name;
   if (name === 'mcstats') {
     const sub = i.data.options?.[0];

@@ -71,7 +71,7 @@ async function centralDirectory(version) {
   return directory;
 }
 
-async function readFromJar(version, name) {
+export async function readFromJar(version, name) {
   const dir = await centralDirectory(version);
   const { bytes, text } = dir;
   for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
