@@ -28,6 +28,9 @@ It runs on Cloudflare (Workers, Durable Objects, D1), so nothing needs to stay o
   Every page also loads the Google tag for Google Analytics (`GTM-P48FXVKN`, GA4 `G-1J0SWWSYH3`), so Google sets its
   own cookies and doesn't honour Do Not Track; mcstats's own counting stays cookie-free (see
   [Site analytics](#site-analytics) and [Analytics events](#analytics-events)).
+- **Terms and privacy**: the [Terms of Service](public/terms.html) (`/terms`) and [Privacy Policy](public/privacy.html)
+  (`/privacy`) are linked from the homepage's footer and from the Discord app. The Privacy Policy lists what's collected,
+  who it goes to and how long it's kept, so a change to any of those should change it too (and its date).
 
 The look of the dashboard (colors, type, the 2px pixel shapes, spacing, components) is written down in [DESIGN.md](DESIGN.md).
 

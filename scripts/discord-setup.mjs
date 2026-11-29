@@ -3,6 +3,7 @@
 //   DISCORD_BOT_TOKEN=… npm run discord:setup
 //       reads the app's Application ID and Public Key from Discord and writes them into wrangler.jsonc,
 //       sets the install link (guild install, bot + applications.commands, the bot's permissions),
+//       sets the Terms of Service and Privacy Policy links (<site>/terms, <site>/privacy),
 //       registers the slash commands, and checks the OAuth2 redirect is there
 //   DISCORD_BOT_TOKEN=… npm run discord:setup -- --endpoint [https://mcstats.live]
 //       after deploying: sets the Interactions Endpoint URL (Discord checks it right away, so the Worker must
@@ -85,6 +86,12 @@ const install = { scopes: ['bot', 'applications.commands'], permissions: PERMISS
 let r = await discord('PATCH', '/applications/@me', { integration_types_config: { 0: { oauth2_install_params: install } }, install_params: install });
 if (r.ok) console.log('✓ Install link: guild install, bot + applications.commands, permissions 536955904');
 else console.log(`! Couldn't set the install link (${r.status}): set it on the Installation page by hand (DISCORD.md, "Operator setup" step 5).`);
+
+// the Terms of Service and Privacy Policy links (public/terms.html, public/privacy.html): App Verification needs both
+const legal = { terms_of_service_url: `${origin}/terms`, privacy_policy_url: `${origin}/privacy` };
+r = await discord('PATCH', '/applications/@me', legal);
+if (r.ok) console.log(`✓ Terms of Service ${legal.terms_of_service_url}, Privacy Policy ${legal.privacy_policy_url}`);
+else console.log(`! Couldn't set the Terms and Privacy links (${r.status}): General Information → Terms of Service URL and Privacy Policy URL, by hand.`);
 
 // 3. the slash commands
 r = await discord('PUT', `/applications/${app.id}/commands`, COMMANDS);

@@ -2497,6 +2497,21 @@ input[type="color"]::-webkit-color-swatch, input[type="color"]::-moz-color-swatc
 .site-h2 { font-size: 15px; font-weight: 700; margin: 22px 0 8px; }
 .site-sub { margin: 0 0 14px; color: var(--ink-2); font-size: 14px; max-width: 62ch; }
 .site-card { max-width: 640px; margin: 24px auto; padding: 20px 22px 22px; }
+/* the Terms of Service and Privacy Policy (public/terms.html, public/privacy.html): long text, read top to bottom */
+.legal { max-width: 760px; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
+.legal p, .legal ul { margin: 0 0 12px; }
+.legal ul { padding-left: 20px; }
+.legal ul ul { margin: 6px 0 0; }
+.legal li { margin: 4px 0; }
+.legal b { color: var(--ink); font-weight: 650; }
+.legal a { color: var(--series-1); text-underline-offset: 2px; }
+.legal .site-h2 { color: var(--ink); font-size: 16px; margin-top: 28px; scroll-margin-top: 16px; }
+.legal-h3 { color: var(--ink); font-size: 14px; font-weight: 700; margin: 18px 0 6px; }
+.legal-date { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+.legal-box { background: var(--surface-2); padding: 2px 16px 4px; margin: 0 0 8px; }
+.legal-box .site-h2 { margin-top: 14px; }
+.legal-caps { font-size: 13.5px; }
+.legal-links { margin-top: 28px !important; font-size: 13px; color: var(--muted); }
 .site-form { display: grid; gap: 14px; margin: 0 0 4px; }
 .site-field { display: grid; gap: 4px; }
 .site-label { font-size: 13px; font-weight: 600; color: var(--ink-2); margin: 0; }

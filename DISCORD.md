@@ -762,6 +762,8 @@ step 6, and checks the redirect from step 4. After the secrets and a deploy (ste
 2. **General**: copy the Application ID and Public Key into `wrangler.jsonc` `vars` (`DISCORD_APP_ID`,
    `DISCORD_PUBLIC_KEY`). Set the Interactions Endpoint URL to
    `https://mcstats.live/api/discord/interactions` after the first deploy (Discord PINGs it when it's saved).
+   Set **Terms of Service URL** to `https://mcstats.live/terms` and **Privacy Policy URL** to
+   `https://mcstats.live/privacy` (`public/terms.html`, `public/privacy.html`); App Verification needs both.
 3. **Bot**: reset and copy the token, then run `npx wrangler secret put DISCORD_BOT_TOKEN`. Leave **Public Bot** on.
    Leave every privileged intent off until phase 3.
 4. **OAuth2**: copy the Client Secret, then run `npx wrangler secret put DISCORD_CLIENT_SECRET`. Add the redirect
