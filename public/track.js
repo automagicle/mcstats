@@ -3,8 +3,8 @@
 //
 //   cta_click      a link to /join, /new, /account or /mod was clicked   cta, ui_location, from_page
 //   mod_download   a mod jar was clicked                                 loader, mc_version, mod_version, ui_location, from_page
-//   login          signing in worked                                     method
-//   sign_up        a new account was made                                method
+//   login          signing in worked                                     method ('password', 'google')
+//   sign_up        a new account was made                                method ('email_code', 'email_link', 'google')
 //   password_reset an existing account set a new password                method
 //   server_join    the join form let someone in                          method
 //   server_create  a server was made on /new                             server_visibility
@@ -67,4 +67,14 @@
     const f = lastFrom();
     return push(event, { cta: f.cta || 'direct', ui_location: f.ui_location || 'direct', from_page: f.from_page || 'direct', ...params });
   };
+
+  // Back from signing in with Google: the Worker can't send the event itself, so it leaves a cookie for one page
+  // (src/google.js, mcs_signed: 'google' or 'google-new'), which is read once and cleared.
+  const signed = /(?:^|;\s*)mcs_signed=(google(?:-new)?)(?:;|$)/.exec(document.cookie)?.[1];
+  if (signed) {
+    document.cookie = 'mcs_signed=; Path=/; Max-Age=0; Secure; SameSite=Lax';
+    w.mcsTrack(signed === 'google-new' ? 'sign_up' : 'login', { method: 'google' });
+    // and the site's own count of signed-in visits (public/visit.js), once it has loaded
+    addEventListener('load', () => w.mcstatsVisit?.signedIn());
+  }
 })();

@@ -55,3 +55,12 @@ export function passwordChangedEmail(accountUrl) {
     text: `The password of your mcstats account was just changed, and it was signed out everywhere else.\n\nIf that was you, there’s nothing to do.\n\nIf it wasn’t, open ${accountUrl}, choose "Forgot password" and set a new one: that signs out whoever changed it.\n`,
   };
 }
+
+// Sent when a Google account is linked to an mcstats account (src/google.js): by signing in with Google for the
+// first time with the same email, or from /account. Like a new password, it's a new way in, so the owner hears of it.
+export function googleLinkedEmail(googleEmail, accountUrl) {
+  return {
+    subject: 'Google sign-in was added to your mcstats.live account',
+    text: `Your mcstats.live account can now be signed in to with the Google account ${googleEmail}.\n\nIf that was you, there’s nothing to do.\n\nIf it wasn’t, open ${accountUrl}, choose "Forgot password" and set a new one, then remove Google under "Ways to sign in". A new password signs everyone else out.\n`,
+  };
+}

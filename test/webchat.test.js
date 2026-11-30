@@ -133,6 +133,9 @@ describe('web chat identity', () => {
     // the yes: Alex's account chats as Alex, and the admin page shows it on the player
     expect((await connect(alex, true)).status).toBe(200);
     expect(await me(s, alex)).toMatchObject({ ign: 'Alex', connected: true, connect: null });
+    // and the account's picture is Alex's head now (src/picture.js), on every page
+    const head = async () => (await (await call('/api/account/me', { cookie: alex })).json()).picture;
+    expect(await head()).toMatchObject({ kind: 'minecraft', name: 'Alex', uuid: uuid.replace(/-/g, '') });
     expect(await ask({ action: 'status', uuid, name: 'Alex' })).toMatchObject({ ok: true, email: 'alex@example.org', confirmed: true });
     const state = await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json();
     expect(state.connected).toEqual([expect.objectContaining({ uuid, name: 'Alex', email: 'alex@example.org' })]);
@@ -146,11 +149,14 @@ describe('web chat identity', () => {
 
     // the player disconnects in game; an admin can too
     expect(await ask({ action: 'disconnect', uuid, name: 'Alex' })).toMatchObject({ ok: true, had: 'alex@example.org' });
+    expect((await head()).kind).toBe('letter');
     expect(await me(s, alex)).toMatchObject({ ign: null, connected: false });
     await ask({ action: 'connect', uuid, name: 'Alex', email: 'alex@example.org' });
     expect((await connect(alex, true)).status).toBe(200);
+    expect((await head()).kind).toBe('minecraft');
     const off = await call(`/${s.slug}/api/admin?season=1`, { method: 'POST', cookie: s.cookie, body: { action: 'account.disconnect', uuid } });
     expect(off.status, await off.clone().text()).toBe(200);
+    expect((await head()).kind).toBe('letter');
     expect(await me(s, alex)).toMatchObject({ ign: null });
 
     // saying no ends the request

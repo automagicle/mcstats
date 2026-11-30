@@ -4425,12 +4425,46 @@ function renderComposer() {
     : refused === 'not_member' ? `${me.account} isn’t a member of this server, so it can’t send messages`
     : refused ? 'This account isn’t allowed to send messages here · an admin can change that'
     : !me.ign && !me.admin
-    ? (me.email ? `${me.email} isn’t linked to a player yet · connect it in game with /mcstats connect` : 'Sign in to send messages')
+    ? (me.email ? 'Connect your Minecraft player to send messages · /mcstats connect in game' : 'Sign in to send messages')
     : !me.linked ? "The server isn't connected · /w still reaches people on the website"
     : `Message the server as ${me.admin ? 'Admin' : shownName(me.ign)} · /w to whisper`;
   $('#chat-compose-me').replaceChildren(me.admin ? adminTag() : me.ign ? headImg(me.ign, 24) : '');
   renderConnectAsk();
+  renderHowto();
   updateComposeCount();
+}
+
+// Signed in as a member who can chat, but with no Minecraft player to chat as: how to connect one from in game
+// (/mcstats connect <email>, mod 2.3.0). Once they've typed it, the Connect question below takes its place (the
+// composer asks again every 20 seconds while there's no player). Hidden with "Hide", remembered per server.
+const HOWTO_KEY = `chatHowto:${MCS.slug || ''}`;
+function renderHowto() {
+  const box = $('#chat-howto');
+  const me = compose.me;
+  const refused = me?.refused ?? (me?.blocked ? 'blocked' : null);
+  const show = !!me?.email && !me.ign && !me.admin && !refused && !me.connect && recall(HOWTO_KEY) !== 'hidden';
+  box.hidden = !show;
+  if (!show) return box.replaceChildren();
+  const cmd = `/mcstats connect ${me.email}`;
+  const off = (MCS.commands?.off || []).includes('connect');
+  const copy = el('button', { type: 'button', class: 'btn btn-quiet chat-howto-copy', text: 'Copy' });
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(cmd); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select it to copy'; }
+    setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+  });
+  const hide = el('button', { type: 'button', class: 'btn btn-quiet chat-howto-hide', text: 'Hide', 'aria-label': 'Hide how to connect your player' });
+  hide.addEventListener('click', () => { remember(HOWTO_KEY, 'hidden'); renderHowto(); });
+  const steps = off
+    ? [el('p', { class: 'chat-howto-text', text: `This server has /mcstats connect switched off, so an admin has to link ${me.email} to your player, on Admin → Players.` })]
+    : [el('ol', { class: 'chat-howto-steps' },
+      el('li', {}, `Join ${MCS.name || 'the server'} in Minecraft.`),
+      el('li', {}, 'Type this in chat: ', el('code', { text: cmd }), copy),
+      el('li', {}, 'A Connect button shows up here (and we email you). Click it, and you chat as your player.')),
+    el('p', { class: 'chat-howto-text muted', text: 'No such command? The server’s mod may be older than 2.3.0: an admin can link your email on Admin → Players instead.' })];
+  box.replaceChildren(
+    el('div', { class: 'chat-howto-head' },
+      el('b', { text: 'Connect your Minecraft player to chat from here' }), hide),
+    ...steps);
 }
 
 // A player asked in game (/mcstats connect) to connect this account: say yes or no here. Yes, and this

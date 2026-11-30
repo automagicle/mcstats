@@ -24,6 +24,7 @@ import { handleApi } from './api.js';
 import { body, handleSite } from './site.js';
 import { noteServer, saveServer, unsaveServer } from './myservers.js';
 import { accountOf, handleAccount } from './account.js';
+import { pictureOf } from './picture.js';
 import { handleOps } from './ops.js';
 import { serverById, serverBySlug, SITE_PATHS, SLUG_RE } from './directory.js';
 import { canonicalOf, indexable, sitemap } from './seo.js';
@@ -228,6 +229,8 @@ async function server(request, env, url, ctx, slug, rest) {
     addon_options: addonOptions(g.settings),
     // whether this server is on the signed-in account's list (/servers); null when nobody's signed in
     saved,
+    // the signed-in account's picture for the top bar (src/picture.js): on its own, the head of the player it is here
+    picture: account ? await pictureOf(env, account.id, row.id) : null,
     // how its pages are arranged, its description and its icon (Admin → Layout and Server; src/layout.js)
     layout: layoutOf(g.settings), about: g.settings.ABOUT || '',
     icon: g.settings.ICON_AT ? `/${row.slug}/api/icon?v=${g.settings.ICON_AT}` : null,

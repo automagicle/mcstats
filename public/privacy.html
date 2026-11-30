@@ -67,7 +67,7 @@
   <main id="site-main" class="site-main">
     <article class="card site-card legal">
       <h1 class="site-title">Privacy Policy</h1>
-      <p class="legal-date">Effective November 29, 2026</p>
+      <p class="legal-date">Effective November 30, 2026</p>
 
       <p>mcstats (<a href="https://mcstats.live">mcstats.live</a>) shows who plays on Minecraft servers and when. It is made up of
         this website, a server mod and plugin (“the mod”), and a Discord app (“the bot”). It is run by Empty Console
@@ -83,7 +83,8 @@
           <li>For players, mcstats records Minecraft usernames, when they play, public chat, deaths, gear and
             advancements, on servers whose owners installed the mod.</li>
           <li>For accounts, we keep your email address and a scrambled (hashed) form of your password. We never see
-            or keep the password itself.</li>
+            or keep the password itself. If you sign in with Google, we keep your Google account’s ID, email and
+            profile picture address, and nothing else from Google.</li>
           <li>The bot doesn’t read your Discord messages. It only sees the commands you send it.</li>
           <li>We don’t sell personal information and don’t use it for advertising. Every page loads Google Analytics,
             which sets Google’s cookies (see <a href="#cookies">Cookies</a>).</li>
@@ -101,6 +102,14 @@
           the token itself in a cookie.</li>
         <li>The <b>last day</b> (not the time) your account used the site, the servers you’re a member of, your
           role on each, and the list of servers you saved to “Your servers”.</li>
+        <li>If you <b>sign in with Google</b>: your Google account’s ID (a number Google gives each account), its email
+          address and the address of its profile picture, which Google shares when you agree to it. We ask Google
+          only for your basic profile and email (the <code>openid</code>, <code>email</code> and <code>profile</code>
+          scopes). We don’t get your Google password, contacts, files or anything else, and we don’t keep Google’s
+          access tokens.</li>
+        <li>Your <b>account picture</b>: which one you chose, and a picture you upload (made into a small square in your
+          browser first). Only you see your picture. If you’ve connected a Minecraft player, we also note which
+          player you are on each server, so your picture can be that player’s face.</li>
       </ul>
 
       <h3 class="legal-h3">If you run a server on mcstats</h3>
@@ -162,8 +171,8 @@
       <ul>
         <li>To run mcstats: show each server’s stats to the people allowed to see them, run its chat log and web chat,
           and post to and answer in Discord.</li>
-        <li>To sign you in and keep your account secure. We email you sign-in and password-reset codes, and nothing
-          else.</li>
+        <li>To sign you in and keep your account secure. We email you sign-in and password-reset codes, and tell you
+          when your password changes or Google sign-in is added to your account, and nothing else.</li>
         <li>To prevent abuse: rate limits, and blocking people who break the <a href="/terms">Terms of Service</a>.</li>
         <li>To understand how mcstats is used (overall counts) and fix problems.</li>
       </ul>
@@ -188,7 +197,8 @@
             <li><b>Cloudflare</b>, which hosts the site and stores its data.</li>
             <li><b>Resend</b>, which sends our emails.</li>
             <li><b>Discord</b>, which receives what the bot posts.</li>
-            <li><b>Google</b>, through Google Analytics and Google Fonts.</li>
+            <li><b>Google</b>, through Google Analytics and Google Fonts, and Google sign-in if you use it (Google then
+              knows you signed in to mcstats.live). Your Google profile picture is fetched by our servers, not your browser.</li>
             <li><b>mcstatus.io</b>, which receives a server’s public address.</li>
             <li><b>Mojang</b>, which receives usernames, to look up players.</li>
             <li><b>minotar.net</b> and <b>mc-heads.net</b>, from which your browser loads player faces by username.</li>
@@ -203,7 +213,9 @@
       <h2 class="site-h2" id="cookies">4. Cookies, Do Not Track and Google Analytics</h2>
       <ul>
         <li><b>Our cookies</b>: one that keeps you signed in (30 days), and one for each private server you’ve joined
-          (30 days, sent only to that server’s pages). Both are needed for the site to work.</li>
+          (30 days, sent only to that server’s pages). Both are needed for the site to work. Signing in with Google
+          also uses one for the 10 minutes Google’s screen may take, and one for the next page only, to count the
+          sign-in in Google Analytics.</li>
         <li><b>Browser storage</b>: your theme choice, the visit counter above, and, for the tab you’re in, the last
           link you clicked.</li>
         <li><b>Google Analytics</b> sets Google’s own cookies on every page and sends page views to Google. Google may
@@ -218,7 +230,8 @@
       <h2 class="site-h2" id="keep">5. How long we keep it</h2>
       <ul>
         <li><b>Account</b>: until you ask us to delete it. Sessions end after 30 days or when you sign out. Email codes
-          expire after 10 minutes.</li>
+          expire after 10 minutes. Your Google details are deleted when you remove Google from your account, and an
+          uploaded picture when you remove it.</li>
         <li><b>A server’s stats, chat and player records</b>: as long as the server is on mcstats. When its owner asks us
           to delete the server, its data is deleted with it.</li>
         <li><b>Discord</b>: a server’s Discord link, webhooks and queued posts are deleted when it’s unlinked. Posts

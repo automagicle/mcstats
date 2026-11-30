@@ -18,6 +18,7 @@
 import { cleanEmail, EMAIL_RE } from './session.js';
 import { sendEmail } from './email.js';
 import { UUID_RE } from './util.js';
+import { forgetPlayer } from './picture.js';
 
 const IGN_RE = /^[A-Za-z0-9_.]{1,20}$/;
 // a request waits this long for its yes
@@ -81,6 +82,7 @@ export async function accountRequest(env, m, page) {
 
   if (m.action === 'disconnect') {
     await db.prepare('DELETE FROM player_accounts WHERE uuid = ?').bind(uuid).run();
+    if (live?.confirmed_at) await forgetPlayer(env, uuid);
     return { ok: true, had: live?.email ?? null };
   }
 
@@ -96,6 +98,8 @@ export async function accountRequest(env, m, page) {
     `INSERT INTO player_accounts (uuid, name, email, requested_at, confirmed_at, tries, tries_day) VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6)
      ON CONFLICT(uuid) DO UPDATE SET name = ?2, email = ?3, requested_at = ?4, confirmed_at = NULL, tries = ?5, tries_day = ?6`
   ).bind(uuid, name, email, now(), tries + 1, today()).run();
+  // the email connected before isn't any more, so that account's picture stops being this player
+  if (live?.confirmed_at) await forgetPlayer(env, uuid);
 
   const server = env.TENANT?.name || 'the Minecraft server';
   const where = page ? `${page.replace(/\/$/, '')}#/chat` : null;

@@ -80,6 +80,62 @@
   const params = new URLSearchParams(location.search);
   const main = $('#site-main');
 
+  // Who's signed in, their picture, and whether Google sign-in is set up: asked once per page, shared by the top
+  // bar and the forms. Asked again (meAgain) after something changes them.
+  let meP = null;
+  const meNow = () => (meP ||= api('/api/account/me').catch(() => ({ email: null, picture: null, google: false })));
+  const meAgain = () => { meP = null; return meNow(); };
+
+  // An account's picture (src/picture.js): an image (a Minecraft head drawn pixel-sharp), or the first letter of its email.
+  function pictureEl(pic, email, cls = 'acct-pic') {
+    if (pic?.url) {
+      const img = h('img', { class: `${cls}${pic.kind === 'minecraft' ? ' mc' : ''}`, src: pic.url, alt: '', decoding: 'async' });
+      // a picture that won't load (Google's gone, say) leaves the letter behind
+      img.addEventListener('error', () => {
+        img.parentElement?.classList.remove('has-pic');
+        img.replaceWith(h('span', { class: `${cls} letter`, text: (String(email || '').trim().charAt(0) || '?').toUpperCase() }));
+      }, { once: true });
+      return img;
+    }
+    return h('span', { class: `${cls} letter`, text: pic?.letter || (String(email || '').trim().charAt(0) || '?').toUpperCase() });
+  }
+
+  // "Continue with Google" (src/google.js): a plain link to the Worker, which sends the browser on to Google.
+  const GOOGLE_G = '<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.7H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.96 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3 2.33C4.67 5.16 6.66 3.58 9 3.58z"/></svg>';
+  const KEY_SVG = '<svg viewBox="0 0 18 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 2h8v8H0zM2 4v4h4V4zM8 4h10v2H8zM12 6h2v2h-2zM16 6h2v4h-2z"/></svg>';
+  const keyIcon = () => { const k = h('span', { class: 'acct-way-key', 'aria-hidden': 'true' }); k.innerHTML = KEY_SVG; return k; };
+  function googleButton(href, text = 'Continue with Google') {
+    const a = h('a', { class: 'btn g-btn', href }, h('span', { class: 'g-logo' }), h('span', { text }));
+    a.querySelector('.g-logo').innerHTML = GOOGLE_G;
+    return a;
+  }
+  const googleStart = (next, link = false) => {
+    const q = new URLSearchParams({ ...(next && { next }), ...(link && { link: '1' }) });
+    return `/api/account/google/start${q.size ? `?${q}` : ''}`;
+  };
+
+  // What came back from Google's screen (src/google.js puts it in ?google=), said in words. Taken off the address.
+  const GOOGLE_SAYS = {
+    linked: ['ok', 'Google is linked. You can sign in with it from now on.'],
+    expired: ['err', 'That Google sign-in took too long, or was started in another tab. Try again.'],
+    cancelled: ['err', 'Google sign-in was cancelled.'],
+    failed: ['err', 'Google didn’t sign you in. Try again in a minute.'],
+    busy: ['err', 'Too many tries. Wait a few minutes and try again.'],
+    unverified: ['err', 'Google says that account’s email address isn’t verified, so it can’t be used for an mcstats.live account. Sign in with your email instead.'],
+    other_google: ['err', 'The mcstats.live account with that email is linked to a different Google account. Sign in with that Google account, or with your password.'],
+    taken: ['err', 'That Google account is already linked to another mcstats.live account. Sign in with it to use that account, or remove Google from it first.'],
+  };
+  const googleSaid = (() => {
+    const said = GOOGLE_SAYS[params.get('google')] || null;
+    if (params.has('google')) {
+      const clean = new URL(location.href);
+      clean.searchParams.delete('google');
+      history.replaceState(null, '', clean);
+    }
+    return said;
+  })();
+  const googleNote = () => (googleSaid ? h('p', { class: `${googleSaid[0] === 'ok' ? 'site-ok' : 'site-err'} auth-note`, role: googleSaid[0] === 'ok' ? 'status' : 'alert', text: googleSaid[1] }) : null);
+
   // The link in a code email (src/email.js) leads to /account and ends in #email=…&code=…. Taken off the address at once, so
   // it isn't left in the history or copied along with the page's address. -> { email, code } or null
   const emailed = (() => {
@@ -153,11 +209,21 @@
   // how an account is made and how a forgotten password is replaced. done(email) runs once signed in.
   //   next   where the link in the code email should lead on to
   //   start  { email, code } from that link: opens on choosing a password
+  //   fixed  an email that's signed in already (an account made with Google): only "set a password" for it
+  // Signing in and making an account also offer Google, when the site has it set up (src/google.js).
   const MISMATCH = 'The two passwords aren’t the same.';
-  function authForms({ next, start, done }) {
+  function authForms({ next, start, done, fixed }) {
     const err = errorLine();
     const box = h('div', { class: 'auth' });
-    let address = start?.email || '';
+    let address = fixed || start?.email || '';
+    // filled in once /api/account/me says whether Google is set up
+    const google = h('div', { class: 'auth-google', hidden: true });
+    meNow().then((me) => {
+      if (!me.google || fixed) return;
+      google.replaceChildren(googleButton(googleStart(next || (page === 'account' ? null : location.pathname + location.search))),
+        h('p', { class: 'auth-or' }, h('span', { text: 'or with your email' })));
+      google.hidden = false;
+    });
 
     const passwordField = (auto) => {
       const pw = input({ type: 'password', autocomplete: auto, required: true, minlength: auto === 'new-password' ? '8' : null, maxlength: '200' });
@@ -167,7 +233,8 @@
     };
     const link = (text, fn) => h('button', { type: 'button', class: 'auth-link', text, onclick: () => { say(err, ''); fn(); } });
     const draw = (title, form, ...links) => {
-      box.replaceChildren(...[title && h('h2', { class: 'site-h2 auth-title', text: title }), form, err,
+      const withGoogle = !fixed && !form.dataset.noGoogle;
+      box.replaceChildren(...[title && h('h2', { class: 'site-h2 auth-title', text: title }), withGoogle && google, form, err,
         links.length && h('p', { class: 'auth-links' }, ...links)].filter(Boolean));
       const first = [...form.querySelectorAll('input')].find((i) => !i.value && !i.readOnly && i.type !== 'checkbox');
       if (first) first.focus();
@@ -194,17 +261,19 @@
       draw(null, form, link('Create an account', () => askCode('create')), link('Forgot password?', () => askCode('forgot')));
     }
 
-    // what: 'create' | 'forgot'. The same thing happens either way; only the words differ.
+    // what: 'create' | 'forgot' | 'set'. The same thing happens every way; only the words differ.
     function askCode(what) {
-      const email = input({ type: 'email', name: 'email', autocomplete: 'username', required: true, value: address });
-      const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Email me a code' });
+      const email = input({ type: 'email', name: 'email', autocomplete: 'username', required: true, value: address, readonly: !!fixed });
+      const go = h('button', { type: 'submit', class: fixed ? 'btn site-go' : 'btn btn-primary site-go', text: 'Email me a code' });
       const form = h('form', { class: 'site-form' },
         field('Email', email, what === 'create' ? 'We’ll email a code, to check the address is yours.' : 'We’ll email a code that lets you set a new password.'), go);
+      if (what !== 'create') form.dataset.noGoogle = '1';
       submit(form, go, async () => {
         await api('/api/account/code', { email: email.value, ...(next && { next }) });
         address = email.value.trim();
         choose(what);
       });
+      if (fixed) return draw(null, form);
       draw(what === 'create' ? 'Create an account' : 'Forgot password', form, link('Back to sign in', signIn));
     }
 
@@ -215,8 +284,8 @@
       // typed twice, so a slip of the finger isn't the password
       const again = input({ type: 'password', autocomplete: 'new-password', required: true, maxlength: '200' });
       show.querySelector('input').addEventListener('change', () => { again.type = pw.type; });
-      const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: what === 'create' ? 'Create account' : 'Save and sign in' });
-      const form = h('form', { class: 'site-form' },
+      const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: what === 'create' ? 'Create account' : what === 'set' ? 'Set password' : 'Save and sign in' });
+      const form = h('form', { class: 'site-form', 'data-no-google': what === 'create' ? null : '1' },
         field('Email', email),
         field('The 8-digit code we emailed you', codeIn, code ? null : 'Or open the link in the email. Both work for 10 minutes.'),
         field(what === 'create' ? 'Choose a password' : 'New password', pw, 'At least 8 characters. A few words in a row is a good one.'),
@@ -228,30 +297,205 @@
         await window.mcsTrack?.(r.created ? 'sign_up' : 'password_reset', { method: what === 'link' ? 'email_link' : 'email_code' });
         await done(r.email);
       });
+      if (fixed) return draw(null, form, link('Send a new code', () => askCode('set')));
       draw(what === 'create' ? 'Create an account' : what === 'forgot' ? 'Forgot password' : null, form,
         link('Send a new code', () => askCode(what === 'link' ? 'forgot' : what)), link('Back to sign in', signIn));
     }
 
-    if (start) choose('link', start.code);
+    if (fixed) askCode('set');
+    else if (start) choose('link', start.code);
     else signIn();
     return box;
   }
 
   async function accountPage() {
     const next = localPath(params.get('next'));
-    const me = emailed ? { email: null } : await api('/api/account/me').catch(() => ({ email: null }));
+    const me = emailed ? { email: null } : await meNow();
     if (!me.email) {
       main.replaceChildren(h('section', { class: 'card site-card' },
         h('h1', { class: 'site-title', text: emailed ? 'Choose a password' : 'Sign in' }),
         h('p', { class: 'site-sub', text: emailed ? `For the mcstats account of ${emailed.email}.` : 'One mcstats account for every server you’re part of, and for making your own.' }),
+        googleNote(),
         authForms({ next, start: emailed, done: () => location.assign(next || '/account') })));
       return;
     }
-    if (next) { location.replace(next); return; }
+    if (next && !googleSaid) { location.replace(next); return; }
 
-    const site = await api('/api/site/me').catch(() => ({ servers: [] }));
+    const [site, pic] = await Promise.all([
+      api('/api/site/me').catch(() => ({ servers: [] })),
+      api('/api/account/picture').catch(() => null),
+    ]);
     const made = (site.servers || []).map((s) => h('li', {},
       h('a', { href: `/${s.slug}`, text: s.name }), ' · ', h('a', { class: 'site-hint', href: `/new?server=${s.slug}`, text: s.step < 7 ? `finish setting up (step ${s.step} of 7)` : 'setup' })));
+
+    const out = (path, text) => h('button', { type: 'button', class: 'btn', text, onclick: async () => { await api(path, {}).catch(() => {}); location.assign('/'); } });
+    const face = h('div', { class: 'acct-face' }, pictureEl(me.picture, me.email, 'acct-face-pic'));
+
+    main.replaceChildren(h('section', { class: 'card site-card acct-page' },
+      h('div', { class: 'acct-head' }, face, h('div', {},
+        h('h1', { class: 'site-title', text: 'Your account' }),
+        h('p', { class: 'site-sub', text: `Signed in as ${me.email}` }))),
+      googleNote(),
+      h('h2', { class: 'site-h2', text: 'Your servers' }),
+      h('p', { class: 'site-sub', text: 'Every server you’ve made, joined or added, with who’s on and your role in each.' }),
+      h('div', { class: 'site-row' }, h('a', { class: 'btn btn-primary', href: '/servers', text: 'Open your servers' }),
+        h('a', { class: 'btn', href: '/new?fresh=1', text: 'Create a server' }), h('a', { class: 'btn', href: '/join', text: 'Join a server' })),
+      made.length ? h('h2', { class: 'site-h2', text: 'Setting up the ones you made' }) : null,
+      made.length ? h('ul', { class: 'wiz-mine' }, made) : null,
+      pic ? pictureSection(me, pic, (p) => { face.replaceChildren(pictureEl(p, me.email, 'acct-face-pic')); markAccount(me.email, p); }) : null,
+      h('h2', { class: 'site-h2', text: 'Ways to sign in' }),
+      signInWays(me, pic),
+      h('h2', { class: 'site-h2', text: 'Sign out' }),
+      h('p', { class: 'site-sub', text: '“Everywhere” also signs out your other browsers and devices.' }),
+      h('div', { class: 'site-row' }, out('/api/account/logout', 'Sign out'), out('/api/account/logout-all', 'Sign out everywhere'))));
+  }
+
+  // The account's picture (src/picture.js): one tile per choice, Automatic first, then upload or remove one.
+  // changed(picture) redraws the picture at the top of the page and in the bar.
+  function pictureSection(me, first, changed) {
+    const box = h('div', { class: 'pic-box' });
+    const err = errorLine();
+    let state = first;
+    const LABEL = { google: 'Google', upload: 'Uploaded', letter: 'Letter' };
+
+    const choose = (choice) => busyAll(() => api('/api/account/picture', { choice }));
+    // every tile and button waits while one change is on its way
+    async function busyAll(fn) {
+      say(err, '');
+      for (const b of box.querySelectorAll('button')) b.disabled = true;
+      try {
+        state = await fn();
+        changed(state.picture);
+      } catch (x) {
+        say(err, x.message);
+      }
+      draw();
+    }
+
+    function tile(choice, pic, label, sub) {
+      const on = state.choice === choice;
+      return h('button', { type: 'button', class: 'pic-opt', role: 'radio', 'aria-checked': String(on), title: sub || label, onclick: () => { if (!on) choose(choice); } },
+        h('span', { class: 'pic-slot' }, pictureEl(pic, me.email, 'pic-img')),
+        h('span', { class: 'pic-name', text: label }),
+        sub ? h('span', { class: 'pic-sub', text: sub }) : null);
+    }
+
+    // made square and small here (256×256 at most), so what's sent is a few KB whatever was picked
+    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
+    file.addEventListener('change', () => {
+      const f = file.files?.[0];
+      file.value = '';
+      if (!f) return;
+      busyAll(async () => {
+        const blob = await squareImage(f, state.max_upload || 200 * 1024);
+        const res = await fetch('/api/account/picture/upload', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type, Accept: 'application/json' }, body: blob });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || `The picture couldn’t be saved (HTTP ${res.status}).`);
+        return body;
+      });
+    });
+
+    function draw() {
+      const heads = state.options.filter((o) => o.kind === 'minecraft');
+      const auto = tile('auto', state.choice === 'auto' ? state.picture : autoPicture(state), 'Automatic', heads.length ? 'Minecraft head' : state.google.picture ? 'Google picture'
+        : state.options.some((o) => o.kind === 'upload') ? 'Your upload' : 'First letter');
+      const tiles = state.options.map((o) => tile(o.choice, o, o.kind === 'minecraft' ? o.name : LABEL[o.kind],
+        o.kind === 'minecraft' ? `on ${o.servers.join(', ')}` : null));
+      const uploaded = state.options.some((o) => o.kind === 'upload');
+      box.replaceChildren(
+        h('div', { class: 'pic-grid', role: 'radiogroup', 'aria-label': 'Account picture' }, auto, ...tiles),
+        h('div', { class: 'site-row' },
+          h('button', { type: 'button', class: 'btn', text: uploaded ? 'Upload another' : 'Upload a picture', onclick: () => file.click() }),
+          uploaded ? h('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove the uploaded one', onclick: () => busyAll(() => api('/api/account/picture/remove', {})) }) : null,
+          file),
+        err,
+        ...(heads.length ? [] : [h('p', { class: 'site-hint pic-hint' },
+          'To use your Minecraft head, connect your player: on a server that has mcstats, type ', h('code', { text: '/mcstats connect' }),
+          ' in game and enter this email, then click Connect above that server’s Chat log on this site.')]));
+    }
+    draw();
+    return h('div', {}, h('h2', { class: 'site-h2', text: 'Picture' }),
+      h('p', { class: 'site-sub', text: 'Shown at the top of every page, only to you. Automatic uses your Minecraft head when you’ve connected a player, then your Google picture.' }),
+      box);
+  }
+
+  // What Automatic would show, from the options (the server says it when Automatic is the choice).
+  function autoPicture(state) {
+    return state.options.find((o) => o.kind === 'minecraft') || state.options.find((o) => o.kind === 'google')
+      || state.options.find((o) => o.kind === 'upload') || state.options.find((o) => o.kind === 'letter');
+  }
+
+  // A picked image, cropped to its middle square and made 256×256 (or smaller, if it was): WebP where the browser
+  // can make it, else PNG, else JPEG if that's still too big.
+  async function squareImage(f, max) {
+    if (f.size > 20 * 1024 * 1024) throw new Error('That file is too big. Pick a picture under 20 MB.');
+    let bmp;
+    try { bmp = await createImageBitmap(f); } catch { throw new Error('That file isn’t a picture this browser can open.'); }
+    const side = Math.min(bmp.width, bmp.height);
+    const size = Math.min(256, side);
+    const canvas = h('canvas', { width: size, height: size });
+    const g = canvas.getContext('2d');
+    // a small picture (pixel art, a skin's face) stays sharp instead of blurring
+    g.imageSmoothingEnabled = side > size * 2;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
+    bmp.close?.();
+    const make = (type, q) => new Promise((ok) => canvas.toBlob(ok, type, q));
+    for (const [type, q] of [['image/webp', 0.9], ['image/png'], ['image/jpeg', 0.85], ['image/jpeg', 0.7]]) {
+      const blob = await make(type, q);
+      // a browser that can't make WebP makes a PNG instead, which is fine
+      if (blob && blob.size <= max && /^image\/(png|webp|jpeg)$/.test(blob.type)) return blob;
+    }
+    throw new Error('That picture couldn’t be made small enough. Try another.');
+  }
+
+  // Google and the password: link or remove Google, change the password, or set one (an account made with Google).
+  function signInWays(me, pic) {
+    const box = h('div', { class: 'acct-ways' });
+    const hasPassword = pic ? pic.password : true;
+    const g = pic?.google;
+
+    if (g?.linked || g?.ready) {
+      const err = errorLine();
+      const row = h('div', { class: 'acct-way' },
+        h('span', { class: 'g-logo', 'aria-hidden': 'true' }),
+        h('div', { class: 'acct-way-text' },
+          h('b', { text: 'Google' }),
+          h('span', { class: 'site-hint', text: g.linked ? (g.email ? `Signed in with ${g.email}` : 'Linked') : 'Not linked' })));
+      row.querySelector('.g-logo').innerHTML = GOOGLE_G;
+      if (g.linked) {
+        const unlink = h('button', { type: 'button', class: 'btn', text: 'Remove' });
+        if (!hasPassword) {
+          unlink.disabled = true;
+          unlink.title = 'Set a password first, so you can still sign in without Google.';
+        }
+        unlink.addEventListener('click', () => {
+          if (!confirm('Remove Google from your account? You’ll sign in with your email and password.')) return;
+          busy(unlink, async () => {
+            try {
+              await api('/api/account/google/unlink', {});
+              location.reload();
+            } catch (x) { say(err, x.message); }
+          });
+        });
+        row.append(unlink);
+      } else if (g.ready) {
+        row.append(googleButton(googleStart('/account', true), 'Link Google'));
+      }
+      box.append(row, err);
+    }
+
+    if (!hasPassword) {
+      // no password: set one with an emailed code (the same as "Forgot password", which proves the address again)
+      box.append(h('div', { class: 'acct-way' },
+        keyIcon(),
+        h('div', { class: 'acct-way-text' }, h('b', { text: 'Password' }), h('span', { class: 'site-hint', text: 'None yet. You sign in with Google.' }))));
+      const setBtn = h('button', { type: 'button', class: 'btn', text: 'Set a password' });
+      const holder = h('div', { class: 'acct-set' }, h('p', { class: 'site-sub', text: 'Set one to sign in with your email too, and to be able to remove Google later.' }), setBtn);
+      setBtn.addEventListener('click', () => holder.replaceChildren(authForms({ fixed: me.email, done: () => location.reload() })));
+      box.append(holder);
+      return box;
+    }
 
     const err = errorLine();
     const ok = h('p', { class: 'site-ok', role: 'status', hidden: true, text: 'Password changed. Your other devices were signed out.' });
@@ -278,21 +522,11 @@
         }
       });
     });
-    const out = (path, text) => h('button', { type: 'button', class: 'btn', text, onclick: async () => { await api(path, {}).catch(() => {}); location.assign('/'); } });
-
-    main.replaceChildren(h('section', { class: 'card site-card acct-page' },
-      h('h1', { class: 'site-title', text: 'Your account' }),
-      h('p', { class: 'site-sub', text: `Signed in as ${me.email}` }),
-      h('h2', { class: 'site-h2', text: 'Your servers' }),
-      h('p', { class: 'site-sub', text: 'Every server you’ve made, joined or added, with who’s on and your role in each.' }),
-      h('div', { class: 'site-row' }, h('a', { class: 'btn btn-primary', href: '/servers', text: 'Open your servers' }),
-        h('a', { class: 'btn', href: '/new?fresh=1', text: 'Create a server' }), h('a', { class: 'btn', href: '/join', text: 'Join a server' })),
-      made.length ? h('h2', { class: 'site-h2', text: 'Setting up the ones you made' }) : null,
-      made.length ? h('ul', { class: 'wiz-mine' }, made) : null,
-      h('h2', { class: 'site-h2', text: 'Password' }), change,
-      h('h2', { class: 'site-h2', text: 'Sign out' }),
-      h('p', { class: 'site-sub', text: '“Everywhere” also signs out your other browsers and devices.' }),
-      h('div', { class: 'site-row' }, out('/api/account/logout', 'Sign out'), out('/api/account/logout-all', 'Sign out everywhere'))));
+    box.append(h('div', { class: 'acct-way' },
+      keyIcon(),
+      h('div', { class: 'acct-way-text' }, h('b', { text: 'Password' }), h('span', { class: 'site-hint', text: 'Your email and password' }))),
+    h('details', { class: 'site-more acct-change' }, h('summary', { text: 'Change password' }), change));
+    return box;
   }
 
   // ---------------- /servers: the account's own list ----------------
@@ -334,7 +568,7 @@
   }
 
   async function serversPage() {
-    const me = emailed ? { email: null } : await api('/api/account/me').catch(() => ({ email: null }));
+    const me = emailed ? { email: null } : await meNow();
     if (!me.email) {
       main.replaceChildren(h('section', { class: 'card site-card' },
         h('h1', { class: 'site-title', text: 'Your servers' }),
@@ -601,7 +835,7 @@
 
   function stepEmail() {
     frame('Make a server', 'First, sign in to your mcstats account, or create one. You’ll be the server’s owner.',
-      authForms({ next: '/new', done: async () => { W.me = await api('/api/site/me'); markAccount(W.me.email); show(2); } }));
+      authForms({ next: '/new', done: async () => { W.me = await api('/api/site/me'); markAccount(W.me.email, (await meAgain()).picture); show(2); } }));
   }
 
   // Who can see the stats: a pair of choices, the picked one greyer with a green line under it.
@@ -1048,8 +1282,9 @@
     show(2);
   }
 
-  // The top bar says who's signed in, on every one of these pages: the first letter of their email in a square
-  // (the whole address is its tooltip), a link to /account. Beside it, "Your servers": a link to /servers that
+  // The top bar says who's signed in, on every one of these pages: their picture (src/picture.js: a Minecraft head,
+  // their Google picture, one they uploaded, or the first letter of their email) in a square (the whole address is
+  // its tooltip), a link to /account. Beside it, "Your servers": a link to /servers that
   // opens a list of them when pointed at or focused, each one a link straight to that server.
   const acct = h('a', { class: 'btn btn-quiet acct-btn top-acct', href: '/account', hidden: true });
   const chevron = () => {
@@ -1106,18 +1341,19 @@
     const i = items.indexOf(document.activeElement);
     (items[e.key === 'ArrowDown' ? Math.min(items.length - 1, i + 1) : i - 1] ?? mineLink).focus();
   });
-  function markAccount(email) {
+  function markAccount(email, picture = null) {
     const small = matchMedia('(max-width: 640px)').matches;
     mine.hidden = !email;
     mineLabel.textContent = small ? 'Servers' : 'Your servers';
-    acct.className = email ? 'acct-btn acct-me top-acct' : 'btn btn-quiet acct-btn top-acct';
-    acct.textContent = email ? (email.trim().charAt(0) || '?') : 'Sign in';
+    acct.className = email ? `acct-btn acct-me top-acct${picture?.url ? ' has-pic' : ''}` : 'btn btn-quiet acct-btn top-acct';
+    if (email) acct.replaceChildren(pictureEl(picture, email));
+    else acct.textContent = 'Sign in';
     acct.title = email ? `Signed in as ${email}` : '';
     if (email) acct.setAttribute('aria-label', `Account: ${email}`);
     else acct.removeAttribute('aria-label');
     acct.hidden = page === 'account' && !email;
   }
-  api('/api/account/me').then((me) => markAccount(me.email), () => {});
+  meNow().then((me) => markAccount(me.email, me.picture));
   const fail = (x) => main.replaceChildren(h('section', { class: 'card site-card' }, h('p', { class: 'site-err', text: x.message })));
 
   if (page === 'join') joinPage();

@@ -2,7 +2,7 @@ import { signedIn } from './auth.js';
 import { POLL_SECONDS } from './poll.js';
 import { chatPlayers, ingestChat, playerChat, readChat, searchChat } from './chat.js';
 import { combatData, combatLog } from './combat.js';
-import { chatSeason, clampRange, seasonFor } from './seasons.js';
+import { chatSeason, clampRange, currentSeason, seasonFor } from './seasons.js';
 import { gearFor, gearStyles, ingestGear } from './gear.js';
 import { advancementsFor, advancementsSummary, ingestAdvancements } from './advancements.js';
 import { ADDONS, addonOptions, hasAddon } from './addons.js';
@@ -11,6 +11,7 @@ import { ingestOnline } from './online.js';
 import { serveItem, serveSkin, serveTexture } from './mcassets.js';
 import { connectLink, playerFor, sendWebChat, webChatMe } from './link.js';
 import { answerConnect } from './connect.js';
+import { notePlayer, playerOfEmail } from './picture.js';
 import { ADMIN_SENDER, readWhispers } from './whisper.js';
 import { canonName, canonUuid, marks, playerGroup } from './aliases.js';
 import { hiddenSessions, hourlyWithoutHidden, notHidden, withoutHidden } from './hidden.js';
@@ -116,6 +117,8 @@ export async function handleApi(request, env, url, ctx) {
     const b = await request.json().catch(() => null);
     if (!b || typeof b.accept !== 'boolean') return json({ error: 'expected { accept }' }, 400);
     const r = await answerConnect(env, who, b.accept);
+    // connected: the account's picture can be that player's head from now on (src/picture.js)
+    if (b.accept && r.status === 200) await notePlayer(env, who.email, await playerOfEmail(env, who.email, currentSeason(env)).catch(() => null));
     return json(r.body, r.status);
   }
   // Liveview: admins watching the world live, behind the server's own keys (src/liveview.js).

@@ -1,6 +1,7 @@
 // Runs before app.js on a server's stats page (/<server>). The Worker puts window.MCS on the page:
-// { base: '/<server>', slug, name, season, email, account, public }. email: who they are on this server (a
-// member); account: the mcstats account that's signed in, member here or not.
+// { base: '/<server>', slug, name, season, email, account, public, picture }. email: who they are on this server (a
+// member); account: the mcstats account that's signed in, member here or not; picture: that account's picture
+// (src/picture.js: on its own, the head of the player it is on this server).
 //
 // 1. The page's code asks for /api/...; this sends those requests to /<server>/api/... instead, where
 //    this server's viewer cookie goes (it's Path=/<server>). fetch and WebSocket both.
@@ -122,6 +123,18 @@
     return pop;
   }
 
+  // The account's picture: an image (a Minecraft head drawn pixel-sharp), or the first letter of its email.
+  const letterOf = (email) => (String(email || '').trim().charAt(0) || '?').toUpperCase();
+  function pictureEl(pic, email) {
+    if (!pic?.url) return h('span', { class: 'acct-pic letter', text: pic?.letter || letterOf(email) });
+    const img = h('img', { class: `acct-pic${pic.kind === 'minecraft' ? ' mc' : ''}`, src: pic.url, alt: '', decoding: 'async' });
+    img.addEventListener('error', () => {
+      img.parentElement?.classList.remove('has-pic');
+      img.replaceWith(h('span', { class: 'acct-pic letter', text: letterOf(email) }));
+    }, { once: true });
+    return img;
+  }
+
   const myServersLink = () => h('a', { class: 'btn', href: '/servers', text: 'Your servers' });
 
   function accountPanel() {
@@ -210,9 +223,10 @@
       if (asked && M.saved === false) save.set(true);
     } catch { /* no storage: the button does it */ }
     const wrap = h('div', { class: 'acct' });
-    // signed in, the bar shows only the first letter of their email; the whole address is in the tooltip and the menu
+    // signed in, the bar shows only their picture (or the first letter of their email); the whole address is in the
+    // tooltip and the menu
     const btn = M.email
-      ? h('button', { type: 'button', class: 'acct-btn acct-me', 'aria-expanded': 'false', 'aria-label': `Account: ${M.email}`, title: `Signed in as ${M.email}`, text: M.email.trim().charAt(0) || '?' })
+      ? h('button', { type: 'button', class: `acct-btn acct-me${M.picture?.url ? ' has-pic' : ''}`, 'aria-expanded': 'false', 'aria-label': `Account: ${M.email}`, title: `Signed in as ${M.email}` }, pictureEl(M.picture, M.email))
       : h('button', { type: 'button', class: 'btn acct-btn', 'aria-expanded': 'false', text: 'Sign in' });
     let pop = null;
     const close = () => {

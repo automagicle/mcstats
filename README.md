@@ -58,6 +58,11 @@ Discord app and follow "Operator setup" in [DISCORD.md](DISCORD.md). In short: `
 Interactions Endpoint URL `https://<site>/api/discord/interactions`, the OAuth2 redirect
 `https://<site>/api/discord/oauth`, and `npm run discord:commands` once.
 
+Signing in with Google is optional too: without its settings the Google button isn't shown. To switch it on, see
+[Sign in with Google](#sign-in-with-google): in short, an OAuth client in Google Cloud Console with the redirect
+`https://<site>/api/account/google/callback`, its Client ID as `GOOGLE_CLIENT_ID` in `wrangler.jsonc` and its secret
+as the `GOOGLE_CLIENT_SECRET` secret.
+
 Then open the site, choose **Create a server**, and follow the steps: create your mcstats account (or sign in), name the server, pick
 its address (`/<address>`, checked as you type; names the site uses or may come to use, like `/settings`, can't be taken) and whether its stats are **private** (players need its join
 password) or **public** (anyone with the address can look; no password needed), install the mod, paste the key it
@@ -104,7 +109,7 @@ into the first server (`LEGACY_SLUG`, `eggsmp`) without stopping the mod:
   live updates and Liveview objects are named by the same id, so they can't reach another server's either.
 - **The directory** (`DIRECTORY`, a D1 database: `directory-migrations/`) says which servers exist (slug, name,
   hashed join password, hashed mod key, owner, created date) and holds the mcstats accounts (email, hashed password,
-  hashed session tokens: see [Sign-in](#sign-in)). No stats. A D1 database rather than one directory object,
+  hashed session tokens, Google sign-in links and account pictures: see [Sign-in](#sign-in)). No stats. A D1 database rather than one directory object,
   because every page load looks a server up and one object would make every request in the world wait in one line.
 - **Which server** a request is for is decided once, in the Worker (`src/index.js`): from the address (`/<server>`)
   for pages, and only from the key (`mcs_<server id>_…`) for the mod. A server named in a body or query string is ignored.
@@ -571,7 +576,8 @@ Two things, separately:
   goes on to `/<server>`, so the token doesn't stay in the address bar. A server has one link at a time; the token
   is kept as it is (not hashed) in the server's own object so admins can copy it again, and a link that no longer
   works leads to `/join`, which says so.
-- **Being someone**: an **mcstats account**, an email address and a password, signed in for the whole site at
+- **Being someone**: an **mcstats account**, an email address and a password (or a Google account: see
+  [Sign in with Google](#sign-in-with-google)), signed in for the whole site at
   `/account` (**Sign in** at the top of any page leads there). One account is used on every server; what it may do on
   each is that server's own business (Roles, above). Someone who can look at a server becomes a **member** of it by
   choosing to (**Sign in** on its page, then "Continue as…"): it's asked for rather than automatic, because a server's
@@ -587,7 +593,10 @@ takes it off the list, and it isn't put back by itself afterwards. The list is k
 (`account_servers`); members from before it existed show up the next time they open their server.
 
 **Sending chat** also needs the email to be linked to a player on Admin → Players, or set to chat as Admin on
-Admin → Roles (owners and admins without a player send as Admin anyway); anyone else sees the message box disabled with the reason. Making servers (`/new`) needs an account too.
+Admin → Roles (owners and admins without a player send as Admin anyway); anyone else sees the message box disabled with the reason. A member with no player also gets
+a note above the message box saying how to connect one: join the server and type `/mcstats connect <their email>` in
+game (copyable), then click Connect when it shows up (or, when the server has that command switched off, ask an admin to
+link them on Admin → Players). **Hide** puts it away for that server, in that browser. Making servers (`/new`) needs an account too.
 
 ### Accounts (`src/account.js`, `src/password.js`)
 
@@ -615,8 +624,68 @@ Admin → Roles (owners and admins without a player send as Admin anyway); anyon
 - **Before accounts**, signing in was an emailed code per server. Those cookies (`mcs_id`, `mcs_site`) aren't read any
   more, so everyone who was signed in that way is signed out and makes an account with the same email; their roles
   and servers are still theirs, since those go by email.
-- **Later**: signing in with Google or Discord would add a table of (provider, their id for you) → account; an
-  account's password is allowed to be empty for that.
+- **Signing in with Google** is the other way in (next section). An account made with Google has no password
+  (`pw_hash` is NULL) until it sets one on `/account`, with an emailed code like "Forgot password"; a wrong password
+  for it gets the same answer as any wrong password.
+
+### Sign in with Google (`src/google.js`)
+
+**Continue with Google** is on `/account` (signing in and making an account) and on the first step of `/new`. It's
+OpenID Connect's authorization code flow, done by the Worker: no Google script is loaded on the pages.
+
+- `GET /api/account/google/start?next=…` sends the browser to Google's account chooser, asking for `openid email
+  profile` only, with PKCE (S256), a nonce, and a random state that's also kept in a signed, HttpOnly cookie for 10
+  minutes (`mcs_g`, `Path=/api/account/google/`). Google sends the browser back to `/api/account/google/callback`,
+  where the state has to match the cookie (so nobody can sign someone into an account of theirs with a link), the code
+  is exchanged with Google (with the client secret and the PKCE verifier), and the ID token's issuer, audience, expiry
+  and nonce are checked. It came straight from Google over TLS, which is why its signature needn't be.
+- **Which account it opens**: the one that Google account is linked to (`account_logins`, by Google's `sub`, which
+  never changes even if the Gmail address does); else the account with the same email, if Google says the email is
+  verified, which then gets linked (and is told by email); else a new account with that email and no password. An
+  unverified Google email is refused. A Google account is linked to one mcstats account at most, and an account has
+  one Google account at most. Roles still go by the account's own email, whatever the Google account's email is.
+- **On `/account`**, under **Ways to sign in**: **Link Google** (`?link=1`, signed in only) adds a Google account to
+  the account that's signed in, even one with a different email; one another account already has is refused.
+  **Remove** takes it off, once the account has a password. Linking emails the account, like a new password does.
+- Afterwards the browser goes on to `next` (only ever a page of this site), or back to `/account?google=<what>` when
+  something went wrong (cancelled, expired, unverified, taken…), which says it in words.
+- GA4 gets a `login` or `sign_up` event with `method: google`: the Worker leaves a cookie for one page
+  (`mcs_signed`, read and cleared by `public/track.js`), since it can't send the event itself.
+
+**Setting it up** (once per site), in [Google Cloud Console](https://console.cloud.google.com). The name people see
+on Google's screen is **mcstats.live** ("Sign in to continue to mcstats.live"):
+
+1. Make a project (or use one), then **Google Auth Platform → Get started**: app name `mcstats.live`, a user support
+   email, audience **External**, a contact email.
+2. **Branding**: home page `https://mcstats.live`, Privacy Policy `https://mcstats.live/privacy`, Terms
+   `https://mcstats.live/terms`, authorized domain `mcstats.live`. A logo is optional; adding one means Google reviews
+   the branding first (it checks that you own `mcstats.live` in Google Search Console and that the home page names the
+   app and links the Privacy Policy).
+3. **Audience → Publish app**, so anyone can sign in (in Testing, only the test users listed there can). `openid`,
+   `email` and `profile` are non-sensitive scopes, so publishing needs no app verification.
+4. **Clients → Create client**: Web application, named `mcstats.live`. Authorized redirect URIs:
+   `https://mcstats.live/api/account/google/callback` (and `http://localhost:8787/api/account/google/callback` to try it
+   locally). No JavaScript origins are needed. Copy the client secret straight away: Google only shows it once.
+5. Put the Client ID in `wrangler.jsonc` (`GOOGLE_CLIENT_ID`, it's public), and the secret in a secret:
+   `npx wrangler secret put GOOGLE_CLIENT_SECRET`. Then `npm run deploy`.
+
+Locally, add `GOOGLE_CLIENT_ID=…` and `GOOGLE_CLIENT_SECRET=…` to `.dev.vars`.
+
+### Account pictures (`src/picture.js`)
+
+The account's square in the top bar (and the top of `/account`) shows its picture instead of the first letter of its
+email, when it has one. **Automatic** is the head of its Minecraft player (on a server's page, the player it is on that
+server; elsewhere the one it was linked to most recently), else its Google profile picture, else the letter. Under
+**Picture** on `/account` it can pick any of its players' heads, its Google picture, the letter, or **upload** one:
+the browser crops it to a square and makes it 256×256 at most (WebP, or PNG/JPEG), and the Worker takes PNG, WebP or
+JPEG only (checked by the file's first bytes) up to 200 KB, kept in the directory (`account_pictures`). Pictures are
+only ever shown to the account itself: the uploaded one and the Google one (which the Worker fetches, so the browser
+never asks Google) are served only to it.
+
+Which player an account is on each server is that server's own business; the directory keeps a copy
+(`account_players`) that's brought up to date when the account opens that server's Chat log or connects a player there,
+and dropped when the player disconnects in game or an admin takes the connection away. Heads come from
+`/api/discord/head/<uuid>.png` (src/discord/head.js), the same faces the Discord bot uses.
 
 Cloudflare Access isn't used any more; the mod's `access_client_id` / `access_client_secret` settings are only for a
 dashboard still behind it.
@@ -702,8 +771,8 @@ started, never who: no email, server name, server address, key or file name goes
 |---|---|---|
 | `cta_click` | a link to `/join`, `/new`, `/account` or `/mod` is clicked | `cta` (`join`, `create`, `sign_in`, `get_mod`), `ui_location`, `from_page` |
 | `mod_download` | a mod jar's download button is clicked | `loader` (`fabric`, `paper`), `mc_version`, `mod_version`, `ui_location`, `from_page` |
-| `login` | signing in works | `method` (`password`) |
-| `sign_up` | an account is made (the code or the emailed link, then a password) | `method` (`email_code`, `email_link`) |
+| `login` | signing in works | `method` (`password`, `google`) |
+| `sign_up` | an account is made (the code or the emailed link, then a password; or Google) | `method` (`email_code`, `email_link`, `google`) |
 | `password_reset` | an existing account sets a new password the same way | `method` |
 | `server_join` | the join form lets someone in | `method` (`password`) |
 | `server_create` | a server is made on `/new` | `server_visibility` (`public`, `private`) |

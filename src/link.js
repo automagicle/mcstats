@@ -37,6 +37,7 @@ import { ADMIN_SENDER, deliverWhisper, parseCommand } from './whisper.js';
 import { editionFromAgent, modUpdateMessage } from './modupdate.js';
 import { uploadOrigin } from './site.js';
 import { accountRequest, connectedPlayer, pendingFor } from './connect.js';
+import { notePlayer, playerOfEmail } from './picture.js';
 import { cleanCommandsOff, commandsOff } from './commands.js';
 
 export const MAX_WEB_CHAT = 256; // the game's own limit for a chat message
@@ -196,6 +197,8 @@ export async function webChatMe(env, who) {
   const linked = player ? (await linkUp(env)) === true : false;
   // a player who asked in game to connect this account, waiting for its yes (src/connect.js)
   const ask = who.email ? await pendingFor(env.DB, who.email) : null;
+  // the account's picture can be its player's head (src/picture.js): the directory's copy of who it is here
+  if (who.email) await notePlayer(env, who.email, await playerOfEmail(env, who.email, currentSeason(env)).catch(() => null));
   return json({
     email: who.email, account: who.email ?? who.account ?? null, ign: player?.ign ?? null, team: player?.team ?? null, admin: !!player?.admin, connected: !!player?.connected,
     linked, max: MAX_WEB_CHAT, blocked, refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,

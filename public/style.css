@@ -1122,6 +1122,17 @@ a.msg-name:hover { text-decoration: underline; }
   font-size: 13px;
 }
 .chat-connect[hidden] { display: none; }
+/* signed in, but no player to chat as: how to connect one in game (public/app.js renderHowto) */
+.chat-howto { flex: none; display: grid; gap: 6px; padding: 10px 12px 10px 14px; border-top: 1px solid var(--edge); background: var(--surface-2); font-size: 13px; color: var(--ink-2); }
+.chat-howto[hidden] { display: none; }
+.chat-howto-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink); }
+.chat-howto-head .btn-quiet { padding: 2px 8px; font-size: 12.5px; }
+.chat-howto-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.chat-howto-steps li { line-height: 1.5; }
+.chat-howto .chat-howto-steps code { user-select: all; white-space: normal; overflow-wrap: anywhere; }
+.chat-howto-copy { padding: 1px 8px; margin-left: 6px; font-size: 12.5px; }
+.chat-howto-text { margin: 0; line-height: 1.45; }
+.chat-howto .muted { color: var(--muted); font-size: 12.5px; }
 .chat-connect-text { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chat-connect-actions { display: flex; gap: 8px; }
 .chat-compose-me { flex: none; display: flex; }
@@ -2582,6 +2593,67 @@ a.acct-me { text-decoration: none; }
 .acct-page .site-h2 { margin: 28px 0 8px; }
 .acct-page .site-form { max-width: 380px; }
 .acct-page .site-row { margin-top: 10px; }
+
+/* the account's picture (src/picture.js) in the 28px account square: a Minecraft head at 24px (3× its 8px face),
+   anything else fills the square. The letter stays the pixel face. */
+.acct-me.has-pic { padding: 0; overflow: hidden; }
+.acct-pic { display: block; }
+img.acct-pic { width: 28px; height: 28px; object-fit: cover; }
+img.acct-pic.mc { width: 24px; height: 24px; image-rendering: pixelated; }
+.acct-pic.letter { font: inherit; line-height: 1; }
+
+/* "Continue with Google" (src/google.js): an ordinary raised button with Google's own four-colour G */
+.btn.g-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 16px; font-size: 14px; text-decoration: none; color: var(--ink); }
+.auth > .auth-google .g-btn { width: 100%; box-sizing: border-box; }
+.g-logo { display: inline-flex; flex: none; width: 18px; height: 18px; }
+.g-logo svg { display: block; }
+.auth-google { display: grid; gap: 12px; }
+/* what came back from Google's screen, said under the page's title */
+.auth-note { margin: 0 0 14px; max-width: 62ch; }
+/* "or with your email": a 1px rule each side of the words */
+.auth-or { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--grid); }
+
+/* /account: the picture beside the title, the picture choices, and the ways to sign in */
+.acct-head { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
+.acct-head .site-sub { margin-bottom: 0; }
+.acct-face { --pc: var(--surface-2); flex: none; width: 64px; height: 64px; display: grid; place-items: center; overflow: hidden; background: var(--surface-2); box-shadow: var(--pixel); }
+img.acct-face-pic { width: 64px; height: 64px; object-fit: cover; display: block; }
+img.acct-face-pic.mc { width: 48px; height: 48px; image-rendering: pixelated; }
+.acct-face-pic.letter { font: 400 40px/1 var(--px-40); color: var(--ink); }
+.pic-grid { display: flex; flex-wrap: wrap; gap: 10px; padding: 2px; }
+.pic-opt { display: grid; justify-items: center; align-content: start; gap: 4px; width: 92px; padding: 10px 6px 8px; border: 0; background: var(--raise); color: var(--ink);
+  box-shadow: var(--frame); font: inherit; cursor: pointer; }
+.pic-opt:hover:not(:disabled) { background: var(--surface-2); }
+.pic-opt[aria-checked="true"] { background: var(--picked); box-shadow: var(--frame), var(--picked-line); }
+.pic-opt:focus-visible { outline: 2px solid var(--series-1); outline-offset: 3px; }
+.pic-opt:disabled { cursor: default; opacity: 0.7; }
+.pic-slot { --pc: var(--surface-2); width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; background: var(--surface-2); box-shadow: var(--pixel); }
+img.pic-img { width: 48px; height: 48px; object-fit: cover; display: block; }
+img.pic-img.mc { width: 40px; height: 40px; image-rendering: pixelated; }
+.pic-img.letter { font: 400 30px/1 var(--px-30); color: var(--ink); }
+.pic-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.pic-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--muted); }
+.pic-hint { display: block; margin-top: 10px; max-width: 62ch; }
+.pic-hint code, .chat-howto code { font: 600 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); padding: 1px 5px; color: var(--ink); white-space: nowrap; }
+.acct-ways { display: grid; gap: 10px; max-width: 460px; }
+.acct-way { --pc: var(--surface-2); display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface-2); box-shadow: var(--pixel); }
+.acct-way-text { display: grid; gap: 1px; flex: 1; min-width: 0; font-size: 14px; }
+.acct-way-text .site-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-way .g-btn { padding: 6px 12px; font-size: 13px; }
+/* a key in 2px squares (public/site.js KEY_SVG) for the password row */
+.acct-way-key { display: inline-flex; flex: none; width: 18px; color: var(--ink-2); }
+.acct-way-key svg { display: block; width: 18px; height: 12px; fill: currentColor; fill-rule: evenodd; }
+.acct-change { margin-top: 4px; }
+.acct-change .site-form { margin-top: 4px; }
+.acct-set { display: grid; gap: 8px; justify-items: start; }
+.acct-set .site-sub { margin: 0; }
+@media (max-width: 420px) {
+  .pic-opt { width: calc(33.33% - 8px); min-width: 84px; }
+  .acct-face { width: 48px; height: 48px; }
+  img.acct-face-pic { width: 48px; height: 48px; }
+  img.acct-face-pic.mc { width: 40px; height: 40px; }
+}
 
 /* "Your servers" (/servers): one row per server, set into the panel. grip | name and role | who's on | remove */
 .my-page { max-width: 720px; }

@@ -10,10 +10,14 @@
 //   POST /api/account/logout                                signs this browser out
 //   POST /api/account/logout-all                            signs the account out everywhere
 //   POST /api/account/change    { current, password, confirm }  a new password; signed out everywhere else
-//   GET  /api/account/me        { email }                   who's signed in (email: null if nobody)
+//   GET  /api/account/me        { email, picture, google }  who's signed in (email: null if nobody), their picture
+//                                                           (src/picture.js), and whether Google sign-in is set up
+//   GET  /api/account/google/…, POST /api/account/google/unlink   signing in with Google (src/google.js)
+//   …/api/account/picture…                                  the account's picture (src/picture.js)
 //
-// An account is only ever made by someone who received a code at its address: what a person may do on a
-// server goes by their email (src/roles.js), so an unproven address would be someone else's access.
+// An account is only ever made by someone who received a code at its address (or whose address Google says is
+// verified, src/google.js): what a person may do on a server goes by their email (src/roles.js), so an unproven
+// address would be someone else's access.
 //
 // How it's kept (directory-migrations/0003_accounts.sql):
 //   accounts  the email and the password's hash (src/password.js). The password itself is never stored or logged.
@@ -33,6 +37,8 @@ import { ipKey, limit, tooMany } from './limiter.js';
 import { accountCodeEmail, passwordChangedEmail, sendEmail, signInLink } from './email.js';
 import { json } from './util.js';
 import { noteAccountSeen } from './sitecounts.js';
+import { googleReady, handleGoogle, unlinkGoogle } from './google.js';
+import { handlePicture, handlePictureRaw, pictureOf } from './picture.js';
 
 export const LOGIN_FAILED = 'That email and password don’t match.';
 // The pages ask for a new password twice and send both; when the second is sent, it has to be the first.
@@ -75,7 +81,7 @@ export async function accountOf(request, env) {
 }
 
 // A new session for the account: its Set-Cookie. Old, expired ones are cleared out along the way.
-async function startSession(env, accountId) {
+export async function startSession(env, accountId) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const t = now();
   await env.DIRECTORY.batch([
@@ -87,7 +93,7 @@ async function startSession(env, accountId) {
 }
 
 // Ends the account's sessions (all of them, or all but `keep`), here and in this isolate's memory.
-async function endSessions(env, accountId, keep = null) {
+export async function endSessions(env, accountId, keep = null) {
   await env.DIRECTORY.prepare('DELETE FROM sessions WHERE account_id = ?1 AND (?2 IS NULL OR token_hash <> ?2)').bind(accountId, keep).run();
   for (const [hash, hit] of cache) if (hit.account?.id === accountId && hash !== keep) cache.delete(hash);
 }
@@ -125,7 +131,17 @@ export async function handleAccount(request, env, url) {
   if (path === '/me') {
     if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     const me = await accountOf(request, env);
-    return json({ email: me?.email ?? null });
+    return json({ email: me?.email ?? null, picture: me ? await pictureOf(env, me.id) : null, google: googleReady(env) });
+  }
+
+  // Google's sign-in screen and its way back (GET), and the picture's images and upload (not JSON)
+  const g = await handleGoogle(request, env, url, path);
+  if (g) return g;
+  if (path.startsWith('/picture/') || path === '/picture') {
+    const me = await accountOf(request, env);
+    const raw = await handlePictureRaw(request, env, url, path, me);
+    if (raw) return raw;
+    if (request.method === 'GET') return me ? handlePicture(request, env, path, me, {}) : json({ error: 'Sign in first.', reason: 'signed_out' }, 401);
   }
 
   const r = await body(request, url);
@@ -217,6 +233,9 @@ export async function handleAccount(request, env, url) {
     await endSessions(env, me.id);
     return answer({ ok: true }, [signedOut()]);
   }
+
+  if (path === '/google/unlink') return unlinkGoogle(env, me);
+  if (path === '/picture' || path === '/picture/remove') return handlePicture(request, env, path, me, b);
 
   if (path === '/change') {
     const lim = await limit(env, [[`change:${me.id}`, 10, 600]]);

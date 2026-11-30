@@ -19,6 +19,7 @@ import { applyRules, cleanRule, MAX_RULES, rulesState } from './chatrules.js';
 import { rewordDeaths } from './chat.js';
 import { EMAIL_RE } from './session.js';
 import { connectedList, disconnectPlayer } from './connect.js';
+import { forgetPlayer } from './picture.js';
 import { COMMANDS_MOD, commandsOf, commandsSupported } from './commands.js';
 import { tellDeleted } from './discord/relay.js';
 
@@ -261,8 +262,9 @@ const ACTIONS = {
   },
   // out of the chat log (and Combat, for a death), kept in deleted_chat so it can be put back
   // { uuid }: the player's in-game account connection ends (src/connect.js)
-  async 'account.disconnect'(db, b) {
+  async 'account.disconnect'(db, b, season, env) {
     if (!(await disconnectPlayer(db, b.uuid))) return bad('bad uuid');
+    await forgetPlayer(env, b.uuid);
   },
   async 'chat.delete'(db, b) {
     const id = chatId(b.id);

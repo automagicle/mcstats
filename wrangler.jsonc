@@ -88,6 +88,7 @@
   //   MC_SERVER          the old server address; copied into the first server's settings once
   //   DISCORD_BOT_TOKEN  the Discord bot's token (Developer Portal → Bot); without it the bot is off. DISCORD.md
   //   DISCORD_CLIENT_SECRET  the Discord app's OAuth2 secret, for "Add to Discord" on the dashboard
+  //   GOOGLE_CLIENT_SECRET   the Google OAuth client's secret, for "Continue with Google" (README, "Sign in with Google")
   "vars": {
     // Every server runs the mod, which needs this Minecraft version; player pages draw armor and items with its textures.
     "MC_VERSION": "26.2",
@@ -101,7 +102,10 @@
     // The Discord app (DISCORD.md, "Operator setup"): its Application ID and Public Key from the Developer
     // Portal. Both are public. Left empty, the bot is off and Admin → Discord says so.
     "DISCORD_APP_ID": "1575764612098428962",
-    "DISCORD_PUBLIC_KEY": "e845b71165b44d44b5c77ceff269dca09c6a59c36aac944c286e9c315a18dc7c"
+    "DISCORD_PUBLIC_KEY": "e845b71165b44d44b5c77ceff269dca09c6a59c36aac944c286e9c315a18dc7c",
+    // Signing in with Google (src/google.js): the OAuth client's Client ID from Google Cloud Console. It's public.
+    // Left empty (or without the GOOGLE_CLIENT_SECRET secret), the Google button isn't shown.
+    "GOOGLE_CLIENT_ID": "542238994880-bv4eg7ut8cft7a1lhuh9b6c5i38vm6qa.apps.googleusercontent.com"
   },
 
   "observability": { "enabled": true }

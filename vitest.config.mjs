@@ -22,6 +22,9 @@ export default defineConfig(async () => {
           DISCORD_PUBLIC_KEY: 'fd434ef878a1ddc23c3233f375a5480458a46874b778047e7802efddb867f165',
           DISCORD_BOT_TOKEN: 'test-bot-token',
           DISCORD_CLIENT_SECRET: 'test-client-secret',
+          // signing in with Google (test/google.test.js fakes Google's token endpoint)
+          GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
+          GOOGLE_CLIENT_SECRET: 'test-google-client-secret',
           TEST_DIRECTORY_MIGRATIONS: directory,
           TEST_LEGACY_MIGRATIONS: legacy,
         },
