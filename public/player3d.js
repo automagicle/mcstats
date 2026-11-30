@@ -1150,6 +1150,9 @@ export async function mountPlayer(container, spec) {
       sized.disconnect();
       for (const d of disposables) d.dispose?.();
       renderer.dispose();
+      // give the WebGL context back now rather than whenever it's collected: a page that swaps models (the landing
+      // page's player picker) would otherwise pile them up until the browser drops its oldest, the Liveview example's
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     },
   };

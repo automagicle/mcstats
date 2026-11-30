@@ -6,12 +6,13 @@
 // (src/siteanalytics.js, recordVisit). Nothing it sends can tell this browser from another one.
 //
 // Not counted at all: a browser asking not to be tracked (Global Privacy Control or Do Not Track), one driven by
-// automation, and one whose storage is off (it couldn't remember, so it would be counted on every page).
+// automation, one whose storage is off (it couldn't remember, so it would be counted on every page), and a developer's
+// machine (window.mcsDev, set in each page's <head>; AGENTS.md).
 // Loaded by every page of the site (/site-analytics too); site.js calls mcstatsVisit.signedIn() after signing in.
 (() => {
   const KEY = 'mcs_seen';
   const KINDS = ['a', 's', 'b'];
-  const off = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.webdriver === true;
+  const off = () => window.mcsDev === true || navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.webdriver === true;
 
   function load() {
     try {

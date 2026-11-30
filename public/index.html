@@ -1,12 +1,16 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <!-- Google tag, for GA4 (README, "Analytics events"; the same lines are in src/gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P48FXVKN"></script>
+  <!-- Google tag, for GA4 (README, "Analytics events"; the same lines are in src/gtag.js). Never loaded on a
+       developer's machine (AGENTS.md): mcsDev also turns off track.js and visit.js there. -->
   <script>
+    window.mcsDev = /^(localhost|127(\.\d+){3}|\[::1\]|0\.0\.0\.0|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$|\.(localhost|test|local)$/.test(location.hostname);
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
+    if (!mcsDev) {
+      gtag('js', new Date());
+      document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src: 'https://www.googletagmanager.com/gtm.js?id=GTM-P48FXVKN' }));
+    }
   </script>
   <script src="/track.js" defer></script>
   <meta charset="utf-8">
@@ -48,6 +52,7 @@
   <script src="/site.js" defer></script>
   <script src="/visit.js" defer></script>
   <script src="/home.js" defer></script>
+  <script type="module" src="/homefoot.js"></script>
 </head>
 <body class="site home" data-page="home">
   <header class="top">
@@ -256,6 +261,16 @@
             <div class="lv-hud"><b id="ld-hud-pos"></b><span id="ld-hud-more"></span></div>
             <div class="lv-cross"></div>
             <div class="lv-help" id="ld-help">Click the view to fly, or drag to look around.</div>
+            <!-- shown after a few seconds of looking without touching it: the world is there to be flown around (homelive.js) -->
+            <div class="ld-nudge" id="ld-nudge" role="status" hidden>
+              <svg class="ld-nudge-mouse" width="14" height="20" viewBox="0 0 7 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 0h5v1H1zM0 1h1v8H0zM6 1h1v8H6zM1 9h5v1H1zM1 4h5v1H1zM3 1h1v3H3z"/><path class="ld-nudge-btn" d="M1 1h2v3H1z"/></svg>
+              <span id="ld-nudge-text">Click inside the world to look around and fly</span>
+            </div>
+            <!-- the keys that fly you around, lit while they're held (homelive.js) -->
+            <div class="ld-wasd" id="ld-wasd" aria-hidden="true">
+              <span class="ld-wasd-keys"><kbd data-k="KeyW">W</kbd><kbd data-k="KeyA">A</kbd><kbd data-k="KeyS">S</kbd><kbd data-k="KeyD">D</kbd></span>
+              <span class="ld-wasd-label">to move</span>
+            </div>
             <div class="lv-banner ld-toast" id="ld-toast" role="status" hidden></div>
             <div class="lv-follow" id="ld-follow" hidden>
               <span>Following <strong id="ld-follow-name"></strong></span>
@@ -344,7 +359,7 @@
 
     <section class="home-end" data-where="page_end">
       <h2>Give your server a page</h2>
-      <p>Install the mod, paste in one key, and it’s live in about ten minutes.</p>
+      <p>Install the mod, paste in one key, and it’s live.</p>
       <div class="home-ctas">
         <a class="btn btn-primary home-cta" href="/new">Create a server</a>
         <a class="btn home-cta" href="/join">Join a server</a>
@@ -354,7 +369,8 @@
   </main>
 
   <footer class="home-foot">
-    <div class="home-foot-grass" aria-hidden="true"></div>
+    <!-- a slice down through a world, overworld into the Nether, drawn with the game's textures (public/homefoot.js) -->
+    <div class="home-foot-world" aria-hidden="true"><canvas></canvas></div>
     <div class="home-foot-in">
     <span class="home-foot-brand"><span class="logo" aria-hidden="true"></span>mcstats</span>
     <span><a class="home-foot-by" href="/mod">Download the mod</a></span>

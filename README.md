@@ -692,7 +692,8 @@ fills in from then on.
 ## Analytics events
 
 Every page loads the Google tag (`GTM-P48FXVKN`, first thing in `<head>`; `src/gtag.js` for the pages the Worker
-writes). It's the tag Google Analytics made for the GA4 property `G-1J0SWWSYH3`, not a Tag Manager workspace, so
+writes), except on a developer's machine: localhost, `.localhost`/`.test`/`.local` names and private LAN addresses
+set `window.mcsDev`, which keeps the tag, `track.js` and `visit.js` quiet there (AGENTS.md). It's the tag Google Analytics made for the GA4 property `G-1J0SWWSYH3`, not a Tag Manager workspace, so
 there's no Tag Manager account to set up: it sends page views, scrolls and outbound clicks by itself. `public/track.js`
 sends the events below with `gtag('event', …)`, which the tag passes to GA4. The events say what kind of thing happened and where it
 started, never who: no email, server name, server address, key or file name goes to Google.

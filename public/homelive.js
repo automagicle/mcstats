@@ -14,9 +14,14 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const any = (list) => list[Math.floor(Math.random() * list.length)];
-const turnTo = (from, to, t) => from + (((to - from + Math.PI * 3) % TAU) - Math.PI) * t;
+// the short way round from one heading to another (JS's % keeps the sign, so it's brought positive first)
+const turnTo = (from, to, t) => from + ((((to - from) % TAU) + TAU * 1.5) % TAU - Math.PI) * t;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const DIM_NAME = { overworld: 'Overworld', nether: 'Nether', end: 'The End' };
+// How much of its speed the flying camera keeps each game tick (1/20 s) on top of what the keys push: the game's
+// spectator keeps 0.91 sideways and 0.6 up and down, a long glide; this is the same feel, about twice as quick.
+// Liveview itself (public/liveview.js, FLY_EASE) uses the same numbers.
+const FLY_EASE = { side: 0.8, up: 0.6 };
 
 // Where each player spends their time: a place, a spot in it, how far they stray, and what they're doing there.
 const HOMES = {
@@ -97,6 +102,7 @@ export async function mount(ctx) {
   let time = 1500; // the game's clock: 0 is sunrise, 6000 noon, 12000 sunset, 18000 midnight
   let fullbright = false, controlsOn = false, flying = false;
   const cam = { x: 0, y: 30, z: 0, yaw: 0, pitch: -0.3, mode: 'tour', angle: 0.7, follow: null, view: 'back' };
+  const vel = { x: 0, y: 0, z: 0 }; // flying speed, blocks a second (moveCamera)
   const keys = new Set();
   const actors = new Map();
   const mobs = [];
@@ -201,8 +207,8 @@ export async function mount(ctx) {
     return w;
   }
   const local = (w, x, y, z) => [x - w.origin[0], y - w.origin[1], z - w.origin[2]];
-  function setPlace(name, { keepCamera = false } = {}) {
-    if (place?.id === name && !keepCamera) return;
+  function setPlace(name, { keepCamera = false, again = false } = {}) {
+    if (place?.id === name && !keepCamera && !again) return;
     if (place) place.group.visible = false;
     place = placeOf(name);
     place.group.visible = true;
@@ -483,21 +489,31 @@ export async function mount(ctx) {
         if (a.model) a.model.root.visible = !(cam.view === 'first' && Math.hypot(cam.x - tx, cam.z - tz) < 1);
       }
     }
-    // flying: the keys move along where the camera faces, level; Space and Shift are up and down
+    // flying: the keys move along where the camera faces, level; Space and Shift are up and down. As in spectator mode
+    // the camera picks up speed and glides to a stop rather than starting and stopping dead, only quicker (FLY_EASE).
     const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     const v = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0);
-    if (f || s || v) {
-      if (cam.mode !== 'free') { stopFollow(true); cam.mode = 'free'; }
-      const speed = settings.speed * (keys.has('ControlLeft') || keys.has('ControlRight') ? 3 : 1) * dt, n = Math.hypot(f, s) || 1;
-      cam.x += ((-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * s) / n) * speed;
-      cam.z += ((-Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * s) / n) * speed;
-      cam.y += v * speed;
+    if ((f || s || v) && cam.mode !== 'free') { stopFollow(true); cam.mode = 'free'; }
+    if (cam.mode !== 'free') { vel.x = vel.y = vel.z = 0; } else {
+      const top = settings.speed * (keys.has('ControlLeft') || keys.has('ControlRight') ? 3 : 1), n = Math.hypot(f, s) || 1;
+      const tx = ((-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * s) / n) * top, tz = ((-Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * s) / n) * top;
+      const kh = FLY_EASE.side ** (dt * 20), kv = FLY_EASE.up ** (dt * 20);
+      vel.x = tx + (vel.x - tx) * kh;
+      vel.z = tz + (vel.z - tz) * kh;
+      vel.y = v * settings.speed + (vel.y - v * settings.speed) * kv;
+      if (Math.abs(vel.x) + Math.abs(vel.y) + Math.abs(vel.z) < 0.01) vel.x = vel.y = vel.z = 0;
+      cam.x += vel.x * dt; cam.y += vel.y * dt; cam.z += vel.z * dt;
     }
-    // the example's world is small: the camera stays near it
+    // the example's world is small: the camera stays near it (and stops at the edge rather than pushing on it)
     const pad = place.id === 'nether' ? -1.5 : 26;
-    cam.x = clamp(cam.x, -pad, place.sx + pad);
-    cam.z = clamp(cam.z, -pad, place.sz + pad);
-    cam.y = clamp(cam.y, 2.5, place.id === 'nether' ? 21 : place.sy + 22);
+    const hold = (k, lo, hi) => { const c = clamp(cam[k], lo, hi); if (c !== cam[k]) { cam[k] = c; vel[k] = 0; } };
+    hold('x', -pad, place.sx + pad);
+    hold('z', -pad, place.sz + pad);
+    hold('y', 2.5, place.id === 'nether' ? 21 : place.sy + 22);
+    // whatever moved it, the camera never tips past straight up or down, and a bad number puts it back on its tour
+    if (![cam.x, cam.y, cam.z, cam.yaw, cam.pitch].every(Number.isFinite)) { vel.x = vel.y = vel.z = 0; cam.yaw = 0; cam.pitch = -0.3; setPlace(place.id, { keepCamera: false, again: true }); }
+    cam.pitch = clamp(cam.pitch, -1.55, 1.55);
+    cam.yaw = ((cam.yaw % TAU) + TAU) % TAU; // kept to one turn, so it can't wind up over a long visit
     camera.position.set(cam.x, cam.y, cam.z);
     camera.rotation.set(cam.pitch, cam.yaw, 0);
   }
@@ -949,7 +965,7 @@ export async function mount(ctx) {
   document.addEventListener('pointerlockchange', () => {
     flying = document.pointerLockElement === canvas;
     stage.classList.toggle('flying', flying);
-    if (!flying) keys.clear();
+    if (!flying) { keys.clear(); litKeys(); }
   });
   document.addEventListener('mousemove', (e) => { if (flying) look(e.movementX, e.movementY); });
   canvas.addEventListener('mousedown', (e) => {
@@ -971,7 +987,7 @@ export async function mount(ctx) {
   const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']);
   canvas.addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey) return;
-    if (MOVE.has(e.code)) { keys.add(e.code); e.preventDefault(); return; }
+    if (MOVE.has(e.code)) { keys.add(e.code); litKeys(); e.preventDefault(); return; }
     const k = e.key.toLowerCase();
     if (k === 't' || k === 'enter') { e.preventDefault(); openChat(); }
     else if (k === '/') { e.preventDefault(); openChat('/'); }
@@ -980,8 +996,34 @@ export async function mount(ctx) {
     else if (k === 'e') { const a = actors.get(cam.follow) ?? nearest(); if (a) openScreen({ actor: a }); }
     else if (k === 'v' && cam.follow) startFollow(cam.follow, { first: 'back', back: 'front', front: 'first' }[cam.view]);
   });
-  canvas.addEventListener('keyup', (e) => keys.delete(e.code));
-  canvas.addEventListener('blur', () => keys.clear());
+  canvas.addEventListener('keyup', (e) => { keys.delete(e.code); litKeys(); });
+  canvas.addEventListener('blur', () => { keys.clear(); litKeys(); });
+
+  // W A S D in the corner light up while they're held
+  const wasd = [...$('wasd').querySelectorAll('kbd')];
+  function litKeys() { for (const k of wasd) k.classList.toggle('on', keys.has(k.dataset.k)); }
+
+  // The nudge: after a few seconds of the world mostly on screen and nobody touching it, say it can be clicked into.
+  // Anything done in the box (a click, a drag, a key, a button) counts as having found it, and it goes for good.
+  const nudge = $('nudge');
+  let nudged = false, watched = 0, watchedAt = 0;
+  if (matchMedia('(pointer: coarse)').matches) $('nudge-text').textContent = 'Drag inside the world to look around';
+  function found() {
+    if (nudged) return;
+    nudged = true;
+    if (nudge.hidden) return;
+    nudge.classList.add('gone');
+    setTimeout(() => { nudge.hidden = true; }, 320);
+  }
+  stage.addEventListener('pointerdown', found, true);
+  stage.addEventListener('keydown', found, true);
+  function watchNudge(now) {
+    if (nudged || !nudge.hidden) { watchedAt = now; return; }
+    const r = stage.getBoundingClientRect(), seen = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    if (seen > r.height * 0.6 && !document.hidden) watched += Math.min(400, now - watchedAt);
+    watchedAt = now;
+    if (watched > 3500) nudge.hidden = false;
+  }
   // Esc closes whatever is open, innermost first
   stage.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -1040,6 +1082,7 @@ export async function mount(ctx) {
       $('hud-pos').textContent = `${(cam.x + ox).toFixed(1)}  ${(cam.y + oy).toFixed(1)}  ${(cam.z + oz).toFixed(1)}`;
       $('hud-more').textContent = DIM_NAME[place.id] + (now - speedShown < 2000 ? `, flying at ${settings.speed} blocks a second` : '');
       if ($('settings').hidden === false && document.activeElement?.id !== 'ld-set-time') syncTime();
+      watchNudge(now);
     }
   }
   const wake = () => { if (!raf && shown && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };

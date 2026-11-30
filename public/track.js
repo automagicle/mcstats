@@ -11,6 +11,8 @@
 //
 // The last five also carry the cta, ui_location and from_page of the last link clicked in this tab (or 'direct'), so
 // a sign-up can be traced back to, say, the header's "Create a server" on the homepage.
+//
+// Nothing is sent from a developer's machine (window.mcsDev, AGENTS.md).
 (() => {
   const w = window;
   w.dataLayer = w.dataLayer || [];
@@ -36,6 +38,8 @@
   };
 
   const push = (event, params) => new Promise((resolve) => {
+    // a developer's machine (window.mcsDev, set in <head>) loads no Google tag and sends nothing
+    if (w.mcsDev) return resolve();
     // resolves once the event is sent, or after a moment if the tag is blocked or slow, so a page can wait for it
     // before moving on without ever being held up
     const t = setTimeout(resolve, 800);

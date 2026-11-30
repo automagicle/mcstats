@@ -262,6 +262,8 @@ function behind(stored, p) {
 export async function recordVisit(request, env, url) {
   const r = await body(request, url, 512);
   if (r instanceof Response) return r;
+  // a developer's own machine isn't a visitor (AGENTS.md)
+  if (local(url)) return json({ ok: true, counted: null });
   if (BOT_RE.test(request.headers.get('User-Agent') || '')) return json({ ok: true, counted: null });
   const lim = await limit(env, [[`visit:${await ipKey(env, request)}`, 60, 3600]]);
   if (!lim.ok) return tooMany(lim.retry);
@@ -294,7 +296,7 @@ export async function serveDownload(request, env, url, ctx) {
   let path = url.pathname;
   try { path = decodeURIComponent(path); } catch { /* not a file of ours */ }
   const m = JAR_RE.exec(path);
-  if (m && request.method === 'GET' && res.status === 200) ctx.waitUntil(countDownload(request, env, m[1]).catch((err) => console.error('download count:', err.message)));
+  if (m && request.method === 'GET' && res.status === 200 && !local(url)) ctx.waitUntil(countDownload(request, env, m[1]).catch((err) => console.error('download count:', err.message)));
   return res;
 }
 

@@ -2906,6 +2906,39 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .ld-stage:not(.ld-ready):not(.ld-off)::after { content: 'Loading the world'; position: absolute; inset: 0; display: grid; place-items: center; font: 400 20px/1 var(--px-20); color: var(--muted); }
 .ld-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 14px; color: var(--ink-2); }
 .ld-fail[hidden] { display: none; }
+/* the nudge: after a few seconds of the world just sitting there, a game tooltip (dark, purple edged, pixel type) says it
+   can be clicked into. It bobs a little until it's used, then fades. */
+.ld-nudge { position: absolute; left: 50%; top: 52px; z-index: 3; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px);
+  padding: 6px 14px 7px 11px; color: #fff; font: 400 20px/1.05 var(--px-20); letter-spacing: 0.02em; text-shadow: 2px 2px 0 #3f3f3f;
+  background: rgba(16, 0, 16, 0.92); box-shadow: inset 0 0 0 2px rgba(16, 0, 16, 0.92), inset 0 0 0 4px #5000ff, 0 0 0 2px rgba(16, 0, 16, 0.92), 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none; transform: translate(-50%, 0); animation: ld-nudge-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) both, ld-nudge-bob 2.4s ease-in-out 0.45s infinite; }
+.ld-nudge::before { content: ''; position: absolute; inset: 2px; box-shadow: inset 0 0 0 2px #28007f; clip-path: inset(50% 0 0 0); pointer-events: none; }
+.ld-nudge[hidden] { display: none; }
+.ld-nudge.gone { animation: ld-nudge-out 0.3s ease-in both; }
+.ld-nudge-mouse { flex: none; color: #fff; filter: drop-shadow(2px 2px 0 #3f3f3f); }
+.ld-nudge-btn { fill: #fff; animation: ld-nudge-click 1.2s steps(1, end) infinite; }
+@keyframes ld-nudge-in { from { opacity: 0; transform: translate(-50%, -10px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes ld-nudge-out { to { opacity: 0; transform: translate(-50%, -8px); } }
+@keyframes ld-nudge-bob { 50% { transform: translate(-50%, 3px); } }
+@keyframes ld-nudge-click { 50% { fill: transparent; } }
+/* the keys that fly you around, bottom right: W over A S D, each lit while it's held */
+.ld-wasd { position: absolute; right: 12px; bottom: 12px; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none;
+  transition: opacity 0.25s ease; }
+.ld-wasd-keys { display: grid; grid-template-columns: repeat(3, 26px); grid-template-rows: repeat(2, 26px); gap: 3px; }
+.ld-wasd-keys kbd { display: grid; place-items: center; font: 400 20px/1 var(--px-20); color: #fff; text-shadow: 2px 2px 0 #3f3f3f;
+  background: rgba(0, 0, 0, 0.42); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28), inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+  transition: background 0.08s, transform 0.08s; }
+.ld-wasd-keys kbd[data-k="KeyW"] { grid-column: 2; }
+.ld-wasd-keys kbd[data-k="KeyW"] { grid-row: 1; }
+.ld-wasd-keys kbd[data-k="KeyA"] { grid-column: 1; grid-row: 2; }
+.ld-wasd-keys kbd[data-k="KeyS"] { grid-column: 2; grid-row: 2; }
+.ld-wasd-keys kbd[data-k="KeyD"] { grid-column: 3; grid-row: 2; }
+.ld-wasd-keys kbd.on { color: #2a2a2a; text-shadow: none; background: rgba(255, 255, 255, 0.9); box-shadow: inset 0 0 0 2px #fff, inset 0 3px 0 rgba(0, 0, 0, 0.15); transform: translateY(1px); }
+.ld-wasd-label { font-size: 11.5px; font-weight: 600; color: #fff; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7); }
+/* out of the way when chat, the players list or an inventory is open, and not offered to a finger */
+.ld-stage:has(.lv-chat-input:not([hidden]), .lv-side:not([hidden]), .lv-screen-wrap:not([hidden])) .ld-wasd { opacity: 0; }
+@media (pointer: coarse) { .ld-wasd { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ld-nudge, .ld-nudge-btn { animation: none; } .ld-nudge.gone { display: none; } }
 .ld-toast { top: auto; bottom: 52px; box-shadow: var(--frame), inset 3px 0 0 var(--series-1), var(--lift); max-width: min(520px, calc(100% - 24px)); width: auto; }
 .home-live .lv-control:focus-visible, .home-live .lv-tools button:focus-visible, .home-live .lv-screen-close:focus-visible, .home-live .btn:focus-visible,
 .home-live .seg button:focus-visible, .home-live .icon-btn:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
@@ -2996,6 +3029,16 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 @media (prefers-reduced-motion: reduce) { .home-nav-line { transition: none; } }
 
 .home-end { padding: 104px 0 92px; text-align: center; }
+/* Once the world along the bottom is drawn (public/homefoot.js), the footer comes up under this section: the heading
+   stands in the scene's sky and the buttons come down in front of the tops of things. Behind the words, a scrim of the
+   page's own colour, solid in the middle and fading out at the edges, keeps them as clear as on a plain page; the
+   woods and the Nether's roof grow round it, not into it. */
+body.home:has(.foot-ready) .home-end { position: relative; z-index: 2; padding: 44px 0 6px; }
+body.home:has(.foot-ready) .home-end::before {
+  content: ''; position: absolute; z-index: -1; left: 50%; top: 28px; bottom: -18px; width: min(760px, 100%); transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(closest-side, var(--page) 55%, color-mix(in srgb, var(--page) 70%, transparent) 76%, transparent);
+}
+@media (max-width: 760px) { body.home:has(.foot-ready) .home-end { padding-top: 40px; } }
 .home-end p { margin: 0 auto 26px; font-size: 16px; color: var(--ink-2); max-width: 44ch; }
 .home-foot { font-size: 12.5px; }
 .home-foot-brand { display: flex; align-items: center; gap: 8px; font: 400 20px/1 var(--px-20); color: var(--ink-2); }
@@ -3034,22 +3077,34 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
    picked (a pressed segment, the current tab, the chosen player) turns a shade greyer with a green line under it. */
 .site .btn-primary, .site .btn-primary:hover:not(:disabled) { --pc: var(--edge); background: var(--raise); color: var(--ink); box-shadow: var(--frame); filter: none; }
 .site .btn-primary:hover:not(:disabled) { background: var(--surface-2); }
-.home-cta { padding: 9px 20px; font-size: 14px; }
+.home-cta { padding: 9px 21px; font-size: 15.5px; font-weight: 650; letter-spacing: 0.005em; }
+/* a shade lighter than the dashboard's raised buttons in the dark theme, so the main calls stand out a little more */
+:root[data-theme="dark"] .home-cta, :root[data-theme="dark"] .site .home-cta.btn-primary { --pc: color-mix(in srgb, var(--raise) 88%, #fff); background: color-mix(in srgb, var(--raise) 88%, #fff); }
+:root[data-theme="dark"] .home-cta:hover, :root[data-theme="dark"] .site .home-cta.btn-primary:hover:not(:disabled) { --pc: color-mix(in srgb, var(--raise) 80%, #fff); background: color-mix(in srgb, var(--raise) 80%, #fff); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .home-cta { --pc: color-mix(in srgb, var(--raise) 88%, #fff); background: color-mix(in srgb, var(--raise) 88%, #fff); }
+  :root:not([data-theme="light"]) .home-cta:hover { --pc: color-mix(in srgb, var(--raise) 80%, #fff); background: color-mix(in srgb, var(--raise) 80%, #fff); }
+}
 .home-pick .chip[aria-pressed="true"] { --pc: var(--picked); background: var(--picked); color: var(--ink); box-shadow: var(--pixel), var(--picked-line), var(--drop-sm); }
 .home .chat-send, .home .chat-send:not(:disabled) { --pc: var(--edge); background: var(--raise); color: var(--ink); box-shadow: var(--frame); }
 .home .chat-send:disabled { background: var(--surface-2); color: var(--muted); }
 
-.home-foot { display: block; padding: 0; border: 0; color: #c8c8c8; }
-.home-foot-grass {
-  height: 24px; image-rendering: pixelated;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%238a5a33'/%3E%3Crect width='8' height='3' fill='%235fae4c'/%3E%3Cpath fill='%235fae4c' d='M1 3h1v1H1zM4 3h2v1H4zM7 3h1v1H7z'/%3E%3Cpath fill='%2386cf6f' d='M0 0h2v1H0zM5 0h1v1H5zM3 1h1v1H3zM6 1h2v1H6z'/%3E%3Cpath fill='%236b4324' d='M2 5h1v1H2zM6 4h1v1H6zM4 6h2v1H4zM0 7h1v1H0z'/%3E%3Cpath fill='%23a47148' d='M0 4h1v1H0zM3 5h1v1H3zM6 6h1v1H6zM2 7h1v1H2z'/%3E%3C/svg%3E") 0 0 / 24px 24px repeat-x;
-}
+.home-foot { position: relative; display: block; padding: 0; border: 0; color: #c8c8c8; }
+/* The world along the bottom (public/homefoot.js): 24 blocks deep at 16 pixels a block, the game's texels scaled up
+   crisply. Until it's drawn (and if the game's textures don't load) it's a strip of grass over dirt instead. */
+.home-foot-world { position: relative; height: 384px; overflow: hidden; }
+.home-foot-world canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; opacity: 0; transition: opacity 0.6s ease; }
+.home-foot-world.foot-ready canvas { opacity: 1; }
+.home-foot-world:not(.foot-ready) { height: 124px; background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%238a5a33'/%3E%3Crect width='8' height='3' fill='%235fae4c'/%3E%3Cpath fill='%235fae4c' d='M1 3h1v1H1zM4 3h2v1H4zM7 3h1v1H7z'/%3E%3Cpath fill='%2386cf6f' d='M0 0h2v1H0zM5 0h1v1H5zM3 1h1v1H3zM6 1h2v1H6z'/%3E%3Cpath fill='%236b4324' d='M2 5h1v1H2zM6 4h1v1H6zM4 6h2v1H4zM0 7h1v1H0z'/%3E%3Cpath fill='%23a47148' d='M0 4h1v1H0zM3 5h1v1H3zM6 6h1v1H6zM2 7h1v1H2z'/%3E%3C/svg%3E") 0 0 / 24px 24px repeat-x,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%238a5a33'/%3E%3Cpath fill='%236b4324' d='M2 1h1v1H2zM6 0h1v1H6zM4 3h2v1H4zM0 5h1v1H0zM5 6h1v1H5zM1 7h1v1H1z'/%3E%3Cpath fill='%23a47148' d='M0 1h1v1H0zM3 4h1v1H3zM7 3h1v1H7zM6 6h1v1H6zM2 6h1v1H2z'/%3E%3C/svg%3E") 0 24px / 24px 24px;
+  image-rendering: pixelated; }
+/* the footer's own lines sit over the bedrock at the bottom, on a shadow that rises out of it */
 .home-foot-in {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
   display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap;
-  padding: 22px max(16px, calc((100% - 1120px) / 2)) 26px; text-shadow: 2px 2px 0 #1a1a1a;
-  background: linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%238a5a33'/%3E%3Cpath fill='%236b4324' d='M2 1h1v1H2zM6 0h1v1H6zM4 3h2v1H4zM0 5h1v1H0zM5 6h1v1H5zM1 7h1v1H1z'/%3E%3Cpath fill='%23a47148' d='M0 1h1v1H0zM3 4h1v1H3zM7 3h1v1H7zM6 6h1v1H6zM2 6h1v1H2z'/%3E%3C/svg%3E") 0 0 / 24px 24px;
-  image-rendering: pixelated;
+  padding: 44px max(16px, calc((100% - 1120px) / 2)) 20px; text-shadow: 2px 2px 0 #1a1a1a;
+  background: linear-gradient(rgba(6, 4, 4, 0), rgba(6, 4, 4, 0.24) 45%, rgba(6, 4, 4, 0.36));
 }
 .home-foot-brand { color: #fff; }
 .home-foot-by { color: #fff; }

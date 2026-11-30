@@ -3698,13 +3698,16 @@ function pick(event) {
   return null;
 }
 
-// Flying as a spectator does (Player.travel while flying): each tick the keys push the velocity by the fly speed,
-// then air drag keeps 91% of the sideways speed and 60% of the up-down speed. So the camera speeds up over about a
-// second and glides to a stop instead of starting and stopping dead. Worked out per frame (not per 50 ms tick) so it
-// stays smooth at any frame rate; settings.speed is the top speed, as in the game (about 11 blocks a second).
+// Flying as a spectator does (Player.travel while flying): each tick the keys push the velocity towards the fly speed,
+// and what's left of the old speed fades. So the camera speeds up and glides to a stop instead of starting and
+// stopping dead. The game keeps 91% of the sideways speed a tick and 60% of the up-down speed, which glides for a
+// second or more; FLY_EASE keeps the feel at about twice the pace (the landing page's example, public/homelive.js,
+// uses the same numbers). Worked out per frame (not per 50 ms tick) so it stays smooth at any frame rate;
+// settings.speed is the top speed, as in the game (about 11 blocks a second).
 const velocity = new THREE.Vector3();
 const movedTo = new THREE.Vector3(NaN, NaN, NaN);
-const AIR_DRAG = 0.91, VERTICAL_DRAG = 0.6;
+const FLY_EASE = { side: 0.8, up: 0.6 };
+const UP_SPEED = 0.675; // up and down is about two thirds of the sideways speed, as in the game; sprinting is sideways only
 function move(dt) {
   // anything else that put the camera somewhere (go to, follow, /tp) also stopped it
   if (!(camera.position.distanceToSquared(movedTo) < 1e-6)) velocity.set(0, 0, 0);
@@ -3719,13 +3722,11 @@ function move(dt) {
   if (keys.has('Space')) iy += 1;
   if (keys.has('ShiftLeft') || keys.has('ShiftRight')) iy -= 1;
   const len = Math.hypot(ix, iz) || 1;
-  // The velocity the game settles on while a key is held: push / (1 - drag) per tick. Up and down is pushed three
-  // times as hard but drags more, ending at about two thirds of the sideways speed; sprinting is sideways only.
   const top = settings.speed * fast;
   const targetX = ix / len * top, targetZ = iz / len * top;
-  const targetY = iy * settings.speed * (3 * (1 - AIR_DRAG)) / (1 - VERTICAL_DRAG);
+  const targetY = iy * settings.speed * UP_SPEED;
   const ticks = dt * 20;
-  const keepH = Math.pow(AIR_DRAG, ticks), keepV = Math.pow(VERTICAL_DRAG, ticks);
+  const keepH = Math.pow(FLY_EASE.side, ticks), keepV = Math.pow(FLY_EASE.up, ticks);
   velocity.x = targetX + (velocity.x - targetX) * keepH;
   velocity.z = targetZ + (velocity.z - targetZ) * keepH;
   velocity.y = targetY + (velocity.y - targetY) * keepV;

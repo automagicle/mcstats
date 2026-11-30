@@ -10,7 +10,7 @@
 import { json } from './util.js';
 
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
-const TEXTURE_RE = /^textures\/(item|block|misc|particle|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield)|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
+const TEXTURE_RE = /^textures\/(item|block|misc|particle|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield)|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
 const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 const WEEK = 7 * 86400;
 
@@ -137,12 +137,27 @@ const HOME_BLOCKS = [
   'crimson_stem_top', 'nether_wart_block', 'crimson_nylium', 'crimson_nylium_side', 'shroomlight',
   'end_stone', 'end_stone_bricks', 'purpur_block', 'purpur_pillar_top',
 ].join('|');
+// The blocks of the slice of a world along the bottom of the landing page (public/homefoot.js): a meadow, a cabin,
+// caves, a mine and a geode, through a ruined portal into the Nether.
+const FOOT_BLOCKS = [
+  'coarse_dirt', 'rooted_dirt', 'andesite', 'diorite', 'granite', 'tuff', 'clay', 'cobbled_deepslate', 'copper_ore', 'gold_ore', 'redstone_ore',
+  'lapis_ore', 'deepslate_iron_ore', 'deepslate_gold_ore', 'deepslate_redstone_ore', 'deepslate_lapis_ore', 'deepslate_coal_ore',
+  'spruce_log', 'spruce_leaves', 'ladder', 'rail', 'cobweb', 'spawner', 'oxeye_daisy', 'azure_bluet', 'allium', 'tall_grass_top',
+  'tall_grass_bottom', 'fern', 'sugar_cane', 'lily_pad', 'water_flow', 'lava_flow', 'dripstone_block', 'pointed_dripstone_down_tip',
+  'pointed_dripstone_down_frustum', 'pointed_dripstone_up_tip', 'pointed_dripstone_up_frustum', 'glow_lichen', 'moss_block',
+  'cave_vines_lit', 'cave_vines_plant_lit', 'cave_vines_plant', 'amethyst_block', 'budding_amethyst', 'calcite', 'smooth_basalt',
+  'amethyst_cluster', 'large_amethyst_bud', 'crying_obsidian', 'gold_block', 'blackstone', 'gilded_blackstone', 'ancient_debris_side',
+  'weeping_vines', 'weeping_vines_plant', 'crimson_roots', 'crimson_fungus', 'warped_nylium_side', 'warped_stem', 'warped_wart_block',
+  'warped_roots', 'warped_fungus', 'twisting_vines', 'twisting_vines_plant', 'soul_soil', 'soul_fire_0', 'fire_0', 'bone_block_side',
+  'basalt_side', 'nether_wart_stage2', 'seagrass', 'red_mushroom', 'brown_mushroom', 'sweet_berry_bush_stage3', 'lantern',
+  'polished_blackstone_bricks', 'sandstone', 'oak_trapdoor', 'oak_door_top', 'oak_door_bottom', 'cobblestone', 'kelp_plant', 'iron_bars',
+].join('|');
 const HOME_TRIMS = 'coast|dune|eye|host|raiser|rib|sentry|shaper|silence|snout|spire|tide|vex|ward|wayfinder|wild|bolt|flow';
 const HOME_PALETTES = 'trim_palette|(amethyst|copper|diamond|emerald|gold|iron|lapis|netherite|quartz|redstone|resin)(_darker)?';
 const HOME_TEXTURE_RE = new RegExp(
   `^textures/(entity/player/(wide|slim)/(${HOME_SKINS})|entity/equipment/humanoid(_leggings)?/(${HOME_ARMOR}|leather_overlay)|misc/enchanted_glint_armor`
   + `|trims/entity/humanoid(_leggings)?/(${HOME_TRIMS})|trims/color_palettes/(${HOME_PALETTES})`
-  + `|block/(flowering_)?azalea_leaves|block/(${HOME_BLOCKS})|entity/shield/shield_base_nopattern|entity/equipment/wings/elytra|environment/(clouds|celestial/sun|celestial/moon/full_moon))\\.png$`);
+  + `|block/(flowering_)?azalea_leaves|block/(${HOME_BLOCKS})|block/(${FOOT_BLOCKS})|entity/ghast/ghast|entity/shield/shield_base_nopattern|entity/equipment/wings/elytra|environment/(clouds|celestial/sun|celestial/moon/full_moon))\\.png$`);
 const HOME_ITEM_TEXTURE_RE = /^textures\/item\/([a-z_]+?)(_overlay|_in_hand)?\.png$/;
 
 // GET /api/mc/… outside any server: only what the landing page uses
