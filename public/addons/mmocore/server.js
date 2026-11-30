@@ -145,6 +145,7 @@ async function rpgPlayer(env, url, { opts }) {
   const row = latest.results[0];
   if (row) try { rpg = { ts: row.ts, ...JSON.parse(row.data) }; } catch { /* unreadable */ }
   if (rpg && opts.noguilds) { delete rpg.guild; delete rpg.party; }
+  if (rpg && opts.noquest) delete rpg.quest;
   const history = hist.results.reverse().map((h) => {
     let profs = {};
     try { profs = JSON.parse(h.profs || '{}'); } catch { /* none */ }

@@ -25,7 +25,10 @@
   let el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
     setItemIcon, gearItemLook, itemTip, mcRuns, sv, nowSec;
 
+  // How the server's admins set the add-on up (Admin → Add-ons, src/addons.js): the tab's name, how the RPG profile
+  // opens, what's left out, which stats are key or hidden, and what stamina and stellium are called.
   const opts = () => window.MCS?.addon_options?.mmocore || {};
+  const idList = (v) => String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
   /* ---------- what stats are called and how they're grouped ---------- */
 
@@ -56,7 +59,8 @@
   const manaWord = (p) => p?.mana_name || 'Mana';
   const statInfo = (id, p) => {
     const [label, group, unit] = STATS[id] || [words(id), 'Other'];
-    return { label: label.replace('MANA', manaWord(p)), group, unit: unit || '' };
+    return { label: label.replace('MANA', manaWord(p)).replace(/^(Max )?Stamina/i, (m, max) => `${max || ''}${opts().stamina || 'Stamina'}`)
+      .replace(/^(Max )?Stellium/i, (m, max) => `${max || ''}${opts().stellium || 'Stellium'}`), group, unit: unit || '' };
   };
 
   /* ---------- colors ---------- */
@@ -235,7 +239,8 @@
           !atMax && p.next ? el('span', { class: 'muted', text: `${num(p.exp, 0)} / ${num(p.next, 0)} XP` }) : null)) : null;
 
       // the most of each resource they can have: health, then whatever their class calls mana
-      const RES = [['health', 'Health', 'rpg-res-health'], ['mana', manaWord(p), 'rpg-res-mana'], ['stamina', 'Stamina', 'rpg-res-stamina'], ['stellium', 'Stellium', 'rpg-res-stellium']];
+      const RES = [['health', 'Health', 'rpg-res-health'], ['mana', manaWord(p), 'rpg-res-mana'],
+        ['stamina', opts().stamina || 'Stamina', 'rpg-res-stamina'], ['stellium', opts().stellium || 'Stellium', 'rpg-res-stellium']];
       const res = RES.filter(([k]) => p.res?.[k] > 0);
       const resBox = res.length ? el('div', { class: 'rpg-res' }, ...res.map(([k, label, c]) => el('div', { class: `rpg-res-cell ${c}` },
         el('span', { class: 'rpg-res-k' }, el('i'), label), el('span', { class: 'rpg-res-v', text: num(p.res[k], 1) })))) : null;
@@ -250,11 +255,11 @@
         facts.push(['Party', el('span', { class: 'rpg-party' }, ...p.party.filter((n) => n.toLowerCase() !== name.toLowerCase()).map((n) =>
           el('span', { class: 'rpg-party-who' }, headImg(n, 16, { width: 16, height: 16 }), teamName(playerLink(el('a', { text: shownName(n) }), null, n), n))))]);
       }
-      if (p.quest?.name) facts.push(['Quest', el('span', {}, p.quest.name, p.quest.objective ? el('span', { class: 'muted', text: ` · ${p.quest.objective}` }) : null, p.quest.progress && p.quest.progress !== '0' ? el('span', { class: 'muted', text: ` (${p.quest.progress})` }) : null)]);
+      if (p.quest?.name && !opts().noquest) facts.push(['Quest', el('span', {}, p.quest.name, p.quest.objective ? el('span', { class: 'muted', text: ` · ${p.quest.objective}` }) : null, p.quest.progress && p.quest.progress !== '0' ? el('span', { class: 'muted', text: ` (${p.quest.progress})` }) : null)]);
       for (const x of p.extra || []) facts.push([x.label, el('span', { text: x.value })]);
       const factBox = facts.length ? el('dl', { class: 'rpg-facts' }, ...facts.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', {}, v)])) : null;
 
-      const equip = equipment(gear);
+      const equip = opts().noequip ? null : equipment(gear);
       box.replaceChildren(head, lvl, ...[xp, resBox, factBox].filter(Boolean),
         ...(equip ? [el('div', { class: 'pc-section rpg-sub' }, 'Equipment'), equip] : []));
       return true;
@@ -307,7 +312,8 @@
 
   // Short: the key stats they have, in one list. Whole: every stat, by kind, each kind in its color.
   function stats(p) {
-    const entries = Object.entries(p.stats || {}).filter(([id, v]) => v !== 0 || ALWAYS.has(id));
+    const hidden = new Set(idList(opts().hidestats));
+    const entries = Object.entries(p.stats || {}).filter(([id, v]) => !hidden.has(id) && (v !== 0 || ALWAYS.has(id)));
     if (!entries.length) return null;
     const row = ([id, v]) => {
       const info = statInfo(id, p);
@@ -315,7 +321,10 @@
     };
     if (!expanded) {
       const has = new Map(entries);
-      const key = [...KEY_STATS.filter((id) => has.has(id)), ...entries.map(([id]) => id).filter((id) => !KEY_STATS.includes(id))].slice(0, TOP_STATS);
+      // the admins' own key stats (Admin → Add-ons) in their order, else the usual ones; then the rest to fill up
+      const chosen = idList(opts().keystats);
+      const order = chosen.length ? chosen : KEY_STATS;
+      const key = [...new Set([...order.filter((id) => has.has(id)), ...(chosen.length ? [] : entries.map(([id]) => id))])].slice(0, chosen.length ? 24 : TOP_STATS);
       return el('div', { class: 'rpg-col rpg-col-stats' },
         el('div', { class: 'rpg-col-h' }, 'Stats', entries.length > key.length ? el('span', { class: 'rpg-col-n', text: `${key.length} of ${entries.length}` }) : null),
         el('dl', { class: 'rpg-stats' }, ...key.flatMap((id) => row([id, has.get(id)]))));
@@ -514,7 +523,7 @@
     const latest = Math.max(0, ...d.players.map((x) => x.ts));
 
     const bar = el('div', { class: 'combat-bar' }, el('div', { class: 'card-title' },
-      el('h1', { class: 'page-title', text: 'RPG' }),
+      el('h1', { class: 'page-title', text: opts().tab || 'RPG' }),
       el('span', { class: 'card-sub', text: latest ? `updated ${ago(latest)}` : 'nothing reported yet' })));
     const tiles = el('div', { class: 'tiles rpg-tiles', 'data-n': '4' },
       tile('Characters', num(d.players.length, 0), 'players with a profile'),
@@ -631,7 +640,7 @@
 
   async function show(root, { refresh = false } = {}) {
     if (!st.data && !refresh) {
-      root.replaceChildren(el('div', { class: 'combat-bar' }, el('div', { class: 'card-title' }, el('h1', { class: 'page-title', text: 'RPG' }))),
+      root.replaceChildren(el('div', { class: 'combat-bar' }, el('div', { class: 'card-title' }, el('h1', { class: 'page-title', text: opts().tab || 'RPG' }))),
         el('div', { class: 'card rpg-loading' }, el('div', { class: 'empty', text: 'Loading…' })));
     }
     const data = await api('/api/rpg/summary');
@@ -661,12 +670,14 @@
       st.cls = recall('rpgClass') || 'all';
       st.prof = recall('rpgProf') || null;
       chartSeries = recall('rpgSeries') || 'level';
-      expanded = recall('rpgMore') === '1';
+      // a visitor's own pick, else how the admins set it to open
+      const mine = recall('rpgMore');
+      expanded = mine ? mine === '1' : opts().profile === 'full';
     },
     playerBadges: (name) => playerBadges(name),
     playerCard: (name, gear) => characterCard(name, gear),
     playerDetails: (name) => detailsSection(name),
     weaponRank,
-    page: () => (opts().notab ? null : { id: 'rpg', title: 'RPG', show, names: render }),
+    page: () => (opts().notab ? null : { id: 'rpg', title: opts().tab || 'RPG', show, names: render }),
   });
 })();

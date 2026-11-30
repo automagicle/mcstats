@@ -23,7 +23,7 @@ import { cleanTz, json } from './util.js';
 import { parseStart } from './seasons.js';
 import { cleanAccent, TAB_STYLES } from './look.js';
 import { cleanAbout, cleanLayout, layoutSetting, MAX_ABOUT } from './layout.js';
-import { ADDONS, addonList, addonOptions } from './addons.js';
+import { ADDONS, addonList, addonOptions, cleanOption } from './addons.js';
 import { handleServerAdmin } from './serveradmin.js';
 import { handleSeasons } from './seasonadmin.js';
 import { modOnline } from './online.js';
@@ -287,15 +287,17 @@ export class Tenant extends DurableObject {
 
   // The server's icon (src/layout.js iconFromDataUrl made sure it's a square PNG), or null to remove it.
   // ICON_AT is when it last changed: the page asks for /api/icon?v=<ICON_AT>, so a new one is fetched at once.
-  // The options of its add-ons (src/addons.js), as { addonId: { key: true|false } }: only the ones named change.
+  // The settings of its add-ons (src/addons.js), as { addonId: { key: value } }: only the ones named change.
   // Its admins set these. Returns them all as they are now.
   async setAddonOptions(changes) {
     let saved = {};
     try { saved = JSON.parse(this.settings.ADDON_OPTS || '{}') || {}; } catch { /* start again */ }
     for (const [id, opts] of Object.entries(changes || {})) {
-      for (const [key, on] of Object.entries(opts || {})) {
-        if (!ADDONS[id]?.options?.[key]) continue;
-        saved[id] = { ...saved[id], [key]: on === true };
+      for (const [key, v] of Object.entries(opts || {})) {
+        const spec = ADDONS[id]?.options?.[key];
+        const value = spec && cleanOption(spec, v);
+        if (value === undefined) continue;
+        saved[id] = { ...saved[id], [key]: value };
       }
     }
     this.put('ADDON_OPTS', JSON.stringify(saved));

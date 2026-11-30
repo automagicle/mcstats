@@ -318,7 +318,13 @@ after the site's on those servers only ([src/addons.js](src/addons.js)). An add-
 shapes as everything else, and its classes carry its own prefix (`.egg-…`). Where it copies the game (an egg's
 in-game tooltip), it follows the in-game tooltip exception above.
 
-On Admin → Server, an add-on only the site's operators can switch shows to owners and admins greyed out, with a 12px
+Admin → Add-ons is a section of its own (`.adm-addon-…`): the add-ons' switches in one card, then a card per add-on
+headed by its name (15px/700 with a muted "settings"), its settings in a 640px column under 12px/700 uppercase
+`--muted` headings, each group after the first set off by a 1px `--grid` rule and 14px. On/off settings are the
+Server section's checkbox rows; text is an admin text box up to 340px (a list of ids up to 520px in a 12.5px fixed
+face, with a muted example as placeholder); a choice of a few is a `.seg`.
+
+On Admin → Add-ons, an add-on only the site's operators can switch shows to owners and admins greyed out, with a 12px
 pixel padlock and one line saying why (`.srv-addon-locked`, `.srv-addon-lock`, 12px/600 `--muted`).
 
 The MMOCore add-on (`.rpg-…`, [public/addons/mmocore/](public/addons/mmocore/)) is built from the same parts, with

@@ -65,6 +65,15 @@ describe('MMOCore add-on and custom items', () => {
     expect(all.recent).toEqual([expect.objectContaining({ name: 'Mage_Ann', level: [9, 10], profs: [['mining', 4]] })]);
     expect(all.guilds).toEqual([{ name: 'Dragons', tag: 'DRG', members: 1, level: 10 }]);
 
+    // its settings: text and choices are checked, and what's set reaches the page
+    const set = async (o) => call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: o } } });
+    for (const bad of [{ tab: 'x'.repeat(17) }, { profile: 'huge' }, { keystats: 'attack damage!' }, { stamina: 3 }, { noequip: 'yes' }]) expect((await set(bad)).status, JSON.stringify(bad)).toBe(400);
+    const opts = (await (await set({ tab: '  Classes ', profile: 'full', keystats: 'magic_damage,  max_mana', noequip: true })).json()).addon_options;
+    const val = (k) => opts.find((o) => o.addon === 'mmocore' && o.key === k).value;
+    expect([val('tab'), val('profile'), val('keystats'), val('noequip'), val('stellium')]).toEqual(['Classes', 'full', 'magic_damage, max_mana', true, '']);
+    expect(opts.find((o) => o.key === 'profile')).toMatchObject({ type: 'choice', section: 'Player pages', choices: [['short', 'Short'], ['full', 'Everything']] });
+    expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"tab":"Classes"');
+
     // the options: no guilds anywhere, then no RPG tab
     await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: { noguilds: true } } } });
     expect((await (await call(`/${s.slug}/api/rpg/player?name=Mage_Ann`, { cookie: viewer })).json()).rpg.guild).toBeUndefined();

@@ -6739,7 +6739,7 @@ window.addEventListener('beforeunload', (e) => {
 
 // The admin page's sections, and the box each draws in (Players, Teams and the two at-once ones share #admin).
 const ADMIN_SECTIONS = {
-  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout'], server: ['server-admin', 'Server'],
+  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout'], server: ['server-admin', 'Server'], addons: ['addons-admin', 'Add-ons'],
   roles: ['roles', 'Roles'], moderation: ['admin', 'Chat and deaths'], mod: ['admin', 'Mod and commands'], data: ['admin', 'Connection and data'], analytics: ['analytics', 'Analytics'],
   discord: ['discord-admin', 'Discord'],
 };
@@ -6798,7 +6798,8 @@ function renderAdminBar() {
     players: admin.draft ? changedPlayers().size : 0,
     teams: a ? a.teams.length : 0,
     layout: lay.length,
-    server: s.length - lay.length,
+    addons: srv.draft ? srvAddonChanges().length : 0,
+    server: s.length - lay.length - (srv.draft ? srvAddonChanges().length : 0),
   };
   for (const [t, n] of Object.entries(counts)) {
     const badge = $(`#adm-tab-${t} .adm-rail-n`);
@@ -6847,6 +6848,7 @@ function adminResetAll() {
     applyLayout(layoutSaved);
     renderAbout();
     if (admin.tab === 'server') renderServerAdmin();
+    if (admin.tab === 'addons') renderAddonsAdmin();
     if (admin.tab === 'layout') renderLayoutAdmin();
   }
   renderAdminBar();
@@ -6914,10 +6916,28 @@ const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, addons: [...d.addons],
   tz: d.tz || 'UTC',
-  addon_opts: Object.fromEntries((d.addon_options || []).map((o) => [`${o.addon}.${o.key}`, o.on])),
+  addon_opts: Object.fromEntries((d.addon_options || []).map((o) => [`${o.addon}.${o.key}`, o.value])),
   about: d.about || '', banner: d.banner || '', icon: undefined, layout: fullLayout(d.layout) });
-// The add-ons' options (src/addons.js) that are set differently from what's saved, on add-ons the server keeps.
-const srvOptChanges = () => (srv.data.addon_options || []).filter((o) => srv.draft.addons.includes(o.addon) && srv.draft.addon_opts[`${o.addon}.${o.key}`] !== o.on);
+// The add-ons' settings (src/addons.js) that are set differently from what's saved, on add-ons the server keeps.
+// (Text is compared as it will be saved: spaces at the ends don't count.)
+const optDraft = (o) => { const v = srv.draft.addon_opts[`${o.addon}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
+const srvOptChanges = () => (srv.data.addon_options || []).filter((o) => srv.draft.addons.includes(o.addon) && optDraft(o) !== o.value);
+// Admin → Add-ons' share of what Save would change: add-ons switched on or off, and their settings.
+function srvAddonChanges() {
+  const d = srv.data, f = srv.draft;
+  if (!d || !f) return [];
+  const out = [];
+  for (const a of d.known_addons || []) {
+    if (f.addons.includes(a.id) !== d.addons.includes(a.id)) out.push(`${f.addons.includes(a.id) ? 'Switch on' : 'Switch off'} the add-on ${a.name}`);
+  }
+  const addonName = (id) => d.known_addons?.find((a) => a.id === id)?.name || id;
+  for (const o of srvOptChanges()) {
+    const v = optDraft(o);
+    const shown = !o.type ? (v ? 'on' : 'off') : o.type === 'choice' ? o.choices.find(([c]) => c === v)?.[1] : v ? `“${v}”` : (o.placeholder ? `as it comes (${o.placeholder})` : 'empty');
+    out.push(`${addonName(o.addon)}, ${o.name}: ${shown}`);
+  }
+  return out;
+}
 // What Save would change, one line each.
 function srvChanges() {
   const d = srv.data, f = srv.draft;
@@ -6936,10 +6956,7 @@ function srvChanges() {
   if (f.icon !== undefined) out.push(f.icon ? (d.icon ? 'A new icon' : 'An icon') : 'Remove the icon');
   if (f.banner !== (d.banner || '')) out.push(f.banner === '1' ? 'Show the header on the Activity page' : 'Hide the header on the Activity page');
   out.push(...layoutChanges(d.layout, f.layout));
-  for (const a of d.known_addons || []) {
-    if (f.addons.includes(a.id) !== d.addons.includes(a.id)) out.push(`${f.addons.includes(a.id) ? 'Switch on' : 'Switch off'} the add-on ${a.name}`);
-  }
-  for (const o of srvOptChanges()) out.push(`${o.name}: ${f.addon_opts[`${o.addon}.${o.key}`] ? 'on' : 'off'}`);
+  out.push(...srvAddonChanges());
   return out;
 }
 // Leaving the tab with a look that wasn't saved: the page goes back to the saved one.
@@ -6947,15 +6964,15 @@ function srvLeave() {
   if (srv.data) applyLook(srv.data.accent, srv.data.tab_style);
 }
 
-async function showServerAdmin() {
+// Admin → Server and Admin → Add-ons: both change the server's settings, from one draft and one Save bar.
+async function showServerAdmin(tab = 'server') {
   showView('admin');
-  document.title = `Server · ${SITE}`;
-  const root = $('#server-admin');
+  const root = $(tab === 'addons' ? '#addons-admin' : '#server-admin');
   if (!site.perms) {
     const r = DUMMY ? null : await api('/api/me').catch(() => null);
     if (r) setMe(r);
   }
-  adminTab('server');
+  adminTab(tab);
   if (!site.admin || DUMMY) {
     root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? 'The sample data has no server to change.' : 'This page is only for admins.' }));
     return;
@@ -6970,7 +6987,7 @@ async function showServerAdmin() {
     srv.errors = {};
   }
   if (HEX6.test(srv.draft.accent)) srv.custom = srv.draft.accent;
-  renderServerAdmin();
+  if (tab === 'addons') renderAddonsAdmin(); else renderServerAdmin();
 }
 
 async function srvSave() {
@@ -6986,7 +7003,7 @@ async function srvSave() {
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
   if (d.known_addons && f.addons.join() !== d.addons.join()) body.addons = f.addons;
-  for (const o of srvOptChanges()) ((body.addon_options ??= {})[o.addon] ??= {})[o.key] = f.addon_opts[`${o.addon}.${o.key}`];
+  for (const o of srvOptChanges()) ((body.addon_options ??= {})[o.addon] ??= {})[o.key] = optDraft(o);
   if (f.about.trim() !== (d.about || '')) body.about = f.about.trim();
   if (f.icon !== undefined) body.icon = f.icon;
   if (f.banner !== (d.banner || '')) body.banner = f.banner === '1';
@@ -7004,7 +7021,7 @@ async function srvSave() {
     const r = await res.json().catch(() => null);
     if (!res.ok) {
       srv.errors = { [r?.field || 'form']: r?.error || `The server answered ${res.status}.` };
-      toast(r?.field ? 'That wasn’t saved. See the note by the field, under Server.' : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
+      toast(r?.field ? `That wasn’t saved. See the note by the field, under ${r.field === 'addon_options' ? 'Add-ons' : 'Server'}.` : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
       return;
     }
     // what every page shows from here on
@@ -7014,7 +7031,8 @@ async function srvSave() {
     layoutSaved = fullLayout(r.layout);
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
     if (r.moved) { srv.draft = null; location.href = `${r.moved}#/admin/server`; return; }
-    if (body.name || body.addons || body.tz) { srv.draft = null; location.reload(); return; }
+    // add-ons and their settings change what the page itself draws (a tab, its name): the same
+    if (body.name || body.addons || body.tz || body.addon_options) { srv.draft = null; location.reload(); return; }
     srv.data = r;
     srv.draft = srvDraftFrom(r);
     toast('Saved');
@@ -7027,11 +7045,91 @@ async function srvSave() {
       applyLayout(fullLayout(srv.draft.layout));
       renderAbout();
       if (admin.tab === 'server') renderServerAdmin();
+      if (admin.tab === 'addons') renderAddonsAdmin();
       if (admin.tab === 'layout') renderLayoutAdmin();
     }
     renderAdminBar();
   }
 }
+
+/* ---------- Admin → Add-ons: which add-ons the server has, and each one's settings ---------- */
+
+// The add-ons (src/addons.js), switched on and off with the Save bar like the rest of the server's settings; then,
+// for each one the server has (or is about to), a card of its own with its settings, under small headings where
+// the add-on sorts them. Owners and admins switch them; one only the site's operators can is shown locked.
+function renderAddonsAdmin(focusKey = document.activeElement?.dataset?.fk) {
+  const d = srv.data, f = srv.draft;
+  const root = $('#addons-admin');
+  if (!d || !f || !root) return;
+  const redraw = (fk) => { renderAddonsAdmin(fk); renderAdminBar(); };
+  const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
+    el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null)), ...kids);
+
+  const switches = d.known_addons?.length ? card('Add-ons', 'features only some servers have, switched on here for this server',
+    el('div', { class: 'adm-addon-list' }, ...d.known_addons.map((a) => {
+      const box = el('input', { type: 'checkbox', 'data-fk': `srv:addon:${a.id}`, ...(a.locked && { disabled: '' }) });
+      box.checked = f.addons.includes(a.id);
+      box.addEventListener('change', () => {
+        f.addons = d.known_addons.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.addons.includes(id)));
+        redraw(`srv:addon:${a.id}`);
+      });
+      return el('label', { class: `srv-addon${a.locked ? ' srv-addon-locked' : ''}` }, box, el('span', {},
+        el('strong', { text: a.name }),
+        el('span', { class: 'site-hint', text: a.about }),
+        ...(a.locked ? [el('span', { class: 'srv-addon-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), 'Only the site’s operators can switch this one on or off.')] : [])));
+    }))) : card('Add-ons', null, el('div', { class: 'empty', text: 'Only the server’s owners and admins can switch add-ons on or off.' }));
+
+  // one setting: a tick, a line of text, or a pick of a few
+  const setting = (o) => {
+    const fk = `${o.addon}.${o.key}`;
+    if (!o.type) {
+      const box = el('input', { type: 'checkbox', 'data-fk': `srv:opt:${fk}` });
+      box.checked = !!f.addon_opts[fk];
+      box.addEventListener('change', () => { f.addon_opts[fk] = box.checked; redraw(`srv:opt:${fk}`); });
+      return el('label', { class: 'srv-addon' }, box, el('span', {}, el('strong', { text: o.name }), o.about ? el('span', { class: 'site-hint', text: o.about }) : null));
+    }
+    let control;
+    if (o.type === 'choice') {
+      control = el('div', { class: 'seg', role: 'group', 'aria-label': o.name }, ...o.choices.map(([v, label]) => {
+        const b = el('button', { type: 'button', text: label, 'aria-pressed': String(f.addon_opts[fk] === v), 'data-fk': `srv:opt:${fk}:${v}` });
+        b.addEventListener('click', () => { f.addon_opts[fk] = v; redraw(`srv:opt:${fk}:${v}`); });
+        return b;
+      }));
+    } else {
+      control = el('input', { class: `adm-input srv-input${o.list ? ' adm-addon-list-input' : ''}`, 'data-fk': `srv:opt:${fk}`, maxlength: String(o.max || 60), placeholder: o.placeholder || '', spellcheck: o.list ? 'false' : null });
+      control.value = f.addon_opts[fk] ?? '';
+      // only the Save bar is drawn again while typing, so the box keeps its place
+      control.addEventListener('input', () => { f.addon_opts[fk] = control.value; renderAdminBar(); });
+    }
+    return el('div', { class: 'site-field srv-field adm-addon-field' },
+      el('span', { class: 'site-label', text: o.name }), control, o.about ? el('span', { class: 'site-hint', text: o.about }) : null);
+  };
+
+  // each add-on the server has (or is being given) with settings: a card headed by its name
+  const byAddon = new Map();
+  for (const o of d.addon_options || []) if (f.addons.includes(o.addon)) (byAddon.get(o.addon) || byAddon.set(o.addon, []).get(o.addon)).push(o);
+  const settingCards = [...byAddon].map(([id, list]) => {
+    const name = d.known_addons?.find((a) => a.id === id)?.name || id;
+    const sections = [];
+    for (const o of list) {
+      const sec = o.section || '';
+      if (!sections.length || sections.at(-1)[0] !== sec) sections.push([sec, []]);
+      sections.at(-1)[1].push(o);
+    }
+    return card(name, 'settings', ...sections.map(([sec, opts]) => el('div', { class: 'adm-addon-sec' },
+      sec ? el('h3', { class: 'adm-addon-sec-h', text: sec }) : null,
+      el('div', { class: 'adm-addon-opts' }, ...opts.map(setting)))));
+  });
+  // an add-on switched on here but not saved yet: its settings come once it's saved
+  const pending = f.addons.filter((id) => !d.addons.includes(id) && ADDON_HAS_SETTINGS(id));
+  const later = pending.length ? el('div', { class: 'notice', text: `Save to set up ${pending.map((id) => d.known_addons.find((a) => a.id === id)?.name || id).join(' and ')}: its settings show here once it’s on.` }) : null;
+
+  const formErr = srv.errors.addon_options || (admin.tab === 'addons' && srv.errors.form) ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.addon_options || srv.errors.form }) : null;
+  root.replaceChildren(...[formErr, switches, later, ...settingCards].filter(Boolean));
+  if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+}
+// whether an add-on has settings, before the server has it (only the ones it has are listed with theirs)
+const ADDON_HAS_SETTINGS = (id) => srv.data?.known_addons?.find((a) => a.id === id)?.settings === true;
 
 /* ---------- Admin → Server: seasons (src/seasonadmin.js) ---------- */
 
@@ -7380,35 +7478,9 @@ function renderServerAdmin(focusKey) {
       tabs('line', 'Line', 'The current tab is a shade greyer, with a line in the accent color under it.'),
       tabs('frame', 'Frame', 'The current tab is set in, with a frame around it and no color.')), null, 'tab_style'));
 
-  /* ---- add-ons: owners and admins switch them; one marked locked only the site's operators can ---- */
-  const extras = d.known_addons?.length ? card('Add-ons', 'features only some servers have, switched on here for this server',
-    ...d.known_addons.map((a) => {
-      const box = el('input', { type: 'checkbox', 'data-fk': `srv:addon:${a.id}`, ...(a.locked && { disabled: '' }) });
-      box.checked = f.addons.includes(a.id);
-      box.addEventListener('change', () => {
-        f.addons = d.known_addons.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.addons.includes(id)));
-        redraw(`srv:addon:${a.id}`);
-      });
-      return el('label', { class: `srv-addon${a.locked ? ' srv-addon-locked' : ''}` }, box, el('span', {},
-        el('strong', { text: a.name }),
-        el('span', { class: 'site-hint', text: a.about }),
-        ...(a.locked ? [el('span', { class: 'srv-addon-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), 'Only the site’s operators can switch this one on or off.')] : [])));
-    })) : null;
-
-  /* ---- the options of the add-ons this server has: its admins ---- */
-  const optRows = (d.addon_options || []).filter((o) => f.addons.includes(o.addon));
-  const addonOpts = optRows.length ? card('Add-on options', 'for the add-ons this server has',
-    ...optRows.map((o) => {
-      const fk = `${o.addon}.${o.key}`;
-      const box = el('input', { type: 'checkbox', 'data-fk': `srv:opt:${fk}` });
-      box.checked = !!f.addon_opts[fk];
-      box.addEventListener('change', () => { f.addon_opts[fk] = box.checked; redraw(`srv:opt:${fk}`); });
-      return el('label', { class: 'srv-addon' }, box, el('span', {}, el('strong', { text: o.name }), el('span', { class: 'site-hint', text: o.about })));
-    })) : null;
-
   const seasonsCard = srv.seasons ? renderSeasons(card, redraw) : null;
   const formErr = srv.errors.form ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.form }) : null;
-  root.replaceChildren(...(formErr ? [formErr] : []), details, access, look, ...(seasonsCard ? [seasonsCard] : []), ...(extras ? [extras] : []), ...(addonOpts ? [addonOpts] : []));
+  root.replaceChildren(...(formErr ? [formErr] : []), details, access, look, ...(seasonsCard ? [seasonsCard] : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
 }
@@ -9485,6 +9557,7 @@ async function route() {
     else if (adm) await showAdmin(adm[1] || 'players', adm[2] ? decodeURIComponent(adm[2]) : null);
     else if (location.hash === '#/admin/layout') await showLayoutAdmin();
     else if (location.hash === '#/admin/server') await showServerAdmin();
+    else if (location.hash === '#/admin/addons') await showServerAdmin('addons');
     else if (location.hash === '#/admin/analytics') await showAnalytics();
     else if (location.hash === '#/admin/roles') await showRoles();
     else if (location.hash === '#/admin/discord') await showDiscordAdmin();

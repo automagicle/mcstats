@@ -13,7 +13,7 @@
 //                            and { slug, public, password + confirm }           owners
 //                            and { indexable: bool }                            owners: let search engines index a
 //                                                                               public server's pages (src/seo.js)
-//                            and { addon_options: { addon: { key: bool } } }   admins: the options of the add-ons it
+//                            and { addon_options: { addon: { key: value } } }  admins: the settings of the add-ons it
 //                                                                               has (src/addons.js)
 //                            and { addons: [ids] }                              owners (src/addons.js: an add-on
 //                                                                               marked superOnly only the site's
@@ -33,7 +33,7 @@ import {
   clearCookie, cookie, DAY, hashPassword, joinLinkPath, MAX_PASSWORD, MIN_PASSWORD, passwordStamp, serverPath, signToken, VIEW_DAYS,
 } from './session.js';
 import { limit, tooMany } from './limiter.js';
-import { ADDONS, addonList, addonOptions, canSwitchAddon } from './addons.js';
+import { ADDONS, addonList, addonOptions, canSwitchAddon, cleanOption } from './addons.js';
 import { lookOf } from './look.js';
 import { MOD } from './modinfo.gen.js';
 import { iconFromDataUrl, layoutOf } from './layout.js';
@@ -70,9 +70,13 @@ function state(t, row, perms) {
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed
     commands: commandsOf(t.settings),
     addons: addonList(t.settings),
-    // the options of the add-ons it has, for its admins: [{ addon, key, name, about, on }]
+    // the settings of the add-ons it has, for its admins (Admin → Add-ons): [{ addon, key, name, about, section?, type?,
+    // choices?, max?, placeholder?, list?, value }] (value: true|false, a choice, or text)
     addon_options: Object.entries(addonOptions(t.settings)).flatMap(([addon, opts]) =>
-      Object.entries(opts).map(([key, on]) => ({ addon, key, name: ADDONS[addon].options[key].name, about: ADDONS[addon].options[key].about, on }))),
+      Object.entries(opts).map(([key, value]) => {
+        const { name, about, section, type, choices, max, placeholder, list } = ADDONS[addon].options[key];
+        return { addon, key, name, about, ...(section && { section }), ...(type && { type }), ...(choices && { choices }), ...(max && { max }), ...(placeholder && { placeholder }), ...(list && { list }), value };
+      })),
     // what this sign-in may change: everyone here has the admin permission; owner (an owner or admin, src/roles.js
     // canManage) adds the address, password and visibility
     can: { owner: canManage(perms), super: !!perms.super },
@@ -83,7 +87,7 @@ function state(t, row, perms) {
     // switch is listed to the others only while it's on, marked locked
     ...(canManage(perms) && { known_addons: Object.entries(ADDONS)
       .filter(([id]) => canSwitchAddon(id, perms, true) || addonList(t.settings).includes(id))
-      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(!canSwitchAddon(id, perms, true) && { locked: true }) })) }),
+      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(a.options && { settings: true }), ...(!canSwitchAddon(id, perms, true) && { locked: true }) })) }),
   };
 }
 
@@ -196,8 +200,8 @@ export async function handleServerAdmin(t, request, url, who) {
     const o = b.addon_options;
     const on = new Set(has('addons') ? b.addons : addonList(t.settings));
     const ok = o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([id, opts]) => on.has(id) && opts && typeof opts === 'object'
-      && Object.entries(opts).every(([key, v]) => ADDONS[id]?.options?.[key] && typeof v === 'boolean'));
-    if (!ok) return bad('unknown add-on option', 'addon_options');
+      && Object.entries(opts).every(([key, v]) => ADDONS[id]?.options?.[key] && cleanOption(ADDONS[id].options[key], v) !== undefined));
+    if (!ok) return bad('One of the add-on settings isn’t one it can take (too long, or not a list of ids).', 'addon_options');
   }
   if (has('join_link') && b.join_link !== 'new' && b.join_link !== 'off') return bad('expected join_link: "new" or "off"', 'join_link');
 

@@ -78,16 +78,16 @@ describe('the Advancements add-on', () => {
     await settings(a, await idCookie(a, 'operator@example.org'), { addons: ['advancements'] });
 
     const state = await (await settings(a, owner)).json();
-    expect(state.addon_options).toMatchObject([{ addon: 'advancements', key: 'shared', on: false, name: expect.any(String), about: expect.any(String) }]);
+    expect(state.addon_options).toMatchObject([{ addon: 'advancements', key: 'shared', value: false, name: expect.any(String), about: expect.any(String) }]);
     expect((await (await summary(a, owner)).json()).shared).toBe(false);
     for (const bad of [{ advancements: { nope: true } }, { advancements: { shared: 'yes' } }, { eggsmp: { shared: true } }, []]) {
       expect((await settings(a, owner, { addon_options: bad })).status).toBe(400);
     }
     // the server's own admin sets it, as they switch the add-on on
     const set = await (await settings(a, owner, { addon_options: { advancements: { shared: true } } })).json();
-    expect(set.addon_options[0].on).toBe(true);
+    expect(set.addon_options[0].value).toBe(true);
     expect((await (await summary(a, owner)).json()).shared).toBe(true);
-    expect((await (await settings(a, owner, { addon_options: { advancements: { shared: false } } })).json()).addon_options[0].on).toBe(false);
+    expect((await (await settings(a, owner, { addon_options: { advancements: { shared: false } } })).json()).addon_options[0].value).toBe(false);
     expect((await (await summary(a, owner)).json()).shared).toBe(false);
   });
 
