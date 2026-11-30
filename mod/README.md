@@ -38,6 +38,19 @@ mod's scoreboard scores (`egg.type`, `egg.tier`, `egg.energy`); nothing is sent 
 **Gear** (1.2.0 or newer): each online player's armor (with trims and dye), both hands, and the weapons, tools and Egg SMP
 eggs in their inventory (nothing else from it). Checked every 10 seconds and sent only when it changed, at most once a
 minute per player, to `/api/ingest/gear` next to the chat url (same token, no extra setup).
+From 2.5.0 each item also says its MMOItems type, id and tier (from its `MMOITEMS_ITEM_TYPE`, `MMOITEMS_ITEM_ID` and
+`MMOITEMS_TIER` tags) and a player head its skin; bows, crossbows, hoes, fishing rods, sticks, blaze and breeze rods and
+MMOItems weapons count as weapons; and worn armor and anything named, with lore or from MMOItems comes with its tooltip.
+**Custom item looks** (2.5.0 or newer): an item or armor piece the server's resource pack draws differently (its own
+`item_model`, `custom_model_data` picking a pack model, its own equipment asset, or the pack replacing the game's
+picture) is sent with how the pack draws it: its pictures and how it's held, or its 3D model, and armor's equipment
+pictures. The pack is the `resource_pack` setting's, or else server.properties' `resource-pack`, plus Nexo's, Oraxen's
+or ItemsAdder's generated pack when there is one (`plugins/Nexo/pack/pack.zip`, `plugins/Oraxen/pack/pack.zip`,
+`plugins/ItemsAdder/output/generated.zip`). It's downloaded (at most 512 MB) into `config/mcstats-pack-cache` and
+checked again every 6 hours; all the reading happens on a background thread, and an item is sent without its look until
+that's done. Pictures and models go by their SHA-1, and only the ones the dashboard says it lacks are uploaded, to
+`/api/ingest/pack` next to the chat url (same token).
+**RPG stats** (2.5.0 or newer, Paper only): see [RPG stats](#rpg-stats-paper) below.
 **Web chat** (1.3.0 or newer): players signed in to the dashboard with a roster email can type in the Chat log. The mod
 keeps one WebSocket open to `/api/ingest/link` next to the chat url (same token and service token, no extra setup) and
 shows each message to everyone as `[Web] <name> message`, the name in its team's colors. It's logged like other chat,
@@ -244,8 +257,43 @@ words them, so one a plugin rewords is still logged as a join (or leave, death, 
 from Liveview's control key go through the game's own command system, so other plugins' commands work too, and their
 answers come back to the dashboard.
 
-The plugin's User-Agent ends in `Paper` (`mcstats-chat/2.4.0 (Minecraft 26.2) Paper`), so the dashboard offers Paper
+The plugin's User-Agent ends in `Paper` (`mcstats-chat/2.5.0 (Minecraft 26.2) Paper`), so the dashboard offers Paper
 jars in its update notices and on Admin → Mod and commands.
+
+## RPG stats (Paper)
+
+With [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) installed (2.5.0 or newer), each player's gear report
+carries an `rpg` part for their dashboard page, read through PlaceholderAPI on the server thread with the rest of the
+report (one PlaceholderAPI call per player, two when skills or stats need a second look). With MMOCore (and
+PlaceholderAPI's MMOCore placeholders) it has:
+
+| Shown | Placeholders |
+| --- | --- |
+| Level, experience, experience for the next level, % of the way | `%mmocore_level%`, `%mmocore_experience%`, `%mmocore_next_level%`, `%mmocore_level_percent%` |
+| Class (name, colour, icon and max level from `classes/<id>.yml`) | `%mmocore_class_id%`, `%mmocore_class%` |
+| Mana's name | `%mmocore_mana_name%` |
+| Most health, mana, stamina, stellium (never the current amounts) | `%mmocore_stat_max_health%` and so on |
+| Points to spend | `%mmocore_skill_points%`, `%mmocore_class_points%`, `%mmocore_attribute_points%`, `%mmocore_attribute_reallocation_points%`, `%mmocore_skill_tree_points_global%` |
+| Each attribute in `attributes.yml` | `%mmocore_attribute_<id>%`, `%mmocore_attribute_points_spent_<id>%` |
+| Each profession in `professions/` | `%mmocore_profession_<id>%`, `%mmocore_profession_percent_<id>%`, `%mmocore_profession_experience_<id>%`, `%mmocore_profession_next_level_<id>%` |
+| Stats (the `stats` setting) | `%mmocore_stat_<id>%`, else `%mythiclib_stat_<id>%` |
+| Bound skills | `%mmocore_bound_<n>%`, `%mmocore_id_bound_<n>%`, `%mmocore_skill_level_<id>%` |
+| Guild, party, quest | `%mmocore_guild_name%`, `%mmocore_guild_tag%`, `%mmocore_party_member_<n>%`, `%mmocore_quest%`, `%mmocore_quest_progress%`, `%mmocore_quest_objective%` |
+
+Which attributes, professions and classes there are is read from MMOCore's files every 5 minutes. Without MMOCore,
+only your own placeholders are sent. The settings are in `plugins/mcstats/mcstats-rpg.properties`, made the first time
+PlaceholderAPI is found; saved changes are picked up within a few seconds:
+
+| Key | |
+| --- | --- |
+| `enabled` | `false` to send no RPG stats (default `true`) |
+| `mmocore_folder` | Where MMOCore's files are; blank is `plugins/MMOCore` |
+| `stats` | The stat ids to show, separated by commas; blank is the usual ones (health, mana, stamina and stellium with their regeneration, damage of each kind, attack speed, armor, defense, crits, dodge, parry, block, cooldown reduction, speed, luck) |
+| `skill_slots` | How many bound skill slots to show, 0 to 12 (default `8`) |
+| `extra_1` … `extra_16` | Your own placeholders, from any plugin, as `Label\|%placeholder%` (e.g. `Coins\|%vault_eco_balance_formatted%`) |
+
+**Whatever you set there is shown to everyone who can see the dashboard.** Never add `%player_ip%` or anything else
+private.
 
 ## Troubleshooting
 
@@ -287,8 +335,9 @@ or pass another file's path.
 | `liveview_player_chunks` | Chunks kept ready around each player, so jumping to them is instant, 0 to 4 (default `2`) |
 | `liveview_entity_blocks` | How far from a player or camera mobs are sent, in blocks, 0 to 128 (default `64`) |
 | `liveview_client_jar` | A Minecraft client jar to read textures from; blank downloads the official one |
+| `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
 
-A properties file made by an older version has none of the `liveview` keys; add the ones you want to change.
+A properties file made by an older version has none of the `liveview` keys (or `resource_pack`); add the ones you want to change.
 The on/off switches are picked up within a few seconds, like the rest; the three sizes and the client jar
 are read when the server starts.
 
@@ -300,8 +349,8 @@ versions can't run on a newer JDK.
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.4.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.4.0+mc<mc>.jar (Paper)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.5.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.5.0+mc<mc>.jar (Paper)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ```

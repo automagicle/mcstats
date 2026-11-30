@@ -25,13 +25,15 @@ describe('who can change what', () => {
     expect((await settings(a, null)).status).toBe(401);
   });
 
-  it('an admin sets the name and the look, and the password and visibility too; add-ons are the operators’', async () => {
+  it('an admin sets the name and the look, and the password and visibility too, and switches add-ons (not Egg SMP’s)', async () => {
     const a = await makeServer('sa-admin');
     const admin = await invite(a, 'helper@example.org', 'admin');
     const got = await (await settings(a, admin)).json();
     expect(got).toMatchObject({ slug: a.slug, accent: 'green', tab_style: 'line', public: false, has_password: true, addons: [] });
     expect(got.can).toEqual({ owner: true, super: false });
-    expect(got.known_addons).toBeUndefined();
+    // the add-ons it could have, without the one only the site's operators switch
+    expect(got.known_addons.map((x) => x.id)).toContain('mmocore');
+    expect(got.known_addons.map((x) => x.id)).not.toContain('eggsmp');
 
     const ok = await settings(a, admin, { name: 'Renamed', accent: 'blue', tab_style: 'frame' });
     expect(ok.status).toBe(200);
@@ -42,6 +44,8 @@ describe('who can change what', () => {
     }
     expect((await settings(a, admin, { public: false })).status).toBe(200);
     expect((await settings(a, admin, { addons: ['eggsmp'] })).status).toBe(403);
+    expect((await (await settings(a, admin, { addons: ['mmocore'] })).json()).addons).toEqual(['mmocore']);
+    expect((await (await settings(a, admin, { addons: [] })).json()).addons).toEqual([]);
     // the banner at the top of Activity (icon, description, and whether Layout shows it) is an admin's too
     const png = new Uint8Array(40);
     png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
@@ -85,18 +89,29 @@ describe('who can change what', () => {
     expect((await settings(a, await invite(a, 'tz-member@example.org', 'member'), { tz: 'Europe/London' })).status).toBe(403);
   });
 
-  it('only the site’s operators switch add-ons on, and only that server’s page then loads them', async () => {
+  it('owners switch add-ons on, only the operators switch Egg SMP, and only that server’s page then loads them', async () => {
     const a = await makeServer('sa-addon-a');
     const b = await makeServer('sa-addon-b');
     const owner = await idCookie(a, a.owner);
     expect((await settings(a, owner, { addons: ['eggsmp'] })).status).toBe(403);
     expect(await page(a.slug, owner)).not.toContain('"/addons/');
+    // a member can't switch any
+    expect((await settings(a, await invite(a, 'addon-member@example.org', 'member'), { addons: ['mmocore'] })).status).toBe(403);
+    expect((await (await settings(a, owner, { addons: ['mmocore'] })).json()).addons).toEqual(['mmocore']);
+    expect(await page(a.slug, owner)).toContain('<script src="/addons/mmocore/addon.js" defer></script>');
 
     const operator = await idCookie(a, 'operator@example.org');
     const state = await (await settings(a, operator)).json();
     expect(state.known_addons.map((x) => x.id)).toContain('eggsmp');
+    expect(state.known_addons.find((x) => x.id === 'eggsmp').locked).toBeUndefined();
     expect((await settings(a, operator, { addons: ['nope'] })).status).toBe(400);
-    expect((await (await settings(a, operator, { addons: ['eggsmp'] })).json()).addons).toEqual(['eggsmp']);
+    expect((await (await settings(a, operator, { addons: ['mmocore', 'eggsmp'] })).json()).addons).toEqual(['eggsmp', 'mmocore']);
+
+    // now it's on, the owner sees it, locked, and can still switch the others around it but not it
+    const mine = await (await settings(a, owner)).json();
+    expect(mine.known_addons.find((x) => x.id === 'eggsmp')).toMatchObject({ locked: true });
+    expect((await settings(a, owner, { addons: ['mmocore'] })).status).toBe(403);
+    expect((await (await settings(a, owner, { addons: ['eggsmp'] })).json()).addons).toEqual(['eggsmp']);
 
     const html = await page(a.slug, owner);
     expect(html).toContain('<script src="/addons/eggsmp/addon.js" defer></script>');

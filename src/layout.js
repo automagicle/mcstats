@@ -9,13 +9,13 @@
 //
 // The ids are the sections' data-sec and the tiles' data-tile in public/stats.html; public/app.js has the
 // same lists (LAYOUT_PAGES) with their names. A section or tile this list doesn't know is dropped, and one
-// it knows that's missing is added at the end, as it is by default, so a layout saved before a section
-// existed still shows it.
+// it knows that's missing is added (a section right after the one it follows by default; a tile at the end),
+// so a layout saved before it existed still shows it.
 export const WIDTHS = ['full', 'wide', 'half', 'narrow'];
 
 export const SECTIONS = {
   home: [['about', 'full'], ['now', 'full'], ['timeline', 'full'], ['daily', 'full'], ['leaderboard', 'wide'], ['busiest', 'narrow'], ['commands', 'full']],
-  player: [['addon', 'narrow'], ['combat', 'wide'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
+  player: [['addon', 'narrow'], ['combat', 'wide'], ['addonwide', 'full'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
   combat: [['score', 'full'], ['chart', 'full'], ['leaderboard', 'full']],
 };
 export const TILES = {
@@ -58,7 +58,15 @@ export function cleanLayout(raw) {
       if (title) row.title = title;
       rows.push(row);
     }
-    for (const [id, w] of list) if (!seen.has(id)) rows.push({ id, w });
+    // a section that's new since the layout was saved goes between the two it sits between by default, when
+    // the layout has both in that order; otherwise at the end
+    list.forEach(([id, w], i) => {
+      if (seen.has(id)) return;
+      const before = i ? rows.findIndex((r) => r.id === list[i - 1][0]) : -1;
+      const after = i + 1 < list.length ? rows.findIndex((r) => r.id === list[i + 1][0]) : -1;
+      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, { id, w });
+      seen.add(id);
+    });
     out[page] = rows;
   }
   out.tiles = {};

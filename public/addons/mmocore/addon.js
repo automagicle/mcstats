@@ -1,0 +1,672 @@
+// The MMOCore add-on: RPG servers' levels, classes, professions and stats on the dashboard.
+//
+// Made for servers built on MMOCore (and MMOItems), but it reads whatever the server's placeholders give, so it
+// works with any classes, professions, attributes and stats a server has made. With it switched on for a server
+// (src/addons.js, Admin → Server), the dashboard shows:
+//   - on a player's page, under their name: their class and level (and guild)
+//   - beside Combat, their character: level and how far to the next, class, health and mana (or whatever the
+//     class calls it), unspent points, guild, party, quest, the server's own extra stats, and their equipment
+//     as the game's inventory slots, custom items' tooltips included
+//   - after it, the rest: professions, attributes, stats by kind, bound skills, and their level (or any
+//     profession's) over time, with their milestones
+//   - an RPG tab: the top levels (all or one class), how many play each class, the best at each profession,
+//     guilds, and the latest level-ups (its admins can turn the tab off, and leave out guilds and parties)
+// The data is what the server mod sends with each player's gear (mod 2.5.0, Paper with PlaceholderAPI; see
+// server.js here): GET /api/rpg/player and /api/rpg/summary.
+//
+// Files here:
+//   addon.js     this: registers the hooks with the dashboard (public/app.js, "add-ons")
+//   addon.css    its styles
+//   server.js    its part in the Worker: keeps the profiles the mod sends, and answers its routes (src/addons.js)
+//
+// No other server's page loads any of this.
+(() => {
+  // the dashboard's own helpers, handed over by setup()
+  let el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
+    setItemIcon, gearItemLook, itemTip, mcRuns, sv, nowSec;
+
+  const opts = () => window.MCS?.addon_options?.mmocore || {};
+
+  /* ---------- what stats are called and how they're grouped ---------- */
+
+  // [label, group, '%' for a percentage]. A stat the server reads that isn't here goes under Other with its id
+  // made readable. MANA in a label becomes what the player's class calls its mana.
+  const STATS = {
+    max_health: ['Max health', 'Resources'], max_mana: ['Max MANA', 'Resources'], max_stamina: ['Max stamina', 'Resources'],
+    max_stellium: ['Max stellium', 'Resources'], health_regeneration: ['Health regen', 'Resources'],
+    mana_regeneration: ['MANA regen', 'Resources'], stamina_regeneration: ['Stamina regen', 'Resources'],
+    stellium_regeneration: ['Stellium regen', 'Resources'],
+    attack_damage: ['Attack damage', 'Offense'], attack_speed: ['Attack speed', 'Offense'],
+    critical_strike_chance: ['Crit chance', 'Offense', '%'], critical_strike_power: ['Crit power', 'Offense', '%'],
+    skill_critical_strike_chance: ['Skill crit chance', 'Offense', '%'], skill_critical_strike_power: ['Skill crit power', 'Offense', '%'],
+    physical_damage: ['Physical damage', 'Offense', '%'], magic_damage: ['Magic damage', 'Offense', '%'],
+    projectile_damage: ['Projectile damage', 'Offense', '%'], weapon_damage: ['Weapon damage', 'Offense', '%'],
+    skill_damage: ['Skill damage', 'Offense', '%'], undead_damage: ['Undead damage', 'Offense', '%'],
+    pvp_damage: ['PvP damage', 'Offense', '%'], pve_damage: ['PvE damage', 'Offense', '%'],
+    armor: ['Armor', 'Defense'], armor_toughness: ['Armor toughness', 'Defense'], defense: ['Defense', 'Defense'],
+    knockback_resistance: ['Knockback resistance', 'Defense'], dodge_rating: ['Dodge', 'Defense', '%'],
+    parry_rating: ['Parry', 'Defense', '%'], block_power: ['Block power', 'Defense', '%'], block_rating: ['Block chance', 'Defense', '%'],
+    movement_speed: ['Movement speed', 'Utility'], cooldown_reduction: ['Cooldown reduction', 'Utility', '%'],
+    additional_experience: ['Bonus experience', 'Utility', '%'], luck: ['Luck', 'Utility'],
+  };
+  const GROUPS = ['Offense', 'Defense', 'Resources', 'Utility', 'Other'];
+  // shown even at nothing, so the list never looks empty for a new character
+  const ALWAYS = new Set(['max_health', 'attack_damage', 'armor']);
+  const words = (id) => String(id).replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const manaWord = (p) => p?.mana_name || 'Mana';
+  const statInfo = (id, p) => {
+    const [label, group, unit] = STATS[id] || [words(id), 'Other'];
+    return { label: label.replace('MANA', manaWord(p)), group, unit: unit || '' };
+  };
+
+  /* ---------- colors ---------- */
+
+  // Each profession, attribute and kind of stat keeps one color everywhere (its bars, its key, the RPG tab), from
+  // the add-on's palette (addon.css: the site's state and series colors plus a teal, a purple and a pink, each with
+  // a lighter shade by night). The usual ones get a color that suits them; any other one is given one by its id,
+  // so it's the same on every page.
+  const PALETTE = ['var(--rpg-blue)', 'var(--rpg-green)', 'var(--rpg-amber)', 'var(--rpg-teal)', 'var(--rpg-orange)', 'var(--rpg-purple)', 'var(--rpg-pink)', 'var(--rpg-red)'];
+  const KNOWN_COLORS = {
+    prof: { mining: 'var(--rpg-blue)', woodcutting: 'var(--rpg-green)', farming: 'var(--rpg-amber)', fishing: 'var(--rpg-teal)', smithing: 'var(--rpg-orange)', alchemy: 'var(--rpg-purple)', enchanting: 'var(--rpg-pink)', combat: 'var(--rpg-red)' },
+    attr: { strength: 'var(--rpg-red)', dexterity: 'var(--rpg-green)', intelligence: 'var(--rpg-blue)', vitality: 'var(--rpg-pink)', wisdom: 'var(--rpg-purple)', agility: 'var(--rpg-teal)', luck: 'var(--rpg-amber)' },
+  };
+  const GROUP_COLORS = { Offense: 'var(--rpg-red)', Defense: 'var(--rpg-blue)', Resources: 'var(--rpg-teal)', Utility: 'var(--rpg-amber)', Other: 'var(--muted)' };
+  function colorOf(kind, id) {
+    const known = KNOWN_COLORS[kind]?.[String(id).toLowerCase()];
+    if (known) return known;
+    let h = 0;
+    for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return PALETTE[h % PALETTE.length];
+  }
+  // a class's own color (the game's, from its name) for its bars; gold for a class without one. Mixed a quarter of
+  // the way to the text color, so a pale one (the game's aqua) still shows by day and a dark one by night.
+  const classColor = (c) => (c?.color && /^#[0-9a-f]{6}$/i.test(c.color) ? `color-mix(in srgb, ${c.color} 75%, var(--ink))` : 'var(--rpg-amber)');
+
+  const num = (v, max = 2) => (v == null ? '–' : Number(v).toLocaleString(undefined, { maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : max }));
+  const statText = (v, unit) => `${num(v, 2)}${unit}`;
+  const levelOf = (p) => (Number.isFinite(p?.level) ? p.level : null);
+  const className = (c) => c?.name || (c?.id ? words(c.id) : null);
+  // the class's name in its color (the dashboard makes game colors readable on either theme)
+  const classRun = (c, fallback = '') => (c?.color ? mcRuns([{ t: className(c) || fallback, c: c.color }]) : [className(c) || fallback]);
+
+  // A small picture of a game item (a class's icon), drawn from the game's own model.
+  function itemIcon(id, size = 16, cls = 'rpg-ico') {
+    const img = el('img', { class: cls, alt: '', width: size, height: size });
+    if (id) setItemIcon(img, { id }); else img.hidden = true;
+    return img;
+  }
+
+  // A bar that fills: how far to the next level, points spent of the most there can be.
+  // color: what it fills with (a profession's, a class's); the accent without one.
+  const meter = (frac, label, color) => el('div', { class: 'rpg-meter', role: 'img', 'aria-label': label || `${Math.round(frac * 100)}%`, style: color ? `--c:${color}` : null },
+    el('i', { style: `width:${Math.max(0, Math.min(1, frac)) * 100}%` }));
+
+  /* ---------- a player's profile: fetched once a minute at most, drawn from what's known meanwhile ---------- */
+
+  const cache = new Map(); // name -> { data, at, load }: the last answer and when, and the fetch under way
+  const FRESH = 50_000;
+  function profileOf(name) {
+    const c = cache.get(name);
+    if (c?.load) return c.load;
+    const load = api(`/api/rpg/player?name=${encodeURIComponent(name)}`)
+      .catch(() => c?.data ?? null) // a failed refresh keeps what was shown
+      .then((data) => { cache.set(name, { data, at: Date.now() }); return data; });
+    cache.set(name, { ...c, load });
+    return load;
+  }
+  // Draws into box now from what's known (if anything), and again when a newer answer differs; the page asks
+  // the add-on again on every refresh, and all three of its places share one fetch a minute. draw(data) returns
+  // false when there's nothing to show: the box hides, and so does its card (or line) if nothing else is in it.
+  function withProfile(box, name, draw) {
+    const c = cache.get(name);
+    let shown = null;
+    const paint = (data) => {
+      const key = JSON.stringify(data);
+      if (key === shown) return;
+      shown = key;
+      box.hidden = draw(data) === false;
+      // (once the page has put the box in its place, when this is the first drawing)
+      queueMicrotask(() => {
+        const holder = box.closest('.card, .p-badges');
+        if (holder && box.parentElement) holder.hidden = ![...box.parentElement.children].some((n) => !n.hidden);
+      });
+    };
+    if (c && 'data' in c) paint(c.data);
+    if (!c || !('data' in c) || Date.now() - c.at > FRESH) profileOf(name).then((data) => { if (box.isConnected || shown === null) paint(data); });
+  }
+
+  /* ---------- under the name: class, level, guild ---------- */
+
+  function playerBadges(name) {
+    const box = el('span', { class: 'rpg-badges' });
+    withProfile(box, name, (data) => {
+      const p = data?.rpg;
+      if (!p || (levelOf(p) == null && !p.class)) return false;
+      const parts = [];
+      if (p.class) parts.push(el('span', { class: 'rpg-badge rpg-badge-class' }, itemIcon(p.class.icon, 16), el('span', {}, ...classRun(p.class))));
+      if (levelOf(p) != null) parts.push(el('span', { class: 'rpg-badge' }, el('span', { class: 'rpg-badge-k', text: 'Level' }), el('b', { text: num(p.level, 0) })));
+      if (p.guild?.name) parts.push(el('span', { class: 'rpg-badge', title: 'Guild' }, p.guild.tag ? el('span', { class: 'rpg-badge-k', text: `[${p.guild.tag}]` }) : null, el('span', { text: p.guild.name })));
+      box.replaceChildren(...parts);
+      return true;
+    });
+    return [box];
+  }
+
+  /* ---------- beside Combat: their character ---------- */
+
+  const SLOTS = [['head', 'Head'], ['chest', 'Chest'], ['legs', 'Legs'], ['feet', 'Feet'], ['mainhand', 'Main hand'], ['offhand', 'Off hand']];
+  const PACK = (ref) => (ref.startsWith('mc:') ? `${BASE}/api/mc/textures/${ref.slice(3)}.png` : `${BASE}/api/pack/${ref}`);
+  const loadImage = (src) => new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
+
+  // An item's picture for its slot: the pack's own (layers drawn over each other, the first frame of an
+  // animated one), a player head's face, or the game's own model.
+  async function slotPicture(img, it) {
+    if (it.look?.layers?.length) {
+      const pics = (await Promise.all(it.look.layers.map((r) => loadImage(PACK(r))))).filter(Boolean);
+      if (pics.length) {
+        const n = pics[0].width;
+        const c = Object.assign(document.createElement('canvas'), { width: n, height: n });
+        const g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        for (const p of pics) g.drawImage(p, 0, 0, p.width, p.width, 0, 0, n, n);
+        img.src = c.toDataURL();
+        return;
+      }
+    }
+    if (it.skull) {
+      const skin = await loadImage(`${BASE}/api/skull/${it.skull}`);
+      if (skin) {
+        const c = Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
+        const g = c.getContext('2d');
+        g.drawImage(skin, 8, 8, 8, 8, 0, 0, 8, 8);
+        g.drawImage(skin, 40, 8, 8, 8, 0, 0, 8, 8);
+        img.src = c.toDataURL();
+        return;
+      }
+    }
+    setItemIcon(img, { id: it.id, model: it.model });
+  }
+
+  // Their equipment as the game's inventory slots, on the page's backdrop for game screens; each item's
+  // tooltip on hover, as in game (MMOItems' stats and lore included, from mod 2.5.0).
+  function equipment(gear) {
+    if (!gear) return null;
+    const items = SLOTS.map(([slot, label]) => [slot, label, slot === 'mainhand' || slot === 'offhand' ? gear[slot] : gear.armor?.[slot]]);
+    if (!items.some(([, , it]) => it)) return null;
+    return el('div', { class: 'rpg-equip', role: 'list', 'aria-label': 'Equipment' }, ...items.map(([slot, label, it]) => {
+      const cell = el('div', { class: `rpg-slot${it ? '' : ' empty'}`, role: 'listitem', 'data-slot': slot, 'aria-label': it ? `${label}: ${gearItemLook(it, gear.styles).name.map((p) => p.t).join('')}` : `${label}: empty` });
+      if (!it) return cell;
+      const img = el('img', { alt: '', width: 32, height: 32 });
+      slotPicture(img, it).catch(() => img.remove());
+      cell.append(img);
+      if (it.glint) cell.append(el('i', { class: 'rpg-slot-glint' }));
+      if (it.n > 1) cell.append(el('b', { class: 'rpg-slot-n', text: it.n }));
+      const look = gearItemLook(it, gear.styles);
+      itemTip(cell, look.tip, look.note);
+      return cell;
+    }));
+  }
+
+  function characterCard(name, gear) {
+    const box = el('div', { class: 'rpg-char' }, el('div', { class: 'empty', text: 'Loading…' }));
+    withProfile(box, name, (data) => {
+      const p = data?.rpg;
+      if (!p) return false;
+      const cls = p.class;
+      const level = levelOf(p);
+      const head = el('div', { class: 'card-head' },
+        el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Character' }),
+          el('span', { class: 'card-sub', text: `updated ${ago(p.ts)}` })));
+
+      // the level, big, with how far to the next one
+      const lvl = el('div', { class: 'rpg-level' },
+        el('div', { class: 'rpg-level-n' },
+          el('span', { class: 'rpg-level-k', text: 'Level' }),
+          el('span', { class: 'rpg-level-v', text: level == null ? '–' : num(level, 0) }),
+          cls?.max ? el('span', { class: 'rpg-level-max', text: `of ${num(cls.max, 0)}` }) : null),
+        cls ? el('div', { class: 'rpg-class' }, itemIcon(cls.icon, 32, 'rpg-class-ico'), el('div', {},
+          el('div', { class: 'rpg-class-name' }, ...classRun(cls)),
+          el('div', { class: 'rpg-class-sub', text: 'Class' }))) : null);
+      const atMax = cls?.max && level >= cls.max;
+      const xp = p.pct != null || p.next ? el('div', { class: 'rpg-xp' },
+        meter(atMax ? 1 : (p.pct ?? (p.next ? p.exp / p.next : 0) * 100) / 100, atMax ? 'Highest level' : `${p.pct ?? 0}% to level ${(level ?? 0) + 1}`, classColor(cls)),
+        el('div', { class: 'rpg-xp-text' },
+          el('span', { text: atMax ? 'Highest level' : `${num(p.pct ?? (p.exp / p.next) * 100, 1)}% to level ${num((level ?? 0) + 1, 0)}` }),
+          !atMax && p.next ? el('span', { class: 'muted', text: `${num(p.exp, 0)} / ${num(p.next, 0)} XP` }) : null)) : null;
+
+      // the most of each resource they can have: health, then whatever their class calls mana
+      const RES = [['health', 'Health', 'rpg-res-health'], ['mana', manaWord(p), 'rpg-res-mana'], ['stamina', 'Stamina', 'rpg-res-stamina'], ['stellium', 'Stellium', 'rpg-res-stellium']];
+      const res = RES.filter(([k]) => p.res?.[k] > 0);
+      const resBox = res.length ? el('div', { class: 'rpg-res' }, ...res.map(([k, label, c]) => el('div', { class: `rpg-res-cell ${c}` },
+        el('span', { class: 'rpg-res-k' }, el('i'), label), el('span', { class: 'rpg-res-v', text: num(p.res[k], 1) })))) : null;
+
+      // points not spent yet
+      const POINTS = [['attribute', 'attribute'], ['skill', 'skill'], ['class', 'class'], ['skill_tree', 'skill tree'], ['reallocation', 'reallocation']];
+      const unspent = POINTS.filter(([k]) => p.points?.[k] > 0);
+      const facts = [];
+      if (unspent.length) facts.push(['Unspent', el('span', { class: 'rpg-points' }, ...unspent.map(([k, label]) => el('span', { class: 'rpg-point' }, el('b', { text: num(p.points[k], 0) }), ` ${label}`)))]);
+      if (p.guild?.name) facts.push(['Guild', el('span', {}, p.guild.tag ? el('span', { class: 'muted', text: `[${p.guild.tag}] ` }) : null, p.guild.name)]);
+      if (p.party?.length) {
+        facts.push(['Party', el('span', { class: 'rpg-party' }, ...p.party.filter((n) => n.toLowerCase() !== name.toLowerCase()).map((n) =>
+          el('span', { class: 'rpg-party-who' }, headImg(n, 16, { width: 16, height: 16 }), teamName(playerLink(el('a', { text: shownName(n) }), null, n), n))))]);
+      }
+      if (p.quest?.name) facts.push(['Quest', el('span', {}, p.quest.name, p.quest.objective ? el('span', { class: 'muted', text: ` · ${p.quest.objective}` }) : null, p.quest.progress && p.quest.progress !== '0' ? el('span', { class: 'muted', text: ` (${p.quest.progress})` }) : null)]);
+      for (const x of p.extra || []) facts.push([x.label, el('span', { text: x.value })]);
+      const factBox = facts.length ? el('dl', { class: 'rpg-facts' }, ...facts.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', {}, v)])) : null;
+
+      const equip = equipment(gear);
+      box.replaceChildren(head, lvl, ...[xp, resBox, factBox].filter(Boolean),
+        ...(equip ? [el('div', { class: 'pc-section rpg-sub' }, 'Equipment'), equip] : []));
+      return true;
+    });
+    return box;
+  }
+
+  /* ---------- after it: professions, attributes, stats, skills, and level over time ---------- */
+
+  // Shown short at first (the top professions, the key stats, the last few milestones, a lower chart); "Show
+  // more" opens the whole of it, and that's remembered.
+  let expanded = false;
+  const TOP_PROFS = 6, TOP_STATS = 8, TOP_MILESTONES = 4;
+  // the stats that say most about a character, for the short list (the first ones they have, in this order)
+  const KEY_STATS = ['attack_damage', 'max_health', 'max_mana', 'defense', 'armor', 'critical_strike_chance', 'critical_strike_power',
+    'magic_damage', 'physical_damage', 'projectile_damage', 'skill_damage', 'weapon_damage', 'cooldown_reduction', 'dodge_rating', 'movement_speed'];
+
+  function professions(p) {
+    if (!p.profs?.length) return null;
+    const list = [...p.profs].sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || (b.pct ?? 0) - (a.pct ?? 0));
+    const shown = expanded ? list : list.slice(0, TOP_PROFS);
+    return el('div', { class: 'rpg-col' },
+      el('div', { class: 'rpg-col-h' }, 'Professions', list.length > shown.length ? el('span', { class: 'rpg-col-n', text: `top ${shown.length} of ${list.length}` }) : null),
+      el('ul', { class: 'rpg-rows' }, ...shown.map((x) => {
+        const c = colorOf('prof', x.id);
+        const next = `${num(x.pct ?? 0, 1)}% to level ${num((x.level ?? 0) + 1, 0)}`;
+        return el('li', { class: 'rpg-row', style: `--c:${c}`, title: x.next ? `${next} · ${num(x.exp, 0)} / ${num(x.next, 0)} XP` : next },
+          el('div', { class: 'rpg-row-top' }, el('span', { class: 'rpg-row-name' }, el('i', { class: 'rpg-key' }), x.name || words(x.id)),
+            el('span', { class: 'rpg-row-v' }, el('span', { class: 'rpg-row-k', text: 'Lv' }), num(x.level, 0))),
+          meter((x.pct ?? 0) / 100, next, c),
+          expanded ? el('div', { class: 'rpg-row-sub', text: next }) : null);
+      })));
+  }
+
+  function attributes(p) {
+    if (!p.attrs?.length) return null;
+    return el('div', { class: 'rpg-col' },
+      el('div', { class: 'rpg-col-h', text: 'Attributes' }),
+      el('ul', { class: 'rpg-rows' }, ...p.attrs.map((a) => {
+        const c = colorOf('attr', a.id);
+        const bonus = a.v != null && a.spent != null ? a.v - a.spent : 0;
+        const sub = [a.spent != null ? `${num(a.spent, 0)}${a.max ? ` of ${num(a.max, 0)}` : ''} points` : null, bonus > 0 ? `+${num(bonus)} from gear and more` : null].filter(Boolean).join(' · ');
+        return el('li', { class: 'rpg-row', style: `--c:${c}`, title: sub || null },
+          el('div', { class: 'rpg-row-top' }, el('span', { class: 'rpg-row-name' }, el('i', { class: 'rpg-key' }), a.name || words(a.id)),
+            el('span', { class: 'rpg-row-v', text: num(a.v ?? a.spent, 1) })),
+          a.max ? meter((a.spent ?? 0) / a.max, sub, c) : null,
+          expanded && sub ? el('div', { class: 'rpg-row-sub', text: sub }) : null);
+      })));
+  }
+
+  // Short: the key stats they have, in one list. Whole: every stat, by kind, each kind in its color.
+  function stats(p) {
+    const entries = Object.entries(p.stats || {}).filter(([id, v]) => v !== 0 || ALWAYS.has(id));
+    if (!entries.length) return null;
+    const row = ([id, v]) => {
+      const info = statInfo(id, p);
+      return [el('dt', {}, el('i', { class: 'rpg-key', style: `--c:${GROUP_COLORS[info.group]}` }), info.label), el('dd', { text: statText(v, info.unit) })];
+    };
+    if (!expanded) {
+      const has = new Map(entries);
+      const key = [...KEY_STATS.filter((id) => has.has(id)), ...entries.map(([id]) => id).filter((id) => !KEY_STATS.includes(id))].slice(0, TOP_STATS);
+      return el('div', { class: 'rpg-col rpg-col-stats' },
+        el('div', { class: 'rpg-col-h' }, 'Stats', entries.length > key.length ? el('span', { class: 'rpg-col-n', text: `${key.length} of ${entries.length}` }) : null),
+        el('dl', { class: 'rpg-stats' }, ...key.flatMap((id) => row([id, has.get(id)]))));
+    }
+    const groups = new Map(GROUPS.map((g) => [g, []]));
+    for (const e of entries) groups.get(statInfo(e[0], p).group).push(e);
+    return el('div', { class: 'rpg-col rpg-col-stats' },
+      el('div', { class: 'rpg-col-h', text: 'Stats' }),
+      el('div', { class: 'rpg-stat-groups' }, ...[...groups].filter(([, l]) => l.length).map(([g, l]) => el('div', { class: 'rpg-stat-group', style: `--c:${GROUP_COLORS[g]}` },
+        el('div', { class: 'rpg-stat-gh' }, el('i', { class: 'rpg-key' }), g),
+        el('dl', { class: 'rpg-stats' }, ...l.flatMap(row))))));
+  }
+
+  function skills(p) {
+    if (!p.skills?.length) return null;
+    return el('div', { class: 'rpg-skills-wrap' },
+      el('div', { class: 'rpg-col-h', text: 'Skills bound' }),
+      el('ol', { class: 'rpg-skills' }, ...p.skills.map((s, i) => el('li', { class: 'rpg-skill', style: `--c:${PALETTE[(s.slot ?? i + 1) % PALETTE.length]}` },
+        s.slot != null ? el('span', { class: 'rpg-skill-slot', text: s.slot }) : null,
+        el('span', { class: 'rpg-skill-name', text: s.name || words(s.id) }),
+        s.level != null ? el('span', { class: 'rpg-skill-lv', text: `Lv ${num(s.level, 0)}` }) : null))));
+  }
+
+  // What changed, newest first, one line per update: a level or a new class, with the professions that went up
+  // then under it (or the professions alone).
+  function milestones(history, p) {
+    const out = [];
+    const profName = (id) => p.profs?.find((x) => x.id === id)?.name || words(id);
+    for (let i = 1; i < history.length; i++) {
+      const [ts, level, cls, profs] = history[i];
+      const [, pl, pc, pp] = history[i - 1];
+      const main = [];
+      if (level != null && pl != null && level > pl) main.push(`Reached level ${num(level, 0)}`);
+      if (cls && pc && cls !== pc) main.push(`Became ${p.class && (p.class.id === cls || p.class.name === cls) ? className(p.class) : words(cls)}`);
+      const ups = Object.entries(profs || {}).filter(([k, v]) => Number.isInteger(pp?.[k]) && v > pp[k]).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${profName(k)} ${num(v, 0)}`);
+      if (!main.length && !ups.length) continue;
+      const top = Object.entries(profs || {}).filter(([k, v]) => Number.isInteger(pp?.[k]) && v > pp[k]).sort((a, b) => b[1] - a[1])[0];
+      out.push(main.length ? { ts, text: main.join(' · '), sub: ups.join(' · '), main: true, color: classColor(p.class) }
+        : { ts, text: ups.slice(0, 3).join(' · ') + (ups.length > 3 ? ` +${ups.length - 3} more` : ''), sub: ups.length > 3 ? ups.join(' · ') : '', color: colorOf('prof', top[0]) });
+    }
+    return out.reverse();
+  }
+
+  // Their level (or a profession's) over time: a step line, a square at each level-up, hover for the moment.
+  // Lower while the section is short. Drawn in the class's color for their level, a profession's for it.
+  function levelChart(box, history, series, p) {
+    const pts = history.map(([ts, level, , profs]) => [ts, series === 'level' ? level : profs?.[series]]).filter(([, v]) => Number.isFinite(v));
+    if (pts.length < 2) {
+      box.replaceChildren(el('div', { class: 'empty rpg-chart-empty', text: pts.length
+        ? `${series === 'level' ? 'Their level' : 'This profession'} is tracked from ${fmt(pts[0][0], { month: 'short', day: 'numeric' })}: the chart fills in as it goes up.`
+        : 'Nothing tracked yet.' }));
+      return;
+    }
+    const now = Math.max(nowSec(), pts.at(-1)[0]);
+    const W = Math.max(280, Math.floor(box.clientWidth || 600)), H = expanded ? 190 : 132;
+    const color = series === 'level' ? classColor(p.class) : colorOf('prof', series);
+    const L = 36, R = 10, T = 10, B = 24;
+    const t0 = pts[0][0], t1 = now;
+    let lo = Math.min(...pts.map(([, v]) => v)), hi = Math.max(...pts.map(([, v]) => v));
+    if (hi === lo) hi = lo + 1;
+    const span = hi - lo;
+    const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => span / s <= 4) || Math.ceil(span / 4);
+    lo = Math.floor(lo / step) * step;
+    hi = Math.ceil(hi / step) * step;
+    const x = (t) => L + ((t - t0) / Math.max(1, t1 - t0)) * (W - L - R);
+    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const svg = sv('svg', { class: 'rpg-chart', style: `--c:${color}`, width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${series === 'level' ? 'Level' : words(series)} over time, from ${pts[0][1]} to ${pts.at(-1)[1]}` });
+    for (let v = lo; v <= hi; v += step) {
+      svg.append(sv('line', { class: 'rpg-grid', x1: L, x2: W - R, y1: y(v), y2: y(v) }));
+      const t = sv('text', { class: 'rpg-axis', x: L - 6, y: y(v) + 4, 'text-anchor': 'end' });
+      t.textContent = num(v, 0);
+      svg.append(t);
+    }
+    // a date at each end, and one in the middle when there's room
+    const ticks = W > 480 ? [t0, (t0 + t1) / 2, t1] : [t0, t1];
+    ticks.forEach((t, i) => {
+      const lab = sv('text', { class: 'rpg-axis', x: x(t), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle' });
+      lab.textContent = fmt(t, { month: 'short', day: 'numeric' });
+      svg.append(lab);
+    });
+    let d = `M${x(pts[0][0])} ${y(pts[0][1])}`;
+    for (let i = 1; i < pts.length; i++) d += `H${x(pts[i][0])}V${y(pts[i][1])}`;
+    d += `H${x(now)}`;
+    svg.append(sv('path', { class: 'rpg-line', d }));
+    for (let i = 1; i < pts.length; i++) if (pts[i][1] !== pts[i - 1][1]) svg.append(sv('rect', { class: 'rpg-dot', x: x(pts[i][0]) - 2.5, y: y(pts[i][1]) - 2.5, width: 5, height: 5 }));
+    const guide = sv('line', { class: 'rpg-guide', y1: T, y2: H - B, visibility: 'hidden' });
+    svg.append(guide);
+    const label = series === 'level' ? 'Level' : words(p.profs?.find((x2) => x2.id === series)?.name || series);
+    const at = (e) => {
+      const r = svg.getBoundingClientRect();
+      const t = t0 + ((e.clientX - r.left - L) / (W - L - R)) * (t1 - t0);
+      let k = 0;
+      for (let i = 0; i < pts.length; i++) if (pts[i][0] <= t) k = i;
+      const [ts, v] = pts[k];
+      guide.setAttribute('x1', x(Math.max(t0, Math.min(t1, t))));
+      guide.setAttribute('x2', x(Math.max(t0, Math.min(t1, t))));
+      guide.setAttribute('visibility', 'visible');
+      showTip(e.clientX, e.clientY, [{ value: num(v, 0), label }, { label: `since ${fmt(ts, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` }]);
+    };
+    svg.addEventListener('pointermove', at);
+    svg.addEventListener('pointerleave', () => { guide.setAttribute('visibility', 'hidden'); hideTip(); });
+    box.replaceChildren(svg);
+  }
+
+  let chartSeries = 'level';
+  function detailsSection(name) {
+    const box = el('div', { class: 'rpg-details' });
+    let redraw = null, last = null;
+    const render = (data) => {
+      last = data;
+      const p = data?.rpg;
+      if (!p) return false;
+      const attrCol = attributes(p);
+      let sk = skills(p);
+      // bound skills sit under the attributes (a shorter list than the others), or on their own without any
+      if (sk && attrCol) { attrCol.append(sk); sk = null; }
+      const cols = [professions(p), attrCol, stats(p)].filter(Boolean);
+      const history = data.history || [];
+      // the chart can follow their level or any profession they have
+      const choices = [['level', 'Level'], ...(p.profs || []).map((x) => [x.id, x.name || words(x.id)])];
+      if (!choices.some(([v]) => v === chartSeries)) chartSeries = 'level';
+      const pick = el('select', { class: 'tile-select rpg-series', 'aria-label': 'What the chart follows' },
+        ...choices.map(([v, t]) => { const o = el('option', { value: v, text: t }); o.selected = v === chartSeries; return o; }));
+      const chartBox = el('div', { class: 'rpg-chart-box' });
+      const draw = () => levelChart(chartBox, history, chartSeries, p);
+      pick.addEventListener('change', () => { chartSeries = pick.value; remember('rpgSeries', chartSeries); draw(); });
+      const ms = milestones(history, p);
+      const msBox = el('div', { class: 'rpg-ms' },
+        el('div', { class: 'rpg-col-h', text: 'Milestones' }),
+        ms.length
+          ? el('ul', { class: 'rpg-ms-list' }, ...ms.slice(0, expanded ? 8 : TOP_MILESTONES).map((m) => el('li', { class: m.main ? 'main' : '', title: m.sub || null, style: `--c:${m.color}` },
+            el('i'), el('span', {}, el('span', { class: 'rpg-ms-text', text: m.text }), m.main && m.sub && expanded ? el('span', { class: 'rpg-ms-sub', text: m.sub }) : null),
+            el('time', { class: 'muted', text: ago(m.ts) }))))
+          : el('div', { class: 'muted rpg-ms-none', text: 'Level-ups show here as they happen.' }));
+      const toggle = el('button', { type: 'button', class: 'rpg-more', 'aria-expanded': String(expanded) },
+        expanded ? 'Show less' : 'Show more', icon([expanded ? 'M3.5 10 8 5.5 12.5 10' : 'M3.5 6 8 10.5 12.5 6'], 12));
+      toggle.addEventListener('click', () => {
+        expanded = !expanded;
+        remember('rpgMore', expanded ? '1' : '0');
+        render(last);
+        box.querySelector('.rpg-more')?.focus({ preventScroll: true });
+      });
+      box.classList.toggle('rpg-short', !expanded);
+      box.replaceChildren(
+        el('div', { class: 'card-head' },
+          el('div', { class: 'card-title' }, el('h2', { text: 'RPG profile' }),
+            el('span', { class: 'card-sub', text: [className(p.class), levelOf(p) != null ? `level ${num(p.level, 0)}` : null].filter(Boolean).join(' · ') })),
+          toggle),
+        ...(cols.length ? [el('div', { class: `rpg-cols rpg-cols-${cols.length}` }, ...cols)] : []),
+        ...(sk ? [sk] : []),
+        el('div', { class: 'rpg-history' },
+          el('div', { class: 'rpg-history-chart' },
+            el('div', { class: 'rpg-col-h rpg-chart-h' }, pick, el('span', { text: 'over time' })),
+            chartBox),
+          msBox));
+      // drawn once it's on the page, at its width
+      requestAnimationFrame(draw);
+      redraw = draw;
+      return true;
+    };
+    withProfile(box, name, render);
+    // redrawn to the new width when the window changes size
+    let t = null;
+    const onResize = () => {
+      if (!box.isConnected) { removeEventListener('resize', onResize); return; }
+      clearTimeout(t);
+      t = setTimeout(() => redraw?.(), 150);
+    };
+    addEventListener('resize', onResize);
+    return box;
+  }
+
+  /* ---------- the RPG tab ---------- */
+
+  const st = { data: null, key: '', cls: 'all', prof: null, more: false };
+  const TOP = 25;
+
+  const who = (n, uuid, size = 22) => el('span', { class: 'rpg-who' }, headImg(n, size, { width: size, height: size }),
+    teamName(playerLink(el('a', { text: shownName(n) }), uuid, n), n));
+  const tile = (label, value, sub) => el('div', { class: 'tile' },
+    el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }), el('div', { class: 'tile-sub' }, sub || ''));
+  const classTag = (id, size = 16) => {
+    const c = st.data.classes[id];
+    if (!c) return el('span', { class: 'muted', text: id ? words(id) : '–' });
+    return el('span', { class: 'rpg-cls' }, itemIcon(c.icon, size), el('span', {}, ...classRun(c, words(id))));
+  };
+
+  function render(root) {
+    if (!st.data) return;
+    hideTip();
+    const d = st.data;
+    const players = d.players.filter((x) => x.level != null);
+    const byLevel = [...players].sort((a, b) => b.level - a.level || (b.pct ?? 0) - (a.pct ?? 0) || a.name.localeCompare(b.name));
+    const avg = players.length ? players.reduce((s, x) => s + x.level, 0) / players.length : null;
+    const top = byLevel[0];
+    const latest = Math.max(0, ...d.players.map((x) => x.ts));
+
+    const bar = el('div', { class: 'combat-bar' }, el('div', { class: 'card-title' },
+      el('h1', { class: 'page-title', text: 'RPG' }),
+      el('span', { class: 'card-sub', text: latest ? `updated ${ago(latest)}` : 'nothing reported yet' })));
+    const tiles = el('div', { class: 'tiles rpg-tiles', 'data-n': '4' },
+      tile('Characters', num(d.players.length, 0), 'players with a profile'),
+      tile('Average level', avg == null ? '–' : num(avg, 1), players.length ? `across ${num(players.length, 0)}` : ''),
+      tile('Highest level', top ? num(top.level, 0) : '–', top ? who(top.name, top.uuid, 16) : ''),
+      tile('Levels gained', num(d.levels_7d || 0, 0), 'in the last 7 days'));
+
+    if (!d.players.length) {
+      root.replaceChildren(bar, el('section', { class: 'card' }, el('div', { class: 'empty rpg-none' },
+        el('strong', { text: 'No RPG stats yet.' }), el('br'),
+        'They come from the server’s mcstats plugin (2.5.0 or newer, on Paper) with PlaceholderAPI installed, as players are on.')));
+      return;
+    }
+
+    const rerender = (fn) => () => { fn(); render(root); };
+
+    /* the top levels, everyone or one class */
+    const classIds = Object.keys(d.classes).sort((a, b) => players.filter((x) => x.class === b).length - players.filter((x) => x.class === a).length);
+    if (st.cls !== 'all' && !classIds.includes(st.cls)) st.cls = 'all';
+    const listed = byLevel.filter((x) => st.cls === 'all' || x.class === st.cls);
+    const shown = st.more ? listed : listed.slice(0, TOP);
+    const best = listed[0]?.level || 1;
+    const tbody = el('tbody');
+    shown.forEach((x, i) => tbody.append(el('tr', {},
+      el('td', { class: 'rank', text: String(i + 1) }),
+      el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
+        el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.level / best) * 100)}%;--c:${classColor(d.classes[x.class])}` })),
+      el('td', { class: 'hide-sm' }, x.class ? classTag(x.class) : el('span', { class: 'muted', text: '–' })),
+      el('td', { class: 'num rpg-lv', text: num(x.level, 0) }),
+      el('td', { class: 'num muted hide-sm', text: x.pct != null ? `${num(x.pct, 0)}%` : '' }))));
+    const clsPick = classIds.length > 1 ? el('select', { class: 'tile-select', 'aria-label': 'Which class' },
+      el('option', { value: 'all', text: 'All classes' }),
+      ...classIds.map((id) => { const o = el('option', { value: id, text: d.classes[id].name || words(id) }); o.selected = id === st.cls; return o; })) : null;
+    clsPick?.addEventListener('change', rerender(() => { st.cls = clsPick.value; st.more = false; remember('rpgClass', st.cls); }));
+    const levels = el('section', { class: 'card', style: '--span:4' },
+      el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Top levels' }), clsPick)),
+      listed.length
+        ? el('table', { class: 'rpg-table' }, el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: 'Player' }), el('th', { class: 'hide-sm', text: 'Class' }),
+          el('th', { class: 'num', text: 'Level' }), el('th', { class: 'num hide-sm', text: 'Next' }))), tbody)
+        : el('div', { class: 'empty', text: 'Nobody plays this class yet.' }));
+    if (listed.length > shown.length) {
+      const more = el('button', { type: 'button', class: 'rpg-all', text: `Show all ${listed.length}` });
+      more.addEventListener('click', rerender(() => { st.more = true; }));
+      levels.append(more);
+    }
+
+    /* how many play each class (clicking one shows its top levels) */
+    const total = players.filter((x) => x.class).length || 1;
+    const classCard = classIds.length ? el('section', { class: 'card', style: '--span:2' },
+      el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Classes' }),
+        el('span', { class: 'card-sub', text: 'pick one to see its top levels' }))),
+      el('div', { class: 'rpg-hbars' }, ...classIds.map((id) => {
+        const n = players.filter((x) => x.class === id).length;
+        const b = el('button', { type: 'button', class: 'rpg-hbar', 'aria-pressed': String(st.cls === id) },
+          el('span', { class: 'rpg-hbar-name' }, classTag(id)),
+          el('span', { class: 'rpg-hbar-n' }, num(n, 0), el('span', { class: 'muted', text: ` ${Math.round((n / total) * 100)}%` })),
+          meter(n / total, `${n} of ${total}`, classColor(d.classes[id])));
+        b.addEventListener('click', rerender(() => { st.cls = st.cls === id ? 'all' : id; st.more = false; remember('rpgClass', st.cls); }));
+        return b;
+      }))) : null;
+
+    /* the best at each profession */
+    const profIds = Object.keys(d.profs).sort((a, b) => (d.profs[a] || a).localeCompare(d.profs[b] || b));
+    let profCard = null;
+    if (profIds.length) {
+      if (!profIds.includes(st.prof)) st.prof = profIds[0];
+      const ranked = d.players.filter((x) => Number.isFinite(x.profs?.[st.prof])).sort((a, b) => b.profs[st.prof] - a.profs[st.prof] || a.name.localeCompare(b.name)).slice(0, 10);
+      const pick = el('select', { class: 'tile-select', 'aria-label': 'Which profession' },
+        ...profIds.map((id) => { const o = el('option', { value: id, text: d.profs[id] || words(id) }); o.selected = id === st.prof; return o; }));
+      pick.addEventListener('change', rerender(() => { st.prof = pick.value; remember('rpgProf', st.prof); }));
+      const topP = ranked[0]?.profs[st.prof] || 1;
+      profCard = el('section', { class: 'card', style: '--span:3' },
+        el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Best at' }), pick)),
+        ranked.length ? el('table', { class: 'rpg-table' }, el('tbody', {}, ...ranked.map((x, i) => el('tr', {},
+          el('td', { class: 'rank', text: String(i + 1) }),
+          el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
+            el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.profs[st.prof] / topP) * 100)}%;--c:${colorOf('prof', st.prof)}` })),
+          el('td', { class: 'num rpg-lv', text: num(x.profs[st.prof], 0) })))))
+          : el('div', { class: 'empty', text: 'Nobody has levels in it yet.' }));
+    }
+
+    /* the latest level-ups: one line per update, its professions under a level-up (or on their own) */
+    const profText = (ups) => ups.map(([k, v]) => `${d.profs[k] || words(k)} ${num(v, 0)}`);
+    const recentLine = (r) => {
+      const main = [r.level ? `reached level ${num(r.level[1], 0)}` : null, r.class ? `became ${d.classes[r.class[1]]?.name || words(r.class[1])}` : null].filter(Boolean);
+      const ups = profText(r.profs || []);
+      if (main.length) return { text: main.join(', '), sub: ups.join(' · '), main: true, color: classColor(d.classes[r.class?.[1]] || d.classes[d.players.find((x) => x.name === r.name)?.class]) };
+      return { text: `reached ${ups.slice(0, 2).join(', ')}${ups.length > 2 ? ` +${ups.length - 2}` : ''}`, sub: ups.length > 2 ? ups.join(' · ') : '', color: colorOf('prof', r.profs[0][0]) };
+    };
+    const recent = el('section', { class: 'card', style: '--span:3' },
+      el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Recent' }), el('span', { class: 'card-sub', text: 'levels, classes and professions' }))),
+      d.recent.length
+        ? el('ul', { class: 'rpg-recent' }, ...d.recent.slice(0, 12).map((r) => {
+          const line = recentLine(r);
+          return el('li', { class: line.main ? 'main' : '', title: line.sub || null, style: `--c:${line.color}` },
+            el('i', { class: 'rpg-key' }), who(r.name, r.uuid, 16),
+            el('span', { class: 'rpg-recent-what' }, el('span', { class: 'rpg-recent-text', text: line.text }), line.main && line.sub ? el('span', { class: 'rpg-recent-sub', text: line.sub }) : null),
+            el('time', { class: 'muted', text: ago(r.ts) }));
+        }))
+        : el('div', { class: 'empty', text: 'Level-ups show here as they happen.' }));
+
+    /* guilds */
+    const guilds = d.guilds?.length ? el('section', { class: 'card', style: '--span:6' },
+      el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Guilds' }), el('span', { class: 'card-sub', text: `${d.guilds.length}` }))),
+      el('table', { class: 'rpg-table' },
+        el('thead', {}, el('tr', {}, el('th', { text: 'Guild' }), el('th', { class: 'num', text: 'Members' }), el('th', { class: 'num', text: 'Average level' }))),
+        el('tbody', {}, ...d.guilds.map((g) => el('tr', {},
+          el('td', {}, g.tag ? el('span', { class: 'muted', text: `[${g.tag}] ` }) : null, el('strong', { text: g.name })),
+          el('td', { class: 'num', text: num(g.members, 0) }),
+          el('td', { class: 'num', text: num(g.level, 0) })))))) : null;
+
+    root.replaceChildren(bar, tiles, el('div', { class: 'lay rpg-lay' }, ...[levels, classCard, profCard, recent, guilds].filter(Boolean)));
+  }
+
+  async function show(root, { refresh = false } = {}) {
+    if (!st.data && !refresh) {
+      root.replaceChildren(el('div', { class: 'combat-bar' }, el('div', { class: 'card-title' }, el('h1', { class: 'page-title', text: 'RPG' }))),
+        el('div', { class: 'card rpg-loading' }, el('div', { class: 'empty', text: 'Loading…' })));
+    }
+    const data = await api('/api/rpg/summary');
+    const key = JSON.stringify(data);
+    if (key === st.key && root.childElementCount && !root.querySelector('.rpg-loading')) return;
+    st.key = key;
+    st.data = {
+      players: Array.isArray(data.players) ? data.players : [],
+      classes: data.classes || {}, profs: data.profs || {}, recent: data.recent || [],
+      guilds: data.guilds || null, levels_7d: data.levels_7d || 0,
+    };
+    render(root);
+  }
+
+  /* ---------- which weapon the 3D model holds ---------- */
+
+  // An MMOItems weapon (the mod sends its type) comes before any of the game's own, whatever item it's made from
+  // (sticks, hoes, paper): on an RPG server it's what they fight with. Lower is better; null leaves it to the page.
+  const MMO_NOT_WEAPONS = new Set(['ARMOR', 'CONSUMABLE', 'MATERIAL', 'MISCELLANEOUS', 'GEM_STONE', 'SKIN', 'BLOCK', 'ACCESSORY']);
+  const weaponRank = (it) => (it?.mmo && !MMO_NOT_WEAPONS.has(it.mmo.type) ? -1000 + (it.glint ? 0 : 1) : null);
+
+  (window.MCS_ADDONS ||= []).push({
+    id: 'mmocore',
+    setup(h) {
+      ({ el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
+        setItemIcon, gearItemLook, itemTip, mcRuns, sv, nowSec } = h);
+      st.cls = recall('rpgClass') || 'all';
+      st.prof = recall('rpgProf') || null;
+      chartSeries = recall('rpgSeries') || 'level';
+      expanded = recall('rpgMore') === '1';
+    },
+    playerBadges: (name) => playerBadges(name),
+    playerCard: (name, gear) => characterCard(name, gear),
+    playerDetails: (name) => detailsSection(name),
+    weaponRank,
+    page: () => (opts().notab ? null : { id: 'rpg', title: 'RPG', show, names: render }),
+  });
+})();

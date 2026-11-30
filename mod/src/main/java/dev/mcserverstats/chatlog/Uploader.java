@@ -11,6 +11,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.IdentityHashMap;
@@ -23,6 +24,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -40,6 +43,9 @@ final class Uploader {
 	private static final long FLUSH_MS = 3_000;
 	private static final long MAX_BACKOFF_MS = 5 * 60_000;
 	private static final long REPEAT_WARNING_MS = 10 * 60_000;
+	// /api/ingest/pack takes at most 4 MB a request: the base64 of the files plus a little JSON around each.
+	private static final int MAX_PACK_BODY = 3_900_000;
+	private static final Pattern SHA1 = Pattern.compile("[0-9a-f]{40}");
 
 	private final Path configFile;
 	private final Path pendingFile;
@@ -54,6 +60,8 @@ final class Uploader {
 	private JsonObject advancementTree;
 	// The latest list of who's online, until it's sent (a newer one replaces it).
 	private JsonObject online;
+	// The pictures and models custom items' looks name, by SHA-1 (PackLooks), for when the dashboard asks for them.
+	private volatile Function<String, PackLooks.Asset> packAssets;
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
 	private volatile Config config = Config.EMPTY;
@@ -124,6 +132,10 @@ final class Uploader {
 	// sent from the dashboard shows in its chat log quickly).
 	void flushSoon() {
 		lastFlush = 0;
+	}
+
+	void packAssets(Function<String, PackLooks.Asset> source) {
+		packAssets = source;
 	}
 
 	// Called from the server thread.
@@ -352,9 +364,101 @@ final class Uploader {
 					if (gear.get(id) == sent) gear.remove(id); // unless a newer report came in meanwhile
 				}
 			}
+			if (done) sendNeeded(r.body());
 			return;
 		}
 		fail(why(r.status(), r.fromAccess()));
+	}
+
+	// The gear answer's "need" (2.5.0): the pictures and models those reports' looks name that the dashboard
+	// doesn't have yet. They go to /api/ingest/pack next to the chat url, as many to a request as fit in 4 MB.
+	private void sendNeeded(String reply) {
+		Function<String, PackLooks.Asset> source = packAssets;
+		if (source == null) return;
+		List<String> need = new ArrayList<>();
+		try {
+			JsonElement n = JsonParser.parseString(reply).getAsJsonObject().get("need");
+			if (n == null || !n.isJsonArray()) return;
+			for (JsonElement e : n.getAsJsonArray()) {
+				if (need.size() >= 200) break;
+				if (e.isJsonPrimitive() && SHA1.matcher(e.getAsString()).matches()) need.add(e.getAsString());
+			}
+		} catch (RuntimeException e) {
+			return; // an older dashboard, or not JSON: nothing asked for
+		}
+		JsonArray batch = new JsonArray();
+		long size = 0;
+		Set<String> sent = new java.util.HashSet<>();
+		for (String key : need) {
+			if (sent.contains(key)) continue;
+			// A 3D model goes up with the pack pictures its faces use, in the same request, so the dashboard never
+			// has the model without them.
+			List<JsonObject> group = new ArrayList<>();
+			long groupSize = 0;
+			PackLooks.Asset a = source.apply(key);
+			if (a == null) continue;
+			List<String> keys = new ArrayList<>(List.of(key));
+			if (a.type().equals("json")) keys.addAll(modelTextures(a.data()));
+			for (int i = 0; i < keys.size(); i++) {
+				String k = keys.get(i);
+				PackLooks.Asset asset = i == 0 ? a : source.apply(k);
+				if (asset == null || (i > 0 && sent.contains(k))) continue;
+				String data = Base64.getEncoder().encodeToString(asset.data());
+				if (data.length() + 100 > MAX_PACK_BODY) continue;
+				JsonObject o = new JsonObject();
+				o.addProperty("key", k);
+				o.addProperty("type", asset.type());
+				o.addProperty("data", data);
+				group.add(o);
+				groupSize += data.length() + 100;
+			}
+			if (!batch.isEmpty() && size + groupSize > MAX_PACK_BODY) {
+				if (!sendPack(batch)) return;
+				batch = new JsonArray();
+				size = 0;
+			}
+			for (JsonObject o : group) {
+				// a group too big for one request on its own is split, rather than not sent at all
+				int len = o.get("data").getAsString().length() + 100;
+				if (!batch.isEmpty() && size + len > MAX_PACK_BODY) {
+					if (!sendPack(batch)) return;
+					batch = new JsonArray();
+					size = 0;
+				}
+				batch.add(o);
+				size += len;
+				sent.add(o.get("key").getAsString());
+			}
+		}
+		if (!batch.isEmpty()) sendPack(batch);
+	}
+
+	// The pack pictures (SHA-1 refs, not the game's own "mc:" ones) a model asset's faces use.
+	private static Set<String> modelTextures(byte[] json) {
+		Set<String> out = new java.util.LinkedHashSet<>();
+		try {
+			JsonObject model = JsonParser.parseString(new String(json, StandardCharsets.UTF_8)).getAsJsonObject();
+			for (JsonElement el : model.getAsJsonArray("elements")) {
+				JsonObject faces = el.getAsJsonObject().getAsJsonObject("faces");
+				if (faces == null) continue;
+				for (var face : faces.entrySet()) {
+					JsonElement t = face.getValue().getAsJsonObject().get("texture");
+					if (t != null && t.isJsonPrimitive() && SHA1.matcher(t.getAsString()).matches()) out.add(t.getAsString());
+				}
+			}
+		} catch (RuntimeException ignored) { } // made by PackLooks, so always readable; nothing to add if not
+		return out;
+	}
+
+	private boolean sendPack(JsonArray assets) {
+		JsonObject body = new JsonObject();
+		body.add("assets", assets);
+		Reply r = post(config.url().replaceFirst("/chat/?$", "/pack"), body, Duration.ofSeconds(60));
+		if (r == null) return false;
+		if (r.status() >= 200 && r.status() < 300) return true;
+		// 404: a dashboard without custom item looks yet; it won't ask again
+		if (r.status() != 404) ChatLogMod.LOG.warn("Dashboard rejected custom item pictures (HTTP {}): {}", r.status(), trim(r.body()));
+		return false;
 	}
 
 	// Sends the advancement tree (when it's new) and every waiting player's advancements in one

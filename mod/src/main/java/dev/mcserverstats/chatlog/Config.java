@@ -12,8 +12,8 @@ import dev.mcserverstats.liveview.LiveSettings;
 // config/mcstats-chat.properties. Created with blank values on first start; edits are
 // picked up within a few seconds, without a restart.
 record Config(String url, String token, String accessClientId, String accessClientSecret, boolean systemMessages, boolean webChat,
-		LiveSettings liveview) {
-	static final Config EMPTY = new Config("", "", "", "", true, true, LiveSettings.DEFAULT);
+		LiveSettings liveview, String resourcePack) {
+	static final Config EMPTY = new Config("", "", "", "", true, true, LiveSettings.DEFAULT, "");
 
 	private static final String TEMPLATE = """
 			# mcstats chat log: sends this server's public chat to your mcstats dashboard.
@@ -57,6 +57,12 @@ record Config(String url, String token, String accessClientId, String accessClie
 			# A Minecraft client jar to read the game's textures from. Leave blank to download the official one
 			# for this version from Mojang the first time someone watches (kept in mcstats-liveview-cache, next to this file).
 			liveview_client_jar=
+
+			# Where custom items' and armor's looks come from (2.5.0): the resource pack players get, so the 3D model on
+			# the dashboard shows them as players see them. Leave blank to use server.properties' resource-pack (plus
+			# Nexo's, Oraxen's or ItemsAdder's generated pack on Paper). Otherwise a pack's https:// address or its path
+			# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.
+			resource_pack=
 			""";
 
 	boolean ready() {
@@ -86,7 +92,8 @@ record Config(String url, String token, String accessClientId, String accessClie
 						LiveSettings.number(get(p, "liveview_player_chunks")),
 						LiveSettings.number(get(p, "liveview_entity_blocks")),
 						-1,
-						get(p, "liveview_client_jar")));
+						get(p, "liveview_client_jar")),
+				get(p, "resource_pack"));
 	}
 
 	private static String get(Properties p, String key) {

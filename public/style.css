@@ -1987,6 +1987,10 @@ a.pcb-who:hover { text-decoration: underline; }
 .srv-addon { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; cursor: pointer; }
 .srv-addon input { margin: 3px 0 0; }
 .srv-addon > span { display: grid; gap: 2px; }
+.srv-addon-locked { cursor: default; }
+.srv-addon-locked strong { color: var(--ink-2); }
+.srv-addon-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.srv-addon-lock svg { flex: none; }
 #server-admin .adm-savebar { margin-top: 14px; }
 
 .adm-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 6px; }

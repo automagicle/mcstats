@@ -24,6 +24,9 @@ describe('layouts', () => {
     expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'leaderboard', 'commands']);
     expect(l.tiles.home.map((t) => t.id)).toEqual(['seen', 'online', 'peak', 'played']);
     expect(l.player).toEqual(defaultLayout().player);
+    // a section added since a layout was saved goes where it is by default, between the two it sits between
+    const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'addon'].map((id) => ({ id, w: 'full' })).reverse() });
+    expect(saved.player.map((x) => x.id)).toEqual(['addon', 'combat', 'addonwide', 'activity', 'when', 'recent', 'advancements']);
     expect(cleanLayout('not json')).toBeNull();
     expect(layoutSetting(cleanLayout({}))).toBe('');
     // a row of tiles is never left empty

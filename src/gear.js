@@ -3,8 +3,10 @@
 
 import { cleanTooltip } from './chat.js';
 import { json, UUID_RE, ingestDenied } from './util.js';
+import { cleanLook, cleanSkull, lookRefs, missingAssets } from './pack.js';
+import { ADDONS } from './addons.js';
 
-const MAX_BODY = 1024 * 1024; // weapons and tools carry their tooltips (mod 1.9.0)
+const MAX_BODY = 4 * 1024 * 1024; // weapons, tools, armor and named items carry their tooltips (mod 1.9.0, 2.5.0)
 const MAX_PLAYERS = 100;
 const MAX_ITEMS = 40;
 const ID_RE = /^[a-z0-9_.:/-]{1,64}$/;
@@ -16,8 +18,12 @@ export const PARTICLES = ['flame', 'heart', 'end_rod', 'enchant', 'portal', 'fir
 
 const clean = (s, max) => s.replace(/[\u0000-\u001f\u007f]|§[0-9a-fk-or]/gi, '').trim().slice(0, max);
 
-// { id, n?, glint?, model?, egg?, name?, tip?, asset?, trim?: { pattern, palette }, dye? } or null
-// tip: a weapon or tool's tooltip as the game shows it (mod 1.9.0), lines of { t, c?, i? } as in chat
+// { id, n?, glint?, model?, egg?, name?, tip?, asset?, trim?: { pattern, palette }, dye?, mmo?, skull?, look? } or null
+// tip: a weapon or tool's tooltip as the game shows it (mod 1.9.0), lines of { t, c?, i? } as in chat; from mod
+//   2.5.0 armor and any named or MMOItems item have one too
+// mmo: an MMOItems item's { type, id, tier? } (mod 2.5.0)
+// skull: the skin a player head shows (src/pack.js), look: how the server's resource pack draws it (src/pack.js)
+const MMO_RE = /^[A-Z0-9_\-:]{1,48}$/;
 function cleanItem(it) {
   if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !ID_RE.test(it.id)) return null;
   const out = { id: it.id };
@@ -34,6 +40,15 @@ function cleanItem(it) {
     out.trim = { pattern: t.pattern, palette: t.palette };
   }
   if (Number.isInteger(it.dye) && it.dye >= 0 && it.dye <= 0xffffff) out.dye = it.dye;
+  const m = it.mmo;
+  if (m && typeof m === 'object' && typeof m.type === 'string' && MMO_RE.test(m.type) && typeof m.id === 'string' && MMO_RE.test(m.id)) {
+    out.mmo = { type: m.type, id: m.id };
+    if (typeof m.tier === 'string' && MMO_RE.test(m.tier)) out.mmo.tier = m.tier;
+  }
+  const skull = cleanSkull(it.skull);
+  if (skull) out.skull = skull;
+  const look = cleanLook(it.look);
+  if (look) out.look = look;
   return out;
 }
 
@@ -93,14 +108,24 @@ export async function ingestGear(request, env) {
      ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, data = excluded.data WHERE excluded.ts >= gear.ts`
   );
   const rows = [];
+  const kept = []; // what the add-ons keep from it (src/addons.js `server`)
+  const looks = [];
   for (const p of players) {
     if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !NAME_RE.test(p.name)) continue;
     if (!Number.isSafeInteger(p.ts) || p.ts > now + 5 * 60_000) continue;
     const uuid = typeof p.uuid === 'string' && UUID_RE.test(p.uuid) ? p.uuid.toLowerCase() : null;
-    rows.push(stmt.bind(p.name, uuid, Math.floor(p.ts / 1000), JSON.stringify(cleanReport(p))));
+    const report = cleanReport(p);
+    rows.push(stmt.bind(p.name, uuid, Math.floor(p.ts / 1000), JSON.stringify(report)));
+    kept.push({ name: p.name, uuid, ts: Math.floor(p.ts / 1000), report: p });
+    for (const it of [...Object.values(report.armor), report.mainhand, report.offhand, ...report.items, report.display?.mainhand, report.display?.offhand]) if (it?.look) looks.push(it.look);
   }
+  const stored = rows.length;
+  // the add-ons' own parts of it (the MMOCore add-on: RPG profiles), kept whether or not they're switched on
+  for (const a of Object.values(ADDONS)) if (a.server?.gear) rows.push(...await a.server.gear(env.DB, kept));
   if (rows.length) await env.DB.batch(rows);
-  return json({ stored: rows.length });
+  // the resource pack's files these looks use that aren't here yet: the mod uploads them next (src/pack.js)
+  const need = await missingAssets(env.DB, lookRefs(looks)).catch(() => []);
+  return json({ stored, ...(need.length && { need }) });
 }
 
 // The player's last report, as { ts, uuid, armor, mainhand?, offhand?, items, egg?, display? }, or null.

@@ -309,6 +309,40 @@ export const MIGRATIONS = [
       sql.exec('CREATE INDEX IF NOT EXISTS discord_players_uuid ON discord_players (uuid)');
     },
   },
+  {
+    // RPG servers (the MMOCore add-on, public/addons/mmocore/server.js): each player's latest RPG profile from the server mod
+    // (2.5.0, Paper with PlaceholderAPI), and a row each time their level, class or a profession level changed,
+    // for their level over time and the recent level-ups. Kept for every server, whether or not it has the add-on,
+    // as gear is, so switching it on shows what was already reported.
+    // pack_assets: textures and models from the server's resource pack, for custom items and armor (src/pack.js),
+    // keyed by their SHA-1.
+    v: 8,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS rpg (
+        name   TEXT PRIMARY KEY,
+        uuid   TEXT,
+        ts     INTEGER NOT NULL,
+        level  INTEGER,
+        class  TEXT,
+        data   TEXT NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS rpg_history (
+        name   TEXT NOT NULL,
+        ts     INTEGER NOT NULL,
+        level  INTEGER,
+        class  TEXT,
+        profs  TEXT
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS rpg_history_name ON rpg_history (name, ts)');
+      sql.exec('CREATE INDEX IF NOT EXISTS rpg_history_ts ON rpg_history (ts)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS pack_assets (
+        key   TEXT PRIMARY KEY,
+        kind  TEXT NOT NULL,
+        data  BLOB NOT NULL,
+        ts    INTEGER NOT NULL
+      )`);
+    },
+  },
 ];
 
 // The table behind /mcstats connect (src/connect.js). Only adds what is missing.

@@ -377,9 +377,13 @@ $('#name-toggle').addEventListener('click', (e) => {
 // window.MCS_ADDONS as { id, setup(api), …hooks }. setup gets the helpers below once. The hooks, all
 // optional, are asked at the places they name:
 //   playerTags(name, gear) -> [nodes]    after the team on a player's page
+//   playerBadges(name, gear) -> [nodes]  a line under the player's name (and team), whether or not they're on the roster
 //   modelLines(name, gear) -> [nodes]    lines under the player's 3D model
 //   modelSpec(name, gear)  -> { offhand?, aura? }  what the model holds in its off hand, and its particles
 //   playerCard(name, gear) -> node|null  a card beside Combat on the player's page
+//   playerDetails(name, gear) -> node|null  a full-width section after it (Admin → Layout: "Add-on details")
+//   weaponRank(item)       -> number|null  where an item ranks as the weapon their 3D model holds (lower first;
+//                             the game's own run from 0 up); null leaves it to the page
 //   rosterColumn()         -> { key, title, plural, none, options: [[value, label]], label(value) }
 //                             a column on Admin → Teams' roster and in Players, kept in the roster row's `key`
 //   sampleData()           -> options for the sample data's generator (public/dummy.js)
@@ -398,6 +402,8 @@ function addons(hook, ...args) {
       // for an add-on's page: the server's data, players as the rest of the site shows them, teams, tooltips
       api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, setItemIcon, advTexture,
       rosterLoad, activityTeams, activityTeam, archived,
+      // items as the rest of the page shows them: name in its colors, the game's tooltip
+      gearItemLook, itemTip, itemTipNode, mcRuns, dur, sv, nowSec,
     });
   }
   const out = [];
@@ -457,6 +463,7 @@ const LAYOUT_PAGES = {
     sections: [
       ['addon', 'Add-on card', 'card', false, 'What the server’s add-ons show beside Combat. Only there with an add-on.'],
       ['combat', 'Combat', 'score', true],
+      ['addonwide', 'Add-on details', 'card', false, 'More from the server’s add-ons (the MMOCore add-on: professions, attributes, stats and level over time). Only there with an add-on that has some.'],
       ['activity', 'Activity', 'bars', true],
       ['when', 'When they play', 'grid', true],
       ['recent', 'Recent sessions', 'rows', true],
@@ -472,7 +479,7 @@ const LAYOUT_PAGES = {
 };
 const LAYOUT_DEFAULT_W = {
   home: { about: 'full', now: 'full', timeline: 'full', daily: 'full', leaderboard: 'wide', busiest: 'narrow', commands: 'full' },
-  player: { addon: 'narrow', combat: 'wide', activity: 'full', when: 'narrow', recent: 'wide', advancements: 'full' },
+  player: { addon: 'narrow', combat: 'wide', addonwide: 'full', activity: 'full', when: 'narrow', recent: 'wide', advancements: 'full' },
   combat: { score: 'full', chart: 'full', leaderboard: 'full' },
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
@@ -484,7 +491,14 @@ function fullLayout(l) {
     const ids = info.sections.map(([id]) => id);
     const given = (Array.isArray(l?.[page]) ? l[page] : []).filter((s) => ids.includes(s?.id));
     const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }) }));
-    for (const id of ids) if (!rows.some((r) => r.id === id)) rows.push({ id, w: LAYOUT_DEFAULT_W[page][id] });
+    // a section that's new since the layout was saved goes between the two it sits between by default, when
+    // the layout has both in that order; otherwise at the end (as src/layout.js)
+    ids.forEach((id, i) => {
+      if (rows.some((r) => r.id === id)) return;
+      const before = i ? rows.findIndex((r) => r.id === ids[i - 1]) : -1;
+      const after = i + 1 < ids.length ? rows.findIndex((r) => r.id === ids[i + 1]) : -1;
+      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, { id, w: LAYOUT_DEFAULT_W[page][id] });
+    });
     out[page] = rows;
     if (info.tiles) {
       const tids = info.tiles.map(([id]) => id);
@@ -664,9 +678,13 @@ function renderCommands() {
 // The best weapon they carry: mace, then trident, sword, spear, axe, pickaxe, shovel; better material first.
 const WEAPON_KINDS = ['mace', 'trident', 'sword', 'spear', 'axe', 'pickaxe', 'shovel'];
 const TOOL_MATERIALS = ['netherite', 'diamond', 'iron', 'copper', 'stone', 'golden', 'wooden'];
+// Bows, crossbows and hoes count after the rest. An add-on can rank an item itself (the MMOCore add-on puts an
+// MMOItems weapon first, whatever it's made from).
 function weaponRank(it) {
   if (!it || it.egg) return null; // an item the server mod marks as an egg (Egg SMP) is never the weapon
-  const kind = WEAPON_KINDS.indexOf(it.id === 'mace' || it.id === 'trident' ? it.id : it.id.split('_').pop());
+  const own = addons('weaponRank', it).filter(Number.isFinite);
+  if (own.length) return Math.min(...own);
+  const kind = [...WEAPON_KINDS, 'bow', 'crossbow', 'hoe'].indexOf(it.id === 'mace' || it.id === 'trident' ? it.id : it.id.split('_').pop());
   if (kind < 0) return null;
   const mat = TOOL_MATERIALS.indexOf(it.id.split('_')[0]);
   return kind * 100 + (mat < 0 ? 50 : mat * 2) + (it.glint ? 0 : 1);
@@ -684,7 +702,7 @@ const itemName = (it) => it.name || itemKind(it);
 
 // Every weapon and tool they carry, best first; the same item twice is one entry with a count.
 // (The held item is also in the inventory list, unless that list was cut short.)
-const gearKey = (it) => JSON.stringify([it.id, it.name || '', !!it.glint, it.model || '']);
+const gearKey = (it) => JSON.stringify([it.id, it.name || '', !!it.glint, it.model || '', it.mmo?.id || '']);
 function carriedWeapons(gear) {
   const seen = new Map();
   for (const it of [gear?.offhand, ...(gear?.items || [])]) {
@@ -3160,6 +3178,9 @@ function showPlayerLoading(uuid) {
   $('#p-combat').replaceChildren(el('div', { class: 'empty', text: 'Loading…' }));
   $('#pcb-sub').textContent = '';
   $('#p-addon-card').hidden = true;
+  $('#p-addonwide-card').hidden = true;
+  $('#p-badges').replaceChildren();
+  $('#p-badges').hidden = true;
   $('#p-adv-card').hidden = true;
   adv.key = null;
   adv.drawn = null;
@@ -3461,11 +3482,18 @@ function drawAdvancements() {
   });
 }
 
-// What a server's add-ons put beside Combat on a player's page (the Egg SMP add-on: their egg).
+// What a server's add-ons put on a player's page: beside Combat (the Egg SMP add-on: their egg), in the section
+// after it, and on the line under their name (the MMOCore add-on: their level and class).
 function renderPlayerAddons(name, gear) {
   const parts = addons('playerCard', name, gear);
   $('#p-addon-card').hidden = !parts.length;
   $('#p-addon-body').replaceChildren(...parts);
+  const wide = addons('playerDetails', name, gear);
+  $('#p-addonwide-card').hidden = !wide.length;
+  $('#p-addonwide-body').replaceChildren(...wide);
+  const badges = addons('playerBadges', name, gear).flat();
+  $('#p-badges').hidden = !badges.length;
+  $('#p-badges').replaceChildren(...badges);
 }
 
 // The player in 3D, wearing their armor, with their best weapon (public/player3d.js). An add-on may put
@@ -7352,16 +7380,19 @@ function renderServerAdmin(focusKey) {
       tabs('line', 'Line', 'The current tab is a shade greyer, with a line in the accent color under it.'),
       tabs('frame', 'Frame', 'The current tab is set in, with a frame around it and no color.')), null, 'tab_style'));
 
-  /* ---- add-ons: the site's operators only ---- */
-  const extras = d.known_addons?.length ? card('Add-ons', 'features only some servers have; only the site’s operators see this',
+  /* ---- add-ons: owners and admins switch them; one marked locked only the site's operators can ---- */
+  const extras = d.known_addons?.length ? card('Add-ons', 'features only some servers have, switched on here for this server',
     ...d.known_addons.map((a) => {
-      const box = el('input', { type: 'checkbox', 'data-fk': `srv:addon:${a.id}` });
+      const box = el('input', { type: 'checkbox', 'data-fk': `srv:addon:${a.id}`, ...(a.locked && { disabled: '' }) });
       box.checked = f.addons.includes(a.id);
       box.addEventListener('change', () => {
         f.addons = d.known_addons.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.addons.includes(id)));
         redraw(`srv:addon:${a.id}`);
       });
-      return el('label', { class: 'srv-addon' }, box, el('span', {}, el('strong', { text: a.name }), el('span', { class: 'site-hint', text: a.about })));
+      return el('label', { class: `srv-addon${a.locked ? ' srv-addon-locked' : ''}` }, box, el('span', {},
+        el('strong', { text: a.name }),
+        el('span', { class: 'site-hint', text: a.about }),
+        ...(a.locked ? [el('span', { class: 'srv-addon-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), 'Only the site’s operators can switch this one on or off.')] : [])));
     })) : null;
 
   /* ---- the options of the add-ons this server has: its admins ---- */
@@ -7377,7 +7408,7 @@ function renderServerAdmin(focusKey) {
 
   const seasonsCard = srv.seasons ? renderSeasons(card, redraw) : null;
   const formErr = srv.errors.form ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.form }) : null;
-  root.replaceChildren(...(formErr ? [formErr] : []), details, access, look, ...(seasonsCard ? [seasonsCard] : []), ...(addonOpts ? [addonOpts] : []), ...(extras ? [extras] : []));
+  root.replaceChildren(...(formErr ? [formErr] : []), details, access, look, ...(seasonsCard ? [seasonsCard] : []), ...(extras ? [extras] : []), ...(addonOpts ? [addonOpts] : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
 }

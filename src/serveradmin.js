@@ -15,7 +15,9 @@
 //                                                                               public server's pages (src/seo.js)
 //                            and { addon_options: { addon: { key: bool } } }   admins: the options of the add-ons it
 //                                                                               has (src/addons.js)
-//                            and { addons: [ids] }                              the site's operators
+//                            and { addons: [ids] }                              owners (src/addons.js: an add-on
+//                                                                               marked superOnly only the site's
+//                                                                               operators switch)
 //
 // It runs inside the server's Tenant object (src/tenant.js hands it over before the rest of the API), because
 // what it changes lives in two places: the server's settings (in the object) and its row in the directory
@@ -31,7 +33,7 @@ import {
   clearCookie, cookie, DAY, hashPassword, joinLinkPath, MAX_PASSWORD, MIN_PASSWORD, passwordStamp, serverPath, signToken, VIEW_DAYS,
 } from './session.js';
 import { limit, tooMany } from './limiter.js';
-import { ADDONS, addonList, addonOptions } from './addons.js';
+import { ADDONS, addonList, addonOptions, canSwitchAddon } from './addons.js';
 import { lookOf } from './look.js';
 import { MOD } from './modinfo.gen.js';
 import { iconFromDataUrl, layoutOf } from './layout.js';
@@ -77,7 +79,11 @@ function state(t, row, perms) {
     slug_locked: slugLock(t),
     // the mod this site offers (src/modinfo.gen.js, read from mod/)
     mod: { version: MOD.version, jar: MOD.jar, jar_url: `/downloads/${MOD.jar}`, minecraft: MOD.minecraft_built, downloads: MOD.downloads },
-    ...(perms.super && { known_addons: Object.entries(ADDONS).map(([id, a]) => ({ id, name: a.name, about: a.about })) }),
+    // the add-ons it could have, for those who switch them (owners and admins): one only the site's operators
+    // switch is listed to the others only while it's on, marked locked
+    ...(canManage(perms) && { known_addons: Object.entries(ADDONS)
+      .filter(([id]) => canSwitchAddon(id, perms, true) || addonList(t.settings).includes(id))
+      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(!canSwitchAddon(id, perms, true) && { locked: true }) })) }),
   };
 }
 
@@ -145,7 +151,6 @@ export async function handleServerAdmin(t, request, url, who) {
 
   const ownerOnly = ['slug', 'public', 'password', 'banner', 'indexable'].filter((k) => has(k) && b[k] !== '');
   if (ownerOnly.length && !owner) return json({ error: 'Only the server’s owners and admins can change its address, password, who can see it, whether search engines may index it, or whether the header shows.' }, 403);
-  if (has('addons') && !perms.super) return json({ error: 'forbidden' }, 403);
 
   const password = typeof b.password === 'string' ? b.password : '';
   if (password) {
@@ -179,7 +184,13 @@ export async function handleServerAdmin(t, request, url, who) {
     const lim = await limit(t.env, [[`move:${t.id}`, 5, 86400]]);
     if (!lim.ok) return tooMany(lim.retry);
   }
-  if (has('addons') && (!Array.isArray(b.addons) || b.addons.some((id) => !ADDONS[id]))) return bad('unknown add-on');
+  if (has('addons')) {
+    if (!Array.isArray(b.addons) || b.addons.some((id) => !ADDONS[id])) return bad('unknown add-on');
+    // each add-on switched either way must be one this sign-in may switch
+    const now = new Set(addonList(t.settings)), want = new Set(b.addons);
+    const changed = Object.keys(ADDONS).filter((id) => now.has(id) !== want.has(id));
+    if (changed.some((id) => !canSwitchAddon(id, perms, owner))) return json({ error: changed.some((id) => ADDONS[id].superOnly) ? 'Only the site’s operators can switch that add-on on or off.' : 'forbidden' }, 403);
+  }
   // an add-on's options: only of an add-on the server has (or is being given in this same change)
   if (has('addon_options')) {
     const o = b.addon_options;

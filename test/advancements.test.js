@@ -37,9 +37,8 @@ describe('the Advancements add-on', () => {
     expect((await summary(a, owner)).status).toBe(404);
     expect(await (await call(`/${a.slug}`, { cookie: owner })).text()).not.toContain('/addons/advancements/');
 
-    const operator = await idCookie(a, 'operator@example.org');
-    expect((await settings(a, owner, { addons: ['advancements'] })).status).toBe(403);
-    expect((await (await settings(a, operator, { addons: ['advancements'] })).json()).addons).toEqual(['advancements']);
+    // the server's owner switches it on (src/addons.js: only Egg SMP is the site's operators' alone)
+    expect((await (await settings(a, owner, { addons: ['advancements'] })).json()).addons).toEqual(['advancements']);
     expect(await (await call(`/${a.slug}`, { cookie: owner })).text()).toContain('<script src="/addons/advancements/addon.js" defer></script>');
 
     const res = await summary(a, owner);
@@ -58,7 +57,7 @@ describe('the Advancements add-on', () => {
     expect((await summary(b, await idCookie(b, b.owner))).status).toBe(404);
 
     // switched off again, it's gone
-    expect((await (await settings(a, operator, { addons: [] })).json()).addons).toEqual([]);
+    expect((await (await settings(a, owner, { addons: [] })).json()).addons).toEqual([]);
     expect((await summary(a, owner)).status).toBe(404);
   });
 
@@ -84,7 +83,7 @@ describe('the Advancements add-on', () => {
     for (const bad of [{ advancements: { nope: true } }, { advancements: { shared: 'yes' } }, { eggsmp: { shared: true } }, []]) {
       expect((await settings(a, owner, { addon_options: bad })).status).toBe(400);
     }
-    // the server's own admin sets it (it isn't the operators' alone, as switching the add-on on is)
+    // the server's own admin sets it, as they switch the add-on on
     const set = await (await settings(a, owner, { addon_options: { advancements: { shared: true } } })).json();
     expect(set.addon_options[0].on).toBe(true);
     expect((await (await summary(a, owner)).json()).shared).toBe(true);

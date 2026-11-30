@@ -3,7 +3,10 @@
 // off hand with its particle aura. The model turns a little toward the mouse, and the head follows
 // it a bit more; dragging turns the model all the way round.
 //
-// Textures come from /api/mc/… (the game's own, for the server's version) and /api/skin/<name>.
+// Textures come from /api/mc/… (the game's own, for the server's version) and /api/skin/<name>. Custom items
+// and armor (an RPG server's swords, hats and sets) come from the server's own resource pack: an item's `look`
+// names pack files (/api/pack/<sha1>, src/pack.js) for its pictures, its 3D model or its armor textures, and a
+// player head's `skull` its skin (/api/skull/<id>).
 // Loaded on demand by app.js: mountPlayer(container, { name, uuid?, armor, mainhand?, offhand?, aura?, auraAlways?, signal? })
 // -> { dispose() }. Items are as the server mod reports them (see src/gear.js).
 
@@ -178,8 +181,55 @@ async function trimLayer(layer, trim) {
   return c;
 }
 
-// One armor piece's texture: its material, dyed if it's leather, with its trim on top.
+// A picture the server's resource pack names: the game's own ("mc:item/stick") or one of the pack's files.
+const REF_RE = /^(mc:[a-z0-9_/]{1,96}|[0-9a-f]{40})$/;
+const REF = (ref) => (ref.startsWith('mc:') ? TEX(ref.slice(3)) : `${window.MCS?.base ?? ''}/api/pack/${ref}`);
+const refImage = (ref) => (REF_RE.test(ref || '') ? loadImage(REF(ref)) : Promise.resolve(null));
+
+// A picture multiplied by a color, as the game dyes leather (and any dyeable layer of a custom set).
+function tinted(img, rgb) {
+  const c = canvas(img.width, img.height);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, c.width, c.height);
+  const d = data.data;
+  const [r, gr, b] = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = (d[i] * r) / 255;
+    d[i + 1] = (d[i + 1] * gr) / 255;
+    d[i + 2] = (d[i + 2] * b) / 255;
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+// A custom armor piece's texture, from the server's resource pack: its layers for this part of the body,
+// bottom first (a dyeable one in the item's dye), with its trim on top. A pack may draw armor at a higher
+// resolution than the game's 64×32; it's kept, and the boxes read it by proportion.
+async function customArmorTexture(item, layer) {
+  const wear = (item.look?.wear || []).filter((w) => w.layer === layer);
+  if (!wear.length) return null;
+  const imgs = await Promise.all(wear.map((w) => refImage(w.tex)));
+  const first = imgs.find(Boolean);
+  if (!first) return null;
+  const c = canvas(first.width, first.height);
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  wear.forEach((w, i) => {
+    const img = imgs[i];
+    if (img) g.drawImage(w.dye && item.dye != null ? tinted(img, item.dye) : img, 0, 0, c.width, c.height);
+  });
+  if (item.trim) {
+    const trim = await trimLayer(layer, item.trim);
+    if (trim) g.drawImage(trim, 0, 0, c.width, c.height);
+  }
+  return c;
+}
+
+// One armor piece's texture: its material, dyed if it's leather, with its trim on top; or the server's own
+// set, from its resource pack.
 async function armorTexture(item, layer) {
+  if (item?.look?.wear) return customArmorTexture(item, layer);
   if (!BODY_ARMOR.has(item?.asset)) return null;
   const base = await loadImage(TEX(`entity/equipment/${layer}/${item.asset}`));
   if (!base) return null; // not worn on the body (elytra, a carved pumpkin…)
@@ -299,6 +349,18 @@ const HANDHELD_RE = /_(sword|axe|pickaxe|shovel|hoe)$|^(stick|bone|blaze_rod|bre
 const SPEAR_RE = /_spear$/;
 const displayOf = (id) => (id === 'mace' ? HELD.mace : SPEAR_RE.test(id) ? HELD.spear : HANDHELD_RE.test(id) ? HELD.handheld : HELD.generated);
 
+// A custom item's own way of being held (its model's display.thirdperson_righthand, from the server's
+// resource pack), in the same form as HELD. For the left hand the game mirrors it.
+function customDisplay(d, right) {
+  if (!d) return null;
+  const rot = d.rotation || [0, 0, 0], move = d.translation || [0, 0, 0];
+  return {
+    rot: right ? rot : [rot[0], -rot[1], -rot[2]],
+    move: right ? move : [-move[0], move[1], move[2]],
+    scale: d.scale || [1, 1, 1],
+  };
+}
+
 // The game's model space has y pointing down and the player facing -z; here y is up and the
 // player faces +z. Turning half way round the x axis takes one to the other.
 const FROM_GAME = new THREE.Matrix4().makeScale(1, -1, -1);
@@ -322,6 +384,116 @@ function heldMatrix(display, right, size, slim) {
   const k = 16 / size;
   mul(new THREE.Matrix4().makeScale(sx * k, sy * k, sz));
   return m;
+}
+
+// Where the game puts an item worn on the head that isn't armor or a head (a custom hat): from the head's
+// joint, up 4 pixels to its middle, turned round and shrunk to 0.625, then the item model's own "head"
+// display (CustomHeadLayer in the game's code). size: the picture's width, as for heldMatrix.
+const HEAD_DEFAULT = { rotation: [0, 180, 0], translation: [0, 13, 7], scale: [1, 1, 1] }; // item/generated.json
+function headMatrix(d, size) {
+  const m = new THREE.Matrix4().makeTranslation(0, 4, 0);
+  m.multiply(new THREE.Matrix4().makeScale(-0.625, 0.625, -0.625));
+  const t = d.translation || [0, 0, 0], r = d.rotation || [0, 0, 0], sc = d.scale || [1, 1, 1];
+  m.multiply(new THREE.Matrix4().makeTranslation(t[0], t[1], t[2]));
+  m.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rad(r[0]), rad(r[1]), rad(r[2]), 'XYZ')));
+  const k = 16 / size;
+  m.multiply(new THREE.Matrix4().makeScale(sc[0] * k, sc[1] * k, sc[2]));
+  return m;
+}
+
+/* ---------- custom 3D items, from the server's resource pack ---------- */
+
+// A model made of boxes, as the game reads them (src/pack.js has the shape): each box from..to in the
+// model's 16-pixel cube, perhaps turned about one axis, each face a part of a picture. Built centred on the
+// cube's middle, y up and the model's south (+z) facing out, like itemGeometry. -> a group, or null.
+const models = new Map();
+const loadModel = (ref) => {
+  if (!/^[0-9a-f]{40}$/.test(ref || '')) return Promise.resolve(null);
+  if (!models.has(ref)) models.set(ref, fetch(`/api/pack/${ref}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  return models.get(ref);
+};
+const FACE_CORNERS = { // top-left, top-right, bottom-right, bottom-left, as seen from outside
+  north: (a, b) => [[b[0], b[1], a[2]], [a[0], b[1], a[2]], [a[0], a[1], a[2]], [b[0], a[1], a[2]]],
+  south: (a, b) => [[a[0], b[1], b[2]], [b[0], b[1], b[2]], [b[0], a[1], b[2]], [a[0], a[1], b[2]]],
+  east: (a, b) => [[b[0], b[1], b[2]], [b[0], b[1], a[2]], [b[0], a[1], a[2]], [b[0], a[1], b[2]]],
+  west: (a, b) => [[a[0], b[1], a[2]], [a[0], b[1], b[2]], [a[0], a[1], b[2]], [a[0], a[1], a[2]]],
+  up: (a, b) => [[a[0], b[1], a[2]], [b[0], b[1], a[2]], [b[0], b[1], b[2]], [a[0], b[1], b[2]]],
+  down: (a, b) => [[a[0], a[1], b[2]], [b[0], a[1], b[2]], [b[0], a[1], a[2]], [a[0], a[1], a[2]]],
+};
+const FACE_NORMAL = { north: [0, 0, -1], south: [0, 0, 1], east: [1, 0, 0], west: [-1, 0, 0], up: [0, 1, 0], down: [0, -1, 0] };
+// the part of the picture a face shows when the model doesn't say (the game's own defaults)
+const FACE_UV = {
+  north: (a, b) => [16 - b[0], 16 - b[1], 16 - a[0], 16 - a[1]], south: (a, b) => [a[0], 16 - b[1], b[0], 16 - a[1]],
+  east: (a, b) => [16 - b[2], 16 - b[1], 16 - a[2], 16 - a[1]], west: (a, b) => [a[2], 16 - b[1], b[2], 16 - a[1]],
+  up: (a, b) => [a[0], a[2], b[0], b[2]], down: (a, b) => [a[0], 16 - b[2], b[0], 16 - a[2]],
+};
+async function elementsGroup(model, material) {
+  const els = Array.isArray(model?.elements) ? model.elements.slice(0, 512) : [];
+  const refs = [...new Set(els.flatMap((e) => Object.values(e.faces || {}).map((f) => f.texture)))].filter((r) => REF_RE.test(r || ''));
+  const imgs = new Map(await Promise.all(refs.map(async (r) => [r, await refImage(r)])));
+  const byTex = new Map(); // ref -> { pos, nor, uv }
+  for (const e of els) {
+    const a = e.from, b = e.to;
+    const rot = e.rotation;
+    let turn = null;
+    if (rot && rot.angle) {
+      const ax = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }[rot.axis];
+      const q = new THREE.Matrix4().makeRotationAxis(ax, rad(rot.angle));
+      const o = rot.origin;
+      // rescale: stretched across the other two axes so the box keeps its width once turned
+      const k = rot.rescale ? 1 / Math.cos(rad(Math.abs(rot.angle))) : 1;
+      const sc = new THREE.Matrix4().makeScale(rot.axis === 'x' ? 1 : k, rot.axis === 'y' ? 1 : k, rot.axis === 'z' ? 1 : k);
+      turn = new THREE.Matrix4().makeTranslation(o[0], o[1], o[2]).multiply(q).multiply(sc).multiply(new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]));
+    }
+    for (const [side, f] of Object.entries(e.faces || {})) {
+      const img = imgs.get(f.texture);
+      if (!img || !FACE_CORNERS[side]) continue;
+      if (!byTex.has(f.texture)) byTex.set(f.texture, { pos: [], nor: [], uv: [], img });
+      const out = byTex.get(f.texture);
+      const corners = FACE_CORNERS[side](a, b).map((c) => {
+        const v = new THREE.Vector3(...c);
+        if (turn) v.applyMatrix4(turn);
+        return [v.x - 8, v.y - 8, v.z - 8];
+      });
+      const n = new THREE.Vector3(...FACE_NORMAL[side]);
+      if (turn) n.transformDirection(turn);
+      const [u1, v1, u2, v2] = Array.isArray(f.uv) ? f.uv : FACE_UV[side](a, b);
+      // an animated picture is a strip of frames: the first one
+      const frame = Math.min(1, img.width / img.height);
+      const at = (u, v) => [u / 16, 1 - (v / 16) * frame];
+      let uvs = [at(u1, v1), at(u2, v1), at(u2, v2), at(u1, v2)];
+      const k = ((f.rotation || 0) / 90) % 4;
+      if (k) uvs = uvs.map((_, i) => uvs[(i - k + 4) % 4]);
+      for (const i of [0, 3, 2, 0, 2, 1]) { // two triangles, wound to face outward
+        out.pos.push(...corners[i]);
+        out.nor.push(n.x, n.y, n.z);
+        out.uv.push(...uvs[i]);
+      }
+    }
+  }
+  if (!byTex.size) return null;
+  const group = new THREE.Group();
+  for (const { pos, nor, uv, img } of byTex.values()) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    group.add(material(img, geo));
+  }
+  return group;
+}
+
+// A custom flat item's picture: its layers drawn over each other (layer0 at the bottom).
+async function layeredImage(layers) {
+  const imgs = (await Promise.all((layers || []).map(refImage))).filter(Boolean);
+  if (!imgs.length) return null;
+  if (imgs.length === 1) return imgs[0];
+  const n = imgs[0].width, h = imgs[0].height;
+  const c = canvas(n, h);
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  for (const img of imgs) g.drawImage(img, 0, 0, n, h);
+  return c;
 }
 
 /* ---------- particles around the player ---------- */
@@ -556,7 +728,8 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
     const gmat = item.glint && glintTex ? keep(glintMaterial(tex, glintTex, new THREE.Vector2(2, 1))) : null;
     if (gmat) glints.push(gmat);
     for (const [name, w, h, d, u, v, inflate, mirror] of boxes) {
-      const m = add(name, w, h, d, u, v, inflate, mirror, mat, c.width, c.height);
+      // (a pack's armor drawn bigger than 64×32 is read by proportion: the boxes are laid out on a 64-wide sheet)
+      const m = add(name, w, h, d, u, v, inflate, mirror, mat, 64, (64 * c.height) / c.width);
       m.userData.slot = slot; // for pick(): which piece the pointer is on
       if (gmat) {
         const shine = new THREE.Mesh(m.geometry, gmat);
@@ -599,9 +772,56 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
   // Held items: the weapon in the main (right) hand, the egg in the off (left) hand, placed exactly
   // as the game places them (see HELD above).
   // The item drawn in a hand, as a group of its own (not yet in the hand), or null.
+  // An item from the server's resource pack drawn in 3D (a custom sword, staff or hat): its boxes, each
+  // texture its own material. -> a group in the model's 16-pixel space, centred.
+  const modelGroup = (model) => elementsGroup(model, (img, geo) => {
+    const tex = keep(pixelTexture(img));
+    return new THREE.Mesh(keep(geo), material(tex));
+  });
+  // A custom item's picture or model, ready to place: { node, size, display, glintTex? }, or null.
+  const customItem = async (item, ctx) => {
+    const look = item?.look;
+    if (!look) return null;
+    if (look.model) {
+      const model = await loadModel(look.model);
+      const node = model && await modelGroup(model);
+      if (!node) return null;
+      return { node, size: 16, display: look.display?.[ctx] || model.display?.[ctx] || null, solid: true };
+    }
+    if (look.layers?.length) {
+      const img = await layeredImage(look.layers);
+      if (!img) return null;
+      const { geo, canvas: c, size } = itemGeometry(img);
+      const tex = keep(pixelTexture(c));
+      const node = new THREE.Mesh(keep(geo), material(tex));
+      return { node, size, display: look.display?.[ctx] || null, hand: look.hand, tex, geo };
+    }
+    return null;
+  };
   const itemHolder = async (item, arm) => {
     if (item?.special === 'shield') return shieldHolder(item, arm);
-    const id = item && (item.model || item.id);
+    const right = arm === 'rightArm';
+    // from the server's resource pack: how it's held is its own (its display), else as the game holds
+    // pictures of its kind (handheld for swords and tools)
+    const custom = await customItem(item, 'thirdperson_righthand');
+    if (cancelled()) return null;
+    if (custom) {
+      const holder = new THREE.Group();
+      holder.matrixAutoUpdate = false;
+      const display = customDisplay(custom.display, right)
+        || (custom.solid ? HELD.generated : custom.hand === 'handheld' || custom.hand === 'rod' ? HELD.handheld : HELD.generated);
+      holder.matrix.copy(heldMatrix(display, right, custom.size, skin.slim));
+      holder.add(custom.node);
+      if (item.glint && glintTex && custom.tex) {
+        const gmat = keep(glintMaterial(custom.tex, glintTex, new THREE.Vector2(0.5, 0.5)));
+        glints.push(gmat);
+        holder.userData.glint = gmat;
+        holder.add(new THREE.Mesh(custom.geo, gmat));
+      }
+      return holder;
+    }
+    // an item drawn as another (a custom model the pack would draw, sent without its look): the item it's made from
+    const id = item && (ID_RE.test(item.model || '') ? item.model : item.id);
     if (!id || !ID_RE.test(id)) return null;
     // a few items are drawn from a block's picture (leaves), given as texture: 'block/…'
     const path = typeof item.texture === 'string' && /^(item|block)\/[a-z0-9_]+$/.test(item.texture) ? item.texture
@@ -613,7 +833,7 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
     const mat = material(tex);
     const holder = new THREE.Group();
     holder.matrixAutoUpdate = false;
-    holder.matrix.copy(heldMatrix(displayOf(id), arm === 'rightArm', size, skin.slim));
+    holder.matrix.copy(heldMatrix(displayOf(id), right, size, skin.slim));
     holder.add(new THREE.Mesh(keep(geo), mat));
     if (item.glint && glintTex) {
       const gmat = keep(glintMaterial(tex, glintTex, new THREE.Vector2(0.5, 0.5)));
@@ -649,6 +869,40 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
     holder.rotation.set(Math.PI / 10, side * 0.15, 0);
     return holder;
   };
+  // On the head, something that isn't armor: a player's or mob's head (a skin's head on a box a little bigger
+  // than the player's own, as the game draws a worn skull), or a custom hat from the resource pack, placed
+  // by its own "head" display.
+  const hat = spec.armor?.head;
+  if (hat && !hat.look?.wear && !BODY_ARMOR.has(hat.asset)) {
+    const SKULLS = {
+      skeleton_skull: ['entity/skeleton/skeleton', 64, 32], wither_skeleton_skull: ['entity/skeleton/wither_skeleton', 64, 32],
+      zombie_head: ['entity/zombie/zombie', 64, 64], creeper_head: ['entity/creeper/creeper', 64, 32],
+    };
+    let skullImg = null, skullH = 64;
+    if (hat.skull && /^[0-9a-f]{16,80}$/.test(hat.skull)) skullImg = await loadImage(`${window.MCS?.base ?? ''}/api/skull/${hat.skull}`);
+    else if (hat.id === 'player_head' && !hat.look) skullImg = await loadImage(TEX('entity/player/wide/steve'));
+    else if (SKULLS[hat.id]) { skullImg = await loadImage(TEX(SKULLS[hat.id][0])); skullH = SKULLS[hat.id][2]; }
+    if (skullImg && !cancelled()) {
+      const mat = material(keep(pixelTexture(skullImg)));
+      const h = skullImg.height === 32 ? 32 : skullH;
+      for (const [u, inflate] of [[0, 0.75], [32, 1.05]]) {
+        const m = mesh(cube(8, 8, 8, u, 0, 64, h, inflate), mat, 0, 4, 0);
+        m.userData.slot = 'head';
+        parts.head.add(m);
+      }
+    } else if (hat.look && !cancelled()) {
+      const custom = await customItem(hat, 'head');
+      if (custom && !cancelled()) {
+        const holder = new THREE.Group();
+        holder.matrixAutoUpdate = false;
+        holder.matrix.copy(headMatrix(custom.display || (custom.solid ? { rotation: [0, 180, 0] } : HEAD_DEFAULT), custom.size));
+        holder.add(custom.node);
+        holder.traverse((o) => { o.userData.slot = 'head'; });
+        parts.head.add(holder);
+      }
+    }
+  }
+
   const held = {}; // arm -> its holder
   const holdItem = async (item, arm) => {
     const holder = await itemHolder(item, arm);

@@ -19,6 +19,26 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.5.0 (2026-11-29)
+
+### Added
+
+- **RPG stats (Paper).** With PlaceholderAPI installed, each player's gear report also carries their RPG
+  stats for their dashboard page: MMOCore's level and experience, class, the most health, mana, stamina and
+  stellium they can have, points to spend, attributes, professions, stats (damage, defense, crits…), bound
+  skills, guild, party and quest. Which attributes, professions and classes exist is read from MMOCore's own
+  files. Add up to 16 placeholders of your own (coins, rank…) in `plugins/mcstats/mcstats-rpg.properties`,
+  made the first time PlaceholderAPI is found; whatever you put there is shown to everyone who can see the
+  dashboard. Only maximums are sent, never what a player has right now, so reports don't change every second.
+- **Custom items as players see them.** Items and armor from the server's resource pack (server.properties'
+  `resource-pack`, or Nexo's, Oraxen's or ItemsAdder's generated pack on Paper) now show on the dashboard's 3D
+  model with the pack's pictures and models instead of the plain item underneath. The pack is downloaded into
+  `mcstats-pack-cache` next to the settings and checked again every 6 hours; the pictures the dashboard needs
+  go up to it once. A new `resource_pack=` setting names other packs (blank: automatic).
+- **MMOItems and player heads.** Items carry their MMOItems type, id and tier, and player heads their skin.
+  Bows, crossbows, hoes, fishing rods, sticks, blaze and breeze rods, and MMOItems weapons now count as
+  weapons carried. Worn armor, and anything named, with lore or from MMOItems, is sent with its tooltip.
+
 ## 2.4.0 (2026-11-26)
 
 ### Added

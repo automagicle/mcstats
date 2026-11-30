@@ -318,6 +318,32 @@ after the site's on those servers only ([src/addons.js](src/addons.js)). An add-
 shapes as everything else, and its classes carry its own prefix (`.egg-…`). Where it copies the game (an egg's
 in-game tooltip), it follows the in-game tooltip exception above.
 
+On Admin → Server, an add-on only the site's operators can switch shows to owners and admins greyed out, with a 12px
+pixel padlock and one line saying why (`.srv-addon-locked`, `.srv-addon-lock`, 12px/600 `--muted`).
+
+The MMOCore add-on (`.rpg-…`, [public/addons/mmocore/](public/addons/mmocore/)) is built from the same parts, with
+more color than the rest of the site, since an RPG character is a lot of different things side by side. Each
+profession, attribute and kind of stat keeps one color everywhere (its bars, an 8px key square before its name, the
+RPG tab), from the add-on's own palette in `addon.css`: `--rpg-red` (`--critical`), `--rpg-orange` (`--series-2`),
+`--rpg-amber` (`--series-3`), `--rpg-green` (`--good`), `--rpg-blue` (`--accent-blue`), and three of its own,
+`--rpg-teal` `#14918c` / `#38c2bb`, `--rpg-purple` `#8a55d6` / `#a982f0`, `--rpg-pink` `#cf4689` / `#ec73ae` (day /
+night). A class's bars (its level, its share, its players on the RPG tab) are its own game color mixed 25% toward
+`--ink`, so a pale one still shows by day. Text stays `--ink` and `--ink-2`; only bars and key squares are colored.
+
+| Part | Class | Exact values |
+| --- | --- | --- |
+| Line under the name | `.p-badges` > `.rpg-badge` | 22px set-in tags (`--surface-2`, cut corners, no shadow), 12.5px/600, 6px apart; a muted key ("Level", the guild's tag) before the value; the class in its own game color (made readable like chat names) with its 16px item icon |
+| Level | `.rpg-level-v` | `400 40px/1 var(--px-40)` beside a 13px `--ink-2` "Level"; the class's 32px icon and name (15px/700) on the right |
+| Progress bar | `.rpg-meter` | 6px (8px for the level, 4px while the profile is short) set-in track (`--surface-2`, 1px `--edge` inset), filled in the item's color (`--c`), never narrower than 2px |
+| Resource cells | `.rpg-res` | number cells joined by 1px `--edge` lines like the tiles; 8px square in `--critical` (health), `--accent-blue` (mana), `--series-3` (stamina), `--series-2` (stellium); value `400 20px var(--px-20)` |
+| Equipment | `.rpg-equip` > `.rpg-slot` | the game's inventory slots copied (36px, `#8b8b8b`, 2px `#373737` top-left and `#fff` bottom-right), 4px apart, the hands 8px further on, on `--stage`; 32px pixel icons; hover is the game's white wash; each slot has the game's item tooltip |
+| Column heading | `.rpg-col-h` | 12px/700 uppercase `--muted`, like site analytics' section labels; "top 6 of 7" after it in 500 sentence case |
+| Short and whole | `.rpg-short`, `.rpg-more` | the RPG profile opens short (the top 6 professions, 8 key stats in one list, 4 milestones, a 132px chart, rows 7px apart) with **Show more** at the top right in the place of a card link (13px/600 `--series-1`, a 12px chevron); open, everything shows and stats are grouped. Remembered in the browser |
+| Stat list | `.rpg-stats` | 13px, label `--ink-2`, value 600 tabular, right-aligned, rows divided by 1px `--grid`; group names 11.5px/600 `--ink-2` |
+| Skill | `.rpg-skill` | 28px set-in tag; the slot number in a 22px square of a palette color, white `--px-20` with a 1px shadow |
+| Level chart | `.rpg-chart` | a step line in the class's color (a profession's when it follows one; 2px, square joins), a 5px square at each level-up (squares, not the round hover marker), gridlines `--grid`, labels 11.5px `--muted`, a dashed `--axis` guide on hover |
+| Class breakdown | `.rpg-hbar` | labelled bars, each in its class's color; the picked one `--picked` with `--picked-line` |
+
 ## Motion
 
 Short and functional: 0.2–0.35s, `cubic-bezier(0.2, 0.8, 0.3, 1)` (a slight overshoot,

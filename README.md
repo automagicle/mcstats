@@ -209,7 +209,7 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Join link** | admins | One address (`/<server>/join/<token>`) that lets in whoever opens it, with no name or password to type: made, copied, replaced and turned off here, at once (not with the Save bar). A new link stops the old one working; people it already let in stay in until the join password changes. Not offered while the server is public. |
 | **Accent color** | admins | Green (the default), blue, or any color (`#rrggbb`). |
 | **Tab style** | admins | Line (the default: the current tab is greyer with a line in the accent color under it) or Frame (set in, framed, no color). |
-| **Add-ons** | the site's operators (`SUPER_ADMIN_EMAIL`) | Features only some servers have; see Add-ons below. |
+| **Add-ons** | owners and admins (Egg SMP: the site's operators, `SUPER_ADMIN_EMAIL`) | Features only some servers have; see Add-ons below. |
 
 The look is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
 on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/look.js`), so there's no flash of
@@ -219,17 +219,60 @@ another color. DESIGN.md has the tokens.
 
 Features only some servers have are kept out of the dashboard every server gets:
 
-- `public/addons/<id>/` holds the add-on: `addon.js` (registers itself on `window.MCS_ADDONS`), its stylesheet and its data.
+- `public/addons/<id>/` holds the add-on: `addon.js` (registers itself on `window.MCS_ADDONS`), its stylesheet and its
+  data, and, if it has a part in the Worker, `server.js` (its own API routes, answered only where it's on, and what
+  it keeps from each gear upload), which is bundled into the Worker and kept out of the site's files by
+  `public/.assetsignore`.
 - `src/addons.js` lists the add-ons the site has.
 - A server's `ADDONS` setting names the ones it has. The Worker puts only those on its page (`src/index.js`), ahead
   of `app.js`, which asks them at a handful of named places (search `app.js` for "add-ons" for the list of hooks:
-  a tag beside a player's team, a line under their 3D model, what the model holds in its off hand, a card beside
-  Combat, a column on the roster, and options for the sample data). With no add-ons those places are simply empty.
+  a tag beside a player's team, a line under their name, a line under their 3D model, what the model holds in its
+  off hand, which weapon it holds, a card beside Combat, a full-width section after it, a page of its own with a tab,
+  a column on the roster, and options for the sample data). With no add-ons those places are simply empty. Its options are on the
+  page too (`MCS.addon_options`).
+- **Who switches them**: a server's owners and admins, on Admin → Server → Add-ons, with the Save bar. An add-on
+  marked `superOnly` in `src/addons.js` (Egg SMP, made for one server's own datapack) only the site's operators can
+  switch; owners and admins see it there only while it's on, greyed out with a padlock, and can't change it. The
+  options of the add-ons a server has (Admin → Server → Add-on options) are its admins' too.
 
-**Egg SMP** (`public/addons/eggsmp/`) is the one add-on so far: each player's egg on their page, in their model's
+**Egg SMP** (`public/addons/eggsmp/`, operators only): each player's egg on their page, in their model's
 hand with its particles, and an Egg column on the roster. The first server (the one copied in from the single-server
 version) has it switched on; servers made on `/new` don't. The roster's `egg` column and the gear report's `egg`
 field are still stored for every server (they're simply empty elsewhere), so switching the add-on off and on loses nothing.
+
+**Advancements tab** (`public/addons/advancements/`): a page for all-advancements runs (see the add-on's file).
+
+**MMOCore RPG** (`public/addons/mmocore/`: `addon.js` and `addon.css` for the page, `server.js` for the Worker): for RPG servers built on MMOCore (and MMOItems). It reads
+whatever the server's placeholders give, so any classes, professions, attributes and stats a server has made show up
+without setting anything here. It needs the Paper plugin (2.5.0 or newer) and PlaceholderAPI on the server; the
+plugin then sends each player's RPG profile with their gear: `%mmocore_level%` and its progress, `%mmocore_class%`
+(with its icon and highest level from MMOCore's `classes/` files), the most health and mana (or whatever the class
+calls it) they can have, unspent points, every attribute (`attributes.yml`) and profession (`professions/`),
+the stats in its list (`%mmocore_stat_<id>%`, else `%mythiclib_stat_<id>%`), bound skills, guild, party, quest,
+and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.properties`; see
+[mod/README.md](mod/README.md)). With the add-on on:
+
+- **A player's page**: their class and level (and guild) under their name; a **Character** card beside Combat
+  (level and how far to the next, class, health, mana, stamina, unspent points, guild, party, quest, the owner's own
+  stats, and their equipment as the game's inventory slots, each with its in-game tooltip, MMOItems' stats and lore
+  included); and an **RPG profile** section after it (Admin → Layout: "Add-on details"): professions with their
+  progress, attributes with the points spent, stats, bound skills, their level (or any profession's) over time, and
+  their milestones. It opens short (the top professions, the key stats, the last few milestones); **Show more** opens
+  all of it, with the stats grouped into offense, defense, resources and utility, and the browser remembers which.
+  Each profession, attribute and kind of stat has a color of its own, the same on every page.
+- **The RPG tab**: characters, average and highest level, levels gained this week; the top levels (all or one
+  class); how many play each class; the best at each profession; the latest level-ups; guilds by members.
+- **Options**: *No RPG tab* (stats on players' pages only) and *Leave out guilds and parties*.
+- **Tracking**: the latest profile is kept per player (`rpg`), and a row in `rpg_history` each time their level,
+  class or a profession level changes, which is what the chart, milestones and recent level-ups read. Both are kept
+  on every server whose plugin sends them, whether or not the add-on is on, so switching it on shows what was
+  already reported. `GET /api/rpg/player?name=` and `/api/rpg/summary` answer only where it's on.
+- **Weapons**: an MMOItems weapon (the plugin sends its type) counts before any of the game's own for the model's
+  hand, whatever item it's made from (sticks, hoes, bows), so a mage holds their staff (the add-on's `weaponRank` hook).
+- **Where it is**: all of it is in `public/addons/mmocore/`: `addon.js` and `addon.css` for the page, `server.js`
+  for the Worker (bundled in through `src/addons.js`, never served: `public/.assetsignore`). What's outside is what
+  any add-on or server can use: the page's hooks (`public/app.js`), add-ons' routes and gear hook (`src/api.js`,
+  `src/gear.js`), the tables (`src/tenant/schema.js` v8), and custom items (`src/pack.js`, `public/player3d.js`).
 
 ### Players
 
@@ -742,6 +785,16 @@ connections; the page reconnects by itself.
   shows it, at the player's level and energy (either level can be looked at). It comes from `public/addons/eggsmp/eggtips.js`,
   which `python3 scripts/egg-tooltips.py [path to the Egg SMP datapack]` writes from the datapack's own tooltip
   reader (`tools/generate_tooltips.py`); run it again when the datapack changes.
+- **Custom items** (mod 2.5.0, any server with a resource pack): items and armor the server's resource pack draws
+  its own way (a custom `item_model`, custom model data, a custom equippable asset, or a pack that replaces the
+  game's own pictures) are drawn as players see them: the mod works out each one's look from the pack (the
+  server.properties pack, Nexo, Oraxen or ItemsAdder's output, or `resource_pack=` in its config) and uploads just
+  the pictures and models it needs, once each, when the dashboard asks (`POST /api/ingest/pack`, kept by SHA-1 in
+  the server's own `pack_assets`, served at `/api/pack/<sha1>`: `src/pack.js`). On the 3D model that means custom
+  armor sets (including higher-resolution ones and dyeable layers), flat custom weapons and tools held as the pack
+  holds them, full 3D item models (boxes, as the game reads them) in the hand or worn as hats, and player heads and
+  mob heads on the head (a head's skin through `/api/skull/<id>`). Armor and named or MMOItems items also come with
+  their in-game tooltips now.
 - **3D player model**: player pages show the player in 3D with their skin, the armor they last wore (trims, leather dye
   and the enchantment shimmer included), their best weapon in the main hand (mace, then trident, sword, spear, axe,
   pickaxe, shovel; better material first) and, with the Egg SMP add-on, their egg in the off hand (the one they carry, else their roster egg). It turns a

@@ -2,8 +2,8 @@
 export const MOD = {
   "id": "mcstats_chat",
   "name": "mcstats",
-  "version": "2.4.0",
-  "jar": "mcstats-chat-2.4.0+mc26.2.jar",
+  "version": "2.5.0",
+  "jar": "mcstats-chat-2.5.0+mc26.2.jar",
   "environment": "server",
   "minecraft": "~26.2",
   "minecraft_built": "26.2",
@@ -11,6 +11,132 @@ export const MOD = {
   "loader_built": "0.20.1",
   "java": ">=25",
   "downloads": [
+    {
+      "file": "mcstats-chat-2.5.0+mc26.3.jar",
+      "edition": "fabric",
+      "version": "2.5.0",
+      "minecraft": "~26.3",
+      "label": "26.3.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-paper-2.5.0+mc26.3.jar",
+      "edition": "paper",
+      "version": "2.5.0",
+      "minecraft": "26.3",
+      "label": "26.3",
+      "java": ">=25",
+      "loader": null
+    },
+    {
+      "file": "mcstats-chat-2.5.0+mc26.2.jar",
+      "edition": "fabric",
+      "version": "2.5.0",
+      "minecraft": "~26.2",
+      "label": "26.2.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-paper-2.5.0+mc26.2.jar",
+      "edition": "paper",
+      "version": "2.5.0",
+      "minecraft": "26.2",
+      "label": "26.2",
+      "java": ">=25",
+      "loader": null
+    },
+    {
+      "file": "mcstats-paper-2.5.0+mc26.1.2.jar",
+      "edition": "paper",
+      "version": "2.5.0",
+      "minecraft": "26.1.2",
+      "label": "26.1.2",
+      "java": ">=25",
+      "loader": null
+    },
+    {
+      "file": "mcstats-chat-2.5.0+mc26.1.2.jar",
+      "edition": "fabric",
+      "version": "2.5.0",
+      "minecraft": ">=26.1 <26.2",
+      "label": "26.1.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-chat-2.5.0+mc1.21.11.jar",
+      "edition": "fabric",
+      "version": "2.5.0",
+      "minecraft": "1.21.11",
+      "label": "1.21.11",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-paper-2.5.0+mc1.21.11.jar",
+      "edition": "paper",
+      "version": "2.5.0",
+      "minecraft": "1.21.11",
+      "label": "1.21.11",
+      "java": ">=21",
+      "loader": null
+    },
+    {
+      "file": "mcstats-paper-2.5.0+mc1.21.10.jar",
+      "edition": "paper",
+      "version": "2.5.0",
+      "minecraft": "1.21.10",
+      "label": "1.21.10",
+      "java": ">=21",
+      "loader": null
+    },
+    {
+      "file": "mcstats-chat-2.5.0+mc1.21.10.jar",
+      "edition": "fabric",
+      "version": "2.5.0",
+      "minecraft": ">=1.21.9 <=1.21.10",
+      "label": "1.21.9–1.21.10",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-paper-2.5.0+mc1.21.8.jar",
+      "edition": "paper",
+      "version": "2.5.0",
+      "minecraft": "1.21.8",
+      "label": "1.21.8",
+      "java": ">=21",
+      "loader": null
+    },
+    {
+      "file": "mcstats-chat-2.5.0+mc1.21.8.jar",
+      "edition": "fabric",
+      "version": "2.5.0",
+      "minecraft": ">=1.21.6 <=1.21.8",
+      "label": "1.21.6–1.21.8",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-chat-2.5.0+mc1.21.5.jar",
+      "edition": "fabric",
+      "version": "2.5.0",
+      "minecraft": "1.21.5",
+      "label": "1.21.5",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-paper-2.5.0+mc1.21.5.jar",
+      "edition": "paper",
+      "version": "2.5.0",
+      "minecraft": "1.21.5",
+      "label": "1.21.5",
+      "java": ">=21",
+      "loader": null
+    },
     {
       "file": "mcstats-chat-2.4.0+mc26.3.jar",
       "edition": "fabric",
@@ -235,7 +361,7 @@ export const MOD = {
   "other_depends": {},
   "config_file": "config/mcstats-chat.properties",
   "paper": {
-    "jar": "mcstats-paper-2.4.0+mc26.2.jar",
+    "jar": "mcstats-paper-2.5.0+mc26.2.jar",
     "minecraft": [
       "1.21.5",
       "1.21.8",
@@ -248,8 +374,34 @@ export const MOD = {
     "java": ">=25",
     "config_file": "plugins/mcstats/mcstats-chat.properties"
   },
-  "config_template": "# mcstats chat log: sends this server's public chat to your mcstats dashboard.\n# Saved changes are picked up within a few seconds; no restart needed.\n\n# Your dashboard's address followed by /api/ingest/chat,\n# e.g. https://mcstats.example.workers.dev/api/ingest/chat\nurl=\n\n# This server's key, from the dashboard's setup page (/new, \"Connect the mod\"). It starts with mcs_\n# and is shown once; making a new one there stops the old one at once.\ntoken=\n\n# Only if the dashboard sits behind Cloudflare Access: a service token, so the request gets past\n# the login page (Zero Trust > Access > Service credentials > Service tokens). Otherwise leave blank.\naccess_client_id=\naccess_client_secret=\n\n# Also log joins, leaves, deaths and advancements.\nsystem_messages=true\n\n# Show chat sent from the dashboard in game, as \"[Web] <name> message\". Only players whose\n# login email is on the dashboard's roster can send.\nweb_chat=true\n\n# Liveview: lets the dashboard's admins watch the world from its Liveview tab. Nobody can watch until\n# an operator makes the viewer key in game (/liveview key viewer) and an admin enters it on the\n# dashboard. Needs web_chat=true (that connection is how the dashboard asks for the view).\nliveview=true\n\n# Also let admins who entered the control key (/liveview key control) run commands as the server\n# console and move items in containers, from the dashboard.\nliveview_control=true\n\n# How much of the world a viewer is sent: chunks around the camera (2-12), chunks kept ready around\n# each player (0-4), and how far from a player or camera mobs are sent, in blocks (0-128).\nliveview_camera_chunks=8\nliveview_player_chunks=2\nliveview_entity_blocks=64\n\n# A Minecraft client jar to read the game's textures from. Leave blank to download the official one\n# for this version from Mojang the first time someone watches (kept in mcstats-liveview-cache, next to this file).\nliveview_client_jar=\n",
+  "config_template": "# mcstats chat log: sends this server's public chat to your mcstats dashboard.\n# Saved changes are picked up within a few seconds; no restart needed.\n\n# Your dashboard's address followed by /api/ingest/chat,\n# e.g. https://mcstats.example.workers.dev/api/ingest/chat\nurl=\n\n# This server's key, from the dashboard's setup page (/new, \"Connect the mod\"). It starts with mcs_\n# and is shown once; making a new one there stops the old one at once.\ntoken=\n\n# Only if the dashboard sits behind Cloudflare Access: a service token, so the request gets past\n# the login page (Zero Trust > Access > Service credentials > Service tokens). Otherwise leave blank.\naccess_client_id=\naccess_client_secret=\n\n# Also log joins, leaves, deaths and advancements.\nsystem_messages=true\n\n# Show chat sent from the dashboard in game, as \"[Web] <name> message\". Only players whose\n# login email is on the dashboard's roster can send.\nweb_chat=true\n\n# Liveview: lets the dashboard's admins watch the world from its Liveview tab. Nobody can watch until\n# an operator makes the viewer key in game (/liveview key viewer) and an admin enters it on the\n# dashboard. Needs web_chat=true (that connection is how the dashboard asks for the view).\nliveview=true\n\n# Also let admins who entered the control key (/liveview key control) run commands as the server\n# console and move items in containers, from the dashboard.\nliveview_control=true\n\n# How much of the world a viewer is sent: chunks around the camera (2-12), chunks kept ready around\n# each player (0-4), and how far from a player or camera mobs are sent, in blocks (0-128).\nliveview_camera_chunks=8\nliveview_player_chunks=2\nliveview_entity_blocks=64\n\n# A Minecraft client jar to read the game's textures from. Leave blank to download the official one\n# for this version from Mojang the first time someone watches (kept in mcstats-liveview-cache, next to this file).\nliveview_client_jar=\n\n# Where custom items' and armor's looks come from (2.5.0): the resource pack players get, so the 3D model on\n# the dashboard shows them as players see them. Leave blank to use server.properties' resource-pack (plus\n# Nexo's, Oraxen's or ItemsAdder's generated pack on Paper). Otherwise a pack's https:// address or its path\n# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.\nresource_pack=\n",
   "releases": [
+    {
+      "version": "2.5.0",
+      "date": "2026-11-29",
+      "urgent": false,
+      "urgent_why": null,
+      "summary": null,
+      "changes": [
+        {
+          "section": "Added",
+          "items": [
+            {
+              "title": "RPG stats (Paper)",
+              "text": "With PlaceholderAPI installed, each player's gear report also carries their RPG stats for their dashboard page: MMOCore's level and experience, class, the most health, mana, stamina and stellium they can have, points to spend, attributes, professions, stats (damage, defense, crits…), bound skills, guild, party and quest. Which attributes, professions and classes exist is read from MMOCore's own files. Add up to 16 placeholders of your own (coins, rank…) in plugins/mcstats/mcstats-rpg.properties, made the first time PlaceholderAPI is found; whatever you put there is shown to everyone who can s…"
+            },
+            {
+              "title": "Custom items as players see them",
+              "text": "Items and armor from the server's resource pack (server.properties' resource-pack, or Nexo's, Oraxen's or ItemsAdder's generated pack on Paper) now show on the dashboard's 3D model with the pack's pictures and models instead of the plain item underneath. The pack is downloaded into mcstats-pack-cache next to the settings and checked again every 6 hours; the pictures the dashboard needs go up to it once. A new resource_pack= setting names other packs (blank: automatic)."
+            },
+            {
+              "title": "MMOItems and player heads",
+              "text": "Items carry their MMOItems type, id and tier, and player heads their skin. Bows, crossbows, hoes, fishing rods, sticks, blaze and breeze rods, and MMOItems weapons now count as weapons carried. Worn armor, and anything named, with lore or from MMOItems, is sent with its tooltip."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "2.4.0",
       "date": "2026-11-26",

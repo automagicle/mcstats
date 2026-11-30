@@ -34,7 +34,7 @@ import { clearCookie, cookie, keyServer, oldServerPath, parseCookies, passwordSt
 import { currentSeason } from './seasons.js';
 import { json } from './util.js';
 import { serveHomeAsset } from './mcassets.js';
-import { ADDONS, addonList } from './addons.js';
+import { ADDONS, addonList, addonOptions } from './addons.js';
 import { lookAttrs, lookOf } from './look.js';
 import { layoutOf } from './layout.js';
 import { commandsOf } from './commands.js';
@@ -51,10 +51,10 @@ export { Tenant } from './tenant.js';
 export { Limiter } from './limiter.js';
 export { DiscordRelay } from './discord/relay.js';
 
-const INGEST = /^\/api\/ingest\/(chat|gear|online|advancements|link|liveview)$/;
+const INGEST = /^\/api\/ingest\/(chat|gear|online|advancements|pack|link|liveview)$/;
 // Handled here rather than in the server's object: WebSockets (passed straight to the server's Presence,
 // LiveRelay or ServerLink object) and game textures (kept in Cloudflare's cache).
-const HERE = (p) => p === '/api/live' || p === '/api/liveview/ws' || p.startsWith('/api/liveview/assets/') || p.startsWith('/api/mc/') || p.startsWith('/api/skin/');
+const HERE = (p) => p === '/api/live' || p === '/api/liveview/ws' || p.startsWith('/api/liveview/assets/') || p.startsWith('/api/mc/') || p.startsWith('/api/skin/') || p.startsWith('/api/skull/');
 
 // What the cookies on a request to server `row` prove. who: { viewer, email }, what goes to the server's
 // object. viewer: they joined with this server's password. email: the mcstats account that's signed in
@@ -224,6 +224,8 @@ async function server(request, env, url, ctx, slug, rest) {
     base: `/${row.slug}`, slug: row.slug, name: row.name, season: current,
     // email: who they are on this server (a member). account: the mcstats account that's signed in, member or not.
     email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, addons,
+    // how its admins set its add-ons' options ({ addon: { key: true|false } }), for the add-ons' own scripts
+    addon_options: addonOptions(g.settings),
     // whether this server is on the signed-in account's list (/servers); null when nobody's signed in
     saved,
     // how its pages are arranged, its description and its icon (Admin → Layout and Server; src/layout.js)

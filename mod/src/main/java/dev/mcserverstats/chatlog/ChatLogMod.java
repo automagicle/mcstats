@@ -60,6 +60,7 @@ public final class ChatLogMod {
 	private final LiveviewMod liveview;
 	private final OnlineReporter online;
 	private final GearReporter gear;
+	private final PackLooks packLooks;
 	private final McstatsMenus menus;
 	private final AdvancementReporter advancements;
 	private final TrackingNotice notice;
@@ -139,6 +140,10 @@ public final class ChatLogMod {
 		// /mcstats: menus for stats, and for players to choose how they look on the dashboard (sent with the gear)
 		ProfileStore profiles = new ProfileStore(dir.resolve("mcstats-profiles.json"));
 		gear = new GearReporter(uploader, profiles);
+		// custom items' looks from the server's resource pack (2.5.0), whose pictures go up when the dashboard asks
+		packLooks = new PackLooks(dir.resolve("mcstats-pack-cache"), uploader::config, agent);
+		GearReporter.looks = packLooks;
+		uploader.packAssets(packLooks::asset);
 		// players connect their mcstats account in game (2.3.0), to chat as themselves from the website
 		McstatsCommands.load(dir.resolve("mcstats-commands-off.txt")); // the ones switched off on the dashboard (2.4.0)
 		menus = new McstatsMenus(profiles, link::page, new Accounts(link));
@@ -164,6 +169,7 @@ public final class ChatLogMod {
 		this.server = s;
 		current = s;
 		uploader.start();
+		packLooks.started(s);
 		uploader.add("server", null, null, null, null, "Server started");
 		link.start();
 		advancements.sendTree(s);
@@ -181,6 +187,7 @@ public final class ChatLogMod {
 	// Once it has stopped (Fabric SERVER_STOPPED; Paper: onDisable, after stopping).
 	public void stopped(MinecraftServer s) {
 		uploader.stop();
+		packLooks.stop();
 		this.server = null;
 		current = null;
 	}

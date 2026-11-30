@@ -4,3 +4,5 @@ main: dev.mcserverstats.paper.PaperPlugin
 api-version: '${apiVersion}'
 description: Sends chat, joins, leaves, deaths and advancements, what players wear and carry, and their advancement progress, to an mcstats dashboard, shows chat sent from the dashboard in game, passes whispers between the game and the dashboard, lets the dashboard's admins watch the world live (Liveview), and gives players /mcstats menus for stats and how they look on the dashboard.
 load: POSTWORLD
+# read through PlaceholderAPI when installed, for players' RPG stats; none of them is needed
+softdepend: [PlaceholderAPI, MMOCore, MythicLib, MMOItems]

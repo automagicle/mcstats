@@ -1,8 +1,14 @@
 package dev.mcserverstats.compat;
 
+import java.util.function.Function;
+
+import com.google.gson.JsonObject;
+
+import net.minecraft.server.level.ServerPlayer;
+
 // What differs between the Fabric mod and the Paper plugin in what the mod says, not in what it does: where its
-// files are and where its jar goes. Set once by the entry point (FabricEntry, PaperPlugin) before anything else
-// runs; the defaults are Fabric's.
+// files are and where its jar goes; plus the one thing only the Paper plugin can read, other plugins' RPG stats.
+// Set once by the entry point (FabricEntry, PaperPlugin) before anything else runs; the defaults are Fabric's.
 public final class Platform {
 	private Platform() {
 	}
@@ -10,6 +16,9 @@ public final class Platform {
 	private static volatile String name = "Fabric";
 	private static volatile String configFolder = "config/";
 	private static volatile String jarFolder = "mods/";
+	// A player's RPG stats for their gear report (2.5.0): read from PlaceholderAPI on Paper (RpgReader), so only
+	// the Paper plugin sets it. Null on Fabric, and the report simply has none.
+	private static volatile Function<ServerPlayer, JsonObject> rpg;
 
 	public static void set(String name, String configFolder, String jarFolder) {
 		Platform.name = name;
@@ -30,5 +39,14 @@ public final class Platform {
 	// Where its jar goes: "mods/" or "plugins/".
 	public static String jarFolder() {
 		return jarFolder;
+	}
+
+	public static void rpg(Function<ServerPlayer, JsonObject> reader) {
+		rpg = reader;
+	}
+
+	// Called on the server thread; null when this platform has no RPG stats to read.
+	public static Function<ServerPlayer, JsonObject> rpg() {
+		return rpg;
 	}
 }

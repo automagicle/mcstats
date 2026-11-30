@@ -5,7 +5,8 @@ import { combatData, combatLog } from './combat.js';
 import { chatSeason, clampRange, seasonFor } from './seasons.js';
 import { gearFor, gearStyles, ingestGear } from './gear.js';
 import { advancementsFor, advancementsSummary, ingestAdvancements } from './advancements.js';
-import { hasAddon } from './addons.js';
+import { ADDONS, addonOptions, hasAddon } from './addons.js';
+import { ingestPack, servePack, serveSkull } from './pack.js';
 import { ingestOnline } from './online.js';
 import { serveItem, serveSkin, serveTexture } from './mcassets.js';
 import { connectLink, playerFor, sendWebChat, webChatMe } from './link.js';
@@ -78,6 +79,11 @@ export async function handleApi(request, env, url, ctx) {
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     return ingestAdvancements(request, env);
   }
+  // files from the server's resource pack, for custom items and armor (src/pack.js)
+  if (url.pathname === '/api/ingest/pack') {
+    if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+    return ingestPack(request, env);
+  }
 
   // The server mod's WebSocket, which carries chat sent from the dashboard into the game.
   if (url.pathname === '/api/ingest/link') return connectLink(request, env);
@@ -149,6 +155,11 @@ export async function handleApi(request, env, url, ctx) {
   if (url.pathname.startsWith('/api/mc/')) return serveTexture(env, url.pathname.slice(8));
   const skin = url.pathname.match(/^\/api\/skin\/([^/]+)$/);
   if (skin) return serveSkin(env, decodeURIComponent(skin[1]), (url.searchParams.get('uuid') || '').replace(/-/g, '').toLowerCase());
+  // custom items: the server's resource pack's own textures and models, and the skins player heads show (src/pack.js)
+  const pack = url.pathname.match(/^\/api\/pack\/([0-9a-f]{40})$/);
+  if (pack) return servePack(env, pack[1]);
+  const skull = url.pathname.match(/^\/api\/skull\/([0-9a-f]{16,80})$/);
+  if (skull) return serveSkull(skull[1]);
 
   // Everything below is limited to one season's time span when ?season=N is given.
   const season = seasonFor(env, url);
@@ -277,6 +288,11 @@ export async function handleApi(request, env, url, ctx) {
   if (path === '/api/advancements') return advancementsFor(env, url, season);
   // the Advancements add-on's page (src/addons.js): only on a server that has it
   if (path === '/api/advancements/summary') return hasAddon(env, 'advancements') ? advancementsSummary(env, season) : json({ error: 'not found' }, 404);
+  // add-ons' own routes (src/addons.js `server`): only on a server that has the add-on
+  for (const [id, a] of Object.entries(ADDONS)) {
+    const route = a.server?.routes?.[path];
+    if (route) return hasAddon(env, id) ? route(env, url, { season, opts: addonOptions(env)[id] || {} }) : json({ error: 'not found' }, 404);
+  }
   if (path === '/api/combat') return combatData(env, url, season);
   if (path === '/api/combat/log') return combatLog(env, url, season);
 

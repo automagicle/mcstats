@@ -49,6 +49,8 @@ public final class PaperPlugin extends JavaPlugin {
 		Platform.set("Paper", folder, "plugins/");
 		// Paper has no mods that add blocks, so Liveview's textures are the game's own.
 		AssetEnvironment.set(minecraft, List::of);
+		// Players' RPG stats (MMOCore and the owner's own placeholders), when PlaceholderAPI is installed (2.5.0).
+		Platform.rpg(new RpgReader(getDataFolder().toPath(), getDataFolder().getParentFile().toPath()));
 
 		MinecraftServer server = MinecraftServer.getServer();
 		mod = new ChatLogMod(getDataFolder().toPath(), getPluginMeta().getVersion(), minecraft);
@@ -97,6 +99,7 @@ public final class PaperPlugin extends JavaPlugin {
 		}
 		mod = null;
 		started = false;
+		Platform.rpg(null);
 	}
 
 	// /msg's name suggestions get the players who are on the dashboard, as CommandsMixin does on Fabric. Paper's
