@@ -3157,6 +3157,11 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
   :root:not([data-theme="light"]) .home-cta { --pc: color-mix(in srgb, var(--raise) 88%, #fff); background: color-mix(in srgb, var(--raise) 88%, #fff); }
   :root:not([data-theme="light"]) .home-cta:hover { --pc: color-mix(in srgb, var(--raise) 80%, #fff); background: color-mix(in srgb, var(--raise) 80%, #fff); }
 }
+/* the last call on the page gets a little more weight than the sections above it: a slightly larger title with a deeper
+   shadow, and the line under it a touch larger and brighter */
+.home-end h2 { font-size: 46px; text-shadow: 4px 4px 0 var(--title-shadow); }
+.home-end p { font-size: 17px; color: color-mix(in srgb, var(--ink) 50%, var(--ink-2)); }
+@media (max-width: 600px) { .home-end h2 { font-size: 34px; text-shadow: 3px 3px 0 var(--title-shadow); } }
 .home-pick .chip[aria-pressed="true"] { --pc: var(--picked); background: var(--picked); color: var(--ink); box-shadow: var(--pixel), var(--picked-line), var(--drop-sm); }
 .home .chat-send, .home .chat-send:not(:disabled) { --pc: var(--edge); background: var(--raise); color: var(--ink); box-shadow: var(--frame); }
 .home .chat-send:disabled { background: var(--surface-2); color: var(--muted); }
