@@ -367,4 +367,5 @@ Liveview reads the game's own classes far more than the rest of the mod does (ch
 models), so expect it to need changes for a new Minecraft version; everything that touches Minecraft is in
 `dev.mcserverstats.liveview.mc`.
 
-When you release a version, bump `version` in `gradle.properties` and add it to [CHANGELOG.md](CHANGELOG.md).
+When you release a version, bump `version` in `gradle.properties` and add it to [CHANGELOG.md](CHANGELOG.md) (and a
+summary to the repository's root [CHANGELOG.md](../CHANGELOG.md)).

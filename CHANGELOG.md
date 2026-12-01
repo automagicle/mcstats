@@ -1,0 +1,394 @@
+# Changelog
+
+Everything that changed in mcstats, newest first: the website (the Worker, the dashboard and the site's pages, the
+Discord bot) and the server mod and Paper plugin in `mod/`, as one timeline.
+
+## How it's kept
+
+- **The website has no version number.** There is only ever one version of it live and everyone is on it, so
+  entries are headed by the date they were deployed. To name a particular build (a bug report, say), use the date
+  or the commit.
+- **The mod uses [semantic versioning](https://semver.org)**, because servers do run old versions and the
+  dashboard tells them when to update. Its number is `version` in [mod/gradle.properties](mod/gradle.properties).
+  A patch release fixes something, a minor release adds something (an older mod keeps working without it), and a
+  major release means server owners have to do something. The mod's full notes, written for server admins and
+  shown to them in the dashboard and in game, are in [mod/CHANGELOG.md](mod/CHANGELOG.md). An entry here whose
+  heading names a mod version has a short summary of that release, with a link.
+- **"(needs mod X.Y.Z)"** marks a website feature that only works with that mod version or newer.
+- **Breaking:** under a date means something stopped working the old way and server owners or members have to act.
+
+Everything before 2026-11-30 was written afterwards from the commit history. A few mod releases there changed after
+their number was set, or shipped without an entry in mod/CHANGELOG.md; those entries say so.
+
+## Unreleased
+
+Nothing yet.
+
+## 2026-11-30
+
+### Website
+
+- **Continue with Google.** On /account and /new, alongside email and password. A Google account is linked by its
+  verified email; /account can link or remove Google, and set a password for an account that only had Google.
+- **Account pictures.** Your Minecraft head (automatic, and first), your Google picture, one you upload, or your
+  letter. Shown in the top bar and on /account.
+- The Chat log tells a member who has no player connected how to connect one (`/mcstats connect <email>`).
+- Landing page: a world under the footer, a nudge to try Liveview with the WASD keys, softer flying, and a larger,
+  more prominent title and line at the last call to action.
+- Dev servers (localhost and the like) no longer load Google Analytics or count site analytics.
+
+## 2026-11-29 · mod 2.5.0
+
+### Mod 2.5.0 (Fabric and Paper)
+
+- RPG stats from MMOCore and PlaceholderAPI (Paper), custom items and armor from the server's resource pack drawn
+  as players see them, MMOItems and player heads. [Details](mod/CHANGELOG.md#250-2026-11-29).
+- Players are told that the server's stats are tracked by mcstats, with a link to its page: everyone every 15
+  minutes, and each player shortly after joining. This came in between 2.4.0 and 2.5.0 and isn't in
+  mod/CHANGELOG.md.
+
+### Website
+
+- **MMOCore add-on.** Player pages show each player's RPG stats (needs mod 2.5.0, on Paper).
+- Owners and admins switch add-ons on and off themselves, on **Admin → Add-ons**, its own section with each
+  add-on's settings (MMOCore's included).
+- Custom items show in the 3D player model with the resource pack's pictures and models (needs mod 2.5.0).
+- Search engines: titles and descriptions, canonical and social tags, robots.txt and a sitemap, and a
+  **Search engines** option for public servers.
+- The favicon as ICO and PNG too (48, 192, and an Apple touch icon), for Google and apps that don't use SVG.
+
+## 2026-11-28 · Paper plugin
+
+### Mod: the Paper plugin
+
+- **mcstats for Paper.** The mod is also a Paper plugin, built from the same source, for the same Minecraft
+  versions. Its first jars were numbered 2.4.0 (`mcstats-paper-2.4.0+mc….jar`) although they came two days after
+  2.4.0, and mod/CHANGELOG.md has no entry for them.
+
+### Website
+
+- Fabric or Paper on /mod, /new and Admin → Mod and commands.
+- The landing page's Liveview demo: a small world to fly through, with the game's lighting.
+- Google Analytics on every page, with events for sign-ins, sign-ups, joins, new servers and mod downloads, and
+  which button led there. The README says what that means for privacy.
+- /new: **Start over**, while the server being set up has never sent anything.
+- Site analytics: pick the time zone its days are counted in, by place.
+- Terms of Service and Privacy Policy at /terms and /privacy.
+
+### Discord bot
+
+- Charts, emoji and icons in the bot's replies, and death charts.
+- Faces are looked up by UUID only, so a busy Mojang can't give someone else's face; an old skin's solid hat layer
+  is skipped as the game does; players on offline-mode servers get their face by name.
+
+## 2026-11-27
+
+### Website
+
+- **Site analytics** at /site-analytics: the site's own numbers, for its operators only. Active accounts from past
+  sign-ins, tiles that say their period, and "Not authorized" for anyone else.
+- **Advancements add-on.** A tab with the whole server's advancements in the game's tree, made for
+  all-advancements runs, with an option for shared advancements.
+- Time zone: a new server takes its maker's, and Admin → Server changes it by place.
+- Activity: with only one team, no By team / Share toggles or team-split charts.
+- The chat box says why an account can't send: signed out, not a member, or chat turned off for it.
+- Landing page: a Liveview demo, a new top bar, scroll effects, chart zoom and paging, players further along; more
+  room between sections, and a refresh opens at the top.
+
+### Discord bot
+
+- Owners and admins can both do everything on Admin → Discord: add the bot, change what's shared, `/say`, feeds,
+  channels and commands, and unlink. Before, only owners could change what's shared, `/say` and unlink.
+- `npm run discord:setup` does the bot-token parts of the operator's setup.
+
+## 2026-11-26 · mod 2.3.0, 2.4.0
+
+### Mod 2.4.0
+
+- Switch `/mcstats` commands off from the dashboard, and chat from Discord shows with a `[Discord]` tag.
+  [Details](mod/CHANGELOG.md#240-2026-11-26).
+
+### Mod 2.3.0
+
+- Connect your mcstats account in game (`/mcstats connect`), Liveview inventory screens fixed, and
+  `/liveview optout` removed. [Details](mod/CHANGELOG.md#230-2026-11-26).
+- Jars for several Minecraft versions (1.21.5 to 26.3), one per version. This isn't in mod/CHANGELOG.md.
+- The 2.3.0 jars changed over several commits on 2026-11-25 and 26 without a new number.
+
+### Website
+
+- **Admin → Mod and commands**: every `/mcstats` command with a switch (needs mod 2.4.0). The mod update notice
+  opens with **Read more**.
+- **Join links.** `/<server>/join/<token>` lets a browser in like the join password. Made, copied, replaced and
+  turned off on Admin → Server and in the last step of setup.
+- Server pages move from `/s/<server>/` to `/<server>`. Old addresses redirect for good and keep you joined.
+- **Your servers.** /servers lists the servers you're in, with their icons, to switch between them.
+- **Connect a player.** Once connected, **Connect** above the Chat log's message box lets you chat as your player;
+  admins see the connected email under Admin → Players and can disconnect it (needs mod 2.3.0).
+- The **owner** role, and a permission to chat as Admin.
+- A smaller top bar, server icons, and the mod's downloads for each Minecraft version.
+- More names are reserved for the site's own pages. The old workers.dev address redirects to mcstats.live, except
+  the mod's uploads and jar downloads.
+- Fixed: who was counted as online.
+
+### Discord bot
+
+- **The Discord bot.** Slash commands, a two-click install from Admin → Discord, feeds of what happens on the
+  server, and `/say` into the game (DISCORD.md).
+
+## 2026-11-25 · mod 2.1.0, 2.2.0
+
+### Mod 2.2.0
+
+- In-game menus (`/mcstats view`), more `/mcstats` commands, and `/liveview help`.
+  [Details](mod/CHANGELOG.md#220-2026-11-25).
+
+### Mod 2.1.0
+
+- Update notices for operators in game, editing inventories from Liveview, and Liveview chat as the game shows
+  it. [Details](mod/CHANGELOG.md#210-2026-11-25). 2.1.0 and 2.2.0 were first committed together.
+
+### Website
+
+- **mcstats accounts.** Sign in with an email and password, once for the whole site. Passwords are typed twice
+  when chosen or changed.
+- **Seasons from Admin.** Start a new one, move starts, remove the newest; a season menu in the footer.
+- Admin says when the server's mod is out of date, with what changed since and whether it's urgent.
+- Liveview: move items in a player's inventory, ender chest and containers, with controls on (needs mod 2.1.0);
+  chat in the game's colors; the page lists the Liveview commands.
+- A page for the mod (/mod), linked from the home page and from each server's Admin and footer.
+- Link previews (title, description and picture) when a page is shared.
+- The mod's config file from the dashboard uploads to mcstats.live, and the jar downloads from it.
+- Front page: the game's cloud layer, a bigger title and a shorter player example. The Played tile shows all time
+  or the last 7 days. The sign-in code email has a sign-in link. The top bar stays put.
+
+## 2026-11-24
+
+### Website
+
+- **Making a server.** A front page built from the real dashboard, and a join password for each server.
+- **Admin → Server**, with a choice of accent color and tab style.
+- Egg SMP's eggs become an add-on.
+
+## 2026-11-22 · mod 2.0.0
+
+**Breaking:** Liveview moves into the mod, and one site serves many Minecraft servers. Servers on the standalone
+Liveview mod have to remove it and make new keys (mod/CHANGELOG.md, "Coming from the standalone Liveview mod"),
+and a single-server deploy of the website has to move its data over (README → Moving from the single-server
+version).
+
+### Mod 2.0.0
+
+- Liveview is part of the mod, behind two keys made in game; the server decides who gets in; the mod is renamed
+  mcstats. [Details](mod/CHANGELOG.md#200-2026-11-22).
+- The jar changed twice more that day without a new number (who gets into Liveview, and the upload address for
+  many servers).
+
+### Website
+
+- **Liveview.** Admins watch the world live from a new tab (needs mod 2.0.0).
+- **Many servers on one site.** Each server's data is in its own Durable Object, and each has its own mod key.
+- Roles for the site's operators (super admins), and Liveview permissions on the Roles page.
+
+## 2026-11-21
+
+### Website
+
+- **Chat log rules.** Admins hide kinds of messages, or ones matching some text, with show rules as exceptions,
+  from Admin or by right-clicking a message.
+- Deaths the server had no wording for read as a sentence, in team colors, with the weapon's color and tooltip.
+- Combat: the running total rises kill by kill and can be zoomed and scrolled; the middle team's tooltip lists all
+  of its kills and deaths.
+- Hovering an advancement in the chat log shows what it is.
+- Dropdown arrows and form notes line up.
+
+## 2026-11-20 · mod 1.9.0
+
+### Mod 1.9.0
+
+- Each weapon and tool's tooltip is sent with the gear. [Details](mod/CHANGELOG.md#190-2026-11-20).
+
+### Website
+
+- **Redesign.** Square hairline panels, pixel numbers and titles, cut pixel corners and short 45-degree shadows, a
+  softer light mode, and chat names in the teams' own colors. The wordmark and tab title read mcstats.
+- Dark mode by default.
+- The weapon under the player model shows in game colors with its tooltip and real enchantments (needs mod 1.9.0),
+  the egg on its own line, and a list of everything they carry.
+- An Analytics tab on Admin.
+- Graphs scroll with the y-axis held still and nearby data ready; Players online always reaches at least 10.
+
+## 2026-11-19
+
+### Website
+
+- Admin settings save with a Save button; teams over time are editable.
+- Admins can give a death to a player from its right-click menu, see who has the kill, clear it, and add
+  "(by name)" to the message.
+- Combat: a middle team in the combat bar.
+- Chat you send shows in place in the log, without the unread flash. The leaderboard note names the season.
+- Player page fixes.
+
+## 2026-11-18 · mod 1.7.1, 1.8.0
+
+### Mod 1.8.0
+
+- Whispers between the website and the game, `<web>` players in Tab suggestions, and messages sent to everyone one
+  by one reach the chat log. [Details](mod/CHANGELOG.md#180-2026-11-18).
+- The 1.8.0 jar changed twice more that day without a new number.
+
+### Mod 1.7.1
+
+- Web chat reconnects after a dashboard deploy. [Details](mod/CHANGELOG.md#171-2026-11-18).
+
+### Website
+
+- **Whispers.** `/w`, `/msg` and `/tell` from the Chat log (needs mod 1.8.0), and the chat log updates live.
+- **Teams on Admin.** New teams, order, colors and where each is shown; a team change can count from now on, so
+  what a player did before stays with their earlier team.
+- The player card shows the past 24 hours; Usually on moves to the profile, averaged since the season began.
+- Players online: a Share mode, the average split by team, thinner stacked team lines, a y-axis that fits the
+  range, and sideways scroll pans.
+- Web chat names keep their team color. Web chat tells the mod when it has lost the connection, and drops
+  connections that have gone quiet.
+
+## 2026-11-17
+
+### Website
+
+- **The Admin page**, and gaps after an outage filled in automatically.
+- The live online list: badges, the count and the pill update the moment someone joins or leaves.
+- Egg cards match the latest Egg SMP mod (Skyblocker, Woods, Combo, Sulfur and Purpur details, and the Doggo Egg).
+- Far fewer database reads, and a banner when the database's daily limit is hit.
+- Web chat: the dashboard answers the mod's pings itself, so a connection lost in a deploy is made again.
+
+## 2026-11-16 · mod 1.6.1, 1.7.0
+
+### Mod 1.7.0
+
+- The full tab list is sent as who's online. [Details](mod/CHANGELOG.md#170-2026-11-16).
+
+### Mod 1.6.1
+
+- Web chat answers no longer get stuck, and late messages are dropped. [Details](mod/CHANGELOG.md#161-2026-11-16).
+
+### Website
+
+- Who's online merges the mod's list with the server-list ping (needs mod 1.7.0), and players it missed are filled
+  in from joins and leaves.
+- **Hidden players.** A list of players left out of Activity and Combat.
+- **Player aliases.** Merge a player's accounts into one profile.
+- Web chat: a clearer sending state and no false failures.
+- Combat leaves out world-border deaths; in Activity, teams fill the bar and season shading ends at it.
+
+## 2026-11-14 · mod 1.4.0, 1.5.0, 1.6.0
+
+### Mod 1.6.0
+
+- Advancements: the tree and each player's progress. [Details](mod/CHANGELOG.md#160-2026-11-14).
+
+### Mod 1.5.0
+
+- The weapon in a death message is sent with its tooltip. [Details](mod/CHANGELOG.md#150-2026-11-14).
+
+### Mod 1.4.0
+
+- How each death happened, and Egg SMP eggs in the gear report. [Details](mod/CHANGELOG.md#140-2026-11-14).
+- Admins' web chat shows as `[Web] [Admin]` in game (added before 1.4.0 was numbered, so it's in this jar).
+
+### Website
+
+- **The Combat page**, and egg and combat cards on player pages (needs mod 1.4.0). The death log has the newest
+  at the bottom and opens there.
+- Player pages show advancements (needs mod 1.6.0), and the weapon's tooltip on hover (needs mod 1.5.0).
+- Activity and chat log updates, 3D player model fixes, and smoother pinch zoom.
+- Team name tags are hidden in the chat log; new header tabs.
+- The season officially starts.
+
+## 2026-11-13 · mod 1.2.0, 1.3.0
+
+### Mod 1.3.0
+
+- Web chat: messages typed on the dashboard show in game. [Details](mod/CHANGELOG.md#130-2026-11-13).
+
+### Mod 1.2.0
+
+- Each online player's gear is sent. [Details](mod/CHANGELOG.md#120-2026-11-13).
+
+### Website
+
+- **The 3D player model**, with armor, trims, the best weapon (held forward as in game) and the egg (needs mod
+  1.2.0).
+- **Web chat.** Roster players send game chat from the Chat log (needs mod 1.3.0).
+- Season 2 starts November 15.
+
+## 2026-11-06
+
+### Website
+
+- Team colors on the leaderboard, and a rotated, clearer heatmap.
+
+## 2026-11-04
+
+### Website
+
+- **Season 2.** Season 1 is archived at /s1/, the main page starts blank, and teams arrive.
+- Team rosters are kept in the database instead of a secret.
+
+## 2026-10-30 · mod 1.0.1, 1.0.2, 1.1.0
+
+### Mod 1.1.0
+
+- Deaths and advancements are sent styled. [Details](mod/CHANGELOG.md#110-2026-10-30).
+
+### Mod 1.0.2
+
+- Cloudflare Access refusing the token is told apart from the dashboard refusing it.
+  [Details](mod/CHANGELOG.md#102-2026-10-30).
+
+### Mod 1.0.1
+
+- A config file with a byte-order mark is read, and the console says more. [Details](mod/CHANGELOG.md#101-2026-10-30).
+
+### Website
+
+- Chat log: deaths in red, styled kill messages (needs mod 1.1.0), search, player cards, a paused status, and chat
+  on player pages.
+- A taller chat strip with exact name colors, and deaths on it as small diamonds.
+- Pinch to zoom on the activity charts; player pages default to 6 hours and 24 hours.
+- The players graphs keep one scale, up to the all-time peak. The chat log's graph scales to what's shown, with
+  gridlines that glide to the new scale when paging.
+- The folded online bar becomes a floating count at the bottom right.
+- A script that tests a chat config file the way the mod sends.
+
+## 2026-10-29 · mod 1.0.0
+
+### Mod 1.0.0
+
+- The first release: a server-side Fabric mod that sends chat, joins, leaves, deaths and advancements.
+  [Details](mod/CHANGELOG.md#100-2026-10-29).
+- The jar changed once more that night without a new number (team-colored names).
+
+### Website
+
+- **The Chat log.** A page for the game's chat that follows the players graph, with team-colored names and unread
+  counts (deaths and advancements count too).
+- **1d** (midnight to midnight) on Players online and the leaderboard; the leaderboard's 30d is gone.
+- Players online shows the live 24 hours by default and pages back by whole days.
+- A light/dark switch.
+
+## 2026-10-28
+
+### Website
+
+- Player pages: loading placeholders, prefetching on hover, bars that grow in, and a player badge.
+- A fixed 0–60 minute scale on hourly charts; Players online fits its y-axis to the peak.
+- One-off empty readings while players stay on are repaired, past data included.
+
+## 2026-10-27
+
+### Website
+
+- The first dashboard, for one server behind Cloudflare Access: players online with a trend line and who's online
+  on hover, daily activity as a 14-day bar chart, a leaderboard with a date picker, live updates, adjustable time
+  windows on every chart, player heads, and a note where the data starts.

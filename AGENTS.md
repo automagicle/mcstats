@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Notes for coding agents working on mcstats. The README explains how the site works (features, deploy, security
-model); DESIGN.md is how it looks; DISCORD.md is the Discord bot; mod/README.md and mod/PROTOCOL.md are the server
+model); CHANGELOG.md is what changed, site and mod, by date; DESIGN.md is how it looks; DISCORD.md is the Discord bot; mod/README.md and mod/PROTOCOL.md are the server
 mod and Liveview's wire format. This file is the map: where things are, how they fit, and what's easy to get wrong.
 
 ## What it is
@@ -144,7 +144,8 @@ The Worker injects only the add-ons a server has switched on, so other servers n
 - Java, Gradle, JDK 25. Fabric for several Minecraft versions (`mod/versions/<mc>/`) and a Paper plugin
   (`mod/paper/<mc>/`) from shared source with a preprocessor (`//#if PAPER`, `//#if FABRIC`).
 - `npm run build:mod` builds and copies released jars into `public/downloads/`. Build folders are gitignored.
-- A release bumps `version` in mod/gradle.properties and adds to mod/CHANGELOG.md. Then
+- The mod is versioned with semver; the website isn't (see Versions and the changelog). A mod release bumps
+  `version` in mod/gradle.properties, adds an entry to mod/CHANGELOG.md, and adds a summary to CHANGELOG.md. Then
   `node scripts/mod-info.mjs` regenerates src/modinfo.gen.js. `npm test` fails if that file is stale
   (`mod-info.mjs --check`).
 - The mod doesn't follow redirects, so `/api/ingest/*` and `/downloads/*` are never redirected.
@@ -169,14 +170,57 @@ The Worker injects only the add-ons a server has switched on, so other servers n
 - wrangler dev restarts the Worker on every file change, which drops WebSockets; the pages reconnect.
 - Never load analytics on dev hosts: see Analytics below.
 
+## Versions and the changelog
+
+CHANGELOG.md (at the root) is one timeline of everything users would notice, website and mod, newest first, with a
+heading per day. mod/CHANGELOG.md is the mod's own, versioned and more detailed.
+
+**The website has no version number.** Only one version of it is ever live, so a number would tell no one
+anything. Its changes are listed by the date they were deployed. Don't add a version to package.json.
+
+**The mod uses semantic versioning** (`version` in mod/gradle.properties), because servers run old jars and the
+dashboard tells them to update whenever the number is newer than theirs:
+
+- **Patch** (2.5.1): only fixes things.
+- **Minor** (2.6.0): adds something. An older mod keeps working with the website, without the new feature, and the
+  new mod works with a website that doesn't know about it yet.
+- **Major** (3.0.0): server owners have to do something or it stops working: a config or key change, a protocol
+  change (`/api/ingest/*`, mod/PROTOCOL.md) an older mod or website can't handle, a dependency they must install,
+  or a feature they relied on removed. Ask the user before making a major release.
+- Every change to mod source that ships in a jar gets a new number, however small. Never rebuild jars under a
+  number that has already shipped (this happened to 1.8.0, 2.0.0, 2.3.0 and 2.4.0, and to the Paper plugin's first
+  jars, numbered 2.4.0). Fabric and Paper share the number.
+
+How to keep CHANGELOG.md:
+
+- Each user-visible change adds a bullet in the same commit, under today's heading (`## YYYY-MM-DD`, the user's
+  local date; make it if it isn't there) and under `### Website`, `### Mod X.Y.Z` or `### Discord bot`. Write
+  for the people who use the site, in the commit-message voice. Internal changes (tests, refactors, docs for
+  developers like this file) need no entry.
+- A change committed but not deployed that day goes under `## Unreleased` instead; when it's deployed, move it under
+  that day's heading and leave `## Unreleased` saying "Nothing yet."
+- A website feature that needs a newer mod says "(needs mod X.Y.Z)".
+- Something that stops working the old way, so server owners or members must act (a removed feature, addresses
+  that change with no redirect, a step they must take), gets a `**Breaking:** what and what to do` line straight
+  under the day's heading. Website breaks are rare; ask the user first, as for a major mod release.
+- A mod release: the day's heading gains ` · mod X.Y.Z` (`## 2026-11-29 · mod 2.5.0`), and its `### Mod X.Y.Z`
+  section has a line or two of summary and a link to its entry in mod/CHANGELOG.md
+  (`[Details](mod/CHANGELOG.md#250-2026-11-29)`). The full entry goes in mod/CHANGELOG.md, written for server
+  admins: src/changelog.js parses it and the dashboard and the mod show it to them, so keep its format (`- `
+  bullets under `###` headings, `**Urgent:**` for urgent releases). Tag the release commit `vX.Y.Z` and push the
+  tag (`git push origin vX.Y.Z`).
+
 ## Shipping
 
 - Work on `main`. A collaborator pushes too: `git fetch` and rebase before pushing.
 - Only commit your own changes. If the tree has someone else's uncommitted work, stage your hunks only
   (`git add -p` or `git apply --cached`); don't stash, autostash, commit or discard theirs.
-- Order: commit → fetch/rebase → `npm test` → push → `npm run deploy` (applies DIRECTORY migrations remotely,
-  then `wrangler deploy`) → check a live endpoint. Right after a deploy a request can briefly 500 while the
-  new version rolls out; check `wrangler tail` before assuming a bug.
+- Order: commit (with its CHANGELOG.md bullet) → fetch/rebase → `npm test` → push (and the `vX.Y.Z` tag, for a mod
+  release) → `npm run deploy` (applies DIRECTORY migrations remotely, then `wrangler deploy`) → check a live
+  endpoint. Right after a deploy a request can briefly 500 while the new version
+  rolls out; check `wrangler tail` before assuming a bug.
+- CHANGELOG.md often conflicts on rebase, since both of you add to today's heading: keep both sets of bullets. If
+  a collaborator released the mod meanwhile, take the next version after theirs.
 - Commit messages are a short summary of what changed for the user ("Site analytics: pick the time zone days are
   counted in, by place"), not of the code.
 

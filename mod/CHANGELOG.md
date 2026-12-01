@@ -5,11 +5,13 @@ Every release of the mod in `mod/`, newest first. The version is `version` in
 
 The numbers follow [semantic versioning](https://semver.org): a patch release fixes something, a minor
 release adds something that older dashboards simply ignore, and a major release changes what the mod is
-or what it needs. Each entry says which dashboard features need that version; an older mod keeps working
-with a newer dashboard, without those features.
+or what it needs, so server owners have to do something. Each entry says which dashboard features need
+that version; an older mod keeps working with a newer dashboard, without those features.
 
-When you release a new version: bump `version`, add an entry at the top of this file, and update the
-jar name in [README.md](README.md).
+When you release a new version: bump `version`, add an entry at the top of this file, add a short summary
+with a link back here under the day's heading in the repository's root [CHANGELOG.md](../CHANGELOG.md) (the whole
+site's timeline; its header and AGENTS.md have the rules), tag the commit `v<version>`, and update the jar
+name in [README.md](README.md). Every change that ships in a jar gets a new version, however small.
 
 This file is also what admins are shown when their server runs an older mod: the dashboard's Admin page
 lists every entry newer than the server's version, and the mod (2.1.0 or newer) tells operators in game.
