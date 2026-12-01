@@ -3179,7 +3179,8 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 /* the footer's own lines sit over the bedrock at the bottom, on a shadow that rises out of it */
 .home-foot-in {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
-  display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap;
+  /* baseline, so the copyright's first line sits on the same line as the others rather than centred on its two */
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px 16px; flex-wrap: wrap;
   padding: 44px max(16px, calc((100% - 1120px) / 2)) 20px; text-shadow: 2px 2px 0 #1a1a1a;
   background: linear-gradient(rgba(6, 4, 4, 0), rgba(6, 4, 4, 0.24) 45%, rgba(6, 4, 4, 0.36));
 }
