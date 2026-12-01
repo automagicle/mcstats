@@ -339,7 +339,7 @@
       h('h2', { class: 'site-h2', text: 'Your servers' }),
       h('p', { class: 'site-sub', text: 'Every server you’ve made, joined or added, with who’s on and your role in each.' }),
       h('div', { class: 'site-row' }, h('a', { class: 'btn btn-primary', href: '/servers', text: 'Open your servers' }),
-        h('a', { class: 'btn', href: '/new?fresh=1', text: 'Create a server' }), h('a', { class: 'btn', href: '/join', text: 'Join a server' })),
+        h('a', { class: 'btn', href: '/new?fresh=1', text: 'Link a server' }), h('a', { class: 'btn', href: '/join', text: 'Join a server' })),
       made.length ? h('h2', { class: 'site-h2', text: 'Setting up the ones you made' }) : null,
       made.length ? h('ul', { class: 'wiz-mine' }, made) : null,
       pic ? pictureSection(me, pic, (p) => { face.replaceChildren(pictureEl(p, me.email, 'acct-face-pic')); markAccount(me.email, p); }) : null,
@@ -723,7 +723,7 @@
       h('p', { class: 'site-sub', text: 'The servers you’ve made, joined or added. Drag one by its handle to change the order.' }),
       list, empty, err,
       h('p', { class: 'site-hint my-note', text: 'Removing a server only takes it off this list: you keep whatever you are there, and can add it again from its page.' }),
-      h('div', { class: 'site-row' }, h('a', { class: 'btn', href: '/join', text: 'Join a server' }), h('a', { class: 'btn', href: '/new?fresh=1', text: 'Create a server' }))));
+      h('div', { class: 'site-row' }, h('a', { class: 'btn', href: '/join', text: 'Join a server' }), h('a', { class: 'btn', href: '/new?fresh=1', text: 'Link a server' }))));
     await load();
     setInterval(() => { if (!document.hidden) load(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
@@ -834,7 +834,7 @@
   const next = (n) => h('button', { type: 'button', class: 'btn btn-primary site-go', text: 'Next', onclick: () => show(n) });
 
   function stepEmail() {
-    frame('Make a server', 'First, sign in to your mcstats account, or create one. You’ll be the server’s owner.',
+    frame('Link a server', 'First, sign in to your mcstats account, or create one. You’ll be the server’s owner.',
       authForms({ next: '/new', done: async () => { W.me = await api('/api/site/me'); markAccount(W.me.email, (await meAgain()).picture); show(2); } }));
   }
 
@@ -1066,7 +1066,7 @@
       h('h2', { class: 'site-h2', text: 'Connecting it' }),
       h('p', { class: 'site-sub', text: 'The mod needs your server’s key to know where to send things. You get the key, and the file to put it in, when you set up the server’s page.' }),
       mine.length ? h('ul', { class: 'wiz-mine' }, mine) : null,
-      h('div', { class: 'site-row' }, h('a', { class: 'btn', href: mine.length ? '/new?fresh=1' : '/new', text: 'Create a server' }))));
+      h('div', { class: 'site-row' }, h('a', { class: 'btn', href: mine.length ? '/new?fresh=1' : '/new', text: 'Link a server' }))));
   }
 
   // Where the config file is: for the edition picked on the install step, or both when none was picked.

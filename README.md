@@ -63,7 +63,7 @@ Signing in with Google is optional too: without its settings the Google button i
 `https://<site>/api/account/google/callback`, its Client ID as `GOOGLE_CLIENT_ID` in `wrangler.jsonc` and its secret
 as the `GOOGLE_CLIENT_SECRET` secret.
 
-Then open the site, choose **Create a server**, and follow the steps: create your mcstats account (or sign in), name the server, pick
+Then open the site, choose **Link a server**, and follow the steps: create your mcstats account (or sign in), name the server, pick
 its address (`/<address>`, checked as you type; names the site uses or may come to use, like `/settings`, can't be taken) and whether its stats are **private** (players need its join
 password) or **public** (anyone with the address can look; no password needed), install the mod, paste the key it
 shows into the mod's config, and wait for the first upload. Players of a private server get in with its **join
@@ -783,7 +783,7 @@ started, never who: no email, server name, server address, key or file name goes
   `account`, `servers`, `mod` or `server` (any server's own pages).
 - The last five events also carry the `cta`, `ui_location` and `from_page` of the last such link clicked in that tab
   (`sessionStorage` `mcs_from`), or `direct`. So a `sign_up` with `ui_location: header`, `cta: create` came from the
-  header's "Create a server".
+  header's "Link a server".
 - Events fire after the server says yes, not on the button press, so a wrong password isn't a `login`. The page waits
   for the tag (at most 0.8 s) before moving on, and GA4 sends with a beacon, so the event isn't lost to the navigation.
 - Not covered: join links (`/<server>/join/<token>` is a redirect from the Worker, before any page), and players added
@@ -808,7 +808,7 @@ started, never who: no email, server name, server address, key or file name goes
 ```bash
 printf 'SESSION_SECRET=local-session-secret-0123456789abcdef\nEMAIL_DEV_LOG=1\nOPS_TOKEN=local-ops-token-0123456789abcdef0123\nCHAT_INGEST_TOKEN=local-dev-token-0123456789abcdef0123456789\n' > .dev.vars
 npm run dir:migrate:local
-npm run dev               # http://localhost:8787: Create a server; account codes are printed in this terminal
+npm run dev               # http://localhost:8787: Link a server; account codes are printed in this terminal
 ```
 
 `EMAIL_DEV_LOG=1` prints emails instead of sending them. `DEV_NO_AUTH=1` (with an optional `DEV_EMAIL=`) lets
