@@ -3185,6 +3185,8 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 }
 .home-foot-brand { color: #fff; }
 .home-foot-by { color: #fff; }
+/* two short lines rather than one long one, so it takes little of the row */
+.home-foot-copy { line-height: 1.35; white-space: nowrap; }
 
 @media (max-width: 600px) {
   .home-titlewrap { font: 400 50px/1 var(--px-50); }
