@@ -24,6 +24,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-1
+
+### Website
+
+- Write "©2026 Empty Console. All Rights Reserved" in website front page footer
+
 ## 2026-11-30 · mod 2.6.0
 
 ### Mod 2.6.0 (Fabric, Paper and now Forge)
