@@ -39,8 +39,8 @@ public final class PlayerSampler {
 				String name = player.getPlainTextName();
 				Inventory inventory = player.getInventory();
 				FoodData food = player.getFoodData();
-				GameType mode = player.gameMode();
-				ItemStack held = inventory.getSelectedItem();
+				GameType mode = dev.mcserverstats.compat.Compat.gameMode(player);
+				ItemStack held = dev.mcserverstats.compat.Compat.selectedItem(inventory);
 				samples.add(new PlayerSample(
 						uuid,
 						name == null ? "" : name,
@@ -55,7 +55,7 @@ public final class PlayerSampler {
 						food == null ? 0 : food.getFoodLevel(),
 						food == null ? 0.0f : food.getSaturationLevel(),
 						mode == null ? "" : mode.getName(),
-						inventory.getSelectedSlot(),
+						dev.mcserverstats.compat.Compat.selectedSlot(inventory),
 						Ids.item(held),
 						List.of(
 								Ids.item(inventory.getItem(36)),
@@ -88,8 +88,9 @@ public final class PlayerSampler {
 				return null;
 			}
 			for (Property property : properties.get("textures")) {
-				if (property != null && property.value() != null && !property.value().isBlank()) {
-					return property.value();
+				String value = property == null ? null : dev.mcserverstats.compat.ItemData.value(property);
+				if (value != null && !value.isBlank()) {
+					return value;
 				}
 			}
 		} catch (Throwable thrown) {

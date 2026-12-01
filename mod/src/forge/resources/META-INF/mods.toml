@@ -1,0 +1,32 @@
+# The Forge mod's description; the values in braces come from forge/<mc>/gradle.properties (forge.gradle).
+modLoader="javafml"
+# any javafml: its version isn't always Forge's (Forge 48 for 1.20.2 has javafml 47); the forge dependency below decides
+loaderVersion="[1,)"
+license="MIT"
+issueTrackerURL="https://mcstats.live/"
+
+[[mods]]
+modId="mcstats_chat"
+version="${version}"
+displayName="mcstats"
+displayURL="https://mcstats.live/"
+authors="mcstats"
+# Server side only: players don't install it, and a client without it can join.
+displayTest="IGNORE_ALL_VERSION"
+description='''Sends chat, joins, leaves, deaths (with who did it) and advancements, what players wear and carry, and their advancement progress, to an mcstats dashboard, shows chat sent from the dashboard in game, passes whispers between the game and the dashboard, lets the dashboard's admins watch the world live (Liveview), and gives players /mcstats menus for stats and how they look on the dashboard.'''
+
+[[dependencies.mcstats_chat]]
+modId="forge"
+mandatory=true
+type="required"
+versionRange="${forge}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.mcstats_chat]]
+modId="minecraft"
+mandatory=true
+type="required"
+versionRange="${minecraft}"
+ordering="NONE"
+side="BOTH"

@@ -8983,7 +8983,7 @@ function renderAdmin() {
           : empty('Nothing has happened to it lately.')));
   };
 
-  // every jar the site has, by edition (the Fabric mod or the Paper plugin), Minecraft version and mod version,
+  // every jar the site has, by edition (the Fabric mod, the Paper plugin or the Forge mod), Minecraft version and mod version,
   // starting on the one the server needs: the edition its mod said it is when it connected
   const downloadCard = () => {
     const m = d.mod;
@@ -8999,7 +8999,7 @@ function renderAdmin() {
         return;
       }
       const folder = e === 'paper' ? 'plugins/' : 'mods/';
-      const old = e === 'paper' ? 'mcstats-paper' : 'mcstats-chat';
+      const old = e === 'paper' ? 'mcstats-paper' : e === 'forge' ? 'mcstats-forge' : 'mcstats-chat';
       // the server's own edition starts on the jar for its Minecraft version; the other starts on the newest
       where.replaceChildren(
         modPicker(m.downloads, { suggested: e === known ? m.suggested : null, latest: m.version, edition: e }),
@@ -9007,11 +9007,11 @@ function renderAdmin() {
           el('a', { href: '/mod', text: 'What it needs and how to install it' })));
     };
     fill(admin.edition);
-    const what = known ? `The server runs the ${UI.EDITIONS[known].name} ${known === 'paper' ? 'plugin' : 'mod'}${runs ? ` on Minecraft ${runs}` : ''}, so that’s picked below.`
+    const what = known && UI.EDITIONS[known] ? `The server runs the ${UI.EDITIONS[known].kind}${runs ? ` on Minecraft ${runs}` : ''}, so that’s picked below.`
       : runs ? `The server runs Minecraft ${runs}, so that’s picked below.` : 'Players don’t install anything.';
     return el('section', { class: 'card adm-card mod-page adm-mod-dl' },
       el('h2', { class: 'site-title', text: 'The mcstats mod' }),
-      el('p', { class: 'site-sub', text: `It runs on the Minecraft server and sends what happens there to these pages, as a Fabric mod or a Paper plugin. ${what}` }),
+      el('p', { class: 'site-sub', text: `It runs on the Minecraft server and sends what happens there to these pages, as a Fabric mod, a Paper plugin or a Forge mod. ${what}` }),
       UI.editionChoice(admin.edition, (e) => { admin.edition = e; fill(e); }),
       where,
       // the key that ties the mod to this server is made in setup, by its owners
@@ -9108,7 +9108,7 @@ function renderAdmin() {
       el('p', { class: 'adm-note' },
         'To update: ', el('a', { href: mu.jar_url, download: '', text: `download ${mu.jar}` }),
         mu.edition === 'paper' ? `, put it in the server’s plugins folder in place of the old mcstats-paper jar, and restart the server. The config file stays as it is.`
-          : `, put it in the server’s mods folder in place of the old mcstats-chat jar, and restart the server. The config file stays as it is.`),
+          : `, put it in the server’s mods folder in place of the old ${mu.edition === 'forge' ? 'mcstats-forge' : 'mcstats-chat'} jar, and restart the server. The config file stays as it is.`),
       body, more);
   };
 

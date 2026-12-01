@@ -40,8 +40,11 @@ const mod = {
     { file: 'mcstats-chat-1.1.0.jar', version: '1.1.0', minecraft: '~26.2', label: '26.2.x' },
     { file: 'mcstats-paper-1.2.0+mc26.2.jar', edition: 'paper', version: '1.2.0', minecraft: '26.2', label: '26.2' },
     { file: 'mcstats-paper-1.2.0+mc1.21.11.jar', edition: 'paper', version: '1.2.0', minecraft: '1.21.11', label: '1.21.11' },
+    { file: 'mcstats-forge-1.2.0+mc26.2.jar', edition: 'forge', version: '1.2.0', minecraft: '26.2', label: '26.2' },
+    { file: 'mcstats-forge-1.2.0+mc1.21.8.jar', edition: 'forge', version: '1.2.0', minecraft: '>=1.21.6 <=1.21.8', label: '1.21.6–1.21.8' },
   ],
   paper: { jar: 'mcstats-paper-1.2.0+mc26.2.jar' },
+  forge: { jar: 'mcstats-forge-1.2.0+mc26.2.jar' },
 };
 
 describe('changelog', () => {
@@ -133,7 +136,16 @@ describe('Minecraft versions', () => {
     expect(modUpdate('1.0.0', mod, '1.21.11')).toMatchObject({ edition: 'fabric', jar_url: '/downloads/mcstats-chat-1.2.0+mc1.21.11.jar' });
   });
 
-  it('tells the Paper plugin from the Fabric mod by its User-Agent', () => {
+  it('picks the Forge mod for a Forge server, and never a Fabric or Paper jar for one', () => {
+    expect(modJar('1.21.7', null, mod, 'forge').file).toBe('mcstats-forge-1.2.0+mc1.21.8.jar');
+    expect(modJar('26.2', null, mod, 'forge').file).toBe('mcstats-forge-1.2.0+mc26.2.jar');
+    expect(modJar('1.21.11', null, mod, 'forge')).toMatchObject({ file: 'mcstats-forge-1.2.0+mc26.2.jar', edition: 'forge' }); // none for it: the default
+    expect(modJar('26.2', '1.1.0', mod, 'forge')).toMatchObject({ file: 'mcstats-forge-1.2.0+mc26.2.jar', edition: 'forge' });
+    expect(modUpdate('1.0.0', mod, '1.21.6', 'forge')).toMatchObject({ edition: 'forge', jar_url: '/downloads/mcstats-forge-1.2.0+mc1.21.8.jar' });
+  });
+
+  it('tells the Paper plugin and the Forge mod from the Fabric mod by its User-Agent', () => {
+    expect(editionFromAgent('mcstats-chat/2.6.0 (Minecraft 1.20.1) Forge')).toBe('forge');
     expect(editionFromAgent('mcstats-chat/2.4.0 (Minecraft 26.2) Paper')).toBe('paper');
     expect(editionFromAgent('mcstats-chat/2.4.0 (Minecraft 26.2)')).toBe('fabric');
     expect(editionFromAgent('mcstats-chat/1.2.0')).toBe('fabric');

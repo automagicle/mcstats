@@ -1,0 +1,7 @@
+{
+	"edition": "forge",
+	"version": "${version}",
+	"minecraft": "${range}",
+	"built": "${built}",
+	"java": "${java}"
+}

@@ -1,0 +1,32 @@
+// One Forge jar per Minecraft version group (forge/<mc>/, forge.gradle), from the same shared source as the Fabric
+// mod and the Paper plugin (../src/main, ../src/mixin) plus Forge's own (../src/forge).
+//   ../gradlew -p forge build          every Forge jar, collected in forge/build/libs/
+//   ../gradlew -p forge :26.2:build    one version
+plugins {
+	// 1.20.1 to 1.21.11 are obfuscated and remapped; 26.x is unobfuscated (Mojang's names, nothing to remap)
+	id 'dev.architectury.loom' version "${loom_version}" apply false
+	id 'dev.architectury.loom-no-remap' version "${loom_version}" apply false
+}
+
+subprojects {
+	apply from: rootProject.file('forge.gradle')
+}
+
+tasks.register('build') {
+	group = 'build'
+	description = 'Builds the Forge mod for every Minecraft version.'
+	dependsOn subprojects.collect { "${it.path}:build" }
+	doLast {
+		def out = layout.buildDirectory.dir('libs').get().asFile
+		out.mkdirs()
+		subprojects.each { p ->
+			p.layout.buildDirectory.dir('libs').get().asFile.listFiles()
+				?.findAll { it.name.endsWith('.jar') && !it.name.contains('-sources') && !it.name.contains('-dev') }
+				?.each { f -> java.nio.file.Files.copy(f.toPath(), new File(out, f.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+		}
+	}
+}
+tasks.register('clean', Delete) {
+	delete layout.buildDirectory
+	dependsOn subprojects.collect { "${it.path}:clean" }
+}

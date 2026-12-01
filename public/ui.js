@@ -6,7 +6,7 @@
 //              or changes a select needs nothing new. A select with data-native, multiple or size > 1 is left be.
 //   Mod jars   mcstatsUI.modDownload(downloads, { suggested, latest, edition }): the mod's download, as on /mod,
 //              with a Minecraft version and a mod version to pick (used by /mod, /new and the admin pages).
-//              mcstatsUI.editionChoice(initial, onChange): Fabric or Paper, the two editions of the mod, as two
+//              mcstatsUI.editionChoice(initial, onChange): Fabric, Paper or Forge, the three editions of the mod, as
 //              cards to pick from; the pick is remembered in this browser (mcstatsUI.savedEdition()).
 (() => {
   const SKIP = (sel) => sel.multiple || sel.size > 1 || sel.hasAttribute('data-native');
@@ -239,17 +239,18 @@
     n.append(...kids.filter((k) => k != null));
     return n;
   }
-  // ---------- the two editions: the Fabric mod and the Paper plugin ----------
+  // ---------- the three editions: the Fabric mod, the Paper plugin and the Forge mod ----------
   const EDITIONS = {
-    fabric: { name: 'Fabric', title: 'Fabric', text: 'A modded server. Its mods go in a mods folder.' },
-    paper: { name: 'Paper', title: 'Paper', text: 'A plugin server (Paper, or a fork of it like Purpur). Its plugins go in a plugins folder.' },
+    fabric: { name: 'Fabric', title: 'Fabric', kind: 'Fabric mod', text: 'A Fabric server. Its mods go in a mods folder.' },
+    paper: { name: 'Paper', title: 'Paper', kind: 'Paper plugin', text: 'A plugin server (Paper, or a fork of it like Purpur). Its plugins go in a plugins folder.' },
+    forge: { name: 'Forge', title: 'Forge', kind: 'Forge mod', text: 'A Forge server. Its mods go in a mods folder too, and it was installed with Forge’s installer.' },
   };
   const EDITION_KEY = 'mcstats-edition';
-  const editionOf = (d) => (d?.edition === 'paper' ? 'paper' : 'fabric');
+  const editionOf = (d) => (EDITIONS[d?.edition] ? d.edition : 'fabric');
   function savedEdition() {
     try { const e = localStorage.getItem(EDITION_KEY); return EDITIONS[e] ? e : null; } catch { return null; }
   }
-  // initial: 'fabric', 'paper', or null for nothing picked yet. onChange(edition) runs on each pick.
+  // initial: 'fabric', 'paper', 'forge', or null for nothing picked yet. onChange(edition) runs on each pick.
   function editionChoice(initial, onChange) {
     const group = make('div', { class: 'wiz-vis mod-edition', role: 'radiogroup', 'aria-label': 'What the Minecraft server runs' });
     const name = `edition-${Math.random().toString(36).slice(2, 8)}`;
@@ -266,7 +267,7 @@
   }
 
   // downloads: every jar the site has (scripts/mod-info.mjs), newest mod first. suggested: the file to start on.
-  // edition: only that edition's jars ('fabric' or 'paper'); the jars from before Paper are Fabric's.
+  // edition: only that edition's jars ('fabric', 'paper' or 'forge'); the jars from before Paper are Fabric's.
   function modDownload(downloads, { suggested = null, latest = null, fallback = null, edition = 'fabric' } = {}) {
     const list = (downloads || []).filter((d) => editionOf(d) === edition);
     const ed = EDITIONS[edition] || EDITIONS.fabric;
@@ -291,7 +292,7 @@
       link.setAttribute('download', d.file);
       Object.assign(link.dataset, { loader: edition, mc: d.label, version: d.version }); // for the mod_download event (track.js)
       link.textContent = `Download mcstats ${d.version} for ${ed.name}`;
-      hint.textContent = [d.file, `Minecraft ${d.label}`, edition === 'paper' ? 'Paper plugin' : 'Fabric mod', 'server side', d.java && `Java ${d.java.replace('>=', '')}+`].filter(Boolean).join(' · ');
+      hint.textContent = [d.file, `Minecraft ${d.label}`, ed.kind, 'server side', d.java && `Java ${d.java.replace('>=', '')}+`].filter(Boolean).join(' · ');
     };
     game.addEventListener('change', () => { fill(null); show(); });
     ver.addEventListener('change', show);

@@ -21,3 +21,9 @@ mod/versions/*/.gradle/
 # the Paper plugin builds (mod/paper/<mc>/, mod/paper.gradle)
 mod/paper/*/build/
 mod/paper/*/.gradle/
+
+# the Forge mod builds (mod/forge/<mc>/, mod/forge/forge.gradle, a Gradle build of its own)
+mod/forge/build/
+mod/forge/.gradle/
+mod/forge/*/build/
+mod/forge/*/.gradle/

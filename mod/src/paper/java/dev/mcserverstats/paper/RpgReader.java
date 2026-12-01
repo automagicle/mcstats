@@ -268,11 +268,11 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		}
 		JsonObject res = new JsonObject();
 		for (String[] r : RESOURCES) putNumber(res, r[0], statValues.get(r[1]));
-		if (!res.isEmpty()) o.add("res", res);
+		if (res.size() != 0) o.add("res", res);
 
 		JsonObject points = new JsonObject();
 		for (String[] p : POINTS) putNumber(points, p[0], number(got, mm(p[1])));
-		if (!points.isEmpty()) o.add("points", points);
+		if (points.size() != 0) o.add("points", points);
 
 		JsonArray attrs = new JsonArray();
 		for (Attribute a : known.attributes()) {
@@ -308,7 +308,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			Number n = statValues.get(s);
 			if (n != null) statsOut.addProperty(s, n);
 		}
-		if (!statsOut.isEmpty()) o.add("stats", statsOut);
+		if (statsOut.size() != 0) o.add("stats", statsOut);
 
 		JsonArray skills = new JsonArray();
 		for (Map.Entry<Integer, String> e : skillIds.entrySet()) {

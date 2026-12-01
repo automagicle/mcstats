@@ -48,7 +48,7 @@ public final class TerrainHub {
 	private final Map<Long, View> views = new LinkedHashMap<>();
 	private final Map<String, ColumnReport> columns = new HashMap<>();
 	private final Map<SectionId, Set<Long>> waiting = new HashMap<>();
-	private final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor();
+	private final ExecutorService tasks = dev.mcserverstats.compat.Compat.taskExecutor("mcstats-liveview-terrain");
 	private final Semaphore meshPermits = new Semaphore(Math.max(1, Runtime.getRuntime().availableProcessors() / 2));
 	private final AtomicBoolean closed = new AtomicBoolean();
 	private volatile AssetBundle assets;

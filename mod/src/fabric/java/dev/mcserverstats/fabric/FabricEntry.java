@@ -14,7 +14,9 @@ import dev.mcserverstats.liveview.mc.AssetEnvironment;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+//#if MC >= 1.21.5
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+//#endif
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -53,8 +55,14 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 		// Liveview's action feed first, then the chat log's own: the order they've always been registered in.
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> actions.blockBroken(level, player, pos, state));
 		ServerLivingEntityEvents.AFTER_DEATH.register(actions::died);
+		//#if MC >= 1.21.5
 		ServerPlayerEvents.JOIN.register(actions::joined);
 		ServerPlayerEvents.LEAVE.register(actions::left);
+		//#else
+		//$$ // Fabric API for these versions has no player join and leave events; the connection's are the same moments
+		//$$ ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> actions.joined(handler.player));
+		//$$ ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> actions.left(handler.player));
+		//#endif
 		ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> actions.gameMessage(message, overlay));
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> actions.chat(message, sender, params));
 		ServerMessageEvents.COMMAND_MESSAGE.register((message, source, params) -> actions.commandMessage(message, source.getPlayer(), params));
@@ -64,7 +72,11 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 		});
 		UseItemCallback.EVENT.register((player, level, hand) -> {
 			actions.usedItem(player, level, hand);
+			//#if MC >= 1.21.2
 			return InteractionResult.PASS;
+			//#else
+			//$$ return net.minecraft.world.InteractionResultHolder.pass(net.minecraft.world.item.ItemStack.EMPTY);
+			//#endif
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			actions.usedBlock(player, level, hit);
@@ -86,8 +98,14 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 				mod.chat(sender, params.name(), message.decoratedContent().getString()));
 		// /say and /me. Other command messages (like /teammsg) only go to some players, so they're skipped.
 		ServerMessageEvents.COMMAND_MESSAGE.register((message, source, params) -> {
+			//#if MC >= 1.20.5
 			String kind = params.chatType().is(ChatType.EMOTE_COMMAND) ? "emote"
 					: params.chatType().is(ChatType.SAY_COMMAND) ? "say" : null;
+			//#else
+			//$$ // before 1.20.5 the bound chat type is the type itself, known by the line it's shown with
+			//$$ String key = params.chatType().chat().translationKey();
+			//$$ String kind = key.equals("chat.type.emote") ? "emote" : key.equals("chat.type.announcement") ? "say" : null;
+			//#endif
 			if (kind == null) return;
 			ServerPlayer player = source.getPlayer();
 			mod.sayCommand(kind, player, source.getTextName(), params.name(), message.decoratedContent().getString());

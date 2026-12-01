@@ -2,5 +2,6 @@
 	"edition": "paper",
 	"version": "${version}",
 	"minecraft": "${minecraft}",
+	"built": "${built}",
 	"java": "${java}"
 }

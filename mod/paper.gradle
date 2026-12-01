@@ -1,16 +1,28 @@
 // The Paper plugin for one Minecraft version, applied to each project in paper/ (build.gradle). Its
 // gradle.properties says:
-//   minecraft_version   the Paper version it's built for, and the only one it starts on (PaperPlugin checks)
+//   minecraft_version   the Paper version it's compiled against (the newest of the group)
+//   minecraft_range     the versions it starts on, as fabric.mod.json writes them (">=1.21.6 <=1.21.8", or one
+//                       version); PaperPlugin checks it and stays off on any other
 //   paper_dev_bundle    Paper's dev bundle for that version (https://repo.papermc.io, io.papermc.paper:dev-bundle)
-//   java_version        21 for 1.21.x, 25 for 26.x
+//   java_version        17 for 1.20.1 to 1.20.4, 21 for 1.20.5 to 1.21.11, 25 for 26.x
 //
-// Paper runs on Mojang's names from 1.20.5, so the plugin is compiled against the server itself (paperweight
-// userdev) and shares src/main/java with the Fabric mod. src/paper/java has what's Paper's own: the plugin,
+// The plugin is compiled against the server itself in Mojang's names (paperweight userdev) and shares src/main/java
+// with the Fabric mod. Paper runs on Mojang's names from 1.20.5, so from then the jar is used as it is; before, Paper
+// ran on Spigot's names, and paperweight turns the jar into those (reobf), which ties it to that one version.
+// src/paper/java has what's Paper's own: the plugin,
 // Bukkit's events passed on to the shared code, and what replaces the Fabric mixins. The source goes through the
 // same preprocessor (preprocess.gradle).
 
 def mc = project.property('minecraft_version') as String
+def range = project.property('minecraft_range') as String
 def javaVersion = (project.property('java_version') as String).toInteger()
+// "1.20.4" -> [1, 20, 4]; Paper ran on Spigot's names before 1.20.5
+def mcParts = mc.tokenize('.').collect { it.toInteger() }
+def spigotNames = mcParts[0] == 1 && (mcParts[1] < 20 || (mcParts[1] == 20 && (mcParts.size() > 2 ? mcParts[2] : 0) < 5))
+// plugin.yml's api-version: the oldest version the jar starts on (Paper refuses a plugin newer than itself), and
+// before 1.20.5 only a major version ("1.20") was understood.
+def lowest = (range =~ /[0-9][0-9.]*/)[0] as String
+def apiVersion = spigotNames ? mcParts.take(2).join('.') : lowest
 
 apply plugin: 'java'
 apply plugin: 'io.papermc.paperweight.userdev'
@@ -33,10 +45,14 @@ dependencies {
 	paperweight.paperDevBundle(project.property('paper_dev_bundle') as String)
 }
 
-// The jar keeps Mojang's names, which is what Paper runs on: nothing to remap at build or at load.
+// From 1.20.5 the jar keeps Mojang's names, which is what Paper runs on: nothing to remap at build or at load. Before,
+// paperweight remaps it to Spigot's names (and CraftBukkit's versioned package), as that Paper runs.
 // (An applied script can't name the plugin's classes, so it's looked up through the plugin's own class loader.)
 def reobf = paperweight.getClass().classLoader.loadClass('io.papermc.paperweight.userdev.ReobfArtifactConfiguration')
-paperweight.reobfArtifactConfiguration = reobf.getField('Companion').get(null).getMOJANG_PRODUCTION()
+def reobfs = reobf.getField('Companion').get(null)
+paperweight.reobfArtifactConfiguration = spigotNames ? reobfs.getREOBF_PRODUCTION() : reobfs.getMOJANG_PRODUCTION()
+// the jar Paper runs is the remapped one (the plain jar is kept as -dev)
+if (spigotNames) tasks.named('assemble') { dependsOn 'reobfJar' }
 
 ext.preprocessMc = mc
 ext.preprocessPlatform = 'paper'
@@ -57,8 +73,9 @@ processResources {
 	// dashboard's list of jars (scripts/mod-info.mjs), the way fabric.mod.json does for the Fabric jars.
 	def props = [
 			version   : rootProject.property('version'),
-			minecraft : mc,
-			apiVersion: mc,
+			minecraft : range,
+			built     : mc,
+			apiVersion: apiVersion,
 			java      : ">=${javaVersion}",
 	]
 	inputs.properties(props)
@@ -69,12 +86,14 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = 'UTF-8'
+	it.options.release = javaVersion
 }
 
-// Compiled, and paperweight's setup run, on that Java: Paper's tools for some versions can't read a newer JDK's
-// classes ("Unsupported class file major version"). Gradle downloads it if it isn't installed (settings.gradle).
+// Compiled, and paperweight's setup run, on that Java (21 at least, which paperweight itself needs; the 1.20.1 to
+// 1.20.4 jars are compiled for 17 on it): Paper's tools for some versions can't read a newer JDK's classes
+// ("Unsupported class file major version"). Gradle downloads it if it isn't installed (settings.gradle).
 java {
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(javaVersion)
+		languageVersion = JavaLanguageVersion.of(Math.max(javaVersion, 21))
 	}
 }

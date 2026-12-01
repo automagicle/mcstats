@@ -21,6 +21,27 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.6.0 (2026-11-30)
+
+### Added
+
+- **Forge.** mcstats now comes as a Forge mod too, `mcstats-forge-<version>+mc<minecraft>.jar`, doing everything
+  the Fabric mod does. It goes in `mods/` like the Fabric one (the two jars are different: take the one for your
+  loader), keeps its files in `config/`, and needs nothing but Forge. It only runs on a server; in single player it
+  stays off. Built for every Minecraft version Forge exists for from 1.20.1: 1.20.1, 1.20.2, 1.20.3 to 1.20.4, 1.20.6,
+  1.21 to 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.9 to 1.21.10, 1.21.11, 26.1 to 26.1.2, 26.2 and 26.3.
+- **Every Minecraft version from 1.20.1.** The Fabric mod now also runs on 1.20.1, 1.20.2, 1.20.3 to 1.20.4,
+  1.20.5 to 1.20.6, 1.21 to 1.21.1, 1.21.2 to 1.21.3 and 1.21.4, and the Paper plugin on 1.20.1, 1.20.2, 1.20.4,
+  1.20.5 to 1.20.6, 1.21 to 1.21.1, 1.21.3, 1.21.4, 1.21.6, 1.21.7, 1.21.9 and 26.1.1, so there's a jar for every
+  release since 1.20.1 on each. Up to 1.20.4 they need Java 17 or newer. On versions before 1.21.5 mobs keep their
+  default look in Liveview (the game had no variants to read), and custom armor from a resource pack shows as the
+  plain armor before 1.21.2.
+
+### Changed
+
+- **One Paper jar can cover several versions**, like the Fabric ones: `mcstats-paper-2.6.0+mc1.21.8.jar` runs on
+  1.21.6 to 1.21.8. On a version its jar isn't for, the plugin still says which to download and stays off.
+
 ## 2.5.0 (2026-11-29)
 
 ### Added

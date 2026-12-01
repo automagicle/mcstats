@@ -1,7 +1,7 @@
 # Changelog
 
 Everything that changed in mcstats, newest first: the website (the Worker, the dashboard and the site's pages, the
-Discord bot) and the server mod and Paper plugin in `mod/`, as one timeline.
+Discord bot) and the server mod (Fabric, Paper and Forge) in `mod/`, as one timeline.
 
 ## How it's kept
 
@@ -24,9 +24,18 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-11-30
+## 2026-11-30 · mod 2.6.0
+
+### Mod 2.6.0 (Fabric, Paper and now Forge)
+
+- **A Forge edition**, and a jar of each edition for every Minecraft release from 1.20.1 to 26.3 that its loader
+  exists for. [Details](mod/CHANGELOG.md#260-2026-11-30).
 
 ### Website
+
+- **Forge on /mod, /new and Admin → Mod and commands**: a third card to pick, with Forge's install steps and its jars.
+  The dashboard tells a Forge server from its User-Agent (`… Forge`, needs mod 2.6.0), so its update notices offer
+  Forge jars.
 
 - **Continue with Google.** On /account and /new, alongside email and password. A Google account is linked by its
   verified email; /account can link or remove Google, and set a password for an account that only had Google.

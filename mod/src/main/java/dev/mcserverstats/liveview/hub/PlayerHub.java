@@ -48,7 +48,7 @@ public final class PlayerHub {
 	private final AtomicBoolean containerSoon = new AtomicBoolean();
 	private final AtomicBoolean entityThrottleSticky = new AtomicBoolean();
 	private final AtomicLong actionIds = new AtomicLong();
-	private final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor();
+	private final ExecutorService tasks = dev.mcserverstats.compat.Compat.taskExecutor("mcstats-liveview-players");
 	private final TerrainHub terrain;
 	private final SkinCache skins;
 	private List<PlayerSample> latestList = List.of();

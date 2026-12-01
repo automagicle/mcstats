@@ -2,7 +2,8 @@
 // target sets
 //   ext.preprocessMc     the Minecraft version it compiles against
 //   ext.preprocessRoots  the source folders to compile (src/main/java plus the platform's own)
-//   ext.preprocessPlatform  'fabric' or 'paper'
+//   ext.preprocessPlatform  'fabric', 'paper' or 'forge'
+//   ext.preprocessRenames  (optional) versions/renames.txt, for a build whose root isn't mod/ (the Forge build)
 // and gets build/preprocessed/java, which it compiles instead of the source folders themselves.
 //
 // The source is written for the newest version. Lines that differ by version sit in
@@ -15,7 +16,7 @@
 //   //#endif
 // Before compiling, each line in a branch that applies is un-commented and each line in a branch that
 // doesn't is commented out, into build/preprocessed. src/ itself is never changed.
-// Conditions: MC compared with a version by >=, >, <=, <, == or !=, or PAPER / FABRIC (with ! for not), joined
+// Conditions: MC compared with a version by >=, >, <=, <, == or !=, or PAPER / FABRIC / FORGE (with ! for not), joined
 // with && or ||. Shared code that differs on Paper (a method Paper adds to a game interface, say) uses PAPER.
 // Names Mojang only renamed (a class, a method) go in versions/renames.txt instead: outside the
 // //#if blocks, every whole-word match is replaced for the versions its condition holds.
@@ -37,7 +38,7 @@ def compare = { String a, String b ->
 def holds = { String cond, String file, int line ->
 	cond.split(/\|\|/).any { alt ->
 		alt.split(/&&/).every { term ->
-			def p = term.trim() =~ /^(!?)(PAPER|FABRIC)$/
+			def p = term.trim() =~ /^(!?)(PAPER|FABRIC|FORGE)$/
 			if (p.matches()) return (p.group(2) == platform.toUpperCase()) != (p.group(1) == '!')
 			def m = term.trim() =~ /^MC\s*(>=|<=|==|!=|>|<)\s*([0-9][0-9.]*)$/
 			if (!m.matches()) throw new GradleException("$file:$line: can't read the condition '${term.trim()}'")
@@ -101,12 +102,12 @@ def preprocess = { List<String> lines, String file ->
 
 // versions/renames.txt: "<condition> | <name> -> <replacement>", one per line, # for comments
 def renames = []
-def renameFile = rootProject.file('versions/renames.txt')
+def renameFile = project.ext.has('preprocessRenames') ? project.ext.preprocessRenames as File : rootProject.file('versions/renames.txt')
 if (renameFile.exists()) {
 	renameFile.readLines('UTF-8').eachWithIndex { String line, int i ->
 		def t = line.replaceFirst(/#.*$/, '').trim()
 		if (!t) return
-		def m = t =~ /^(.+?)\|\s*(\S+)\s*->\s*(\S+)$/
+		def m = t =~ /^(.+?)\|\s*(\S+)\s*->\s*(\S.*)$/
 		if (!m.matches()) throw new GradleException("versions/renames.txt:${i + 1}: expected '<condition> | <name> -> <replacement>'")
 		if (holds(m.group(1).trim(), 'versions/renames.txt', i + 1)) {
 			def from = m.group(2)

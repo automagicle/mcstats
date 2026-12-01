@@ -62,8 +62,10 @@ public final class ParticleTap {
 			} else if (options instanceof DustParticleOptions dust) {
 				Vector3f c = dust.getColor();
 				color = rgb(c.x(), c.y(), c.z());
+			//#if MC >= 1.20.5
 			} else if (options instanceof net.minecraft.core.particles.ColorParticleOption tinted) {
 				color = rgb(tinted.getRed(), tinted.getGreen(), tinted.getBlue());
+			//#endif
 			} else if (options instanceof net.minecraft.core.particles.ItemParticleOption itemOption) {
 				//#if MC >= 26.1
 				block = Ids.item(itemOption.getItem().create());

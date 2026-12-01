@@ -5,16 +5,16 @@ import dev.mcserverstats.liveview.snapshot.Look;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+//#if MC >= 1.21.5
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+//#endif
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.DyedItemColor;
-import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
@@ -34,10 +34,12 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
  */
 public final class Looks {
 	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+	//#if MC >= 1.21.5
 	private static final List<DataComponentType<?>> ENUM_VARIANTS = List.of(
 			DataComponents.FOX_VARIANT, DataComponents.RABBIT_VARIANT, DataComponents.PARROT_VARIANT,
 			DataComponents.LLAMA_VARIANT, DataComponents.AXOLOTL_VARIANT, DataComponents.HORSE_VARIANT,
 			DataComponents.MOOSHROOM_VARIANT);
+	//#endif
 
 	private Looks() {
 	}
@@ -113,6 +115,7 @@ public final class Looks {
 		//$$ // before 1.21.5 mobs had no variant components: Liveview draws their default look
 		//#endif
 		String variant = null;
+		//#if MC >= 1.21.5
 		for (DataComponentType<?> type : ENUM_VARIANTS) {
 			Object value = entity.get(type);
 			if (value instanceof StringRepresentable named) {
@@ -120,9 +123,15 @@ public final class Looks {
 				break;
 			}
 		}
+		//#endif
 		int wool = -1;
 		if (entity instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep) {
+			//#if MC >= 1.21
 			wool = sheep.isSheared() ? -2 : sheep.getColor().getTextureDiffuseColor() & 0xFFFFFF;
+			//#else
+			//$$ float[] c = sheep.getColor().getTextureDiffuseColors();
+			//$$ wool = sheep.isSheared() ? -2 : rgb(c[0], c[1], c[2]);
+			//#endif
 		}
 		List<String> armor = new ArrayList<>(4);
 		List<Integer> dye = new ArrayList<>(4);
@@ -138,11 +147,9 @@ public final class Looks {
 				if (!stack.isEmpty() && stack.hasFoil()) {
 					foil |= 1 << i;
 				}
-				Equippable equippable = stack.isEmpty() ? null : stack.get(DataComponents.EQUIPPABLE);
-				String asset = equippable == null ? "" : equippable.assetId().map(key -> key.identifier().toString()).orElse("");
-				armor.add(asset);
-				DyedItemColor dyed = stack.isEmpty() ? null : stack.get(DataComponents.DYED_COLOR);
-				dye.add(dyed == null ? -1 : dyed.rgb() & 0xFFFFFF);
+				String asset = dev.mcserverstats.compat.ItemData.equipmentAsset(stack);
+				armor.add(asset == null ? "" : asset);
+				dye.add(dev.mcserverstats.compat.ItemData.dye(stack));
 			}
 			ItemStack mainStack = living.getMainHandItem();
 			ItemStack offStack = living.getItemBySlot(EquipmentSlot.OFFHAND);
@@ -177,9 +184,14 @@ public final class Looks {
 			if (!stack.isEmpty() && stack.hasFoil()) {
 				foil |= 16;
 			}
+		//#if MC >= 1.20.5
 		} else if (entity instanceof net.minecraft.world.entity.AreaEffectCloud cloud
 				&& cloud.getParticle() instanceof net.minecraft.core.particles.ColorParticleOption color) {
 			mainTint = rgb(color.getRed(), color.getGreen(), color.getBlue());
+		//#else
+		//$$ } else if (entity instanceof net.minecraft.world.entity.AreaEffectCloud cloud) {
+		//$$ 	mainTint = cloud.getColor() & 0xFFFFFF;
+		//#endif
 		}
 		return new Look(light(entity), texture, model, variant, wool, armor, dye, main, off, null, foil, mainTint, offTint, motion(entity));
 	}
@@ -188,12 +200,8 @@ public final class Looks {
 		if (stack == null || stack.isEmpty()) {
 			return -1;
 		}
-		DyedItemColor dyed = stack.get(DataComponents.DYED_COLOR);
-		if (dyed != null) {
-			return dyed.rgb() & 0xFFFFFF;
-		}
-		var potion = stack.get(DataComponents.POTION_CONTENTS);
-		return potion == null ? -1 : potion.getColor() & 0xFFFFFF;
+		int dyed = dev.mcserverstats.compat.ItemData.dye(stack);
+		return dyed != -1 ? dyed : dev.mcserverstats.compat.ItemData.potionColor(stack);
 	}
 
 	private static int rgb(float r, float g, float b) {

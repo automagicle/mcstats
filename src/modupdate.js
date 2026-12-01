@@ -49,23 +49,28 @@ export function gameLabel(range) {
   return r || 'unknown';
 }
 
-// The two editions: the Fabric mod and the Paper plugin. A jar listed before Paper existed is Fabric's.
-export const EDITIONS = ['fabric', 'paper'];
-export const editionOf = (d) => (d?.edition === 'paper' ? 'paper' : 'fabric');
+// The three editions: the Fabric mod, the Paper plugin and the Forge mod. A jar listed before Paper existed is Fabric's.
+export const EDITIONS = ['fabric', 'paper', 'forge'];
+export const edition = (e) => (EDITIONS.includes(e) ? e : 'fabric');
+export const editionOf = (d) => edition(d?.edition);
 // Which one a server runs, from what its mod said when it connected: the plugin's User-Agent ends in "Paper"
-// ("mcstats-chat/2.5.0 (Minecraft 26.2) Paper"); the Fabric mod's says nothing more.
-export const editionFromAgent = (ua) => (/\)\s*Paper\b/.test(String(ua ?? '')) ? 'paper' : 'fabric');
+// ("mcstats-chat/2.5.0 (Minecraft 26.2) Paper"), the Forge mod's in "Forge" (2.6.0); the Fabric mod's says nothing more.
+export const editionFromAgent = (ua) => {
+  const m = /\)\s*(Paper|Forge)\b/.exec(String(ua ?? ''));
+  return m ? m[1].toLowerCase() : 'fabric';
+};
 
 // The jar to hand a server: the given mod version (the newest when not given) of its edition, built for its
 // Minecraft version, or, when that isn't known or nothing matches, the one built for the version the site
 // calls default.
 export function modJar(minecraft, version = null, mod = MOD, edition = 'fabric') {
-  const list = (mod.downloads || []).filter((d) => (!version || d.version === version) && editionOf(d) === (edition === 'paper' ? 'paper' : 'fabric'));
+  const ed = editionOf({ edition });
+  const list = (mod.downloads || []).filter((d) => (!version || d.version === version) && editionOf(d) === ed);
   const pick = (minecraft && list.find((d) => inRange(minecraft, d.minecraft)))
     || list.find((d) => inRange(mod.minecraft_built, d.minecraft)) || list[0] || null;
   if (pick) return { ...pick, url: `/downloads/${pick.file}` };
-  const file = edition === 'paper' && mod.paper?.jar ? mod.paper.jar : mod.jar;
-  return { file, edition: edition === 'paper' ? 'paper' : 'fabric', version: mod.version, url: `/downloads/${file}` };
+  const file = ed !== 'fabric' && mod[ed]?.jar ? mod[ed].jar : mod.jar;
+  return { file, edition: ed, version: mod.version, url: `/downloads/${file}` };
 }
 
 // What's newer than `version`, or null if nothing is (or the version can't be told):

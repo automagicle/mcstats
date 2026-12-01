@@ -45,7 +45,7 @@ dependencies {
 
 ext.preprocessMc = mc
 ext.preprocessPlatform = 'fabric'
-ext.preprocessRoots = [rootProject.file('src/main/java'), rootProject.file('src/fabric/java')]
+ext.preprocessRoots = [rootProject.file('src/main/java'), rootProject.file('src/mixin/java'), rootProject.file('src/fabric/java')]
 apply from: rootProject.file('preprocess.gradle')
 
 sourceSets {

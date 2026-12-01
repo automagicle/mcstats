@@ -377,13 +377,13 @@ export class ServerLink extends DurableObject {
       const ua = (request.headers.get('User-Agent') || '').match(/mcstats-chat\/([\w.+-]{1,20})/);
       // and the game's ("mcstats-chat/2.3.0 (Minecraft 1.21.11)", from 2.3.0), for offering the right jar
       const mc = (request.headers.get('User-Agent') || '').match(/\(Minecraft ([\w.+-]{1,24})\)/);
-      // and whether it's the Fabric mod or the Paper plugin ("… (Minecraft 26.2) Paper"), for the same reason
+      // and whether it's the Fabric mod, the Paper plugin or the Forge mod ("… (Minecraft 26.2) Paper"), for the same reason
       const edition = editionFromAgent(request.headers.get('User-Agent'));
       server.serializeAttachment({
         whispers: !!version && (Number(version[1]) > 1 || (Number(version[1]) === 1 && Number(version[2]) >= 8)),
         version: ua ? ua[1] : null, minecraft: mc ? mc[1] : null, edition, at: Date.now(), heard: Date.now(), page,
       });
-      this.note(`${edition === 'paper' ? 'Paper plugin' : 'mod'} ${ua ? ua[1] : '(unknown version)'} connected${mc ? ` (Minecraft ${mc[1]})` : ''}`);
+      this.note(`${edition === 'paper' ? 'Paper plugin' : edition === 'forge' ? 'Forge mod' : 'mod'} ${ua ? ua[1] : '(unknown version)'} connected${mc ? ` (Minecraft ${mc[1]})` : ''}`);
       // kept for the admin page while the mod isn't connected (it still needs updating then)
       if (ua) this.ctx.waitUntil(this.ctx.storage.put('version', ua[1]));
       if (mc) this.ctx.waitUntil(this.ctx.storage.put('minecraft', mc[1]));
@@ -490,7 +490,7 @@ export class ServerLink extends DurableObject {
         last_version: a.version ?? (await this.ctx.storage.get('version')) ?? null,
         // the Minecraft version it last said it runs on (mods from 2.3.0 say), or null
         minecraft: a.minecraft ?? (await this.ctx.storage.get('minecraft')) ?? null,
-        // 'fabric' (the mod) or 'paper' (the plugin), as it last said; null before it ever connected
+        // 'fabric' (the mod), 'paper' (the plugin) or 'forge' (the Forge mod), as it last said; null before it ever connected
         edition: a.edition ?? (await this.ctx.storage.get('edition')) ?? (a.version ? 'fabric' : null),
         // what the mod said about Liveview: { enabled, control, viewer_key, control_key, access: { email: 'viewer' | 'control' } }
         liveview: a.live ? { ...a.live, access: await this.liveAccess() } : null,

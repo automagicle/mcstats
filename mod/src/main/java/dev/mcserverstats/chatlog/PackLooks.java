@@ -42,13 +42,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 
-import net.minecraft.core.component.DataComponents;
+import dev.mcserverstats.compat.ItemData;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomModelData;
-import net.minecraft.world.item.equipment.Equippable;
 
 // Custom items' and armor's looks, from the resource pack the server gives players (server.properties, the
 // resource_pack setting, or Nexo's, Oraxen's or ItemsAdder's generated pack), so the 3D model on the dashboard
@@ -184,15 +182,11 @@ final class PackLooks {
 
 	static Sig sig(ItemStack stack) {
 		String item = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-		Identifier model = stack.get(DataComponents.ITEM_MODEL);
-		CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
-		List<Float> floats = cmd == null ? List.of() : List.copyOf(cmd.floats().subList(0, Math.min(16, cmd.floats().size())));
-		List<Boolean> flags = cmd == null ? List.of() : List.copyOf(cmd.flags().subList(0, Math.min(16, cmd.flags().size())));
-		List<String> strings = cmd == null ? List.of() : List.copyOf(cmd.strings().subList(0, Math.min(16, cmd.strings().size())));
-		Equippable eq = stack.get(DataComponents.EQUIPPABLE);
-		String asset = eq == null ? null : eq.assetId().map(k -> k.identifier().toString()).orElse(null);
-		String slot = eq == null ? null : eq.slot().name().toLowerCase(Locale.ROOT);
-		return new Sig(item, model == null ? null : model.toString(), floats, flags, strings, asset, slot);
+		Identifier model = ItemData.itemModel(stack);
+		ItemData.ModelData cmd = ItemData.modelData(stack);
+		String slot = ItemData.equipSlot(stack);
+		String asset = slot == null ? null : ItemData.equipmentAsset(stack);
+		return new Sig(item, model == null ? null : model.toString(), cmd.floats(), cmd.flags(), cmd.strings(), asset, slot);
 	}
 
 	/* ---------- the upload thread ---------- */
@@ -390,7 +384,7 @@ final class PackLooks {
 			String model = chooseModel(s.model() != null ? s.model() : s.item(), s);
 			if (model != null) model(model, s, look);
 			if (s.asset() != null && s.slot() != null && ARMOR_SLOTS.contains(s.slot())) wear(s, look);
-			return look.isEmpty() ? Optional.empty() : Optional.of(look);
+			return look.size() == 0 ? Optional.empty() : Optional.of(look);
 		} catch (Exception | StackOverflowError e) {
 			note("resolve " + s.item(), "Custom item looks: couldn't read how " + s.item() + " looks (" + e + ")");
 			return Optional.empty();
@@ -529,7 +523,7 @@ final class PackLooks {
 				for (Map.Entry<String, JsonElement> t : d.entrySet()) {
 					if (!display.has(t.getKey()) && t.getValue() instanceof JsonObject transform) {
 						JsonObject clean = transform(transform);
-						if (!clean.isEmpty()) display.add(t.getKey(), clean);
+						if (clean.size() != 0) display.add(t.getKey(), clean);
 					}
 				}
 			}
@@ -545,7 +539,7 @@ final class PackLooks {
 					String sha = keep("json", bytes, null);
 					modelSigs.put(sha, s);
 					look.addProperty("model", sha);
-					if (!display.isEmpty()) look.add("display", display);
+					if (display.size() != 0) look.add("display", display);
 				}
 			}
 			return;
@@ -560,7 +554,7 @@ final class PackLooks {
 		if (layers.isEmpty()) return;
 		look.add("layers", layers);
 		look.addProperty("hand", hand != null ? hand : "generated");
-		if (!display.isEmpty()) look.add("display", display);
+		if (display.size() != 0) look.add("display", display);
 	}
 
 	// How a flat item is held, from the game's own parent models.
@@ -594,7 +588,7 @@ final class PackLooks {
 				if (rotation != 0) f.addProperty("rotation", rotation);
 				outFaces.add(dir, f);
 			}
-			if (outFaces.isEmpty()) continue;
+			if (outFaces.size() == 0) continue;
 			JsonObject o = new JsonObject();
 			o.add("from", numberArray(from));
 			o.add("to", numberArray(to));
@@ -617,7 +611,7 @@ final class PackLooks {
 		if (out.isEmpty()) return null;
 		JsonObject asset = new JsonObject();
 		asset.add("elements", out);
-		if (!display.isEmpty()) asset.add("display", display);
+		if (display.size() != 0) asset.add("display", display);
 		return asset;
 	}
 

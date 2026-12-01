@@ -182,9 +182,18 @@ final class NetworkTap {
 
 		private void look(Object msg) {
 			if (msg instanceof ClientboundSystemChatPacket chat) {
+				//#if MC >= 1.20.3
 				if (!chat.overlay() && chat.content() != null && messages.size() < 2000) {
 					messages.add(new Seen(player.getUUID(), chat.content(), System.nanoTime()));
 				}
+				//#else
+				//$$ // before 1.20.3 the packet held its text as JSON, or as Paper's own (Adventure) text
+				//$$ net.minecraft.network.chat.Component content = chat.content() != null ? net.minecraft.network.chat.Component.Serializer.fromJson(chat.content())
+				//$$ 		: chat.adventure$content() != null ? io.papermc.paper.adventure.PaperAdventure.asVanilla(chat.adventure$content()) : null;
+				//$$ if (!chat.overlay() && content != null && messages.size() < 2000) {
+				//$$ 	messages.add(new Seen(player.getUUID(), content, System.nanoTime()));
+				//$$ }
+				//#endif
 			} else if (msg instanceof ClientboundLevelParticlesPacket p) {
 				if (watching && particles.size() < 2000 && player.level() instanceof ServerLevel level) particles.add(new SeenParticles(level, p));
 			} else if (msg instanceof BundlePacket<?> bundle) {

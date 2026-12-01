@@ -9,7 +9,7 @@ import java.util.Queue;
 import java.util.function.Consumer;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
+import dev.mcserverstats.compat.ItemData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
@@ -28,8 +28,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.item.component.TooltipDisplay;
 
 // A chest window used as a menu, drawn and run entirely on the server, so players need nothing installed:
 // each slot shows an icon and clicking it does something (opens another page, picks a setting). Nothing
@@ -171,7 +169,7 @@ final class ChestGui extends ChestMenu {
 		//#else
 		//$$ ItemStack pane = new ItemStack(Items.BLACK_STAINED_GLASS_PANE);
 		//#endif
-		pane.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, new java.util.LinkedHashSet<>()));
+		ItemData.hideTooltip(pane);
 		return pane;
 	}
 
@@ -182,23 +180,16 @@ final class ChestGui extends ChestMenu {
 	// The item with this name (not in italics, as a renamed item would be) and these lines under it. Its
 	// own tooltip lines (attributes, enchantments) are left out.
 	static ItemStack icon(ItemStack stack, Component name, List<Component> lore) {
-		stack.set(DataComponents.CUSTOM_NAME, plain(name));
+		ItemData.setName(stack, plain(name));
 		List<Component> lines = new ArrayList<>();
 		for (Component c : lore) lines.add(plain(c));
-		stack.set(DataComponents.LORE, new ItemLore(lines));
-		TooltipDisplay hide = TooltipDisplay.DEFAULT
-				.withHidden(DataComponents.ATTRIBUTE_MODIFIERS, true)
-				.withHidden(DataComponents.ENCHANTMENTS, true)
-				.withHidden(DataComponents.STORED_ENCHANTMENTS, true)
-				.withHidden(DataComponents.TRIM, true)
-				.withHidden(DataComponents.DYED_COLOR, true)
-				.withHidden(DataComponents.UNBREAKABLE, true);
-		stack.set(DataComponents.TOOLTIP_DISPLAY, hide);
+		ItemData.setLore(stack, lines);
+		ItemData.hideOwnTooltip(stack);
 		return stack;
 	}
 
 	static ItemStack glow(ItemStack stack) {
-		stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+		ItemData.glint(stack);
 		return stack;
 	}
 

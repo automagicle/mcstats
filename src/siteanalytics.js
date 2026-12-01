@@ -27,6 +27,7 @@ import { aggregate, BATCH, refreshCensus, refreshDiscordCount, saveSnapshot } fr
 import { bump, DAY_RE, forgetSiteTz, periodsOf, siteDay, siteTz } from './sitecounts.js';
 import { discordReady } from './discord/api.js';
 import { MOD } from './modinfo.gen.js';
+import { editionOf } from './modupdate.js';
 
 export const PAGE = '/site-analytics';
 const SCRIPT = '/site-analytics.js';
@@ -159,7 +160,7 @@ async function data(env, me) {
     access: me.super ? await viewers(env) : null,
     discord_ready: discordReady(env),
     census_batch: BATCH,
-    mod: { latest: MOD.version, files: (MOD.downloads || []).map((d) => ({ file: d.file, version: d.version, label: d.label, edition: d.edition === 'paper' ? 'paper' : 'fabric' })) },
+    mod: { latest: MOD.version, files: (MOD.downloads || []).map((d) => ({ file: d.file, version: d.version, label: d.label, edition: editionOf(d) })) },
   };
 }
 

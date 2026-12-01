@@ -1,5 +1,6 @@
 // Puts the mod's jars where the site serves them: every mod/versions/<mc>/build/libs/mcstats-chat-<version>+mc<mc>.jar
-// (Fabric) and mod/paper/<mc>/build/libs/mcstats-paper-<version>+mc<mc>.jar (Paper) that `./gradlew build` made goes
+// (Fabric), mod/paper/<mc>/build/libs/mcstats-paper-<version>+mc<mc>.jar (Paper) and
+// mod/forge/<mc>/build/libs/mcstats-forge-<version>+mc<mc>.jar (Forge) that `./gradlew build` made goes
 // to public/downloads/ (served at /downloads/), then src/modinfo.gen.js is
 // written again so the dashboard lists them (scripts/mod-info.mjs). Older versions' jars already there stay, so
 // admins can still pick them.
@@ -22,13 +23,14 @@ for (const mc of readdirSync(join(root, 'mod/versions')).sort()) {
   const from = join(root, 'mod/versions', mc, 'build/libs', file);
   if (existsSync(from)) { copyFileSync(from, join(out, file)); copied.push(file); } else missing.push(`${mc} (Fabric)`);
 }
-// the Paper plugin: mod/paper/<mc>/build/libs/mcstats-paper-<version>+mc<mc>.jar
-if (existsSync(join(root, 'mod/paper'))) {
-  for (const mc of readdirSync(join(root, 'mod/paper')).sort()) {
-    if (!existsSync(join(root, 'mod/paper', mc, 'gradle.properties'))) continue;
-    const file = `mcstats-paper-${version}+mc${mc}.jar`;
-    const from = join(root, 'mod/paper', mc, 'build/libs', file);
-    if (existsSync(from)) { copyFileSync(from, join(out, file)); copied.push(file); } else missing.push(`${mc} (Paper)`);
+// the Paper plugin and the Forge mod: mod/<folder>/<mc>/build/libs/<prefix>-<version>+mc<mc>.jar
+for (const [folder, prefix, name] of [['paper', 'mcstats-paper', 'Paper'], ['forge', 'mcstats-forge', 'Forge']]) {
+  if (!existsSync(join(root, 'mod', folder))) continue;
+  for (const mc of readdirSync(join(root, 'mod', folder)).sort()) {
+    if (!existsSync(join(root, 'mod', folder, mc, 'gradle.properties'))) continue;
+    const file = `${prefix}-${version}+mc${mc}.jar`;
+    const from = join(root, 'mod', folder, mc, 'build/libs', file);
+    if (existsSync(from)) { copyFileSync(from, join(out, file)); copied.push(file); } else missing.push(`${mc} (${name})`);
   }
 }
 console.log(`Copied ${copied.length} jar(s) to public/downloads:\n  ${copied.join('\n  ')}`);

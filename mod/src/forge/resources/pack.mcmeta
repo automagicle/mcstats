@@ -1,0 +1,8 @@
+{
+	"pack": {
+		"description": "mcstats",
+		"pack_format": ${packFormat},
+		"min_format": ${packFormat},
+		"max_format": ${packFormat}
+	}
+}

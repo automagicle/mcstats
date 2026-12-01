@@ -30,7 +30,12 @@ import net.minecraft.world.level.ChunkPos;
 public final class CameraChunks {
 	/** Mobs closer than this to a camera do not despawn for lack of a nearby player (Mob.checkDespawn's 128). */
 	private static final double WATCHED_BLOCKS = 128.0;
+	//#if MC >= 1.21.5
 	private static final TicketType TICKET = TicketType.ENDER_PEARL;
+	//#else
+	//$$ // before 1.21.5 a ticket type of its own, which lasts as long as 26.2's ender pearl one (40 ticks)
+	//$$ private static final TicketType<ChunkPos> TICKET = TicketType.create("mcstats_camera", java.util.Comparator.comparingLong(ChunkPos::toLong), 40);
+	//#endif
 	private static volatile List<CameraPoint> watched = List.of();
 	/** When {@link #watched} was last refreshed; once no page refreshes it (all closed), mobs despawn normally again. */
 	private static volatile long watchedAt;
@@ -75,7 +80,11 @@ public final class CameraChunks {
 					continue;
 				}
 				ChunkPos pos = new ChunkPos((int) Math.floor(camera.x()) >> 4, (int) Math.floor(camera.z()) >> 4);
+				//#if MC >= 1.21.5
 				level.getChunkSource().addTicketWithRadius(TICKET, pos, r);
+				//#else
+				//$$ level.getChunkSource().addRegionTicket(TICKET, pos, r, pos);
+				//#endif
 			} catch (Throwable thrown) {
 				LogOnce.warn("camera-chunks", "Liveview could not load chunks around a viewer's camera", thrown);
 			}

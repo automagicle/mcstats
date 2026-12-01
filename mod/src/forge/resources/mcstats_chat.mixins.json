@@ -1,0 +1,8 @@
+{
+	"required": false,
+	"minVersion": "0.8",
+	"package": "dev.mcserverstats.chatlog.mixin",
+	"compatibilityLevel": "${mixinJava}",
+	"server": ["CommandsMixin", "ServerPlayerMixin"],
+	"injectors": { "defaultRequire": 0 }
+}

@@ -99,7 +99,7 @@ public final class TerrainSampler {
 						}
 					}
 				}
-				reports.add(new ColumnReport(dimension, level.getMinSectionY(), level.getMaxSectionY(), loaded));
+				reports.add(new ColumnReport(dimension, dev.mcserverstats.compat.Compat.minSectionY(level), dev.mcserverstats.compat.Compat.maxSectionY(level), loaded));
 			}
 		} catch (Throwable thrown) {
 			LogOnce.warn("terrain-columns", "Liveview could not list loaded chunks for a camera", thrown);
@@ -151,7 +151,7 @@ public final class TerrainSampler {
 	}
 
 	private static SectionSnapshot copy(MinecraftServer server, ServerLevel level, SectionId id) {
-		if (id.sy() < level.getMinSectionY() || id.sy() > level.getMaxSectionY()) {
+		if (id.sy() < dev.mcserverstats.compat.Compat.minSectionY(level) || id.sy() > dev.mcserverstats.compat.Compat.maxSectionY(level)) {
 			return null;
 		}
 		LevelChunk chunk = level.getChunkSource().getChunkNow(id.cx(), id.cz());
@@ -169,7 +169,7 @@ public final class TerrainSampler {
 			for (int qz = 0; qz < 4; qz++) {
 				for (int qx = 0; qx < 4; qx++) {
 					Holder<Biome> holder = section.getNoiseBiome(qx, qy, qz);
-					String name = holder.getRegisteredName();
+					String name = holder.unwrapKey().map(k -> k.identifier().toString()).orElse("[unregistered]");
 					int index = biomes.indexOf(name);
 					if (index < 0) {
 						index = biomes.size();
@@ -217,7 +217,7 @@ public final class TerrainSampler {
 		DataLayer[] skyAbove = new DataLayer[27];
 		DataLayer[] block = new DataLayer[27];
 		boolean[] openSky = new boolean[27];
-		int top = level.getMaxSectionY() + 1;
+		int top = dev.mcserverstats.compat.Compat.maxSectionY(level) + 1;
 		for (int dy = -1; dy <= 1; dy++) {
 			for (int dz = -1; dz <= 1; dz++) {
 				for (int dx = -1; dx <= 1; dx++) {
@@ -299,7 +299,7 @@ public final class TerrainSampler {
 	}
 
 	private static PalettedContainer<BlockState> sectionStates(ServerLevel level, LevelChunk known, int cx, int sy, int cz) {
-		if (sy < level.getMinSectionY() || sy > level.getMaxSectionY()) {
+		if (sy < dev.mcserverstats.compat.Compat.minSectionY(level) || sy > dev.mcserverstats.compat.Compat.maxSectionY(level)) {
 			return null;
 		}
 		LevelChunk chunk = known != null ? known : level.getChunkSource().getChunkNow(cx, cz);
@@ -349,7 +349,7 @@ public final class TerrainSampler {
 	private static float downfall(MinecraftServer server, String name, Biome biome) {
 		try {
 			JsonElement encoded = Biome.NETWORK_CODEC
-					.encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), biome)
+					.encodeStart(net.minecraft.resources.RegistryOps.create(JsonOps.INSTANCE, server.registryAccess()), biome)
 					.result()
 					.orElse(null);
 			if (encoded instanceof JsonObject object && object.has("downfall")) {

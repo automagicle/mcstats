@@ -742,13 +742,17 @@ public final class ChatLogMod {
 		}
 	}
 
+	// The game's registries (for an armor trim before 1.20.5), or null before the server starts.
+	static net.minecraft.core.RegistryAccess registries() {
+		MinecraftServer s = current;
+		return s == null ? null : s.registryAccess();
+	}
+
 	// The same for an item in hand (GearReporter: the weapons and tools a player carries).
 	static JsonArray tooltip(ItemStack stack) {
 		try {
-			MinecraftServer s = current;
-			Item.TooltipContext context = s == null ? Item.TooltipContext.EMPTY : Item.TooltipContext.of(s.registryAccess());
 			JsonArray lines = new JsonArray();
-			for (Component line : stack.getTooltipLines(context, null, TooltipFlag.NORMAL)) {
+			for (Component line : dev.mcserverstats.compat.ItemData.tooltip(stack, current)) {
 				if (lines.size() >= 24) break;
 				JsonArray pieces = new JsonArray();
 				line.visit((style, text) -> {

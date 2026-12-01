@@ -1,0 +1,24 @@
+// The Forge mod's own build, separate from the Fabric and Paper one in ../ because its Gradle plugin (Architectury
+// Loom, a fork of Fabric's Loom that also builds for Forge) can't be loaded next to Fabric's Loom in one build.
+// ../build.gradle runs it as part of `./gradlew build`; on its own: `../gradlew -p forge build` from mod/.
+pluginManagement {
+	repositories {
+		maven { name = 'Architectury'; url = 'https://maven.architectury.dev/' }
+		maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+		maven { name = 'Forge'; url = 'https://maven.minecraftforge.net/' }
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+plugins {
+	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'mcstats-forge'
+
+// Each folder here with a gradle.properties is one Forge jar, for the Minecraft versions it names (forge.gradle).
+file('.').listFiles().findAll { it.isDirectory() && new File(it, 'gradle.properties').exists() }.sort { it.name }.each { dir ->
+	include ":${dir.name}"
+	project(":${dir.name}").projectDir = dir
+}

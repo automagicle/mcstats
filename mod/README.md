@@ -1,15 +1,18 @@
 # mcstats (server mod)
 
-A server-side mod, as a Fabric mod and as a Paper plugin (see [Paper](#paper)), that sends the server's public chat to the dashboard's **Chat log** page, every death
+A server-side mod, as a Fabric mod, a Paper plugin (see [Paper](#paper)) and a Forge mod (see [Forge](#forge)), that sends the server's public chat to the dashboard's **Chat log** page, every death
 to its **Combat** page, what each player wears and carries to the **3D model** on their player page, shows chat
 sent from the dashboard in game, and (from 2.0.0) lets the dashboard's admins watch the world live in its
 **Liveview** tab.
-It's one jar with no other dependencies (the bits of Fabric API it uses are bundled inside), for
-Minecraft **26.2** on Fabric Loader 0.18.4 or newer. Players don't install anything.
+It's one jar with no other dependencies (the bits of Fabric API it uses are bundled inside), with a jar for every
+Minecraft release from **1.20.1** to **26.3** on Fabric Loader 0.15 or newer (one jar per group of versions:
+1.20.1, 1.20.2, 1.20.3–1.20.4, 1.20.5–1.20.6, 1.21–1.21.1, 1.21.2–1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8,
+1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2 and 26.3). Java 17 or newer up to 1.20.4, 21 up to 1.21.11, 25 for 26.x.
+Players don't install anything.
 
-What each version added is in [CHANGELOG.md](CHANGELOG.md). Everything below is true of both editions unless the
-[Paper](#paper) section says otherwise; on Paper, read `plugins/mcstats/` wherever it says `config/` and `plugins/`
-wherever it says `mods/`.
+What each version added is in [CHANGELOG.md](CHANGELOG.md). Everything below is true of every edition unless the
+[Paper](#paper) or [Forge](#forge) section says otherwise; on Paper, read `plugins/mcstats/` wherever it says `config/`
+and `plugins/` wherever it says `mods/`.
 
 **Recorded:** public chat, `/say`, `/me`, joins, leaves, deaths, advancements, and server start/stop.
 Names are sent as chat shows them (team prefix and colors), so the dashboard can match. Deaths and
@@ -104,7 +107,8 @@ The dashboard walks you through this: open it, choose **Create a server**, and f
 
 1. **Install the mod** on the server: `mcstats-chat-<version>.jar` (from the dashboard's setup page) into the
    server's `mods/` folder. The server needs Fabric Loader and the Minecraft version in `fabric.mod.json`;
-   the Fabric API pieces the mod uses are built into its jar. Restart the server once; that creates
+   the Fabric API pieces the mod uses are built into its jar (on Forge, `mcstats-forge-<version>.jar`, and the
+   server needs Forge). Restart the server once; that creates
    `config/mcstats-chat.properties`.
 2. **Connect it.** The setup page makes your server's key (it starts with `mcs_` and is shown once) and shows
    the file filled in. The two lines that matter:
@@ -231,16 +235,16 @@ The same mod as a Paper plugin, `mcstats-paper-<version>+mc<minecraft>.jar`, bui
 It goes in the server's `plugins/` folder and keeps its files in `plugins/mcstats/` (the same files the Fabric mod keeps
 in `config/`: `mcstats-chat.properties`, the pending messages, profiles, the commands switched off, Liveview's keys and
 texture cache). It needs nothing else installed. Paper runs on Mojang's own names, so the plugin calls the game directly,
-as the Fabric mod does; that ties each jar to one Minecraft version. On any other it logs which jar to download and stays
-off; on an older Paper than it's built for, Paper itself refuses it with "Unsupported API version". It runs on Paper, and
-usually on forks of Paper such as Purpur (untested); not on Spigot, Bukkit or Folia.
+as the Fabric mod does; that ties each jar to the Minecraft versions in its `mcstats.json` (from 2.6.0 a range, like
+the Fabric jars'). On any other it logs which jar to download and stays off; on an older Paper than it's built for, Paper
+itself refuses it with "Unsupported API version". Before 1.20.5 Paper ran on Spigot's names, so the 1.20.1, 1.20.2 and
+1.20.4 jars are remapped to those as they're built (paperweight's reobf), and each runs on that one version. It runs on
+Paper, and usually on forks of Paper such as Purpur (untested); not on Spigot, Bukkit or Folia.
 
-Built for Paper 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3. Each jar was booted on its Paper version against
-a stand-in dashboard; on every version but 26.2 and 26.3 (newer than the test client could join) two test players also
-went through chat, /me, /say, joins, leaves, a death, advancements, an announcement sent to each player, web chat and a
-web whisper, a whisper to a player who's only on the website, its tab completion, the /mcstats menu and gear. Liveview
-(a viewer, terrain, textures and entity models, particles, an explosion, and commands from the dashboard) was tried on
-26.1.2.
+Built for every Paper release from 1.20.1 (Paper skipped 1.20.3, 1.21.2 and 26.1): jars for 1.20.1, 1.20.2, 1.20.4,
+1.20.5–1.20.6, 1.21–1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8, 1.21.9–1.21.10, 1.21.11, 26.1.1–26.1.2, 26.2 and 26.3.
+Before 1.20.6, where Paper has no command event, /mcstats and /liveview go straight into the game's own command
+dispatcher, which Paper turns into Bukkit commands (again after each reload).
 
 The Fabric mod's four mixins are replaced like this:
 
@@ -259,6 +263,33 @@ answers come back to the dashboard.
 
 The plugin's User-Agent ends in `Paper` (`mcstats-chat/2.5.0 (Minecraft 26.2) Paper`), so the dashboard offers Paper
 jars in its update notices and on Admin → Mod and commands.
+
+## Forge
+
+The same mod for Forge, `mcstats-forge-<version>+mc<minecraft>.jar` (from 2.6.0), built from the same source. It goes in
+the server's `mods/` folder and keeps its files in `config/`, exactly as the Fabric mod does, and needs nothing but Forge
+(not NeoForge). It only runs on a dedicated server: in single player it logs that it stays off. Players without it can
+join (`displayTest="IGNORE_ALL_VERSION"`).
+
+Built for every Forge release from 1.20.1 (Forge skipped 1.20.5 and 1.21.2): jars for 1.20.1, 1.20.2, 1.20.3–1.20.4,
+1.20.6, 1.21–1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.6–1.21.8, 1.21.9–1.21.10, 1.21.11, 26.1–26.1.2, 26.2 and 26.3, each
+saying which Minecraft and Forge versions it takes in its `META-INF/mods.toml`.
+
+It uses the Fabric mod's four mixins as they are (`src/mixin`). What Fabric API gives the Fabric mod comes from Forge's
+events (server start and stop, commands, ticks, players joining and leaving, deaths, block breaks, attacks, using items
+and blocks, data pack reloads), except the chat, /say, /me and server messages, which Forge has no event for once
+they've been sent: one more mixin, `PlayerListMixin` (`src/forge`), reads them where Fabric API does. Forge runs on SRG
+names up to 1.20.4, so the build writes the mixins' targets in those names into the classes (no refmap); from 1.20.5
+Forge runs on Mojang's names.
+
+2.6.0 was booted on every Minecraft release from 1.20.1 to 26.3 on each loader it exists for (23 on Fabric, 20 on Paper,
+21 on Forge), each against a stand-in dashboard: the server start, `/say`, `/mcstats` and `/liveview`, the advancement
+tree and who's online all reached it. Up to 1.21.11 (26.1 on Fabric and Paper) a test player also joined, was given dyed
+and trimmed armor, a renamed enchanted sword and an Egg SMP egg, opened `/mcstats view`, chatted, died and left, and the
+gear report carried all of it.
+
+The mod's User-Agent ends in `Forge` (`mcstats-chat/2.6.0 (Minecraft 1.20.1) Forge`), so the dashboard offers Forge jars
+in its update notices and on Admin → Mod and commands.
 
 ## RPG stats (Paper)
 
@@ -301,7 +332,7 @@ Search the server console (latest.log) for `mcstats-chat`:
 
 | Console says | Meaning |
 | --- | --- |
-| nothing at all | The mod didn't load. Fabric: check that the jar is in `mods/`, that the server runs Fabric, and look for a Fabric error naming `mcstats_chat` near the top of the log. Paper: check that the Paper jar (`mcstats-paper-…`) is in `plugins/`, and look for `mcstats` near the top of the log. |
+| nothing at all | The mod didn't load. Fabric: check that the jar is in `mods/`, that the server runs Fabric, and look for a Fabric error naming `mcstats_chat` near the top of the log. Forge: the same, with the Forge jar (`mcstats-forge-…`); a Forge error naming `mcstats_chat` says which Minecraft or Forge version it wants. Paper: check that the Paper jar (`mcstats-paper-…`) is in `plugins/`, and look for `mcstats` near the top of the log. |
 | `This mcstats jar is for Paper …, but this server runs …` | Paper: the jar is for another Minecraft version. Download the one for the server's version; if there isn't one, update Paper to a version there is. |
 | `Unsupported API version …` (naming `mcstats-paper-…`) | Paper: the jar is for a newer Minecraft than the server runs. Download the one for the server's version. |
 | `Created …/mcstats-chat.properties` on every start | The filled-in file isn't where the mod looks, or has a different name. It must be exactly `config/mcstats-chat.properties`. |
@@ -343,29 +374,37 @@ are read when the server starts.
 
 ## Building
 
-Needs JDK 25. The Paper jars are built on Java 21 (1.21.x) and 25 (26.x), which Gradle downloads if they aren't
+Needs JDK 25. The Paper jars are built on Java 21 (up to 1.21.x) and 25 (26.x), which Gradle downloads if they aren't
 installed (`-Porg.gradle.java.installations.paths=<jdk>` points it at one you have); Paper's own tools for some
-versions can't run on a newer JDK.
+versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Java 17.
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.5.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.5.0+mc<mc>.jar (Paper)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.6.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.6.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.6.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
+./gradlew -p forge :26.2:build   # one Forge version
 ```
 
-The source is in three parts: `src/main` is shared, `src/fabric` is the Fabric entry point (`FabricEntry`), the mixins
-and `fabric.mod.json`, and `src/paper` is the plugin (`PaperPlugin`, Bukkit's events in `PaperEvents`, the network
-watcher in `NetworkTap`) and its `plugin.yml`. All of it goes through the preprocessor (`preprocess.gradle`), which also
-takes `//#if PAPER` and `//#if FABRIC` for the odd line in shared code that differs. A Paper version is a folder in
-`paper/` with its dev bundle in `gradle.properties`.
+The Forge jars are a Gradle build of their own (`forge/`, with Architectury Loom, Fabric Loom's fork that also builds
+for Forge), because its plugin can't be loaded next to Fabric's Loom in one build; `./gradlew build` runs it too. The
+first build of each Forge version sets Forge up, which takes several minutes.
 
-For another Minecraft version, update `minecraft_version` and `fabric_api_version` in `gradle.properties`
-(see https://fabricmc.net/develop) and the `minecraft` range in `src/main/resources/fabric.mod.json`, then rebuild.
-Liveview reads the game's own classes far more than the rest of the mod does (chunks, block models, entity
-models), so expect it to need changes for a new Minecraft version; everything that touches Minecraft is in
-`dev.mcserverstats.liveview.mc`.
+The source is in five parts: `src/main` is shared by all three; `src/mixin` has the four mixins the Fabric and Forge mods
+share; `src/fabric` is the Fabric entry point (`FabricEntry`) and `fabric.mod.json`; `src/forge` is the Forge entry point
+(`ForgeEntry`), its `PlayerListMixin` and `mods.toml`; and `src/paper` is the plugin (`PaperPlugin`, Bukkit's events in
+`PaperEvents`, the network watcher in `NetworkTap`) and its `plugin.yml`. All of it goes through the preprocessor
+(`preprocess.gradle`), which also takes `//#if PAPER`, `//#if FABRIC` and `//#if FORGE` for the odd line in shared code
+that differs. A version group is a folder in `versions/` (Fabric), `paper/` or `forge/` with its versions in
+`gradle.properties`.
+
+Most differences between Minecraft versions are in `dev.mcserverstats.compat`: `Compat` for the game's methods, and
+`ItemData` for what an item carries (data components from 1.20.5, NBT tags before). Names Mojang only renamed are in
+`versions/renames.txt`. Liveview reads the game's own classes far more than the rest of the mod does (chunks, block
+models, entity models), so expect it to need changes for a new Minecraft version; everything that touches Minecraft is
+in `dev.mcserverstats.liveview.mc`.
 
 When you release a version, bump `version` in `gradle.properties` and add it to [CHANGELOG.md](CHANGELOG.md) (and a
 summary to the repository's root [CHANGELOG.md](../CHANGELOG.md)).

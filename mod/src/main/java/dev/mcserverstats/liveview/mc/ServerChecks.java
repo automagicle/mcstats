@@ -51,7 +51,11 @@ public final class ServerChecks {
 	// VERIFIED by javap on the 26.2 merged jar: MinecraftServer.getAverageTickTimeNanos() is public long.
 	public static long averageTickNanos(MinecraftServer server) {
 		try {
+			//#if MC >= 1.20.3
 			return server.getAverageTickTimeNanos();
+			//#else
+			//$$ return (long) (server.getAverageTickTime() * 1_000_000L);
+			//#endif
 		} catch (Throwable thrown) {
 			LogOnce.warn("tick-time", "Liveview could not read the tick time", thrown);
 			return -1;

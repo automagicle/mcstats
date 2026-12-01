@@ -39,6 +39,121 @@ public final class Compat {
 		//#endif
 	}
 
+	// The lowest and highest chunk section a world has, both inclusive (before 1.21.2 the highest was exclusive).
+	public static int minSectionY(net.minecraft.world.level.LevelHeightAccessor level) {
+		//#if MC >= 1.21.2
+		return level.getMinSectionY();
+		//#else
+		//$$ return level.getMinSection();
+		//#endif
+	}
+
+	public static int maxSectionY(net.minecraft.world.level.LevelHeightAccessor level) {
+		//#if MC >= 1.21.2
+		return level.getMaxSectionY();
+		//#else
+		//$$ return level.getMaxSection() - 1;
+		//#endif
+	}
+
+	/* ---------- threads (virtual from Java 21, which Minecraft needs from 1.20.5; plain daemon threads before) ---------- */
+
+	// An executor that starts a thread for each task.
+	public static java.util.concurrent.ExecutorService taskExecutor(String name) {
+		//#if MC >= 1.20.5
+		return java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+		//#else
+		//$$ java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+		//$$ return java.util.concurrent.Executors.newCachedThreadPool(r -> {
+		//$$ 	Thread t = new Thread(r, name + "-" + n.incrementAndGet());
+		//$$ 	t.setDaemon(true);
+		//$$ 	return t;
+		//$$ });
+		//#endif
+	}
+
+	public static Thread startThread(String name, Runnable task) {
+		//#if MC >= 1.20.5
+		return Thread.ofVirtual().name(name).start(task);
+		//#else
+		//$$ Thread t = new Thread(task, name);
+		//$$ t.setDaemon(true);
+		//$$ t.start();
+		//$$ return t;
+		//#endif
+	}
+
+	/* ---------- players' inventories and equipment ---------- */
+
+	// The slot a player would wear this in (its armor slot, or a hand).
+	public static net.minecraft.world.entity.EquipmentSlot wornSlot(ServerPlayer player, ItemStack stack) {
+		//#if MC >= 1.21
+		return player.getEquipmentSlotForItem(stack);
+		//#else
+		//$$ return net.minecraft.world.entity.LivingEntity.getEquipmentSlotForItem(stack);
+		//#endif
+	}
+
+	// Whether the player can wear it in that slot.
+	public static boolean canWear(ServerPlayer player, ItemStack stack, net.minecraft.world.entity.EquipmentSlot slot) {
+		//#if MC >= 1.21.2
+		return player.isEquippableInSlot(stack, slot);
+		//#else
+		//$$ return wornSlot(player, stack) == slot;
+		//#endif
+	}
+
+	// A player's armor slot (head, chest, legs, feet), not a hand or an animal's body.
+	public static boolean isArmorSlot(net.minecraft.world.entity.EquipmentSlot slot) {
+		//#if MC >= 1.21
+		return slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR;
+		//#else
+		//$$ return slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.ARMOR;
+		//#endif
+	}
+
+	// The most of this item that fits in one of the container's slots.
+	public static int maxStack(net.minecraft.world.Container box, ItemStack stack) {
+		//#if MC >= 1.20.5
+		return box.getMaxStackSize(stack);
+		//#else
+		//$$ return Math.min(box.getMaxStackSize(), stack.getMaxStackSize());
+		//#endif
+	}
+
+	public static net.minecraft.world.level.GameType gameMode(ServerPlayer player) {
+		//#if MC >= 1.21.5
+		return player.gameMode();
+		//#else
+		//$$ return player.gameMode.getGameModeForPlayer();
+		//#endif
+	}
+
+	public static ItemStack selectedItem(net.minecraft.world.entity.player.Inventory inventory) {
+		//#if MC >= 1.21.5
+		return inventory.getSelectedItem();
+		//#else
+		//$$ return inventory.getSelected();
+		//#endif
+	}
+
+	public static int selectedSlot(net.minecraft.world.entity.player.Inventory inventory) {
+		//#if MC >= 1.21.5
+		return inventory.getSelectedSlot();
+		//#else
+		//$$ return inventory.selected;
+		//#endif
+	}
+
+	// The 36 hotbar and main inventory slots (not armor or the off hand).
+	public static java.util.List<ItemStack> mainItems(net.minecraft.world.entity.player.Inventory inventory) {
+		//#if MC >= 1.21.5
+		return inventory.getNonEquipmentItems();
+		//#else
+		//$$ return inventory.items;
+		//#endif
+	}
+
 	/* ---------- chat click and hover events (records from 1.21.5, one class with an action before) ---------- */
 
 	public static ClickEvent suggestCommand(String command) {

@@ -41,7 +41,7 @@ import java.util.function.Supplier;
  * and packed when the first viewer arrives.
  */
 public final class LiveviewRuntime implements KeyController {
-	private final ExecutorService tasks = Executors.newVirtualThreadPerTaskExecutor();
+	private final ExecutorService tasks = dev.mcserverstats.compat.Compat.taskExecutor("mcstats-liveview");
 	private final AssetStore assetStore = new AssetStore();
 	private final Supplier<LiveSettings> settings;
 	private final Supplier<RelayLink.Target> target;

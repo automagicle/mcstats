@@ -31,7 +31,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+//#if MC >= 1.21
 import org.bukkit.ExplosionResult;
+//#endif
 import org.bukkit.GameRule;
 import org.bukkit.block.BlockFace;
 import org.bukkit.command.BlockCommandSender;
@@ -39,7 +41,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.block.data.CraftBlockData;
+//#if MC >= 1.20.5
 import org.bukkit.craftbukkit.damage.CraftDamageSource;
+//#endif
 import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.entity.Egg;
@@ -130,6 +134,7 @@ final class PaperEvents implements Listener {
 	public void reloaded(ServerResourcesReloadedEvent e) {
 		if (!plugin.isStarted()) return;
 		mod.dataPacksReloaded(server);
+		if (plugin.vanillaCommands) plugin.vanillaCommands(server);
 		plugin.whisperSuggestions(server);
 	}
 
@@ -155,7 +160,17 @@ final class PaperEvents implements Listener {
 	public void death(PlayerDeathEvent e) {
 		ServerPlayer p = handle(e.getPlayer());
 		try {
-			if (e.getDamageSource() instanceof CraftDamageSource source) actions.died(p, source.getHandle());
+			//#if MC >= 1.20.5
+			try {
+				if (e.getDamageSource() instanceof CraftDamageSource source) actions.died(p, source.getHandle());
+			} catch (LinkageError olderPaper) {
+				// Paper 1.20.5, which the 1.20.6 jar also runs on: the game's last damage source is what killed them
+				if (p.getLastDamageSource() != null) actions.died(p, p.getLastDamageSource());
+			}
+			//#else
+			//$$ // before 1.20.5 Bukkit's death event had no damage source: the game's last one is what killed them
+			//$$ if (p.getLastDamageSource() != null) actions.died(p, p.getLastDamageSource());
+			//#endif
 		} catch (Throwable thrown) {
 			LogOnce.warn("paper-death", "Liveview could not read a death", thrown);
 		}
@@ -219,6 +234,12 @@ final class PaperEvents implements Listener {
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void serverCommand(ServerCommandEvent e) {
+		say(e.getSender(), e.getCommand());
+	}
+
+	// RCON's commands have an event of their own (Bukkit gives it its own handler list, so it never reaches the one above)
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void remoteCommand(org.bukkit.event.server.RemoteServerCommandEvent e) {
 		say(e.getSender(), e.getCommand());
 	}
 
@@ -299,7 +320,11 @@ final class PaperEvents implements Listener {
 		if (!e.playEffect()) return;
 		CraftBlock block = (CraftBlock) e.getBlock();
 		ParticleTap.onLevelEvent(((CraftWorld) block.getWorld()).getHandle(), 2001, block.getPosition(),
+				//#if MC >= 1.20.3
 				Block.getId(((CraftBlockData) e.getEffectBlock()).getState()));
+				//#else
+				//$$ Block.getId(((CraftBlockData) block.getBlockData()).getState()));
+				//#endif
 	}
 
 	// How big each explosion is, from just before it goes off (the explode events don't say).
@@ -314,17 +339,26 @@ final class PaperEvents implements Listener {
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void entityExplode(EntityExplodeEvent e) {
 		Float power = primed.remove(e.getEntity().getUniqueId());
-		explosion(e.getLocation(), power == null ? 3f : power, e.getExplosionResult());
+		//#if MC >= 1.21
+		explosion(e.getLocation(), power == null ? 3f : power, e.getExplosionResult() != ExplosionResult.KEEP);
+		//#else
+		//$$ explosion(e.getLocation(), power == null ? 3f : power, !e.blockList().isEmpty());
+		//#endif
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void blockExplode(BlockExplodeEvent e) {
 		// beds and respawn anchors in the wrong dimension, both power 5
-		explosion(e.getBlock().getLocation().add(0.5, 0.5, 0.5), 5f, e.getExplosionResult());
+		//#if MC >= 1.21
+		explosion(e.getBlock().getLocation().add(0.5, 0.5, 0.5), 5f, e.getExplosionResult() != ExplosionResult.KEEP);
+		//#else
+		//$$ explosion(e.getBlock().getLocation().add(0.5, 0.5, 0.5), 5f, !e.blockList().isEmpty());
+		//#endif
 	}
 
-	private static void explosion(org.bukkit.Location at, float power, ExplosionResult result) {
-		ParticleTap.onExplosion(((CraftWorld) at.getWorld()).getHandle(), at.getX(), at.getY(), at.getZ(), power, result != ExplosionResult.KEEP);
+	// breaks: whether it broke blocks (before 1.21, whether it had any to break)
+	private static void explosion(org.bukkit.Location at, float power, boolean breaks) {
+		ParticleTap.onExplosion(((CraftWorld) at.getWorld()).getHandle(), at.getX(), at.getY(), at.getZ(), power, breaks);
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -350,10 +384,12 @@ final class PaperEvents implements Listener {
 		try {
 			boolean instant = false;
 			for (PotionEffect effect : potion.getEffects()) instant |= effect.getType().isInstant();
-			org.bukkit.Color color = potion.getPotionMeta().computeEffectiveColor();
 			net.minecraft.world.entity.Entity entity = ((CraftEntity) potion).getHandle();
+			// the potion's color, read off the thrown item the same way on every version
+			int color = entity instanceof net.minecraft.world.entity.projectile.ItemSupplier item
+					? dev.mcserverstats.compat.ItemData.potionColor(item.getItem()) : -1;
 			if (entity.level() instanceof ServerLevel level) {
-				ParticleTap.onLevelEvent(level, instant ? 2007 : 2002, entity.blockPosition(), color == null ? 0x385DC6 : color.asRGB());
+				ParticleTap.onLevelEvent(level, instant ? 2007 : 2002, entity.blockPosition(), color == -1 ? 0x385DC6 : color);
 			}
 		} catch (RuntimeException ex) {
 			LogOnce.warn("paper-potion", "Liveview could not read a splash potion", ex);

@@ -3,6 +3,8 @@
 #   <condition> | <name> -> <replacement>
 # A name starting with "." only matches after a dot (a method or field). More specific names come first.
 
+# 1.21 made ResourceLocation's constructor private (parse() instead); before 1.21 it's the constructor
+MC < 1.21 | Identifier.parse -> new ResourceLocation
 # 1.21.11 renamed ResourceLocation to Identifier, and sorted projectiles into packages
 MC < 1.21.11 | net.minecraft.resources.Identifier -> net.minecraft.resources.ResourceLocation
 MC < 1.21.11 | Identifier -> ResourceLocation
@@ -11,3 +13,11 @@ MC < 1.21.11 | net.minecraft.world.entity.projectile.arrow -> net.minecraft.worl
 MC < 1.21.11 | net.minecraft.world.entity.projectile.hurtingprojectile -> net.minecraft.world.entity.projectile
 # 1.21.9 made the profile a record (authlib 7): names were got through the player before
 MC < 1.21.9 | .getPlainTextName -> .getScoreboardName
+# 1.21.5 sorted some animals into packages
+MC < 1.21.5 | net.minecraft.world.entity.animal.sheep.Sheep -> net.minecraft.world.entity.animal.Sheep
+# 1.20.2 put each advancement in a holder with its id (AdvancementReporter has the rest)
+MC < 1.20.2 | AdvancementHolder -> Advancement
+# Paper before 1.20.5 kept CraftBukkit in a package named for its version
+MC == 1.20.1 && PAPER | org.bukkit.craftbukkit -> org.bukkit.craftbukkit.v1_20_R1
+MC == 1.20.2 && PAPER | org.bukkit.craftbukkit -> org.bukkit.craftbukkit.v1_20_R2
+MC == 1.20.4 && PAPER | org.bukkit.craftbukkit -> org.bukkit.craftbukkit.v1_20_R3

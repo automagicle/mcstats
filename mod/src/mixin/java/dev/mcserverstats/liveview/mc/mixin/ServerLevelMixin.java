@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelMixin {
-	// Every mixin target's descriptor was checked by javap -s on each version's jar (1.21.1 to 26.3): they
+	// Every mixin target's descriptor was checked by javap -s on each version's jar (1.20.1 to 26.3): they
 	// aren't checked when compiling, and with defaultRequire 0 a wrong one only stops that hook working.
 	//#if MC >= 1.21.4
 	@Inject(
@@ -71,7 +71,7 @@ public abstract class ServerLevelMixin {
 	//$$ private void liveview$explode(Entity source, DamageSource damage, ExplosionDamageCalculator calculator,
 	//$$ 		double x, double y, double z, float power, boolean fire, Level.ExplosionInteraction interaction,
 	//$$ 		ParticleOptions small, ParticleOptions large, Holder<?> sound, CallbackInfo info) {
-	//#else
+	//#elseif MC >= 1.20.5
 	//$$ @Inject(
 	//$$ 		method = "explode(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;"
 	//$$ 				+ "Lnet/minecraft/world/level/ExplosionDamageCalculator;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;"
@@ -81,6 +81,25 @@ public abstract class ServerLevelMixin {
 	//$$ private void liveview$explode(Entity source, DamageSource damage, ExplosionDamageCalculator calculator,
 	//$$ 		double x, double y, double z, float power, boolean fire, Level.ExplosionInteraction interaction,
 	//$$ 		ParticleOptions small, ParticleOptions large, Holder<?> sound, CallbackInfoReturnable<?> info) {
+	//#elseif MC >= 1.20.3
+	//$$ @Inject(
+	//$$ 		method = "explode(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;"
+	//$$ 				+ "Lnet/minecraft/world/level/ExplosionDamageCalculator;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;"
+	//$$ 				+ "Lnet/minecraft/core/particles/ParticleOptions;Lnet/minecraft/core/particles/ParticleOptions;"
+	//$$ 				+ "Lnet/minecraft/sounds/SoundEvent;)Lnet/minecraft/world/level/Explosion;",
+	//$$ 		at = @At("HEAD"))
+	//$$ private void liveview$explode(Entity source, DamageSource damage, ExplosionDamageCalculator calculator,
+	//$$ 		double x, double y, double z, float power, boolean fire, Level.ExplosionInteraction interaction,
+	//$$ 		ParticleOptions small, ParticleOptions large, net.minecraft.sounds.SoundEvent sound, CallbackInfoReturnable<?> info) {
+	//#else
+	//$$ @Inject(
+	//$$ 		method = "explode(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;"
+	//$$ 				+ "Lnet/minecraft/world/level/ExplosionDamageCalculator;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;)"
+	//$$ 				+ "Lnet/minecraft/world/level/Explosion;",
+	//$$ 		at = @At("HEAD"))
+	//$$ private void liveview$explode(Entity source, DamageSource damage, ExplosionDamageCalculator calculator,
+	//$$ 		double x, double y, double z, float power, boolean fire, Level.ExplosionInteraction interaction,
+	//$$ 		CallbackInfoReturnable<?> info) {
 	//#endif
 		ParticleTap.onExplosion((ServerLevel) (Object) this, x, y, z, power, interaction != Level.ExplosionInteraction.NONE);
 	}

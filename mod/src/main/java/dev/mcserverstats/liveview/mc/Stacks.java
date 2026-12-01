@@ -1,5 +1,6 @@
 package dev.mcserverstats.liveview.mc;
 
+import dev.mcserverstats.compat.ItemData;
 import dev.mcserverstats.liveview.LogOnce;
 import dev.mcserverstats.liveview.snapshot.ItemDetail;
 import dev.mcserverstats.liveview.snapshot.SlotSample;
@@ -7,18 +8,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.component.BundleContents;
-import net.minecraft.world.item.component.DyedItemColor;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 
 /**
@@ -65,14 +59,10 @@ public final class Stacks {
 	public static ItemDetail detail(ItemStack stack, Level level, Player player, boolean withContents) {
 		try {
 			boolean foil = stack.hasFoil();
-			int color = -1;
-			PotionContents potion = stack.get(DataComponents.POTION_CONTENTS);
-			if (potion != null) {
-				color = potion.getColor() & 0xFFFFFF;
-			}
-			DyedItemColor dyed = stack.get(DataComponents.DYED_COLOR);
-			if (dyed != null) {
-				color = dyed.rgb() & 0xFFFFFF;
+			int color = ItemData.potionColor(stack);
+			int dyed = ItemData.dye(stack);
+			if (dyed != -1) {
+				color = dyed;
 			}
 			int damage = stack.isDamageableItem() ? stack.getDamageValue() : 0;
 			int maxDamage = stack.isDamageableItem() ? stack.getMaxDamage() : 0;
@@ -89,27 +79,15 @@ public final class Stacks {
 
 	private static List<SlotSample> contents(ItemStack stack, Level level, Player player) {
 		List<SlotSample> out = new ArrayList<>();
-		ItemContainerContents container = stack.get(DataComponents.CONTAINER);
-		if (container != null) {
-			//#if MC >= 26.3
-			//$$ List<ItemStack> items = container.itemCopies().toList();
-			//#elseif MC >= 26.1
-			List<ItemStack> items = container.allItemsCopyStream().toList();
-			//#else
-			//$$ List<ItemStack> items = container.stream().toList();
-			//#endif
+		List<ItemStack> items = ItemData.containerItems(stack);
+		if (items != null) {
 			for (int i = 0; i < Math.min(items.size(), 54); i++) {
 				out.add(nested(i, items.get(i), level, player));
 			}
 			return out;
 		}
-		BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
-		if (bundle != null) {
-			//#if MC >= 26.3
-			//$$ List<ItemStack> items = bundle.itemCopies().toList();
-			//#else
-			List<ItemStack> items = bundle.itemCopyStream().toList();
-			//#endif
+		items = ItemData.bundleItems(stack);
+		if (items != null) {
 			for (int i = 0; i < Math.min(items.size(), 64); i++) {
 				out.add(nested(i, items.get(i), level, player));
 			}
@@ -128,15 +106,14 @@ public final class Stacks {
 	}
 
 	private static String tooltip(ItemStack stack, Level level, Player player) {
-		int key = ItemStack.hashItemAndComponents(stack) * 31 + stack.getCount();
+		int key = ItemData.hash(stack) * 31 + stack.getCount();
 		synchronized (TOOLTIPS) {
 			Cached hit = TOOLTIPS.get(key);
-			if (hit != null && ItemStack.isSameItemSameComponents(hit.stack, stack)) {
+			if (hit != null && ItemData.same(hit.stack, stack)) {
 				return hit.json;
 			}
 		}
-		List<Component> lines = stack.getTooltipLines(
-				level == null ? Item.TooltipContext.EMPTY : Item.TooltipContext.of(level), player, TooltipFlag.NORMAL);
+		List<Component> lines = ItemData.tooltip(stack, level, player);
 		StringBuilder out = new StringBuilder("[");
 		for (int i = 0; i < lines.size() && i < 64; i++) {
 			if (i > 0) {

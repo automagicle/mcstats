@@ -45,13 +45,13 @@ public final class ContainerEditor {
 		boolean accepts(int slot, ItemStack stack) {
 			return switch (kind) {
 				case 'c' -> box.canPlaceItem(slot, stack) && (!shulker || stack.getItem().canFitInsideContainerItems());
-				case 'p' -> slot < 36 || slot == OFFHAND || player.isEquippableInSlot(stack, Inventory.EQUIPMENT_SLOT_MAPPING.get(slot));
+				case 'p' -> slot < 36 || slot == OFFHAND || dev.mcserverstats.compat.Compat.canWear(player, stack, armorSlot(slot));
 				default -> box.canPlaceItem(slot, stack);
 			};
 		}
 
 		int limit(int slot, ItemStack stack) {
-			int max = box.getMaxStackSize(stack);
+			int max = dev.mcserverstats.compat.Compat.maxStack(box, stack);
 			return kind == 'p' && slot >= 36 && slot < OFFHAND ? Math.min(max, 1) : max;
 		}
 
@@ -126,7 +126,7 @@ public final class ContainerEditor {
 				}
 				ItemStack dst = to.box().getItem(ts);
 				boolean pureSwap = move.amount() == 3 && move.count() <= 0;
-				boolean sameItem = !dst.isEmpty() && ItemStack.isSameItemSameComponents(dst, src);
+				boolean sameItem = !dst.isEmpty() && dev.mcserverstats.compat.ItemData.same(dst, src);
 				if (pureSwap || (!dst.isEmpty() && !sameItem && move.amount() == 0 && move.count() <= 0)) {
 					// both stacks change places whole, so both slots must be able to hold what lands in them
 					if (!to.holds(ts, src) || !from.holds(fs, dst)) {
@@ -200,18 +200,30 @@ public final class ContainerEditor {
 		if (fromSlot >= 36) {
 			return concat(range(9, 36), range(0, 9));
 		}
-		EquipmentSlot wears = to.player().getEquipmentSlotForItem(stack);
+		EquipmentSlot wears = dev.mcserverstats.compat.Compat.wornSlot(to.player(), stack);
 		int worn = -1;
-		for (var entry : Inventory.EQUIPMENT_SLOT_MAPPING.int2ObjectEntrySet()) {
-			if (entry.getValue() == wears && entry.getIntKey() >= 36 && entry.getIntKey() <= OFFHAND) {
-				worn = entry.getIntKey();
+		for (int slot = 36; slot <= OFFHAND; slot++) {
+			if (armorSlot(slot) == wears) {
+				worn = slot;
 			}
 		}
-		boolean wearable = wears.getType() == EquipmentSlot.Type.HUMANOID_ARMOR || wears == EquipmentSlot.OFFHAND;
+		boolean wearable = dev.mcserverstats.compat.Compat.isArmorSlot(wears) || wears == EquipmentSlot.OFFHAND;
 		if (wearable && worn >= 0 && to.box().getItem(worn).isEmpty() && to.accepts(worn, stack)) {
 			return new int[] {worn};
 		}
 		return fromSlot < 9 ? range(9, 36) : range(0, 9);
+	}
+
+	/** The equipment slot behind a player inventory slot: 36 feet, 37 legs, 38 chest, 39 head, 40 off hand. */
+	private static EquipmentSlot armorSlot(int slot) {
+		return switch (slot) {
+			case 36 -> EquipmentSlot.FEET;
+			case 37 -> EquipmentSlot.LEGS;
+			case 38 -> EquipmentSlot.CHEST;
+			case 39 -> EquipmentSlot.HEAD;
+			case OFFHAND -> EquipmentSlot.OFFHAND;
+			default -> EquipmentSlot.MAINHAND;
+		};
 	}
 
 	private static int[] range(int start, int end) {
@@ -236,7 +248,7 @@ public final class ContainerEditor {
 				break;
 			}
 			ItemStack dst = to.box().getItem(slot);
-			if (!dst.isEmpty() && ItemStack.isSameItemSameComponents(dst, stack) && to.accepts(slot, stack)) {
+			if (!dst.isEmpty() && dev.mcserverstats.compat.ItemData.same(dst, stack) && to.accepts(slot, stack)) {
 				int put = Math.min(stack.getCount(), to.limit(slot, dst) - dst.getCount());
 				if (put > 0) {
 					dst.grow(put);

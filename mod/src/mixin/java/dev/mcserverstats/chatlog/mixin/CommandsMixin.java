@@ -24,9 +24,18 @@ abstract class CommandsMixin {
 	}
 
 	@Inject(method = "performCommand", at = @At("HEAD"), cancellable = true)
+	//#if MC >= 1.20.3
 	private void mcstats$whisperToWeb(ParseResults<CommandSourceStack> parse, String command, CallbackInfo ci) {
+	//#else
+	//$$ // before 1.20.3 it returned the command's result
+	//$$ private void mcstats$whisperToWeb(ParseResults<CommandSourceStack> parse, String command, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Integer> ci) {
+	//#endif
 		try {
+			//#if MC >= 1.20.3
 			if (ChatLogMod.whisperToWeb(parse.getContext().getSource(), command)) ci.cancel();
+			//#else
+			//$$ if (ChatLogMod.whisperToWeb(parse.getContext().getSource(), command)) ci.setReturnValue(1);
+			//#endif
 		} catch (RuntimeException e) {
 			org.slf4j.LoggerFactory.getLogger("mcstats-chat").error("Couldn't check a whisper for the website", e);
 		}

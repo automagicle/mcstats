@@ -1,0 +1,101 @@
+// The Forge mod for one Minecraft version group, applied to each project in forge/ (build.gradle). Its
+// gradle.properties says:
+//   minecraft_version   the version compiled against (the newest of the group)
+//   forge_version       Forge for that version (https://files.minecraftforge.net)
+//   minecraft_range     the versions it runs on, as mods.toml's versionRange (e.g. "[1.21.6,1.21.8]")
+//   forge_range         the Forge versions it runs on, the same way (e.g. "[56,)")
+//   java_version        17 for 1.20.1 to 1.20.4, 21 for 1.20.5 to 1.21.11, 25 for 26.x
+//   pack_format         that version's data pack format, for pack.mcmeta (Forge reads every mod as a data pack)
+//
+// The source is ../src/main/java (shared with the Fabric mod and the Paper plugin), ../src/mixin/java (the mixins
+// shared with the Fabric mod) and ../src/forge/java (the Forge entry point and its own mixin), as written for the
+// newest version and run through the preprocessor (../preprocess.gradle). Architectury Loom remaps the jar to the
+// names Forge runs on: SRG names up to 1.20.4, Mojang's from 1.20.5 (then nothing changes). That includes the
+// mixins' target names, written straight into their annotations, so there's no refmap.
+
+def mod = new Properties()
+rootProject.file('../gradle.properties').withInputStream { mod.load(it) }
+def mc = project.property('minecraft_version') as String
+def javaVersion = (project.property('java_version') as String).toInteger()
+
+def remap = !(mc ==~ /^\d{2,}\..*/) // 26.x and later are unobfuscated
+apply plugin: remap ? 'dev.architectury.loom' : 'dev.architectury.loom-no-remap'
+
+base {
+	archivesName = 'mcstats-forge'
+}
+version = "${mod.getProperty('version')}+mc${project.name}"
+group = mod.getProperty('group')
+
+repositories {
+	mavenCentral()
+	maven { name = 'Forge'; url = 'https://maven.minecraftforge.net/' }
+}
+
+loom {
+	silentMojangMappingsLicense()
+	forge {
+		mixinConfig 'mcstats_chat.mixins.json', 'mcstats_liveview.mixins.json', 'mcstats_forge.mixins.json'
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${mc}"
+	if (remap) mappings loom.officialMojangMappings()
+	forge "net.minecraftforge:forge:${mc}-${project.property('forge_version')}"
+}
+
+ext.preprocessMc = mc
+ext.preprocessPlatform = 'forge'
+ext.preprocessRoots = [rootProject.file('../src/main/java'), rootProject.file('../src/mixin/java'), rootProject.file('../src/forge/java')]
+ext.preprocessRenames = rootProject.file('../versions/renames.txt')
+apply from: rootProject.file('../preprocess.gradle')
+
+sourceSets {
+	main {
+		java.srcDirs = [preprocessedJava]
+		resources.srcDirs = [rootProject.file('../src/forge/resources')]
+	}
+}
+tasks.named('compileJava') { dependsOn 'preprocessJava' }
+tasks.matching { it.name == 'sourcesJar' }.configureEach { dependsOn 'preprocessJava' }
+
+// mods.toml's "[1.21.6,1.21.8]" as fabric.mod.json writes it (">=1.21.6 <=1.21.8"), for mcstats.json, which is how
+// the dashboard's list of jars reads what each one runs on (scripts/mod-info.mjs).
+def fabricRange = { String r ->
+	def m = r =~ /^([\[(])([^,\])]*)(?:,([^\])]*))?([\])])$/
+	if (!m.matches()) return r
+	if (m.group(3) == null) return m.group(2)
+	def parts = []
+	if (m.group(2)) parts << (m.group(1) == '[' ? '>=' : '>') + m.group(2)
+	if (m.group(3)) parts << (m.group(4) == ']' ? '<=' : '<') + m.group(3)
+	return parts.join(' ')
+}
+
+processResources {
+	def props = [
+			version  : mod.getProperty('version'),
+			minecraft: project.property('minecraft_range'),
+			forge    : project.property('forge_range'),
+			// Forge's own Mixin doesn't know JAVA_21 (1.20.6 refuses to start), and 17 is all the mixins need
+			mixinJava: "JAVA_17",
+			range    : fabricRange(project.property('minecraft_range') as String),
+			built    : mc,
+			java     : ">=${javaVersion}",
+			packFormat: project.property('pack_format'),
+	]
+	inputs.properties(props)
+	filesMatching(['META-INF/mods.toml', '*.mixins.json', 'mcstats.json', 'pack.mcmeta']) {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = javaVersion
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	sourceCompatibility = JavaVersion.toVersion(javaVersion)
+	targetCompatibility = JavaVersion.toVersion(javaVersion)
+}

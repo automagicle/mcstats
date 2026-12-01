@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
+//#if MC >= 1.20.3
 import net.minecraft.commands.CommandResultCallback;
+//#endif
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -91,7 +93,11 @@ public final class CommandRunner implements AdminCommands {
 					};
 					CommandSourceStack source = server.createCommandSourceStack()
 							.withSource(capture)
+							//#if MC >= 1.20.3
 							.withCallback((CommandResultCallback) (ok, result) -> {
+							//#else
+							//$$ .withCallback((context, ok, result) -> {
+							//#endif
 								success[0] |= ok;
 								reported[0] = true;
 							});

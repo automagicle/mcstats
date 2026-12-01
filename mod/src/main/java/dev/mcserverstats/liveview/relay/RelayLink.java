@@ -156,7 +156,7 @@ public final class RelayLink {
 			lastFailure = null;
 			socket = ws;
 			connecting = false;
-			Thread.ofVirtual().name("mcstats-liveview-relay").start(() -> sendLoop(ws));
+			dev.mcserverstats.compat.Compat.startThread("mcstats-liveview-relay", () -> sendLoop(ws));
 			LogOnce.logger().info("Liveview connected to the dashboard");
 		});
 	}

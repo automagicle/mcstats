@@ -1,9 +1,11 @@
-// One Fabric jar per Minecraft version group (versions/<mc>/, target.gradle) and one Paper plugin jar per
-// Minecraft version (paper/<mc>/, paper.gradle), all from the same shared source (src/main) plus each
-// platform's own (src/fabric, src/paper), run through the preprocessor (preprocess.gradle) for that version.
-//   ./gradlew build              every jar, collected in build/libs/
-//   ./gradlew :26.2:build        one Fabric version
-//   ./gradlew :paper-26.2:build  one Paper version
+// One Fabric jar per Minecraft version group (versions/<mc>/, target.gradle), one Paper plugin jar per group
+// (paper/<mc>/, paper.gradle) and one Forge jar per group (forge/<mc>/, its own build in forge/), all from the same
+// shared source (src/main, and src/mixin for the mixins Fabric and Forge share) plus each platform's own
+// (src/fabric, src/paper, src/forge), run through the preprocessor (preprocess.gradle) for that version.
+//   ./gradlew build                 every jar, collected in build/libs/
+//   ./gradlew :26.2:build           one Fabric version
+//   ./gradlew :paper-26.2:build     one Paper version
+//   ./gradlew -p forge :26.2:build  one Forge version
 plugins {
 	// 26.x is unobfuscated (Mojang's names, no remapping); 1.21.x is obfuscated and remapped to
 	// intermediary names, with Mojang's names used while compiling.
@@ -17,17 +19,29 @@ subprojects {
 	apply from: rootProject.file(name.startsWith('paper-') ? 'paper.gradle' : 'target.gradle')
 }
 
+// The Forge jars: their build is separate (forge/settings.gradle says why), run from here as a build of its own.
+def forgeBuild = tasks.register('forgeBuild', GradleBuild) {
+	group = 'build'
+	description = 'Builds the Forge mod for every Minecraft version (forge/).'
+	dir = file('forge')
+	tasks = ['build']
+	startParameter.continueOnFailure = gradle.startParameter.continueOnFailure
+}
+
 // Every target's jar, in build/libs/ (what npm run build:mod copies to the website).
 tasks.register('build') {
 	group = 'build'
-	description = 'Builds the Fabric mod and the Paper plugin for every Minecraft version.'
+	description = 'Builds the Fabric mod, the Paper plugin and the Forge mod for every Minecraft version.'
 	dependsOn subprojects.collect { "${it.path}:build" }
+	dependsOn forgeBuild
 	doLast {
 		def out = layout.buildDirectory.dir('libs').get().asFile
 		out.mkdirs()
-		subprojects.each { p ->
-			p.layout.buildDirectory.dir('libs').get().asFile.listFiles()
-				?.findAll { it.name.endsWith('.jar') && !it.name.contains('-sources') }
+		def dirs = subprojects.collect { it.layout.buildDirectory.dir('libs').get().asFile }
+		dirs += file('forge').listFiles().findAll { new File(it, 'gradle.properties').exists() }.collect { new File(it, 'build/libs') }
+		dirs.each { d ->
+			d.listFiles()
+				?.findAll { it.name.endsWith('.jar') && !it.name.contains('-sources') && !it.name.contains('-dev') }
 				?.each { f -> java.nio.file.Files.copy(f.toPath(), new File(out, f.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
 		}
 	}

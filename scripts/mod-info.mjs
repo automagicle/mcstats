@@ -39,9 +39,10 @@ export function zipEntry(buf, wanted) {
   return null;
 }
 
-// Every jar in public/downloads (what the site serves at /downloads/), with its edition ('fabric', the mod, or
-// 'paper', the plugin), the mod version and the Minecraft versions it says it runs on (a Fabric jar's own
-// fabric.mod.json, a Paper jar's mcstats.json), newest mod first, then newest Minecraft first.
+// Every jar in public/downloads (what the site serves at /downloads/), with its edition ('fabric', the mod;
+// 'paper', the plugin; or 'forge', the Forge mod), the mod version and the Minecraft versions it says it runs on
+// (a Fabric jar's own fabric.mod.json, a Paper or Forge jar's mcstats.json), newest mod first, then newest
+// Minecraft first. built: the Minecraft version it was compiled against, which its file name ends in.
 export function downloads(dir = join(root, 'public/downloads')) {
   if (!existsSync(dir)) return [];
   const out = [];
@@ -54,11 +55,13 @@ export function downloads(dir = join(root, 'public/downloads')) {
       out.push({ file, edition: 'fabric', version: meta.version, minecraft, label: gameLabel(minecraft), java: meta.depends?.java ?? null, loader: meta.depends?.fabricloader ?? null });
       continue;
     }
-    const paper = zipEntry(buf, 'mcstats.json');
-    if (!paper) continue;
-    const meta = JSON.parse(paper.toString('utf8'));
+    const info = zipEntry(buf, 'mcstats.json');
+    if (!info) continue;
+    const meta = JSON.parse(info.toString('utf8'));
     const minecraft = String(meta.minecraft ?? '');
-    out.push({ file, edition: 'paper', version: meta.version, minecraft, label: gameLabel(minecraft), java: meta.java ?? null, loader: null });
+    const edition = meta.edition === 'forge' ? 'forge' : 'paper';
+    out.push({ file, edition, version: meta.version, minecraft, label: gameLabel(minecraft), java: meta.java ?? null, loader: null,
+      built: meta.built ?? (/\+mc([\w.]+)\.jar$/.exec(file)?.[1] ?? null) });
   }
   const parts = (v) => String(v).split(/[.+-]/).map((x) => Number(x) || 0);
   const cmp = (a, b) => { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
@@ -90,12 +93,18 @@ export function modInfo() {
   // the newest version's jar for the default Minecraft version, as built (target.gradle: <version>+mc<folder>)
   const jar = files.find((d) => d.edition === 'fabric' && d.version === props.version && d.file.includes(`+mc${props.minecraft_version}.jar`))?.file
     ?? `${archive}-${props.version}+mc${props.minecraft_version}.jar`;
-  // the Paper plugin: one jar per Minecraft version (mod/paper/<mc>/, mod/paper.gradle)
-  const paperDir = join(root, 'mod/paper');
-  const paperBuilt = existsSync(paperDir) ? readdirSync(paperDir).filter((d) => existsSync(join(paperDir, d, 'gradle.properties')))
-    .map((d) => properties(read(`mod/paper/${d}/gradle.properties`))) : [];
-  const paperJar = files.find((d) => d.edition === 'paper' && d.version === props.version && d.file.includes(`+mc${props.minecraft_version}.jar`))?.file
-    ?? `mcstats-paper-${props.version}+mc${props.minecraft_version}.jar`;
+  // the Paper plugin and the Forge mod: one jar per Minecraft version group (mod/paper/<mc>/, mod/forge/<mc>/)
+  const built = (folder) => {
+    const dir = join(root, folder);
+    return existsSync(dir) ? readdirSync(dir).filter((d) => existsSync(join(dir, d, 'gradle.properties')))
+      .map((d) => properties(read(`${folder}/${d}/gradle.properties`))) : [];
+  };
+  const paperBuilt = built('mod/paper');
+  const forgeBuilt = built('mod/forge');
+  const jarFor = (edition, prefix) => files.find((d) => d.edition === edition && d.version === props.version && d.file.includes(`+mc${props.minecraft_version}.jar`))?.file
+    ?? `${prefix}-${props.version}+mc${props.minecraft_version}.jar`;
+  const paperJar = jarFor('paper', 'mcstats-paper');
+  const forgeJar = jarFor('forge', 'mcstats-forge');
   return {
     id: mod.id,
     name: mod.name,
@@ -115,12 +124,20 @@ export function modInfo() {
     other_depends: others,
     config_file: 'config/mcstats-chat.properties',
     // The same mod as a Paper plugin (mod/src/paper): everything above but Fabric's loader and API. Its jars are
-    // in `downloads` with edition 'paper'; each runs on exactly the Minecraft version it was built for.
+    // in `downloads` with edition 'paper'; each runs on the Minecraft versions its mcstats.json names.
     paper: {
       jar: paperJar,
       minecraft: paperBuilt.map((p) => p.minecraft_version).sort(compareGame),
       java: `>=${paperBuilt.find((p) => p.minecraft_version === props.minecraft_version)?.java_version ?? target.java_version}`,
       config_file: 'plugins/mcstats/mcstats-chat.properties',
+    },
+    // And as a Forge mod (mod/src/forge, built by mod/forge/): its jars are in `downloads` with edition 'forge'.
+    forge: {
+      jar: forgeJar,
+      minecraft: forgeBuilt.map((p) => p.minecraft_version).sort(compareGame),
+      forge_built: forgeBuilt.find((p) => p.minecraft_version === props.minecraft_version)?.forge_version ?? null,
+      java: `>=${forgeBuilt.find((p) => p.minecraft_version === props.minecraft_version)?.java_version ?? target.java_version}`,
+      config_file: 'config/mcstats-chat.properties',
     },
     // The file the mod writes on its first start (Config.java TEMPLATE), so /new can show it filled in.
     config_template: configTemplate(),

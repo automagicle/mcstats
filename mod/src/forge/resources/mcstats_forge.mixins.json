@@ -1,0 +1,8 @@
+{
+	"required": false,
+	"minVersion": "0.8",
+	"package": "dev.mcserverstats.forge.mixin",
+	"compatibilityLevel": "${mixinJava}",
+	"server": ["PlayerListMixin"],
+	"injectors": { "defaultRequire": 0 }
+}

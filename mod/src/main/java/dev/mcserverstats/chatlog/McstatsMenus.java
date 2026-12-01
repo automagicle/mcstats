@@ -13,7 +13,6 @@ import dev.mcserverstats.chatlog.ChestGui.Page;
 import dev.mcserverstats.chatlog.PlayerRecords.Entry;
 import dev.mcserverstats.chatlog.PlayerRecords.Sort;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,7 +25,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ResolvableProfile;
 
 import static dev.mcserverstats.chatlog.ChestGui.icon;
 import static dev.mcserverstats.chatlog.ChestGui.stat;
@@ -55,10 +53,21 @@ final class McstatsMenus {
 			new Particle("happy_villager", "Happy Villager", Items.EMERALD, ParticleTypes.HAPPY_VILLAGER, ChatFormatting.GREEN),
 			new Particle("snowflake", "Snowflakes", Items.SNOWBALL, ParticleTypes.SNOWFLAKE, ChatFormatting.AQUA),
 			new Particle("crit", "Critical Hits", Items.IRON_SWORD, ParticleTypes.CRIT, ChatFormatting.WHITE),
+			//#if MC >= 1.21
 			new Particle("electric_spark", "Electric Sparks", Items.BREEZE_ROD, ParticleTypes.ELECTRIC_SPARK, ChatFormatting.YELLOW),
+			//#else
+			//$$ new Particle("electric_spark", "Electric Sparks", Items.LIGHTNING_ROD, ParticleTypes.ELECTRIC_SPARK, ChatFormatting.YELLOW),
+			//#endif
 			new Particle("sculk_soul", "Sculk Souls", Items.SCULK, ParticleTypes.SCULK_SOUL, ChatFormatting.DARK_AQUA),
 			new Particle("crimson_spore", "Crimson Spores", Items.CRIMSON_FUNGUS, ParticleTypes.CRIMSON_SPORE, ChatFormatting.DARK_RED),
+			//#if MC >= 1.21
 			new Particle("small_gust", "Gusts", Items.WIND_CHARGE, ParticleTypes.SMALL_GUST, ChatFormatting.WHITE),
+			//#elseif MC >= 1.20.5
+			//$$ new Particle("small_gust", "Gusts", Items.FEATHER, ParticleTypes.SMALL_GUST, ChatFormatting.WHITE),
+			//#else
+			//$$ // no gusts before 1.20.5: a puff of cloud shows in game, and the dashboard still draws gusts
+			//$$ new Particle("small_gust", "Gusts", Items.FEATHER, ParticleTypes.CLOUD, ChatFormatting.WHITE),
+			//#endif
 			new Particle("nautilus", "Nautilus", Items.HEART_OF_THE_SEA, ParticleTypes.NAUTILUS, ChatFormatting.BLUE),
 			new Particle("smoke", "Smoke", Items.CAMPFIRE, ParticleTypes.SMOKE, ChatFormatting.DARK_GRAY),
 			new Particle("ash", "Ash", Items.GUNPOWDER, ParticleTypes.ASH, ChatFormatting.GRAY),
@@ -377,7 +386,11 @@ final class McstatsMenus {
 	// A puff of the particle around the player, seen only by them, so they know what they picked.
 	private static void preview(ServerPlayer player, Particle p) {
 		try {
+			//#if MC >= 1.21.4
 			dev.mcserverstats.compat.Compat.level(player).sendParticles(player, p.preview(), false, false, player.getX(), player.getY() + 1, player.getZ(), 24, 0.5, 0.8, 0.5, 0.02);
+			//#else
+			//$$ dev.mcserverstats.compat.Compat.level(player).sendParticles(player, p.preview(), false, player.getX(), player.getY() + 1, player.getZ(), 24, 0.5, 0.8, 0.5, 0.02);
+			//#endif
 		} catch (RuntimeException e) {
 			ChatLogMod.LOG.debug("Couldn't show a particle preview", e);
 		}
@@ -582,16 +595,7 @@ final class McstatsMenus {
 
 	// A player's head with their skin: from their profile when they're online, else looked up by the game.
 	static ItemStack head(UUID uuid, ServerPlayer online) {
-		ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-		//#if MC >= 1.21.9
-		head.set(DataComponents.PROFILE, online != null
-				? ResolvableProfile.createResolved(online.getGameProfile())
-				: ResolvableProfile.createUnresolved(uuid));
-		//#else
-		//$$ head.set(DataComponents.PROFILE, online != null
-		//$$ 		? new ResolvableProfile(online.getGameProfile())
-		//$$ 		: new ResolvableProfile(java.util.Optional.empty(), java.util.Optional.of(uuid), new com.mojang.authlib.properties.PropertyMap()));
-		//#endif
+		ItemStack head = dev.mcserverstats.compat.ItemData.head(uuid, online);
 		return head;
 	}
 
@@ -602,7 +606,7 @@ final class McstatsMenus {
 		Item it = key == null ? Items.BARRIER : BuiltInRegistries.ITEM.getOptional(key).orElse(Items.BARRIER);
 		if (it == Items.AIR) it = Items.BARRIER;
 		ItemStack stack = new ItemStack(it);
-		if (item.has("glint")) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+		if (item.has("glint")) dev.mcserverstats.compat.ItemData.glint(stack);
 		return stack;
 	}
 

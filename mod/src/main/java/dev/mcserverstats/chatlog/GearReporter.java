@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -17,28 +16,21 @@ import com.google.gson.JsonParser;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 
+import dev.mcserverstats.compat.ItemData;
 import dev.mcserverstats.compat.Platform;
-
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.DyedItemColor;
-import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.item.component.ResolvableProfile;
-import net.minecraft.world.item.equipment.EquipmentAsset;
-import net.minecraft.world.item.equipment.Equippable;
-import net.minecraft.world.item.equipment.trim.ArmorTrim;
 import net.minecraft.world.scores.Objective;
+//#if MC >= 1.20.3
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
+//#endif
 import net.minecraft.world.scores.Scoreboard;
 
 // What each online player is wearing and carrying, for the 3D model on their dashboard page:
@@ -120,7 +112,7 @@ final class GearReporter {
 		put(out, "offhand", player.getOffhandItem(), false);
 
 		JsonArray items = new JsonArray();
-		for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+		for (ItemStack stack : dev.mcserverstats.compat.Compat.mainItems(player.getInventory())) {
 			if (items.size() >= MAX_ITEMS) break;
 			if (stack.isEmpty()) continue;
 			if (WEAPON.matcher(short_(id(stack))).matches() || isEgg(stack) || mmoHeld(stack)) items.add(item(stack));
@@ -135,7 +127,7 @@ final class GearReporter {
 		Function<ServerPlayer, JsonObject> rpg = Platform.rpg();
 		if (rpg != null) {
 			JsonObject stats = rpg.apply(player);
-			if (stats != null && !stats.isEmpty()) out.add("rpg", stats);
+			if (stats != null && stats.size() != 0) out.add("rpg", stats);
 		}
 		return out;
 	}
@@ -159,8 +151,13 @@ final class GearReporter {
 	private static Integer score(Scoreboard board, ServerPlayer player, String objective) {
 		Objective o = board.getObjective(objective);
 		if (o == null) return null;
+		//#if MC >= 1.20.3
 		ReadOnlyScoreInfo info = board.getPlayerScoreInfo(player, o);
 		return info == null ? null : info.value();
+		//#else
+		//$$ String name = player.getScoreboardName();
+		//$$ return board.hasPlayerScore(name, o) ? board.getOrCreatePlayerScore(name, o).getScore() : null;
+		//#endif
 	}
 
 	private static void put(JsonObject into, String key, ItemStack stack, boolean worn) {
@@ -181,18 +178,16 @@ final class GearReporter {
 		if (stack.hasFoil()) o.addProperty("glint", true);
 
 		// Items that look like something else (Egg SMP's eggs are echo shards drawn as spawn eggs).
-		Identifier model = stack.get(DataComponents.ITEM_MODEL);
+		var model = ItemData.itemModel(stack);
 		if (model != null && !model.toString().equals(id)) o.addProperty("model", short_(model.toString()));
 		if (isEgg(stack)) o.addProperty("egg", true);
-		Component name = stack.get(DataComponents.CUSTOM_NAME);
+		Component name = ItemData.customName(stack);
 		if (name != null) o.addProperty("name", clip(name.getString(), 50));
 		JsonObject mmo = mmo(stack);
 		// The tooltip as the game shows it (its name in its colors, enchantments, attributes, lore), the same as
 		// for a weapon in a death message: for weapons and tools, what's worn, and anything named, with lore or
 		// made by MMOItems (whose stats are all in the lore). Not for plain eggs.
-		ItemLore lore = stack.get(DataComponents.LORE);
-		if (worn || WEAPON.matcher(short_(id)).matches() || name != null || mmo != null
-				|| (lore != null && !lore.lines().isEmpty())) {
+		if (worn || WEAPON.matcher(short_(id)).matches() || name != null || mmo != null || ItemData.hasLore(stack)) {
 			JsonArray tip = ChatLogMod.tooltip(stack);
 			if (tip != null) o.add("tip", tip);
 		}
@@ -201,26 +196,12 @@ final class GearReporter {
 		if (skull != null) o.addProperty("skull", skull);
 
 		// Armor: which texture set it wears, its trim (pattern and the palette for this armor), its dye.
-		Equippable eq = stack.get(DataComponents.EQUIPPABLE);
-		Optional<ResourceKey<EquipmentAsset>> asset = eq == null ? Optional.empty() : eq.assetId();
-		asset.ifPresent(key -> o.addProperty("asset", short_(key.identifier().toString())));
-		ArmorTrim trim = stack.get(DataComponents.TRIM);
-		if (trim != null) {
-			JsonObject t = new JsonObject();
-			t.addProperty("pattern", short_(trim.pattern().value().assetId().toString()));
-			//#if MC >= 26.3
-			//$$ // 26.3: a material has one palette, no longer a darker one for armor of the same material
-			//$$ String palette = trim.material().value().paletteId().getPath();
-			//#else
-			String palette = asset.isPresent()
-					? trim.material().value().assets().assetId(asset.get()).suffix()
-					: keyName(trim.material());
-			//#endif
-			t.addProperty("palette", palette);
-			o.add("trim", t);
-		}
-		DyedItemColor dye = stack.get(DataComponents.DYED_COLOR);
-		if (dye != null) o.addProperty("dye", dye.rgb() & 0xFFFFFF);
+		String asset = ItemData.equipmentAsset(stack);
+		if (asset != null) o.addProperty("asset", short_(asset));
+		JsonObject trim = ItemData.trim(stack, ChatLogMod.registries());
+		if (trim != null) o.add("trim", trim);
+		int dye = ItemData.dye(stack);
+		if (dye != -1) o.addProperty("dye", dye);
 
 		// How the server's resource pack draws it, once that's been worked out in the background; until then
 		// it's left out, and the report that first has it differs, so it's sent.
@@ -235,16 +216,15 @@ final class GearReporter {
 	// MMOItems marks its items with their type, id and tier in custom_data: MMOITEMS_ITEM_TYPE, MMOITEMS_ITEM_ID,
 	// MMOITEMS_TIER. Read by name, so nothing here depends on that plugin.
 	private static JsonObject mmo(ItemStack stack) {
-		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-		if (data == null) return null;
-		var tag = data.copyTag();
-		String type = tag.getString("MMOITEMS_ITEM_TYPE").orElse("");
-		String itemId = tag.getString("MMOITEMS_ITEM_ID").orElse("");
+		CompoundTag tag = ItemData.customData(stack);
+		if (tag == null) return null;
+		String type = ItemData.string(tag, "MMOITEMS_ITEM_TYPE");
+		String itemId = ItemData.string(tag, "MMOITEMS_ITEM_ID");
 		if (type.isEmpty() || itemId.isEmpty()) return null;
 		JsonObject o = new JsonObject();
 		o.addProperty("type", clip(type, 40));
 		o.addProperty("id", clip(itemId, 64));
-		String tier = tag.getString("MMOITEMS_TIER").orElse("");
+		String tier = ItemData.string(tag, "MMOITEMS_TIER");
 		if (!tier.isEmpty()) o.addProperty("tier", clip(tier, 40));
 		return o;
 	}
@@ -259,16 +239,11 @@ final class GearReporter {
 	// "textures" property, which is base64 JSON), so the dashboard can draw the head as it looks in game.
 	private static String skull(ItemStack stack) {
 		if (stack.getItem() != Items.PLAYER_HEAD) return null;
-		ResolvableProfile profile = stack.get(DataComponents.PROFILE);
-		if (profile == null) return null;
+		PropertyMap properties = ItemData.headProperties(stack);
+		if (properties == null) return null;
 		try {
-			//#if MC >= 1.21.9
-			PropertyMap properties = profile.partialProfile().properties();
-			//#else
-			//$$ PropertyMap properties = profile.properties();
-			//#endif
 			for (Property p : properties.get("textures")) {
-				String json = new String(Base64.getDecoder().decode(p.value().trim()), StandardCharsets.UTF_8);
+				String json = new String(Base64.getDecoder().decode(ItemData.value(p).trim()), StandardCharsets.UTF_8);
 				String url = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("textures")
 						.getAsJsonObject("SKIN").get("url").getAsString();
 				String hash = url.substring(url.lastIndexOf('/') + 1).toLowerCase(java.util.Locale.ROOT);
@@ -287,12 +262,8 @@ final class GearReporter {
 
 	// Egg SMP marks its egg items with custom_data { egg: { … } }.
 	private static boolean isEgg(ItemStack stack) {
-		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-		return data != null && data.copyTag().getCompound("egg").isPresent();
-	}
-
-	private static String keyName(Holder<?> holder) {
-		return holder.unwrapKey().map(k -> short_(k.identifier().toString())).orElse("");
+		CompoundTag tag = ItemData.customData(stack);
+		return tag != null && ItemData.hasCompound(tag, "egg");
 	}
 
 	// "minecraft:diamond_sword" -> "diamond_sword"; other namespaces stay.

@@ -8,7 +8,7 @@ mod and Liveview's wire format. This file is the map: where things are, how they
 
 mcstats (mcstats.live) is a free stats site for Minecraft servers: playtime, who's online, the chat log, deaths,
 advancements, gear, a live 3D world view (Liveview) and a Discord bot. One Cloudflare Worker serves many servers;
-each server sends its data with a Fabric mod or Paper plugin (`mod/`) and has its own page at `/<slug>`.
+each server sends its data with a Fabric mod, Paper plugin or Forge mod (`mod/`) and has its own page at `/<slug>`.
 
 Plain JavaScript everywhere: no framework, no bundler for the front end, no TypeScript. The pages in `public/` are
 served as they are; the Worker is bundled by wrangler.
@@ -51,7 +51,8 @@ public/downloads/       released mod jars (counted by the Worker, so not in run_
 
 directory-migrations/   D1 DIRECTORY migrations (servers, accounts, sessions, site analytics, site_settings)
 migrations/             the OLD single-server D1 database's migrations. Frozen: nothing reads it at runtime
-mod/                    the Fabric mod (mod/versions/<mc>/) and Paper plugin (mod/paper/<mc>/), Java, Gradle
+mod/                    the Fabric mod (mod/versions/<mc>/), Paper plugin (mod/paper/<mc>/) and Forge mod
+                        (mod/forge/<mc>/, a Gradle build of its own), Java, Gradle
 scripts/                one-off and build scripts (mod-info, mod-release, copy-tenant, discord setup, seeds)
 test/                   vitest inside the Workers runtime (helpers.js makes servers, cookies, keys)
 ```
@@ -141,8 +142,11 @@ The Worker injects only the add-ons a server has switched on, so other servers n
 
 ## The mod
 
-- Java, Gradle, JDK 25. Fabric for several Minecraft versions (`mod/versions/<mc>/`) and a Paper plugin
-  (`mod/paper/<mc>/`) from shared source with a preprocessor (`//#if PAPER`, `//#if FABRIC`).
+- Java, Gradle, JDK 25. Fabric (`mod/versions/<mc>/`), a Paper plugin (`mod/paper/<mc>/`) and Forge (`mod/forge/<mc>/`,
+  its own Gradle build, run by `./gradlew build`) for every Minecraft version from 1.20.1, from shared source with a
+  preprocessor (`//#if PAPER`, `//#if FABRIC`, `//#if FORGE`, `//#if MC >= 1.20.5`). Version differences go in
+  `dev.mcserverstats.compat` (`Compat`, and `ItemData` for item components vs. NBT) or `mod/versions/renames.txt`.
+  A change to shared code means rebuilding every edition; mixin targets are strings, so check them with javap.
 - `npm run build:mod` builds and copies released jars into `public/downloads/`. Build folders are gitignored.
 - The mod is versioned with semver; the website isn't (see Versions and the changelog). A mod release bumps
   `version` in mod/gradle.properties, adds an entry to mod/CHANGELOG.md, and adds a summary to CHANGELOG.md. Then

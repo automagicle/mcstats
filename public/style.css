@@ -3499,6 +3499,9 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 /* Fabric or Paper (public/ui.js editionChoice): the two-card choice from /new's visibility, asked before the
    install steps on /mod and /new and above the download on Admin; the steps for the picked one go under it */
 .mod-edition-pick { display: grid; gap: 8px; margin: 0 0 16px; }
+/* three editions (Fabric, Paper, Forge) side by side; stacked on a phone by .wiz-vis's own rule */
+.wiz-vis.mod-edition { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .wiz-vis.mod-edition { grid-template-columns: minmax(0, 1fr); } }
 .mod-edition-pick .site-hint { margin: 0; }
 .adm-mod-dl .mod-edition { margin: 4px 0 12px; }
 .mod-edition-steps { display: grid; gap: 14px; }
