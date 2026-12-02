@@ -3819,7 +3819,7 @@ const GATES = {
   },
   chatOff: {
     title: 'Web chat is off on the server',
-    text: ['Liveview goes through the web chat connection, and the server’s admin switched it off in the mod’s settings: ', code('web_chat=false'), ' in ', code('config/mcstats-chat.properties'), '.'],
+    text: ['The server’s admin switched web chat off (', code('web_chat=false'), ' in ', code('config/mcstats-chat.properties'), '), and this version of the mod doesn’t open Liveview’s connection without it. Updating the mod to 2.8.0 or newer fixes that, or set ', code('web_chat=true'), '.'],
     retry: true
   },
   off: {

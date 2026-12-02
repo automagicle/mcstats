@@ -8250,7 +8250,7 @@ function renderRoles() {
   };
   const serverCell = (u) => {
     if (!d.linked) return d.chat_off
-      ? el('span', { class: 'muted', text: 'web chat off', title: 'The server’s admin turned web chat off (web_chat=false in the mod’s config), and Liveview needs it' })
+      ? el('span', { class: 'muted', text: 'web chat off', title: 'The server’s admin turned web chat off (web_chat=false in the mod’s config), and its mod needs 2.8.0 or newer for Liveview to work without it' })
       : el('span', { class: 'muted', text: 'server off' });
     if (u.server === 'control') return el('span', { class: 'role-server control', text: 'Watch and control', title: 'The Minecraft server lets this account watch and use controls' });
     if (u.server === 'viewer') return el('span', { class: 'role-server', text: 'Watch', title: 'The Minecraft server lets this account watch' });
@@ -9133,10 +9133,12 @@ function renderAdmin() {
       !l ? empty('Couldn’t be checked.') : el('div', {},
         el('div', { class: 'adm-link-now' },
           el('span', { class: `adm-link-dot${l.linked ? ' up' : ''}` }),
-          el('strong', { text: l.linked ? 'Connected' : l.off ? 'Turned off on the server' : 'Not connected' }),
-          el('span', { class: 'muted', text: l.linked
+          el('strong', { text: l.linked && l.off ? 'Connected, web chat off' : l.linked ? 'Connected' : l.off ? 'Turned off on the server' : 'Not connected' }),
+          el('span', { class: 'muted', text: l.linked && l.off
+            ? `mod ${l.version || '(version unknown)'} · web_chat=false in the mod’s config: Liveview works, but messages from here can’t reach the game until it’s set back to true`
+            : l.linked
             ? `mod ${l.version || '(version unknown)'}${l.version && !d.mod_update ? ' (the newest)' : ''}${l.connected_ago != null ? ` · connected ${secs(l.connected_ago)} ago` : ''} · last heard ${secs(l.heard_ago)} ago`
-            : l.off ? 'web_chat=false in the mod’s config: the mod still uploads chat and stats, but messages and Liveview can’t reach the game until it’s set back to true'
+            : l.off ? 'web_chat=false in the mod’s config: the mod still uploads chat and stats, but messages can’t reach the game until it’s set back to true, and Liveview needs mod 2.8.0 or newer'
             : 'messages can’t reach the game until the mod reconnects' })),
         el('div', { class: 'adm-form' }, button('Test connection', async () => {
           linkNote.textContent = 'Testing…';
@@ -9628,8 +9630,8 @@ function renderDiscordAdmin() {
   const health = [];
   if (d.link.broken) health.push(el('p', { class: 'site-err', text: `Posting stopped: ${d.link.broken} Pick a setup again to start it.` }));
   if (g.error) health.push(el('p', { class: 'site-err', text: g.error }));
-  health.push(note(d.mod.linked ? `The Minecraft server’s mod is connected (${d.mod.version || 'version unknown'}).`
-    : d.mod.off ? 'The Minecraft server’s admin turned web chat off (web_chat=false in the mod’s config): chat and deaths still come, but /say can’t reach the game.'
+  health.push(note(d.mod.off ? 'The Minecraft server’s admin turned web chat off (web_chat=false in the mod’s config): chat and deaths still come, but /say can’t reach the game.'
+    : d.mod.linked ? `The Minecraft server’s mod is connected (${d.mod.version || 'version unknown'}).`
     : d.has_mod ? 'The Minecraft server’s mod isn’t connected right now: chat, deaths and /say wait for it.'
       : 'The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.'));
   const linkedBy = d.link.linked_by ? ` by ${d.link.linked_by}` : '';

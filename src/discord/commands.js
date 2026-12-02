@@ -238,8 +238,8 @@ const MCSTATS = {
     const chan = new Map((info.channels || []).map((x) => [x.id, x]));
     const lines = [`Linked to **${esc(srv.name)}** (${srv.page})${srv.link?.linked_at ? ` since ${stamp(srv.link.linked_at, 'D')}` : ''}.`];
     if (srv.link?.broken) lines.push(`⚠️ Posting stopped: ${esc(srv.link.broken)} Set it up again with \`/mcstats setup\`.`);
-    lines.push(mod?.linked ? `${em.emerald} The Minecraft server’s mod is connected (${esc(mod.version || 'unknown version')}).`
-      : mod?.off ? `${em.status_down} The Minecraft server’s admin has turned web chat off (\`web_chat=false\` in the mod’s config): chat and deaths still come, but \`/say\` can’t reach the game.`
+    lines.push(mod?.off ? `${em.status_down} The Minecraft server’s admin has turned web chat off (\`web_chat=false\` in the mod’s config): chat and deaths still come, but \`/say\` can’t reach the game.`
+      : mod?.linked ? `${em.emerald} The Minecraft server’s mod is connected (${esc(mod.version || 'unknown version')}).`
       : srv.hasMod ? `${em.status_down} The Minecraft server’s mod isn’t connected right now: no chat, deaths or \`/say\` until it is.` : `${em.status_unknown} The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.`);
     lines.push('');
     if (!Object.keys(feeds).length) lines.push('No feeds: only commands. `/mcstats setup` picks some.');

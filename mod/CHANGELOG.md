@@ -21,6 +21,15 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.8.0 (2026-12-02)
+
+### Added
+
+- **Liveview works with web chat turned off.** Liveview used to need `web_chat=true`, because the dashboard asks
+  for the view over the web chat connection. Now the mod opens that connection whenever web chat or Liveview is on.
+  With `web_chat=false` it tells the dashboard so, and messages and whispers from the dashboard still don't reach
+  the game. To turn Liveview off, set `liveview=false` as before. Nothing to change in your config.
+
 ## 2.7.2 (2026-12-02)
 
 ### Changed

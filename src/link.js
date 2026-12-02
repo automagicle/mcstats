@@ -17,7 +17,9 @@
 // Liveview (src/liveview.js) borrows this connection for its handshake (mod 2.0.0): the mod says here
 // whether Liveview is on and which keys exist, a key typed on the dashboard is sent down for the mod to
 // check, and the mod is asked here to open its Liveview connection when someone wants to watch. The
-// view itself goes over that other connection, not this one.
+// view itself goes over that other connection, not this one. From mod 2.8.0 the mod opens this connection
+// whenever Liveview is on, even with web_chat=false; it then says X-MCS-Web-Chat: off when it connects, and
+// chat (messages, whispers to players in game) is refused with reason 'off' while Liveview works as usual.
 //
 // The mod is also told here which /mcstats commands the server's admins switched off (src/commands.js, mod
 // 2.4.0): in the hello each time it connects (commands_off), and with { type: 'commands', off } when that changes.
@@ -53,9 +55,9 @@ const QUIET_MS = 100_000;
 const link = (env) => env.LINK.get(env.LINK.idFromName('server'));
 
 // The server's admin switched web chat off in the mod's config (web_chat=false), and the mod said so in an
-// upload within the last few minutes (mod 2.7.0; src/tenant.js noteWebChat). The mod then never opens the web
-// chat connection, so without this the dashboard could only say the server isn't connected, though its chat
-// and stats are still arriving.
+// upload within the last few minutes (mod 2.7.0; src/tenant.js noteWebChat). Before 2.8.0 the mod then never
+// opens the web chat connection, so without this the dashboard could only say the server isn't connected,
+// though its chat and stats are still arriving. A 2.8.0 mod connects anyway and says so itself (chat_off).
 const WEB_CHAT_OFF_FRESH = 300;
 export function webChatOff(env) {
   const at = Number(env.WEB_CHAT_OFF) || 0;
@@ -79,22 +81,19 @@ export async function linkProbe(env) {
 }
 
 // What the web chat connection is doing, for the logs and the admin page: { linked, sockets, version,
-// connected_ago, heard_ago, started_ago (this object), log: recent connects and closes, off: not connected
-// because the server's admin turned web chat off }.
+// connected_ago, heard_ago, started_ago (this object), log: recent connects and closes, off: the server's admin
+// turned web chat off (connected for Liveview only, from mod 2.8.0, or not connected at all with older mods) }.
 export async function linkStatus(env) {
   if (!env.LINK) return null;
   try {
     const s = await (await link(env).fetch('https://link/status')).json();
-    return { ...s, off: !s.linked && webChatOff(env) };
+    return { ...s, off: !!s.chat_off || (!s.linked && webChatOff(env)) };
   } catch (err) {
     console.error('link status:', err.message);
     return null;
   }
 }
 
-// Whether this side holds the mod's web chat connection, or null if that couldn't be found out. The
-// mod is told with each online list (src/online.js): after a deploy its connection can look open to it
-// while this side no longer has it, and that's how it finds out to reconnect.
 // The /mcstats commands switched off changed (Admin → Mod and commands): tell the mod now, if it's connected.
 // It hears the list again each time it connects, so nothing is lost when it isn't. Returns whether it was told.
 export async function tellCommands(env, off) {
@@ -105,16 +104,6 @@ export async function tellCommands(env, off) {
   } catch (err) {
     console.error('link commands:', err.message);
     return false;
-  }
-}
-
-export async function linkUp(env) {
-  if (!env.LINK) return null;
-  try {
-    return !!(await (await link(env).fetch('https://link/status')).json()).linked;
-  } catch (err) {
-    console.error('link status:', err.message);
-    return null;
   }
 }
 
@@ -208,8 +197,8 @@ const REFUSALS = {
   blocked: 'This account isn’t allowed to send messages from the dashboard. An admin can change that on Admin → Roles.',
 };
 
-// GET /api/chat/me: who you'd be sending as, and whether the server is connected (linked), or has web chat
-// turned off (off).
+// GET /api/chat/me: who you'd be sending as, and whether messages can reach the game (linked), or web chat is
+// turned off on the server (off; linked is then false, even when the mod is connected for Liveview).
 export async function webChatMe(env, who) {
   // someone who can't chat here is told why, rather than "not on the roster"
   const refused = chatRefusal(who);
@@ -217,8 +206,9 @@ export async function webChatMe(env, who) {
   const player = blocked ? null : await playerFor(env, who.email, who.perms);
   // the connection itself, whoever is asking (it was only looked up for players, so everyone else was told
   // "not connected" whatever the truth)
-  const linked = blocked ? false : (await linkUp(env)) === true;
-  const off = !blocked && !linked && webChatOff(env);
+  const status = blocked ? null : await linkStatus(env);
+  const linked = !!status?.linked && !status.chat_off;
+  const off = !blocked && !linked && !!status?.off;
   // a player who asked in game to connect this account, waiting for its yes (src/connect.js)
   const ask = who.email ? await pendingFor(env.DB, who.email) : null;
   // the account's picture can be its player's head (src/picture.js): the directory's copy of who it is here
@@ -418,11 +408,13 @@ export class ServerLink extends DurableObject {
       const mc = (request.headers.get('User-Agent') || '').match(/\(Minecraft ([\w.+-]{1,24})\)/);
       // and whether it's the Fabric mod, the Paper plugin or the Forge mod ("… (Minecraft 26.2) Paper"), for the same reason
       const edition = editionFromAgent(request.headers.get('User-Agent'));
+      // whether chat may come over it: a 2.8.0 mod with web_chat=false connects for Liveview only and says 'off'
+      const chat = request.headers.get('X-MCS-Web-Chat') !== 'off';
       server.serializeAttachment({
-        whispers: !!version && (Number(version[1]) > 1 || (Number(version[1]) === 1 && Number(version[2]) >= 8)),
+        chat, whispers: !!version && (Number(version[1]) > 1 || (Number(version[1]) === 1 && Number(version[2]) >= 8)),
         version: ua ? ua[1] : null, minecraft: mc ? mc[1] : null, edition, at: Date.now(), heard: Date.now(), page,
       });
-      this.note(`${edition === 'paper' ? 'Paper plugin' : edition === 'forge' ? 'Forge mod' : 'mod'} ${ua ? ua[1] : '(unknown version)'} connected${mc ? ` (Minecraft ${mc[1]})` : ''}`);
+      this.note(`${edition === 'paper' ? 'Paper plugin' : edition === 'forge' ? 'Forge mod' : 'mod'} ${ua ? ua[1] : '(unknown version)'} connected${mc ? ` (Minecraft ${mc[1]})` : ''}${chat ? '' : ', web chat off'}`);
       // kept for the admin page while the mod isn't connected (it still needs updating then)
       if (ua) this.ctx.waitUntil(this.ctx.storage.put('version', ua[1]));
       if (mc) this.ctx.waitUntil(this.ctx.storage.put('minecraft', mc[1]));
@@ -435,7 +427,8 @@ export class ServerLink extends DurableObject {
       const update = ua ? modUpdateMessage(ua[1], 8, mc ? mc[1] : null, edition) : null;
       if (update) server.send(JSON.stringify(update));
       server.send(JSON.stringify({ type: 'web', names: await this.webList() }));
-      this.ctx.waitUntil(tellPresence(this.env, '/link', { up: true }));
+      // pages' message boxes: up only if messages can reach the game (a connection for Liveview only can't take them)
+      this.ctx.waitUntil(tellPresence(this.env, '/link', { up: chat }));
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -475,7 +468,9 @@ export class ServerLink extends DurableObject {
       const find = (list) => (list || []).find((n) => n.toLowerCase() === target.toLowerCase());
       const inGame = find(state.game), onWeb = find(state.web);
       const ws = this.socket();
-      const canWhisper = !!ws?.deserializeAttachment()?.whispers;
+      const chatOff = !!ws && ws.deserializeAttachment()?.chat === false;
+      if (inGame && chatOff && !onWeb) return json({ error: WEB_CHAT_OFF_TEXT, reason: 'off' }, 503);
+      const canWhisper = !chatOff && !!ws?.deserializeAttachment()?.whispers;
       if (inGame && ws && !canWhisper && !onWeb) {
         return json({ error: `The server's mcstats-chat mod is too old to pass whispers on (it needs 1.8.0 or newer).`, reason: 'refused' }, 503);
       }
@@ -525,6 +520,8 @@ export class ServerLink extends DurableObject {
       this.log ??= (await this.ctx.storage.get('log')) ?? [];
       return json({
         linked: !!ws, sockets: this.ctx.getWebSockets().length, version: a.version ?? null,
+        // connected, but for Liveview only: web_chat=false in the mod's config (mod 2.8.0)
+        chat_off: !!ws && a.chat === false,
         // the version of the mod last connected, connected now or not
         last_version: a.version ?? (await this.ctx.storage.get('version')) ?? null,
         // the Minecraft version it last said it runs on (mods from 2.3.0 say), or null
@@ -556,6 +553,7 @@ export class ServerLink extends DurableObject {
       const { name = null, admin = false, key, text, via = null, guest = false } = await request.json();
       const ws = this.socket();
       if (!ws) return json({ error: "The server isn't connected right now, so messages can't reach the game.", reason: 'offline' }, 503);
+      if (ws.deserializeAttachment()?.chat === false) return json({ error: WEB_CHAT_OFF_TEXT, reason: 'off' }, 503);
 
       const slow = this.limited(key);
       if (slow) return slow;

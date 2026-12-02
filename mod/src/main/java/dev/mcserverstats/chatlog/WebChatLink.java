@@ -33,6 +33,10 @@ import com.google.gson.JsonParser;
 // Name, and a whisper typed in game to someone who's only on the website goes up (ChatLogMod decides
 // that, from the list of who's on the website the dashboard sends whenever it changes).
 //
+// Liveview uses this connection too (see Live below), so from 2.8.0 it's open whenever web chat or Liveview is on.
+// With web_chat=false it says so when it connects (X-MCS-Web-Chat: off), and everything chat refuses: messages
+// and whispers from the dashboard, whispers typed in game to someone on the website.
+//
 // Reconnects by itself with backoff, and pings every 30 seconds so a dead connection is noticed.
 final class WebChatLink {
 	// Answers "" if the message was shown, or why it wasn't. Called on a background thread.
@@ -85,6 +89,7 @@ final class WebChatLink {
 	private static final long MISSING_BACKOFF_MS = 10 * 60_000; // an older dashboard without the endpoint
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_.]{1,32}");
 	static final int MAX_TEXT = 256;
+	static final String CHAT_OFF = "web chat is turned off on the server";
 
 	private final Supplier<Config> config;
 	private final LongUnaryOperator dashboardLostFor;
@@ -154,10 +159,11 @@ final class WebChatLink {
 	private void tick() {
 		try {
 			Config c = config.get();
-			boolean wanted = c.ready() && c.webChat();
+			// Liveview's handshake goes over this connection too, so it's wanted for either
+			boolean wanted = c.ready() && (c.webChat() || c.liveview().enabled());
 			WebSocket ws = socket;
 			if (ws != null && (!wanted || !c.equals(connectedWith))) {
-				close(wanted ? "settings changed" : "web chat turned off");
+				close(wanted ? "settings changed" : "web chat and Liveview turned off");
 				ws = null;
 			}
 			long now = System.currentTimeMillis();
@@ -199,7 +205,9 @@ final class WebChatLink {
 		WebSocket.Builder b = http.newWebSocketBuilder()
 				.connectTimeout(Duration.ofSeconds(15))
 				.header("Authorization", "Bearer " + c.token())
-				.header("User-Agent", userAgent);
+				.header("User-Agent", userAgent)
+				// whether chat may come over it (2.8.0): with web_chat=false it's open for Liveview only
+				.header("X-MCS-Web-Chat", c.webChat() ? "on" : "off");
 		b.buildAsync(uri, new Listener()).whenComplete((ws, err) -> {
 			if (connectStarted != attempt || !connecting) { // given up on as stuck; a newer attempt may be under way
 				if (ws != null) ws.abort();
@@ -227,7 +235,8 @@ final class WebChatLink {
 			lastHeard = System.currentTimeMillis();
 			connectedAt = lastHeard;
 			backoff = 0;
-			ChatLogMod.LOG.info("Web chat connected; messages sent from the dashboard will show in game");
+			ChatLogMod.LOG.info(c.webChat() ? "Web chat connected; messages sent from the dashboard will show in game"
+					: "Connected to the dashboard for Liveview (web chat is off, so messages from the dashboard won't show in game)");
 			lastWarning = null;
 			sendLiveInfo();
 		});
@@ -235,13 +244,20 @@ final class WebChatLink {
 
 	// The name of a roster player with the dashboard open, as the dashboard has it, or null. Only while
 	// connected (a whisper to them couldn't be passed on otherwise).
+	// Never with web chat off.
 	String webPlayer(String name) {
-		return socket == null || name == null ? null : webPlayers.get(name.toLowerCase());
+		return !chatOn() || name == null ? null : webPlayers.get(name.toLowerCase());
 	}
 
-	// Everyone on the website, while connected.
+	// Everyone on the website, while connected with web chat on.
 	java.util.Collection<String> webPlayers() {
-		return socket == null ? java.util.List.of() : webPlayers.values();
+		return !chatOn() ? java.util.List.of() : webPlayers.values();
+	}
+
+	// Connected, with web chat on: chat may go both ways.
+	private boolean chatOn() {
+		Config c = connectedWith;
+		return socket != null && c != null && c.webChat();
 	}
 
 	// Passes a whisper typed in game up to the dashboard, for a player who's only on the website.
@@ -249,7 +265,7 @@ final class WebChatLink {
 	// answer. False if it couldn't be sent at all.
 	boolean whisperUp(String from, String to, String text, Consumer<String> onRefused) {
 		WebSocket ws = socket;
-		if (ws == null) return false;
+		if (ws == null || !chatOn()) return false;
 		String id = UUID.randomUUID().toString();
 		JsonObject m = new JsonObject();
 		m.addProperty("type", "whisper");
@@ -432,6 +448,12 @@ final class WebChatLink {
 		}
 		if (!(type.equals("say") || type.equals("whisper")) || !m.has("id")) return;
 		String id = m.get("id").getAsString();
+		// open for Liveview only (2.8.0): the dashboard knows and shouldn't send chat, but it's refused here too
+		Config with = connectedWith;
+		if (with == null || !with.webChat()) {
+			ack(ws, id, CHAT_OFF);
+			return;
+		}
 		if (type.equals("whisper")) {
 			handleWhisper(ws, id, m);
 			return;

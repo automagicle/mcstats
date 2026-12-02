@@ -17,7 +17,9 @@ Worker ── web chat connection (/api/ingest/link) ──► mod      "someone
 ```
 
 - The mod opens its Liveview socket only when asked to over the web chat connection (`{"type":"liveview_open"}`),
-  and closes it a minute after the last viewer leaves.
+  and closes it a minute after the last viewer leaves. From 2.8.0 the web chat connection is open whenever
+  Liveview is on, even with `web_chat=false`; the mod then sends `X-MCS-Web-Chat: off` when connecting, and the
+  Worker refuses chat on it.
 - **Mod → relay**, binary: `0x01`, then for each viewer with something waiting: `u16` viewer number, `u32` length,
   and that many bytes of **frames**. The relay passes each viewer's bytes on as one binary message, untouched.
   One such message goes out at most every 50 ms, for all viewers together.

@@ -33,12 +33,12 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 			system_messages=true
 
 			# Show chat sent from the dashboard in game, as "[Web] <name> message". Only players whose
-			# login email is on the dashboard's roster can send.
+			# login email is on the dashboard's roster can send. Liveview works either way.
 			web_chat=true
 
 			# Liveview: lets the dashboard's admins watch the world from its Liveview tab. Nobody can watch until
 			# an operator makes the viewer key in game (/liveview key viewer) and an admin enters it on the
-			# dashboard. Needs web_chat=true (that connection is how the dashboard asks for the view).
+			# dashboard.
 			liveview=true
 
 			# Also let admins who entered the control key (/liveview key control) run commands as the server

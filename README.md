@@ -343,8 +343,9 @@ show the team they're on now). Each player's row opens an editor of their earlie
 the season in the teams' colors: move the moment a stretch ended (to the minute), change which team (or no team)
 they were on in it, add a stretch, or remove one. Removing the earlier team makes the new one count for everything.
 The web chat connection card shows the server mod's link and tests it. When the server's admin has switched web chat
-off in the mod's config (`web_chat=false`), the mod never opens that link, but from 2.7.0 it says so with each upload
-(`X-MCS-Web-Chat: off`). The card, the Chat log's message box, Liveview and the Discord bot's status then say web chat
+off in the mod's config (`web_chat=false`), mods from 2.8.0 still open that link for Liveview and say so when they
+connect (`X-MCS-Web-Chat: off`; the card shows "Connected, web chat off", and ServerLink refuses chat with reason
+`off`). Older mods never open it, but from 2.7.0 say so with each upload (`X-MCS-Web-Chat: off`). The card, the Chat log's message box, Liveview and the Discord bot's status then say web chat
 was turned off on the server, rather than that the server isn't connected (`webChatOff()` in src/link.js; it lapses
 5 minutes after the last upload that said so). Every upload that gets in is answered with the server's page
 (`X-MCS-Page`, src/index.js `ingest()`), as the link's hello is: mod 2.7.1 and newer link to it in their "stats are
@@ -461,7 +462,7 @@ the Worker and the mod both refuse.
 
 **How the view gets here.** The mod can't be reached from the internet, so, as with web chat, it dials out: one
 WebSocket to `/api/ingest/liveview` (same token as chat), opened only while someone watches; the Worker asks for it
-over the web chat connection. It lands in a Durable Object, `LiveRelay`, with the pages' own WebSockets
+over the web chat connection (which mods from 2.8.0 open for Liveview even with `web_chat=false`). It lands in a Durable Object, `LiveRelay`, with the pages' own WebSockets
 (`/api/liveview/ws`), which passes frames between them (`src/liveview.js`). The game's textures and models (the mod
 packs them from Mojang's client jar the first time someone watches) come through the same socket once and are
 kept in Cloudflare's cache and the browser after that.

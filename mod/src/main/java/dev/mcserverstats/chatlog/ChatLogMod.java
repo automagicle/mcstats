@@ -110,12 +110,12 @@ public final class ChatLogMod {
 
 		// Liveview (dev.mcserverstats.liveview): the dashboard's admins watching the world. It has its own
 		// connection for the view, opened only while someone watches; what it needs from this side is the
-		// settings, where the dashboard is, and the web chat connection for the handshake.
+		// settings, where the dashboard is, and the web chat connection for the handshake. That connection is open
+		// whenever Liveview is on, web chat or not (2.8.0).
 		liveview = new LiveviewMod(
 				() -> {
 					Config c = uploader.config();
-					// the dashboard asks for the view over the web chat connection, so without it nobody could
-					return c.ready() && c.webChat() ? c.liveview() : LiveSettings.DEFAULT.off();
+					return c.ready() ? c.liveview() : LiveSettings.DEFAULT.off();
 				},
 				() -> relayTarget(uploader.config(), agent),
 				() -> link.sendLiveInfo());

@@ -285,4 +285,37 @@ describe('web chat turned off on the server', () => {
     await stub.load();
     expect(await me(s, s.cookie)).toMatchObject({ off: false });
   });
+
+  it('a 2.8.0 mod connects for Liveview only: chat is refused, Liveview works', async () => {
+    const s = await makeServer('chat-off-live');
+    const key = await newKey(s);
+    const res = await call('/api/ingest/link', { headers: {
+      Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': 'mcstats-chat/2.8.0 (Minecraft 26.2)', 'X-MCS-Web-Chat': 'off',
+    } });
+    expect(res.status).toBe(101);
+    const sock = res.webSocket;
+    const got = [];
+    sock.addEventListener('message', (e) => { try { got.push(JSON.parse(e.data)); } catch { /* pong */ } });
+    sock.accept();
+    sock.send(JSON.stringify({ type: 'liveview', enabled: true, control: false, viewer_key: 'abcd1234', control_key: null, access: {} }));
+    // the mod's own Liveview message is kept once the object has had it
+    let live;
+    for (let i = 0; i < 50; i++) {
+      live = await (await call(`/${s.slug}/api/liveview`, { cookie: s.cookie })).json();
+      if (live.server.liveview) break;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(live.server).toMatchObject({ linked: true, chat_off: false, liveview: true });
+
+    // chat can't reach the game, and says why; nothing is sent down to the mod
+    expect(await me(s, s.cookie)).toMatchObject({ linked: false, off: true });
+    const sent = await call(`/${s.slug}/api/chat/send`, { method: 'POST', cookie: s.cookie, body: { text: 'hi' } });
+    expect(sent.status).toBe(503);
+    expect(await sent.json()).toMatchObject({ reason: 'off', error: expect.stringContaining('turned web chat off') });
+    expect(got.some((m) => m.type === 'say')).toBe(false);
+    // the admin page's card: connected, with web chat off
+    const admin = await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json();
+    expect(admin.link).toMatchObject({ linked: true, off: true, chat_off: true });
+    sock.close();
+  });
 });

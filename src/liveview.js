@@ -14,7 +14,8 @@
 //
 //   The pipe. The mod can't be reached from the internet (no open port, no certificate), so, as with
 //   web chat, it dials out: one WebSocket to /api/ingest/liveview, opened only while someone watches
-//   (this side asks for it over the web chat connection). It lands in a Durable Object, LiveRelay,
+//   (this side asks for it over the web chat connection, which mods from 2.8.0 open for Liveview even with
+//   web_chat=false). It lands in a Durable Object, LiveRelay,
 //   together with the pages' WebSockets (/api/liveview/ws), and the object passes frames between them.
 //   The game's textures and models (a few megabytes, named by their hash) are fetched through the same
 //   socket the first time and kept in Cloudflare's cache after that.
@@ -50,7 +51,8 @@ const MAY_WATCH_MS = 20_000;
 
 // What the mod last said about Liveview on the server: { linked, version, live: { enabled, control,
 // viewer_key, control_key } | null, chat_off }. live is null when the mod is older than 2.0.0 or not connected.
-// chat_off: not connected because the server's admin turned web chat off, which Liveview needs (src/link.js).
+// chat_off: not connected because the server's admin turned web chat off, and the mod is older than 2.8.0 (those
+// don't open the connection Liveview's handshake goes over without web chat; src/link.js).
 async function serverState(env) {
   const chat_off = webChatOff(env);
   if (!env.LINK) return { linked: false, version: null, live: null, chat_off };
@@ -82,7 +84,7 @@ export async function serverAccess(env) {
 }
 
 // GET /api/liveview: { server: { linked, chat_off, version, liveview, control, keys: { viewer, control } }, may_control, view, control }
-//   server.chat_off  not connected because the server's admin turned web chat off (Liveview needs it)
+//   server.chat_off  not connected because the server's admin turned web chat off on a mod older than 2.8.0
 //   server.liveview  whether the server has Liveview at all (false: mod too old, or turned off)
 //   server.control   whether the server lets the dashboard run commands
 //   server.keys      which keys have been made in game
@@ -127,7 +129,7 @@ async function unlock(request, env, url, who) {
   if (level === 'control' && !who.perms.liveview_op) return json({ error: 'not allowed', reason: 'not_allowed' }, 403);
 
   const s = await serverState(env);
-  if (!s.linked && s.chat_off) return json({ error: 'The server’s admin has turned web chat off, and Liveview needs it.', reason: 'off' }, 409);
+  if (!s.linked && s.chat_off) return json({ error: 'The server’s admin has turned web chat off, and its mod needs 2.8.0 or newer for Liveview to work without it.', reason: 'off' }, 409);
   if (!s.linked) return json({ error: "The server isn't connected right now.", reason: 'offline' }, 503);
   if (!s.live?.enabled) return json({ error: 'Liveview is off on the server.', reason: 'off' }, 409);
   // the control key is a second step: watching comes first

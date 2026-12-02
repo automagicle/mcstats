@@ -213,8 +213,9 @@ Liveview command from someone@example.org: /gamemode creative Steve
 
 **How it connects.** Nothing listens on the server. When an admin opens the tab, the dashboard asks for the view
 over the web chat connection, and the mod opens a second WebSocket to `/api/ingest/liveview` next to the chat url
-(same token, no extra setup). It closes again a minute after the last viewer leaves. Liveview
-therefore needs `web_chat=true`.
+(same token, no extra setup). It closes again a minute after the last viewer leaves. From 2.8.0 that web chat
+connection is open whenever Liveview is on, even with `web_chat=false`: the mod then says so when it connects and
+refuses chat over it, so Liveview works without web chat. Older versions need `web_chat=true` for Liveview.
 
 **Textures.** The server jar has no textures, so the first time someone watches, the mod downloads the official
 Minecraft client jar for the server's version from Mojang (checked against Mojang's published hash) into
@@ -348,7 +349,8 @@ Search the server console (latest.log) for `mcstats-chat`:
 | `Web chat connected` | Messages typed on the dashboard will show in game. |
 | `The dashboard lost the web chat connection; reconnecting` | 1.7.1 or newer: the dashboard said for 40 seconds that it no longer has the connection (usually just after a deploy); it reconnects by itself. |
 | `Web chat isn't connected: …` | Same reasons as below; the dashboard shows the message box as offline meanwhile. |
-| no `Web chat connected` at all | `web_chat=false` in the config. From 2.7.0 the dashboard says web chat was turned off on the server, instead of that it isn't connected. |
+| `Connected to the dashboard for Liveview (web chat is off, …)` | 2.8.0 or newer with `web_chat=false`: the connection is open for Liveview only. |
+| no `Web chat connected` at all | `web_chat=false` (and, from 2.8.0, `liveview=false`) in the config. From 2.7.0 the dashboard says web chat was turned off on the server, instead of that it isn't connected. |
 | `Liveview is ready but has no viewer key yet` | Liveview is on and waiting for an operator to run `/liveview key viewer` in game. |
 | `Liveview connected to the dashboard`, `… is watching` | An admin opened the Liveview tab. |
 | `Liveview terrain is disabled: …` | The game's textures couldn't be fetched or packed; the rest of the line says why. Players, mobs and the feed still show. |
@@ -387,9 +389,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.7.2+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.7.2+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.7.2+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.8.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.8.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.8.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

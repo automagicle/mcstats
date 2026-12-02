@@ -24,10 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-02 · mod 2.7.1, 2.7.2
+## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0
 
 ### Website
 
+- **Liveview works with web chat turned off on the server** (needs mod 2.8.0). The Chat log's message box,
+  the Admin page's connection card ("Connected, web chat off") and the Discord bot still say web chat is off, and
+  messages and whispers to players in game are refused. With an older mod and `web_chat=false`, Liveview says to
+  update the mod.
 - The leaderboard and Profiles' Top levels have a search box: type part of a name (or real name) to see just
   those players, with their ranks.
 - Find a player says "Username" when the server has no real names, and "Username or real name" when it does. It
@@ -75,6 +79,11 @@ Nothing yet.
 
 - Footers, the header label, the help text and the buttons ("View on mcstats.live", "Link with mcstats.live") say
   mcstats.live, and so do the `/mcstats` and `/mcstats unlink` descriptions.
+
+### Mod 2.8.0
+
+- **Liveview no longer needs web chat.** With `web_chat=false` the mod still connects to the dashboard for
+  Liveview, and refuses chat from it. [Details](mod/CHANGELOG.md#280-2026-12-02).
 
 ### Mod 2.7.2
 
