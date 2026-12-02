@@ -373,13 +373,13 @@
   ];
   const windowName = (w) => (WINDOWS.find(([k]) => k === w) || WINDOWS[2])[1];
 
-  // Devices seen at least once in the last `n` days, ending today: on each day j of the window (0 = its first),
-  // the visits whose browser had been away more than j days, so it wasn't already counted earlier in the window.
-  function rollingDevices(kind, n) {
-    const start = addDays(D.periods.d, -(n - 1));
+  // Devices seen at least once from `from` to today, counted from the away-gaps on the days from `covered` on: on each
+  // of those days, the visits whose browser had been away long enough that its last visit was before `from`, so it
+  // isn't counted twice in the window.
+  function gapDevices(kind, from, covered) {
     let total = 0;
-    for (let j = 0; j < n; j++) {
-      const day = addDays(start, j);
+    for (let day = covered; day <= D.periods.d; day = addDays(day, 1)) {
+      const j = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400_000);
       for (let g = j + 1; g <= 31; g++) total += cnt(`gap:${kind}:${g}`, day);
     }
     return total;
@@ -390,9 +390,46 @@
     for (const [day, m] of D.counts) if (m.startsWith('gap:a:') && (!first || day < first)) first = day;
     return first;
   }
+  // Devices seen from `from` to `to`, before the away-gaps were counted, from the day, week and month counters: the
+  // span is covered with the biggest periods that fit (counting only from when devices were counted at all), and
+  // their counts added up. A device seen in two of those periods is counted in both, so it's an estimate, a little
+  // high. `pieces` says how many periods it took (1 means exact).
+  function counterDevices(kind, from, to) {
+    const since = devSince();
+    if (!since || from > to) return { n: 0, pieces: 0 };
+    let n = 0;
+    let pieces = 0;
+    let day = from < since ? since : from;
+    while (day <= to) {
+      const m = monthStart(day);
+      const mEnd = addDays(addMonths(m, 1), -1);
+      const w = weekStart(day);
+      const wEnd = addDays(w, 6);
+      const startOf = (p) => (p < since ? since : p);
+      // a period still going (it ends after today) holds only the days up to today
+      const endOf = (e) => (e > D.periods.d ? D.periods.d : e);
+      if (startOf(m) === day && endOf(mEnd) <= to) { n += cnt(`dev:${kind}:m`, m); day = addDays(mEnd, 1); }
+      else if (startOf(w) === day && endOf(wEnd) <= to) { n += cnt(`dev:${kind}:w`, w); day = addDays(wEnd, 1); }
+      else { n += cnt(`dev:${kind}:d`, day); day = addDays(day, 1); }
+      pieces += 1;
+    }
+    return { n, pieces };
+  }
+  // Devices seen in the last `n` days, today included: exact from the away-gaps once they cover the whole window;
+  // until then (they began on the day of `gapSince`, partway through it, so they count from the next day) the days
+  // before are filled in from the other counters. { n, estimated, exactFrom: the first day it's exact }.
+  function rollingDevices(kind, n) {
+    const from = addDays(D.periods.d, -(n - 1));
+    const first = gapSince();
+    const covered = first ? addDays(first, 1) : addDays(D.periods.d, 1);
+    if (covered <= from) return { n: gapDevices(kind, from, from), estimated: false };
+    const before = counterDevices(kind, from, addDays(covered, -1));
+    return { n: before.n + gapDevices(kind, from, covered), estimated: before.pieces > 1, exactFrom: addDays(covered, n - 1) };
+  }
 
   // People and devices for one of WINDOWS: what people() gives, plus `since` (the day counting began, when that's
-  // inside the window, so its numbers are low) and `about` (the window in words, for the tiles' notes).
+  // inside the window, so its numbers are low), `estimated` and `exactFrom` (while the last 7 or 30 days are
+  // partly filled in from other counters) and `about` (the window in words, for the tiles' notes).
   function peopleIn(w) {
     const P = D.periods;
     if (w === '1') return { ...people('d', P.d), since: partialDay('d', P.d), about: 'today' };
@@ -400,14 +437,20 @@
     if (w === 'm') return { ...people('m', P.m), since: partialDay('m', P.m), about: 'this calendar month' };
     if (w === 'lm') { const m = addMonths(P.m, -1); return { ...people('m', m), since: partialDay('m', m), about: 'last calendar month' }; }
     const n = w === '7' ? 7 : 30;
-    const all = rollingDevices('a', n);
-    const signed = Math.min(all, rollingDevices('s', n));
+    const a = rollingDevices('a', n);
+    const s = rollingDevices('s', n);
+    const all = a.n;
+    const signed = Math.min(all, s.n);
     const anon = Math.max(0, all - signed);
     const accounts = D.totals.accounts_active[`r${n}`] || 0;
     const perPerson = accounts > 0 && signed > 0 ? Math.max(1, signed / accounts) : 1;
     const start = addDays(P.d, -(n - 1));
-    const first = gapSince();
-    return { all, signed, anon, accounts, perPerson, est: accounts + anon / perPerson, since: !first || first > start ? first || P.d : null, about: `the last ${n} days` };
+    const since = devSince();
+    return {
+      all, signed, anon, accounts, perPerson, est: accounts + anon / perPerson,
+      since: !since || since > start ? since || P.d : null,
+      estimated: a.estimated, exactFrom: a.exactFrom, about: `the last ${n} days`,
+    };
   }
   // The day device counting began, when that's partway through the period (else null).
   function partialDay(kind, day) {
@@ -516,8 +559,9 @@
     tiles.append(
       tile(`People, est. · ${wName}`, p.all || p.accounts ? `≈${fmt(p.est)}` : '–', [h('b', { text: `${fmt(p.accounts)} active accounts` }), ` + ${fmt(p.anon)} devices never signed in`],
         `Accounts active ${p.about} (from their sign-ins and visits), plus devices never signed in ${p.about}, divided by how many devices a signed-in person uses. See the table under People.`),
-      tile(`Devices · ${wName}`, fmt(p.all), [`${fmt(p.signed)} signed in`, p.since ? ` · counted since ${dayLabel(p.since)}` : ''],
-        `Browsers that opened any mcstats page ${p.about}, each counted once however often they came back. Browsers asking not to be tracked aren’t counted.`),
+      tile(`Devices · ${wName}`, `${p.estimated ? '≈' : ''}${fmt(p.all)}`, [`${fmt(p.signed)} signed in`, p.since ? ` · counted since ${dayLabel(p.since)}` : '', p.estimated ? ` · estimated until ${dayLabel(p.exactFrom)}` : ''],
+        `Browsers that opened any mcstats page ${p.about}, each counted once however often they came back. Browsers asking not to be tracked aren’t counted.`
+        + (p.estimated ? ` Until ${dayLabel(p.exactFrom, true)} part of this window is from before devices were counted this way, so those days are added up from the daily, weekly and monthly counts: a device seen in two of those is counted twice, so it may be a little high.` : '')),
     );
     out.push(tiles);
     const grid = h('div', { class: 'grid2' });

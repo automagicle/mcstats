@@ -179,6 +179,11 @@
             </div>
           </div>
           <div id="weekgrid"></div>
+          <!-- the same hours folded into one day: average players online in each hour (app.js renderBusyHours) -->
+          <div class="busy-hours">
+            <div class="busy-hours-head"><h3>By hour of day</h3><span id="busy-hours-sub" class="card-sub"></span></div>
+            <div id="busy-hours"></div>
+          </div>
         </section>
 
         <!-- what players can type in game (the mod's /mcstats and /liveview; app.js MC_COMMANDS) -->
@@ -705,7 +710,8 @@
           </div>
         </div>
         <aside class="cg-online" aria-label="Online at this time">
-          <div class="cg-online-title">Online then <span id="cg-online-n" class="muted"></span></div>
+          <div class="cg-online-title">Online then <span id="cg-online-n" class="muted"></span>
+            <button type="button" class="cg-online-mode" id="cg-online-mode" hidden></button></div>
           <div class="cg-online-list" id="cg-online-list"></div>
         </aside>
       </section>

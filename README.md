@@ -777,7 +777,9 @@ on the page asks every server now; the page asks the stale ones by itself when i
   of the day a browser's stored day says when it was last counted, so the Worker counts how long it was away
   (`gap:<a|s>:<1..30>`, or `31` for longer or never); a browser seen in a window is one whose visit there reaches
   back past the window's start. Nothing new is sent or stored, and active accounts for those windows come from
-  `accounts.seen_day`.
+  `accounts.seen_day`. Until the gaps cover the whole window (from 30 days after they began on 2026-12-02), the
+  days before are filled in from the biggest day, week and month counters that fit, added up, and the tile says
+  it's an estimate (a device seen in two of those is counted twice).
 - **The census** has no names (of servers, players or members) and no emails: members come as keyed hashes of their
   emails (`emailTag` in `src/session.js`, keyed with `SESSION_SECRET`), matched against the accounts' own when the
   page is drawn and then forgotten.

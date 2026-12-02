@@ -2557,6 +2557,28 @@ async function teamSeconds(from, to) {
 const emptyWeek = () => Array.from({ length: 7 }, () => Array(24).fill(0));
 const fmtAvg = (v) => v.toFixed(v < 10 ? 1 : 0);
 
+// Busiest times, folded into one day: average players online in each hour, over the same days as the grid above
+// it, and always everyone (the team switch is for the grid). Bars like the player card's "usual activity".
+function renderBusyHours(sum, cnt, span) {
+  const root = $('#busy-hours');
+  if (!root) return;
+  const avg = Array.from({ length: 24 }, (_, h) => {
+    let s = 0, c = 0;
+    for (let d = 0; d < 7; d++) { s += sum[d][h]; c += cnt[d][h]; }
+    return c ? s / c : 0;
+  });
+  const nowHour = hourInfo(nowSec()).hour;
+  const peak = Math.max(...avg);
+  // hourBars counts in minutes and greys out bars under half of one, so players are scaled up 60 times
+  const bars = avg.map((v, h) => ({
+    v: v * 60, now: !archived() && h === nowHour,
+    tip: [{ value: `${fmtAvg(v)} ${v === 1 ? 'player' : 'players'}`, label: 'avg' },
+      { label: `${hourName(h)}–${hourName((h + 1) % 24)} · ${span}` }],
+  }));
+  $('#busy-hours-sub').textContent = peak > 0 ? `busiest around ${hourName(avg.indexOf(peak))}` : '';
+  root.replaceChildren(hourBars(bars, [0, 6, 12, 18].map((h) => [h / 24, hourName(h, true)]), 'Average players online by hour of day', Math.max(peak * 60, 1), 58));
+}
+
 async function renderServerWeekGrid() {
   const token = ++heatToken;
   syncHeatToggle();
@@ -2577,6 +2599,7 @@ async function renderServerWeekGrid() {
   }
   const per = (g) => g.map((row, d) => row.map((v, h) => (cnt[d][h] ? v / cnt[d][h] : 0)));
   const span = archived() ? 'whole season' : 'last 90 days';
+  renderBusyHours(sum, cnt, span);
   root.className = mode !== 'all' && mode !== 'mix' ? `heat-${mode}` : '';
 
   if (mode === 'all') {
@@ -2843,6 +2866,25 @@ function reserveRows(root, n) {
   root.style.minHeight = `${Math.ceil(headH + n * rowH)}px`;
 }
 
+// The leaderboard shows about fifteen and a half rows: the half row, fading into the card at the bottom, and a
+// thin scroll bar say there are more below. The fade goes once the list is scrolled to its end.
+const LB_SHOWN = 15.6;
+function fitLeaderboard(root, n) {
+  const row = root.querySelector('tbody tr');
+  const head = root.querySelector('thead');
+  const scrolls = n > Math.ceil(LB_SHOWN) && row && head;
+  root.classList.toggle('lb-scroll', !!scrolls);
+  root.style.maxHeight = scrolls ? `${Math.ceil(head.getBoundingClientRect().height + LB_SHOWN * row.getBoundingClientRect().height)}px` : '';
+  if (!root.dataset.fadeWatch) {
+    root.dataset.fadeWatch = '1';
+    root.addEventListener('scroll', () => syncLeaderboardFade(root), { passive: true });
+  }
+  syncLeaderboardFade(root);
+}
+function syncLeaderboardFade(root) {
+  root.classList.toggle('lb-end', root.scrollTop + root.clientHeight >= root.scrollHeight - 2);
+}
+
 function rowTops(root) {
   const tops = new Map();
   for (const tr of root.querySelectorAll('tr[data-uuid]')) {
@@ -2943,8 +2985,9 @@ async function loadLeaderboard() {
       el('th', {}), el('th', { text: 'Player' }), el('th', { class: 'num', text: 'Played' }), el('th', { class: 'num hide-sm', text: 'Last seen' })
     )),
     tbody
-  ));
-  reserveRows(root, reserve);
+  ), el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
+  fitLeaderboard(root, r.players.length);
+  reserveRows(root, Math.min(reserve, LB_SHOWN));
   const moved = moveRows(root, oldTops);
 
   // Updated rows get a blue tint that dissolves away in sparkly pixels (after any reordering settles).
@@ -4981,6 +5024,8 @@ async function loadChatGraph(slide = 0) {
     onPick: (t) => jumpChatTo(t).catch((e) => showError(e.message)),
     onDraw: (g) => { chat.geom = g; placeCursor(); },
   }, { animate: live(), slide });
+  guessOnlineView(rows);
+  syncOnlineMode();
   renderOnlineThen(true);
 }
 
@@ -5020,11 +5065,49 @@ function renderOnlineThen(force = false) {
     list.replaceChildren(el('div', { class: 'cg-online-none', text: before ? 'No data yet' : 'Nobody' }));
     return;
   }
+  const heads = onlineView() === 'heads';
+  list.classList.toggle('heads', heads);
   list.replaceChildren(...people.map((p) => {
+    if (heads) {
+      // a fresh image each time: the list mode's 16px ones are reused there and can't be in two places
+      const a = playerLink(el('a', { class: 'cg-headcell', 'aria-label': shownName(p.name) },
+        headImg(p.name, 22, { width: 22, height: 22, loading: 'eager' })), p.uuid, p.name);
+      a.dataset.tip = shownName(p.name);
+      return a;
+    }
     if (!onlineHeads.has(p.name)) onlineHeads.set(p.name, headImg(p.name, 16, { width: 16, height: 16, loading: 'eager' }));
     return playerLink(el('a', { class: 'cg-person' }, onlineHeads.get(p.name), colorName(el('span', { text: shownName(p.name) }), p.uuid, p.name)), p.uuid, p.name);
   }));
 }
+
+// "Online then" as a grid of heads or a list of names. Heads unless the server is rarely above five players
+// (then a list fits anyway and names say more), worked out once from the first day the graph shows; a choice
+// made with the button beside the title wins, and is remembered in the browser.
+const ONLINE_VIEWS = { heads: 'Names', names: 'Heads' }; // the button names the other view
+let onlineAuto = null;
+function onlineView() {
+  const picked = recall('cgOnlineView');
+  return ONLINE_VIEWS[picked] ? picked : onlineAuto || 'names';
+}
+function guessOnlineView(rows) {
+  if (onlineAuto || !rows.length) return;
+  const busy = rows.filter(([, up, v]) => up && v > 5).length;
+  onlineAuto = busy / rows.length >= 0.15 ? 'heads' : 'names';
+}
+function syncOnlineMode() {
+  const b = $('#cg-online-mode');
+  const v = onlineView();
+  b.hidden = false;
+  b.textContent = ONLINE_VIEWS[v];
+  b.title = v === 'heads' ? 'Show everyone online then as a list of names' : 'Show everyone online then as a grid of heads';
+}
+$('#cg-online-mode').addEventListener('click', () => {
+  remember('cgOnlineView', onlineView() === 'heads' ? 'names' : 'heads');
+  syncOnlineMode();
+  renderOnlineThen(true);
+});
+// a head's name the moment the pointer is on it (the site's own tooltip, not the browser's slow one)
+attachCellTips($('#cg-online-list'), '.cg-headcell', (a) => [{ value: a.dataset.tip }]);
 
 // Works out the chat's time from the scroll position and moves everything that follows it.
 function syncChatTime() {

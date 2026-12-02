@@ -565,6 +565,24 @@ tr.link:hover td { background: var(--hover); }
   z-index: 2;
 }
 #leaderboard, .chips { position: relative; }
+/* past about fifteen rows the leaderboard scrolls in place (app.js fitLeaderboard): a thin bar at the side, the
+   column names held at the top, and the last half row fading into the card until the end is reached */
+#leaderboard.lb-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-color: auto; } /* not body's: Chrome draws the bar below only when this is auto */
+/* drawn by the page so it shows all the time, even where the system hides scroll bars until you scroll */
+#leaderboard.lb-scroll::-webkit-scrollbar { width: 4px; }
+#leaderboard.lb-scroll::-webkit-scrollbar-track { background: transparent; }
+#leaderboard.lb-scroll::-webkit-scrollbar-thumb { background: var(--edge); }
+#leaderboard.lb-scroll:hover::-webkit-scrollbar-thumb { background: var(--muted); }
+@supports not selector(::-webkit-scrollbar) {
+  #leaderboard.lb-scroll { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+}
+#leaderboard.lb-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.lb-fade { display: none; }
+#leaderboard.lb-scroll .lb-fade {
+  display: block; position: sticky; bottom: 0; height: 44px; margin-top: -44px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--surface)); transition: opacity 0.2s;
+}
+#leaderboard.lb-scroll.lb-end .lb-fade { opacity: 0; }
 
 /* rolling digits */
 .odo { display: inline-flex; vertical-align: top; }
@@ -942,6 +960,18 @@ body.chat-mode .foot { display: none; }
 .cg-person img { width: 16px; height: 16px; image-rendering: pixelated; flex: none; }
 .cg-person span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cg-online-none { font-size: 12px; color: var(--muted); }
+.cg-online-title { display: flex; align-items: baseline; gap: 4px; }
+.cg-online-mode {
+  margin-left: auto; padding: 0 2px; border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 500;
+  color: var(--muted); cursor: pointer;
+}
+.cg-online-mode:hover { color: var(--ink); text-decoration: underline; }
+.cg-online-mode:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+/* heads: as many across as fit, the name in a tooltip */
+.cg-online-list.heads { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; }
+.cg-headcell { display: block; flex: none; width: 22px; height: 22px; box-shadow: 0 0 0 1px var(--edge); }
+.cg-headcell img { display: block; width: 22px; height: 22px; image-rendering: pixelated; }
+.cg-headcell:hover, .cg-headcell:focus-visible { box-shadow: 0 0 0 2px var(--series-1); outline: none; }
 
 /* the log and who's online now, in one card */
 .chat-card { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; margin: 0; overflow: hidden; }
@@ -1241,6 +1271,7 @@ a.msg-name:hover { text-decoration: underline; }
   }
   .cg-online-title { margin: 0; }
   .cg-online-list { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; }
+  .cg-online-list.heads { flex-wrap: nowrap; gap: 4px; }
   .cg-person { flex: none; }
   .cg-label { display: none; }
   .cg-head { gap: 8px; }
@@ -1309,6 +1340,9 @@ a.msg-name:hover { text-decoration: underline; }
 .pc-axis { position: absolute; left: 0; right: 0; bottom: 0; height: 13px; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pc-axis span { position: absolute; top: 0; white-space: nowrap; }
 .pc-axis span[style="left:100%"] { transform: translateX(-100%); }
+.busy-hours { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.busy-hours-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.busy-hours-head h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 
 /* a player's page: usual hours under the calendar, and recent sessions no taller than that card */
 .p-usual { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--grid); }

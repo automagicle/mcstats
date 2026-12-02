@@ -30,7 +30,8 @@ Nothing yet.
 
 - **Site analytics' People and Devices tiles show the last 30 days by default**, with a menu beside Growth for
   today, the last 7 days, this week, this month or last month. The last 7 and 30 days count each device once,
-  however often it came back.
+  however often it came back; until they've been counted this way for a whole window, the days before are filled
+  in from the daily, weekly and monthly counts and marked as an estimate.
 - **Site analytics counts devices on light vs dark**: the theme they see mcstats in (dark unless they pick light)
   and what their own device is set to, by day, week and month, on a new "Light and dark" card.
 - **Removing a server from Your servers now leaves it**, and the page says so. If you're the server's only owner,
