@@ -3407,12 +3407,12 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .adm-bar-actions .btn:disabled { opacity: 0.5; cursor: default; }
 
 /* Admin → Players: the list beside one player's editor */
-.adm-players { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; align-items: start; margin: 0 0 14px; }
+.adm-players { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 14px; align-items: start; margin: 0 0 14px; }
 .adm-players > .card { margin: 0; }
 .adm-plist-card { position: sticky; top: 62px; display: flex; flex-direction: column; max-height: calc(100vh - 140px); }
 .adm-psearch { width: 100%; padding: 6px 9px; font-size: 14px; margin-bottom: 8px; }
 .adm-pfilter { display: flex; margin-bottom: 8px; }
-.adm-pfilter button { flex: 1 1 auto; padding: 0 6px; }
+.adm-pfilter button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
 .adm-seg-n { margin-left: 5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .adm-seg-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: 2px; background: var(--warning); }
 .adm-plist { flex: 1 1 auto; min-height: 120px; overflow-y: auto; margin: 0 -8px; padding: 2px 8px; scrollbar-width: thin; }
