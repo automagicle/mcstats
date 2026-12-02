@@ -219,7 +219,7 @@ final class McstatsMenus {
 					} else menus.pickItem(player, true).open();
 				}));
 				b.put(21, new Button(handIcon(d.offhand(), Items.SHIELD, "Displayed Off Hand",
-						"Nothing (or your server's add-on)"), c -> {
+						"Nothing (or your server's extension)"), c -> {
 					if (c.right()) {
 						profiles.setOffhand(player.getUUID(), null);
 						say(player, "Your off hand on the website is automatic again.");
@@ -313,7 +313,7 @@ final class McstatsMenus {
 						text(hand.toLowerCase() + " on the website, and it stays", ChatFormatting.GRAY),
 						text("there even after you put it away.", ChatFormatting.GRAY))), null));
 				b.put(13, new Button(handIcon(now, mainhand ? Items.DIAMOND_SWORD : Items.SHIELD, "Now Showing",
-						mainhand ? "Your best weapon or tool" : "Nothing (or your server's add-on)"), null));
+						mainhand ? "Your best weapon or tool" : "Nothing (or your server's extension)"), null));
 				b.put(22, new Button(icon(Items.HOPPER, text("Automatic", ChatFormatting.GREEN), List.of(
 						text(mainhand ? "Show your best weapon or tool." : "Show nothing you picked.", ChatFormatting.GRAY),
 						Component.empty(),

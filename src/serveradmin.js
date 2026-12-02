@@ -70,7 +70,7 @@ function state(t, row, perms) {
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed
     commands: commandsOf(t.settings),
     addons: addonList(t.settings),
-    // the settings of the add-ons it has, for its admins (Admin → Add-ons): [{ addon, key, name, about, section?, type?,
+    // the settings of the add-ons it has, for its admins (Admin → Extensions): [{ addon, key, name, about, section?, type?,
     // choices?, max?, placeholder?, list?, value }] (value: true|false, a choice, or text)
     addon_options: Object.entries(addonOptions(t.settings)).flatMap(([addon, opts]) =>
       Object.entries(opts).map(([key, value]) => {
@@ -189,11 +189,11 @@ export async function handleServerAdmin(t, request, url, who) {
     if (!lim.ok) return tooMany(lim.retry);
   }
   if (has('addons')) {
-    if (!Array.isArray(b.addons) || b.addons.some((id) => !ADDONS[id])) return bad('unknown add-on');
+    if (!Array.isArray(b.addons) || b.addons.some((id) => !ADDONS[id])) return bad('That isn’t an extension this site has.');
     // each add-on switched either way must be one this sign-in may switch
     const now = new Set(addonList(t.settings)), want = new Set(b.addons);
     const changed = Object.keys(ADDONS).filter((id) => now.has(id) !== want.has(id));
-    if (changed.some((id) => !canSwitchAddon(id, perms, owner))) return json({ error: changed.some((id) => ADDONS[id].superOnly) ? 'Only the site’s operators can switch that add-on on or off.' : 'forbidden' }, 403);
+    if (changed.some((id) => !canSwitchAddon(id, perms, owner))) return json({ error: changed.some((id) => ADDONS[id].superOnly) ? 'Only the site’s operators can switch that extension on or off.' : 'forbidden' }, 403);
   }
   // an add-on's options: only of an add-on the server has (or is being given in this same change)
   if (has('addon_options')) {
@@ -201,7 +201,7 @@ export async function handleServerAdmin(t, request, url, who) {
     const on = new Set(has('addons') ? b.addons : addonList(t.settings));
     const ok = o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([id, opts]) => on.has(id) && opts && typeof opts === 'object'
       && Object.entries(opts).every(([key, v]) => ADDONS[id]?.options?.[key] && cleanOption(ADDONS[id].options[key], v) !== undefined));
-    if (!ok) return bad('One of the add-on settings isn’t one it can take (too long, or not a list of ids).', 'addon_options');
+    if (!ok) return bad('One of the extension settings isn’t one it can take (too long, or not a list of ids).', 'addon_options');
   }
   if (has('join_link') && b.join_link !== 'new' && b.join_link !== 'off') return bad('expected join_link: "new" or "off"', 'join_link');
 

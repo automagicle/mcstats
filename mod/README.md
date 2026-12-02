@@ -387,9 +387,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.7.1+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.7.1+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.7.1+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.7.2+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.7.2+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.7.2+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

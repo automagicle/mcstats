@@ -381,7 +381,7 @@ $('#name-toggle').addEventListener('click', (e) => {
 //   modelLines(name, gear) -> [nodes]    lines under the player's 3D model
 //   modelSpec(name, gear)  -> { offhand?, aura? }  what the model holds in its off hand, and its particles
 //   playerCard(name, gear) -> node|null  a card beside Combat on the player's page
-//   playerDetails(name, gear) -> node|null  a full-width section after it (Admin → Layout: "Add-on details")
+//   playerDetails(name, gear) -> node|null  a full-width section after it (Admin → Layout: "Extension details")
 //   weaponRank(item)       -> number|null  where an item ranks as the weapon their 3D model holds (lower first;
 //                             the game's own run from 0 up); null leaves it to the page
 //   rosterColumn()         -> { key, title, plural, none, options: [[value, label]], label(value) }
@@ -461,9 +461,9 @@ const LAYOUT_PAGES = {
   player: {
     name: 'Player', href: null,
     sections: [
-      ['addon', 'Add-on card', 'card', false, 'What the server’s add-ons show beside Combat. Only there with an add-on.'],
+      ['addon', 'Extension card', 'card', false, 'What the server’s extensions show beside Combat. Only there with an extension.'],
       ['combat', 'Combat', 'score', true],
-      ['addonwide', 'Add-on details', 'card', false, 'More from the server’s add-ons (the MMOCore add-on: professions, attributes, stats and level over time). Only there with an add-on that has some.'],
+      ['addonwide', 'Extension details', 'card', false, 'More from the server’s extensions (the MMOCore extension: professions, attributes, stats and level over time). Only there with an extension that has some.'],
       ['activity', 'Activity', 'bars', true],
       ['when', 'When they play', 'grid', true],
       ['recent', 'Recent sessions', 'rows', true],
@@ -6924,7 +6924,7 @@ window.addEventListener('beforeunload', (e) => {
 
 // The admin page's sections, and the box each draws in (Players, Teams and the two at-once ones share #admin).
 const ADMIN_SECTIONS = {
-  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout'], server: ['server-admin', 'Server'], addons: ['addons-admin', 'Add-ons'],
+  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout'], server: ['server-admin', 'Server'], addons: ['addons-admin', 'Extensions'],
   roles: ['roles', 'Roles'], moderation: ['admin', 'Chat and deaths'], mod: ['admin', 'Mod and commands'], data: ['admin', 'Connection and data'], analytics: ['analytics', 'Analytics'],
   discord: ['discord-admin', 'Discord'],
 };
@@ -7107,13 +7107,13 @@ const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, ind
 // (Text is compared as it will be saved: spaces at the ends don't count.)
 const optDraft = (o) => { const v = srv.draft.addon_opts[`${o.addon}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
 const srvOptChanges = () => (srv.data.addon_options || []).filter((o) => srv.draft.addons.includes(o.addon) && optDraft(o) !== o.value);
-// Admin → Add-ons' share of what Save would change: add-ons switched on or off, and their settings.
+// Admin → Extensions' share of what Save would change: add-ons switched on or off, and their settings.
 function srvAddonChanges() {
   const d = srv.data, f = srv.draft;
   if (!d || !f) return [];
   const out = [];
   for (const a of d.known_addons || []) {
-    if (f.addons.includes(a.id) !== d.addons.includes(a.id)) out.push(`${f.addons.includes(a.id) ? 'Switch on' : 'Switch off'} the add-on ${a.name}`);
+    if (f.addons.includes(a.id) !== d.addons.includes(a.id)) out.push(`${f.addons.includes(a.id) ? 'Switch on' : 'Switch off'} the extension ${a.name}`);
   }
   const addonName = (id) => d.known_addons?.find((a) => a.id === id)?.name || id;
   for (const o of srvOptChanges()) {
@@ -7149,7 +7149,7 @@ function srvLeave() {
   if (srv.data) applyLook(srv.data.accent, srv.data.tab_style);
 }
 
-// Admin → Server and Admin → Add-ons: both change the server's settings, from one draft and one Save bar.
+// Admin → Server and Admin → Extensions: both change the server's settings, from one draft and one Save bar.
 async function showServerAdmin(tab = 'server') {
   showView('admin');
   const root = $(tab === 'addons' ? '#addons-admin' : '#server-admin');
@@ -7206,7 +7206,7 @@ async function srvSave() {
     const r = await res.json().catch(() => null);
     if (!res.ok) {
       srv.errors = { [r?.field || 'form']: r?.error || `The server answered ${res.status}.` };
-      toast(r?.field ? `That wasn’t saved. See the note by the field, under ${r.field === 'addon_options' ? 'Add-ons' : 'Server'}.` : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
+      toast(r?.field ? `That wasn’t saved. See the note by the field, under ${r.field === 'addon_options' ? 'Extensions' : 'Server'}.` : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
       return;
     }
     // what every page shows from here on
@@ -7237,7 +7237,7 @@ async function srvSave() {
   }
 }
 
-/* ---------- Admin → Add-ons: which add-ons the server has, and each one's settings ---------- */
+/* ---------- Admin → Extensions: which add-ons the server has, and each one's settings ---------- */
 
 // The add-ons (src/addons.js), switched on and off with the Save bar like the rest of the server's settings; then,
 // for each one the server has (or is about to), a card of its own with its settings, under small headings where
@@ -7250,7 +7250,7 @@ function renderAddonsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
     el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null)), ...kids);
 
-  const switches = d.known_addons?.length ? card('Add-ons', 'features only some servers have, switched on here for this server',
+  const switches = d.known_addons?.length ? card('Extensions', 'features only some servers have, switched on here for this server',
     el('div', { class: 'adm-addon-list' }, ...d.known_addons.map((a) => {
       const box = el('input', { type: 'checkbox', 'data-fk': `srv:addon:${a.id}`, ...(a.locked && { disabled: '' }) });
       box.checked = f.addons.includes(a.id);
@@ -7262,7 +7262,7 @@ function renderAddonsAdmin(focusKey = document.activeElement?.dataset?.fk) {
         el('strong', { text: a.name }),
         el('span', { class: 'site-hint', text: a.about }),
         ...(a.locked ? [el('span', { class: 'srv-addon-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), 'Only the site’s operators can switch this one on or off.')] : [])));
-    }))) : card('Add-ons', null, el('div', { class: 'empty', text: 'Only the server’s owners and admins can switch add-ons on or off.' }));
+    }))) : card('Extensions', null, el('div', { class: 'empty', text: 'Only the server’s owners and admins can switch extensions on or off.' }));
 
   // one setting: a tick, a line of text, or a pick of a few
   const setting = (o) => {
@@ -9735,6 +9735,8 @@ async function route() {
   closeTip();
   closeGearMenu();
   showError('');
+  // Extensions were called add-ons, at #/admin/addons; bookmarks of that still land there
+  if (location.hash === '#/admin/addons') history.replaceState(null, '', '#/admin/extensions');
   if (location.hash !== '#/admin/server') srvLeave(); // a look tried on Admin → Server but not saved
   const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
   // Admin's sections: #/admin (Players), #/admin/players/<name>, #/admin/teams, …
@@ -9746,7 +9748,7 @@ async function route() {
     else if (adm) await showAdmin(adm[1] || 'players', adm[2] ? decodeURIComponent(adm[2]) : null);
     else if (location.hash === '#/admin/layout') await showLayoutAdmin();
     else if (location.hash === '#/admin/server') await showServerAdmin();
-    else if (location.hash === '#/admin/addons') await showServerAdmin('addons');
+    else if (location.hash === '#/admin/extensions') await showServerAdmin('addons');
     else if (location.hash === '#/admin/analytics') await showAnalytics();
     else if (location.hash === '#/admin/roles') await showRoles();
     else if (location.hash === '#/admin/discord') await showDiscordAdmin();

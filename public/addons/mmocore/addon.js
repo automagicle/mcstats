@@ -25,7 +25,7 @@
   let el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
     setItemIcon, itemGlint, gearItemLook, itemTip, mcRuns, sv, nowSec;
 
-  // How the server's admins set the add-on up (Admin → Add-ons, src/addons.js): the tab's name, how the RPG profile
+  // How the server's admins set the add-on up (Admin → Extensions, src/addons.js): the tab's name, how the RPG profile
   // opens, what's left out, which stats are key or hidden, and what stamina and stellium are called.
   const opts = () => window.MCS?.addon_options?.mmocore || {};
   const idList = (v) => String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -322,7 +322,7 @@
     };
     if (!expanded) {
       const has = new Map(entries);
-      // the admins' own key stats (Admin → Add-ons) in their order, else the usual ones; then the rest to fill up
+      // the admins' own key stats (Admin → Extensions) in their order, else the usual ones; then the rest to fill up
       const chosen = idList(opts().keystats);
       const order = chosen.length ? chosen : KEY_STATS;
       const key = [...new Set([...order.filter((id) => has.has(id)), ...(chosen.length ? [] : entries.map(([id]) => id))])].slice(0, chosen.length ? 24 : TOP_STATS);

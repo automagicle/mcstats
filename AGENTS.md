@@ -129,7 +129,10 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 
 ## Add-ons
 
-Optional per-server features (eggsmp, advancements, mmocore). To add one:
+Optional per-server features (eggsmp, advancements, mmocore). Users see them as **extensions** (Admin → Extensions,
+`#/admin/extensions`; the old `#/admin/addons` is rewritten to it). The code, stored settings (`ADDONS`,
+`ADDON_OPTS`), API fields and `/addons/` paths keep "addon": say "extension" in anything a user reads, and don't
+rename the internals without a migration. To add one:
 
 1. Make `public/addons/<id>/` with `addon.js` (pushes `{ id, setup(api), …hooks }` onto `window.MCS_ADDONS`;
    the hooks are documented in app.js under "add-ons") and usually `addon.css`.

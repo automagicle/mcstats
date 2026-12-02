@@ -78,7 +78,7 @@ describe('server addresses', () => {
 
   it('a server can’t take a name the site uses or may come to use', async () => {
     for (const name of [...SITE_PATHS].filter((n) => n.length >= 3)) expect(RESERVED.has(name), name).toBe(true);
-    for (const name of ['settings', 'login', 'signup', 'docs', 'pricing', 'privacy', 'terms', 'dashboard', 'explore', 'invite', 'players', 'admin', 'mcstats', 's10', 's99']) {
+    for (const name of ['settings', 'login', 'signup', 'docs', 'pricing', 'privacy', 'terms', 'dashboard', 'explore', 'invite', 'players', 'admin', 'mcstats', 's10', 's99', 'addon', 'extension', 'extensions']) {
       expect(slugProblem(name), name).toMatch(/reserved/);
     }
     expect(slugProblem('egg-smp')).toBeNull();

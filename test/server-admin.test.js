@@ -104,16 +104,23 @@ describe('who can change what', () => {
     const state = await (await settings(a, operator)).json();
     expect(state.known_addons.map((x) => x.id)).toContain('eggsmp');
     expect(state.known_addons.find((x) => x.id === 'eggsmp').locked).toBeUndefined();
-    expect((await settings(a, operator, { addons: ['nope'] })).status).toBe(400);
+    const unknown = await settings(a, operator, { addons: ['nope'] });
+    expect(unknown.status).toBe(400);
+    expect((await unknown.json()).error).toMatch(/extension/);
     expect((await (await settings(a, operator, { addons: ['mmocore', 'eggsmp'] })).json()).addons).toEqual(['eggsmp', 'mmocore']);
 
     // now it's on, the owner sees it, locked, and can still switch the others around it but not it
     const mine = await (await settings(a, owner)).json();
     expect(mine.known_addons.find((x) => x.id === 'eggsmp')).toMatchObject({ locked: true });
-    expect((await settings(a, owner, { addons: ['mmocore'] })).status).toBe(403);
+    const locked = await settings(a, owner, { addons: ['mmocore'] });
+    expect(locked.status).toBe(403);
+    expect((await locked.json()).error).toBe('Only the site’s operators can switch that extension on or off.');
     expect((await (await settings(a, owner, { addons: ['eggsmp'] })).json()).addons).toEqual(['eggsmp']);
 
     const html = await page(a.slug, owner);
+    // the section is called Extensions, at its new address (the dashboard still opens the old #/admin/addons)
+    expect(html).toContain('<a href="#/admin/extensions" id="adm-tab-addons">Extensions');
+    expect(html).not.toMatch(/>Add-ons</);
     expect(html).toContain('<script src="/addons/eggsmp/addon.js" defer></script>');
     expect(html).toContain('<link rel="stylesheet" href="/addons/eggsmp/addon.css">');
     expect(html.indexOf('/addons/eggsmp/addon.js')).toBeLessThan(html.indexOf('src="/app.js"'));

@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-02 · mod 2.7.1
+## 2026-12-02 · mod 2.7.1, 2.7.2
 
 ### Website
 
@@ -34,8 +34,12 @@ Nothing yet.
   as the logo.
 - Emails come from "mcstats.live", and their subjects say so ("12345678 is your mcstats.live code").
 - The leaderboard lists everyone in the range, not just the top 25.
-- Profiles (RPG add-on): a whole row in Top levels and Best at opens that player's page, with the same hover as
+- Profiles (RPG extension): a whole row in Top levels and Best at opens that player's page, with the same hover as
   the Activity leaderboard.
+- Add-ons are now called **extensions** everywhere on the site: Admin → Extensions, and the Extension card and
+  Extension details in Admin → Layout. Nothing changes about which ones a server has or how they're set up, links to
+  the old Admin → Add-ons still open it, and every version of the server mod keeps working as before, whether it
+  says add-ons (2.7.1 and older) or extensions (2.7.2).
 - The leaderboard shows about fifteen players and scrolls for the rest, with a thin scroll bar and the next row
   fading out at the bottom, instead of running far down the page.
 - Busiest times has a bar chart of the average players online in each hour of the day, under the week grid.
@@ -67,6 +71,11 @@ Nothing yet.
 
 - Footers, the header label, the help text and the buttons ("View on mcstats.live", "Link with mcstats.live") say
   mcstats.live, and so do the `/mcstats` and `/mcstats unlink` descriptions.
+
+### Mod 2.7.2
+
+- **The `/mcstats` menu says "extension" instead of "add-on"**, to match the website. Nothing else changed, and
+  older versions keep working. [Details](mod/CHANGELOG.md#272-2026-12-02).
 
 ### Mod 2.7.1
 

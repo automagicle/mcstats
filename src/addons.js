@@ -1,4 +1,6 @@
-// Add-ons: features only some servers have, kept apart from the dashboard every server gets.
+// Add-ons: features only some servers have, kept apart from the dashboard every server gets. People using the
+// site know them as "extensions" (Admin → Extensions, #/admin/extensions); the code, the ADDONS and ADDON_OPTS
+// settings, the API's fields and the /addons/ files keep the old name, so nothing stored or linked had to move.
 //
 // An add-on is a folder, public/addons/<id>/, with a script that registers itself with the dashboard
 // (window.MCS_ADDONS, read by public/app.js: see "add-ons" there for the hooks) and usually a stylesheet.
@@ -10,13 +12,13 @@
 // An add-on can have a page of its own, with a tab in the top bar (the `page` hook in public/app.js), and
 // routes of its own in the Worker, which answer only where it's switched on (hasAddon, below).
 //
-// An add-on can also have settings, which a server's admins set on Admin → Add-ons once it has the add-on, kept in
+// An add-on can also have settings, which a server's admins set on Admin → Extensions once it has the add-on, kept in
 // the server's ADDON_OPTS setting: `options: { key: { name, about, type?, … } }`, each one of
 //   (no type)        on or off (false until switched on)
 //   type: 'text'     a line of text: `max` characters at most, `placeholder` (shown when it's empty, which is its
 //                    default), `list: true` for ids separated by commas (each checked against ID_LIST_RE)
 //   type: 'choice'   one of `choices: [[value, label]]`, the first by default
-// `section` groups them under a small heading on Admin → Add-ons.
+// `section` groups them under a small heading on Admin → Extensions.
 //
 // An add-on can also have a part in the Worker, server.js in its folder (bundled in here, never served as a file:
 // public/.assetsignore), given as `server`: its own API routes (answered only where it's on, src/api.js) and what it

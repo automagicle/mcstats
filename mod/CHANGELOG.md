@@ -21,6 +21,14 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.7.2 (2026-12-02)
+
+### Changed
+
+- **Add-ons are called extensions.** The website renamed them, so the `/mcstats` menu's Off Hand item now says
+  "Nothing (or your server's extension)". Only the wording changed: older versions that still say "add-on" work
+  just the same, and there's nothing to change in your config.
+
 ## 2.7.1 (2026-12-02)
 
 ### Fixed

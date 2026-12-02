@@ -2098,7 +2098,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .srv-addon-locked strong { color: var(--ink-2); }
 .srv-addon-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .srv-addon-lock svg { flex: none; }
-/* Admin → Add-ons: the switches, then a card per add-on with its settings under small headings, each set off by
+/* Admin → Extensions: the switches, then a card per add-on with its settings under small headings, each set off by
    a 1px rule (DESIGN.md) */
 .adm-addon-list { display: grid; gap: 14px; }
 .adm-addon-sec + .adm-addon-sec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); }

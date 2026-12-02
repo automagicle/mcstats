@@ -190,7 +190,7 @@ log is left empty.
 ## Admin page
 
 `#/admin` (linked in the footer for admins only) is one page with a menu down the left: **Players**, **Teams**,
-**Layout**, **Server**, **Add-ons**, **Chat and deaths**, **Mod and commands**, **Connection and data**, **Analytics**, and, for
+**Layout**, **Server**, **Extensions**, **Chat and deaths**, **Mod and commands**, **Connection and data**, **Analytics**, and, for
 owners and admins, **Roles**. On a
 phone the menu is a strip that scrolls sideways. One Save bar at the bottom covers every section. It only
 appears when something is unsaved, lists each change, and puts a count on the section it belongs to. Reset
@@ -214,15 +214,18 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Join link** | admins | One address (`/<server>/join/<token>`) that lets in whoever opens it, with no name or password to type: made, copied, replaced and turned off here, at once (not with the Save bar). A new link stops the old one working; people it already let in stay in until the join password changes. Not offered while the server is public. |
 | **Accent color** | admins | Green (the default), blue, or any color (`#rrggbb`). |
 | **Tab style** | admins | Line (the default: the current tab is greyer with a line in the accent color under it) or Frame (set in, framed, no color). |
-| **Add-ons** | owners and admins (Egg SMP: the site's operators, `SUPER_ADMIN_EMAIL`) | Have their own section, Admin → **Add-ons**; see Add-ons below. |
+| **Extensions** | owners and admins (Egg SMP: the site's operators, `SUPER_ADMIN_EMAIL`) | Have their own section, Admin → **Extensions**; see Extensions below. |
 
 The look is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
 on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/look.js`), so there's no flash of
 another color. DESIGN.md has the tokens.
 
-### Add-ons
+### Extensions
 
-Features only some servers have are kept out of the dashboard every server gets:
+Features only some servers have are kept out of the dashboard every server gets. The site calls them
+**extensions**; they used to be called add-ons, and the code still does (`src/addons.js`, `public/addons/`, the
+`ADDONS` and `ADDON_OPTS` settings, `addons`/`addon_options` in the API, `window.MCS_ADDONS`), so nothing stored, no
+page's files and no server mod had to change with the name. The old `#/admin/addons` still opens the section.
 
 - `public/addons/<id>/` holds the add-on: `addon.js` (registers itself on `window.MCS_ADDONS`), its stylesheet and its
   data, and, if it has a part in the Worker, `server.js` (its own API routes, answered only where it's on, and what
@@ -235,7 +238,7 @@ Features only some servers have are kept out of the dashboard every server gets:
   off hand, which weapon it holds, a card beside Combat, a full-width section after it, a page of its own with a tab,
   a column on the roster, and options for the sample data). With no add-ons those places are simply empty. Its options are on the
   page too (`MCS.addon_options`).
-- **Admin → Add-ons** (`#/admin/addons`): the add-ons, switched on and off with the Save bar like the rest of the
+- **Admin → Extensions** (`#/admin/extensions`): the extensions, switched on and off with the Save bar like the rest of the
   server's settings; then a card for each add-on the server has, headed by its name, with its settings sorted under
   small headings. A setting is on/off, a line of text (with a placeholder for what it is when left empty, and for
   some a list of ids) or a choice of a few (`options` in `src/addons.js`; checked in `cleanOption`), kept in the
@@ -266,14 +269,14 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
 - **A player's page**: their class and level (and guild) under their name; a **Character** card beside Combat
   (level and how far to the next, class, health, mana, stamina, unspent points, guild, party, quest, the owner's own
   stats, and their equipment as the game's inventory slots (enchanted pieces with the game's glint, leather in its
-  dye), each with its in-game tooltip in the game's font, MMOItems' stats and lore included); and an **RPG profile** section after it (Admin → Layout: "Add-on details"): professions with their
+  dye), each with its in-game tooltip in the game's font, MMOItems' stats and lore included); and an **RPG profile** section after it (Admin → Layout: "Extension details"): professions with their
   progress, attributes with the points spent, stats, bound skills, their level (or any profession's) over time, and
   their milestones. It opens short (the top professions, the key stats, the last few milestones); **Show more** opens
   all of it, with the stats grouped into offense, defense, resources and utility, and the browser remembers which.
   Each profession, attribute and kind of stat has a color of its own, the same on every page.
 - **The RPG tab**: characters, average and highest level, levels gained this week; the top levels (all or one
   class); how many play each class; the best at each profession; the latest level-ups; guilds by members.
-- **Settings** (Admin → Add-ons → MMOCore RPG): *RPG tab*: no tab at all, or its name ("Classes", the RPG's own
+- **Settings** (Admin → Extensions → MMOCore RPG): *RPG tab*: no tab at all, or its name ("Classes", the RPG's own
   name). *Player pages*: whether the RPG profile opens short or with everything (each visitor's own pick wins), and
   leaving out equipment, quests, or guilds and parties (quests and guilds are left out of what the Worker sends too).
   *Stats*: the key stats a short profile shows, in order, and stats never shown, by id. *Names*: what stamina and
