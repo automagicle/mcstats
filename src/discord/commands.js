@@ -26,7 +26,7 @@ import { ADMIN_SUBCOMMANDS } from './definitions.js';
 const say = (content, extra = {}) => ({ content, ...extra });
 const private_ = (content, extra = {}) => ({ content, ephemeral: true, ...extra });
 
-export const NOT_LINKED = 'This Discord server isn’t linked to mcstats yet. A server owner can link it in two clicks from the '
+export const NOT_LINKED = 'This Discord server isn’t linked to mcstats.live yet. A server owner can link it in two clicks from the '
   + 'dashboard (**Admin → Discord → Add to Discord**), or make a code there for someone with Manage Server to use with `/mcstats setup`.';
 
 const notShared = (srv, what) => private_(`**${esc(srv.name)}** doesn’t share ${what} on Discord.`);
@@ -141,7 +141,7 @@ const COMMANDS = {
     const join = srv.config.share.joinlink && srv.settings.JOIN_LINK && !srv.isPublic;
     if (join) buttons.push(linkButton('Join (no password needed)', `${srv.page}/join/${srv.settings.JOIN_LINK}`, em.btn('door', '▶')));
     const how = srv.isPublic ? 'Anyone can look.' : join ? 'The Join button lets you in without the password.' : 'It asks for the server’s join password.';
-    return private_(`${em.mcstats} **${esc(srv.name)}** on mcstats: ${srv.page}\n${how}`, { components: [row(...buttons)] });
+    return private_(`${em.mcstats} **${esc(srv.name)}** on mcstats.live: ${srv.page}\n${how}`, { components: [row(...buttons)] });
   },
 
   async say({ env, srv, user, opts, em = EM }) {
@@ -178,7 +178,7 @@ export function atLeast(version, want) {
 
 const MCSTATS = {
   async help({ srv, em = EM }) {
-    if (!srv) return private_(`${em.mcstats} **mcstats** brings a Minecraft server’s stats into Discord.\n\n${NOT_LINKED}`);
+    if (!srv) return private_(`${em.mcstats} **mcstats.live** brings a Minecraft server’s stats into Discord.\n\n${NOT_LINKED}`);
     return { embeds: [helpEmbed(srv, em)], ephemeral: true };
   },
 
@@ -189,9 +189,9 @@ const MCSTATS = {
       k: 'discordme', s: srv.row.id, d: user.id, n: String(user.global_name || user.username || '').slice(0, 40), x: Math.floor(Date.now() / 1000) + 600,
     });
     return private_(
-      `Link your Discord account to your Minecraft player on **${esc(srv.name)}**: open the link below and sign in to mcstats with the account `
+      `Link your Discord account to your Minecraft player on **${esc(srv.name)}**: open the link below and sign in to mcstats.live with the account `
       + 'your player is connected to (in game: `/mcstats connect`). The link works for 10 minutes.',
-      { components: [row(linkButton('Link with mcstats', `${origin}/api/discord/connect?t=${encodeURIComponent(token)}`))] },
+      { components: [row(linkButton('Link with mcstats.live', `${origin}/api/discord/connect?t=${encodeURIComponent(token)}`))] },
     );
   },
 

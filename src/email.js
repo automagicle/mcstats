@@ -38,10 +38,10 @@ export function accountCodeEmail(code, link) {
   const what = 'Use it to create your mcstats account, or to set a new password if you already have one.';
   const ends = 'for 10 minutes, once. If you didn’t ask for it, you can ignore this email: nothing changes without the code.';
   return {
-    subject: `${code} is your mcstats code`,
-    text: `Your mcstats code is:\n\n    ${code}\n\n${what}\n\nOr open this link to carry on without typing it:\n\n    ${link}\n\nEither works ${ends}\n`,
+    subject: `${code} is your mcstats.live code`,
+    text: `Your mcstats.live code is:\n\n    ${code}\n\n${what}\n\nOr open this link to carry on without typing it:\n\n    ${link}\n\nEither works ${ends}\n`,
     html: `<div style="font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:#1a1d21">`
-      + `<p>Your mcstats code is:</p>`
+      + `<p>Your mcstats.live code is:</p>`
       + `<p style="font:700 28px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:4px;margin:16px 0">${esc(code)}</p>`
       + `<p>${what}</p>`
       + `<p style="margin:16px 0"><a href="${esc(link)}" style="display:inline-block;padding:10px 18px;background:#3d8a26;color:#ffffff;font-weight:600;text-decoration:none">Choose a password</a></p>`
@@ -51,7 +51,7 @@ export function accountCodeEmail(code, link) {
 
 export function passwordChangedEmail(accountUrl) {
   return {
-    subject: 'Your mcstats password was changed',
+    subject: 'Your mcstats.live password was changed',
     text: `The password of your mcstats account was just changed, and it was signed out everywhere else.\n\nIf that was you, there’s nothing to do.\n\nIf it wasn’t, open ${accountUrl}, choose "Forgot password" and set a new one: that signs out whoever changed it.\n`,
   };
 }

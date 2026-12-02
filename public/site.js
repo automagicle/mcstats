@@ -538,7 +538,7 @@
     owner: ['Owner', 'You made this server.'],
     admin: ['Admin', 'You can use its Admin page.'],
     member: ['Member', 'Signed in here: you can chat from the website.'],
-    super: ['Site admin', 'You run mcstats, so you can do everything here.'],
+    super: ['Site admin', 'You run mcstats.live, so you can do everything here.'],
     viewer: ['Joined', 'You joined with the server’s password. Sign in on its page to chat.'],
     visitor: ['Visitor', 'A public server you added. Sign in on its page to chat.'],
     none: ['No access', 'You can’t see this server right now.'],
@@ -1211,7 +1211,7 @@
     const iGo = h('button', { type: 'submit', class: 'btn', text: 'Invite' });
     const invite = h('form', { class: 'site-form' },
       h('div', { class: 'site-inline' }, iEmail, iRole, iGo),
-      h('span', { class: 'site-hint', text: 'They get an email, and sign in to mcstats with that address (making an account if they don’t have one). Admins can use the Admin page; you can change anyone’s access later on its Roles tab.' }),
+      h('span', { class: 'site-hint', text: 'They get an email, and sign in to mcstats.live with that address (making an account if they don’t have one). Admins can use the Admin page; you can change anyone’s access later on its Roles tab.' }),
       iErr, iOk);
     invite.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1247,7 +1247,7 @@
 
     // public: the address is all anyone needs
     if (s.info.public) {
-      area.value = `See our server’s stats on mcstats: ${s.url}`;
+      area.value = `See our server’s stats on mcstats.live: ${s.url}`;
       return frame('Done', `${s.name} is set up.`, ...head,
         h('p', { class: 'site-sub', text: 'It’s public: anyone with the address can see the stats.' }),
         h('p', { class: 'site-label', text: 'Send this to your players:' }),
@@ -1269,7 +1269,7 @@
       return b;
     };
     if (s.join_link) {
-      area.value = `See our server’s stats on mcstats: ${s.join_link}`;
+      area.value = `See our server’s stats on mcstats.live: ${s.join_link}`;
       area.rows = 2;
       return frame('Done', `${s.name} is set up.`, ...head,
         h('p', { class: 'site-sub', text: 'It’s private: players get in with the join link, or with the server’s name and join password.' }),
@@ -1279,7 +1279,7 @@
         err,
         h('div', { class: 'site-row' }, copyButton(() => area.value, 'Copy'), linkButton('New link', true), linkButton('Turn off the link', false, 'btn btn-quiet'), open));
     }
-    area.value = `See our server’s stats on mcstats: ${location.origin}/join?server=${s.slug}\nServer name: ${s.slug}\nPassword: (ask me)`;
+    area.value = `See our server’s stats on mcstats.live: ${location.origin}/join?server=${s.slug}\nServer name: ${s.slug}\nPassword: (ask me)`;
     frame('Done', `${s.name} is set up.`, ...head,
       h('p', { class: 'site-sub', text: 'It’s private: players need the join password to see the stats.' }),
       h('p', { class: 'site-label', text: 'The easy way: a join link' }),

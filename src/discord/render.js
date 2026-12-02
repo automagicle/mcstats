@@ -11,7 +11,7 @@ export const LINK = 5; // button style: a link
 export const linkButton = (label, url, emoji = null) => ({ type: 2, style: LINK, label, url, ...(emoji ? { emoji } : {}) });
 export const row = (...components) => ({ type: 1, components });
 
-const footer = (srv) => ({ text: `mcstats · ${clip(srv.name, 60)}${srv.season > 1 ? ` · Season ${srv.season}` : ''}` });
+const footer = (srv) => ({ text: `mcstats.live · ${clip(srv.name, 60)}${srv.season > 1 ? ` · Season ${srv.season}` : ''}` });
 export const embedColor = (srv) => color(srv.settings.ACCENT);
 const originOf = (srv) => new URL(srv.page).origin;
 const hexOf = (srv) => (embedColor(srv) >>> 0).toString(16).padStart(6, '0').slice(-6);
@@ -31,7 +31,7 @@ const chartName = (n) => String(n ?? '').replace(/[^A-Za-z0-9_.]/g, '').slice(0,
 const safeName = (n) => nameMd(n).replace(/\\_/g, '_');
 
 function brand(srv, em) {
-  return { name: `${em.mcstats} mcstats`.slice(0, 256), icon_url: spriteUrl(srv, 'mcstats') };
+  return { name: `${em.mcstats} mcstats.live`.slice(0, 256), icon_url: spriteUrl(srv, 'mcstats') };
 }
 
 const STATE = {
@@ -242,7 +242,7 @@ export function playerButtons(srv, c, tab = 'playtime', em = EM) {
       return { type: 2, style: t === tab ? 1 : 2, label: TAB[t], emoji: em.btn(ename, unicode), custom_id: `player:v1:${t}:${c.name}`, disabled: t === tab };
     })
     : [];
-  return [row(...buttons, linkButton('View on mcstats', playerUrl(srv, c.uuid), em.btn('compass', '🧭')))];
+  return [row(...buttons, linkButton('View on mcstats.live', playerUrl(srv, c.uuid), em.btn('compass', '🧭')))];
 }
 
 export const TOP_WORDS = { playtime: 'Playtime', kills: 'Kills', deaths: 'Deaths', kd: 'KDR', advancements: 'Advancements' };
@@ -405,7 +405,7 @@ export function helpEmbed(srv, em = EM) {
   ];
   return {
     author: brand(srv, em),
-    title: 'mcstats',
+    title: 'mcstats.live',
     description: clip(lines.join('\n'), 4000),
     color: embedColor(srv),
     url: srv.page,

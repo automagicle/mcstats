@@ -22,6 +22,15 @@ icons, the grass-block logo) without dressing up as the game.
 - **Tight.** Panels are 14px apart, padding is small, and rows are close. Favour more data on screen
   over breathing room. The space should feel efficently used (though not busy/cluttered) even on smaller windows and phones. However, remember to incorperate spacing where visually nessesary; don't make it cluttered that the user will be overwhelmed.
 
+## The name
+
+The service is **mcstats.live** wherever its name stands alone: page titles, link previews, the email sender and
+subjects, error messages, the Discord bot's labels, and phrases like "sign in to mcstats.live" or "on mcstats.live".
+**mcstats** is the short form where it describes something: "your mcstats account", "the mcstats mod", "an mcstats
+server". The wordmark in the top bar and the footers stays "mcstats", and so do commands, file names and anything
+hidden (cookies, storage keys, identifiers). Long documents (Terms, Privacy) say "mcstats.live" once at the top and
+"mcstats" after that.
+
 ## Colour tokens
 
 Always use the variable, never the hex. Dark follows the system unless the theme switch has set

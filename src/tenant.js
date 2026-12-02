@@ -639,7 +639,7 @@ export class Tenant extends DurableObject {
     if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) return json({ error: 'expected JSON' }, 415);
     if (!this.settings.SLUG || url.pathname !== '/api/auth/enter') return json({ error: 'not found' }, 404);
     const email = cleanEmail(proof?.email);
-    if (!EMAIL_RE.test(email)) return json({ error: 'Sign in to mcstats first.', reason: 'signed_out' }, 401);
+    if (!EMAIL_RE.test(email)) return json({ error: 'Sign in to mcstats.live first.', reason: 'signed_out' }, 401);
     const r = await limit(this.env, [[`enter:${this.id}:${email}`, 20, 3600]]);
     if (!r.ok) return tooMany(r.retry);
     const env = this.serverEnv();

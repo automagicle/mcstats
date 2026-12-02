@@ -50,11 +50,11 @@ function headImg(name, size, attrs = {}) {
 // season, and BASE/s1 (and later /s2, …) show past ones. The Worker tells the page which server it's on and
 // its current season (window.MCS, from src/index.js). A season that's over is shown as of its end: the
 // page's clock stops there.
-const MCS = window.MCS || { base: '', name: 'mcstats', season: 1 };
+const MCS = window.MCS || { base: '', name: 'mcstats.live', season: 1 };
 const BASE = MCS.base || '';
 const CURRENT_SEASON = Number(MCS.season) || 1;
 const SEASON = Number(location.pathname.slice(BASE.length).match(/^\/s(\d+)\/?$/)?.[1]) || CURRENT_SEASON;
-const SITE = SEASON < CURRENT_SEASON ? `Season ${SEASON} · ${MCS.name || 'mcstats'}` : (MCS.name || 'mcstats');
+const SITE = SEASON < CURRENT_SEASON ? `Season ${SEASON} · ${MCS.name || 'mcstats.live'}` : (MCS.name || 'mcstats.live');
 // A season's page: BASE for the current one, BASE/sN for an earlier one.
 const seasonHref = (n) => (n === CURRENT_SEASON ? BASE : `${BASE}/s${n}`);
 // ?dummydata on the main page fills it with made-up activity (public/dummy.js). The chat log stays empty.
@@ -8951,7 +8951,7 @@ function renderAdmin() {
             el('span', { class: 'adm-main', text: e.email }), savedEmails.includes(e.email) ? null : unsaved('new'),
             button('Remove', () => { draft.emails = draft.emails.filter((x) => x !== e); redraw(); }, 'btn-quiet', `pe:${pick}:email:${e.email}`)))) : null,
           el('div', { class: 'adm-form' }, emailBox, button('Add email', addEmail, '', `pe:${pick}:email-add`))),
-        'Someone signed in to mcstats with one of these can send chat from the Chat log as this player.'));
+        'Someone signed in to mcstats.live with one of these can send chat from the Chat log as this player.'));
 
       // the email they connected themselves, in game with /mcstats connect (it counts once that account said yes)
       const own = (d.connected || []).find((c) => lower(c.name) === pick);

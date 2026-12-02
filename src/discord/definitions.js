@@ -42,7 +42,7 @@ export const COMMANDS = [
     options: [{ type: 3, name: 'text', description: 'What to say', required: true, min_length: 1, max_length: 256 }],
   },
   {
-    ...base, name: 'mcstats', description: 'mcstats: linking, setup and help',
+    ...base, name: 'mcstats', description: 'mcstats.live: linking, setup and help',
     options: [
       { type: 1, name: 'help', description: 'What the bot can do here' },
       { type: 1, name: 'connect', description: 'Link your Discord account to your Minecraft player' },
@@ -55,7 +55,7 @@ export const COMMANDS = [
         ],
       },
       { type: 1, name: 'status', description: 'Whether everything is working, and what to fix if not (Manage Server)' },
-      { type: 1, name: 'unlink', description: 'Unlink this Discord server from mcstats (Manage Server)' },
+      { type: 1, name: 'unlink', description: 'Unlink this Discord server from mcstats.live (Manage Server)' },
     ],
   },
 ];

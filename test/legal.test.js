@@ -8,7 +8,7 @@ describe('the Terms of Service and Privacy Policy', () => {
       const res = await call(path);
       expect(res.status).toBe(200);
       const html = await res.text();
-      expect(html).toContain(`<title>${title} · mcstats</title>`);
+      expect(html).toContain(`<title>${title} · mcstats.live</title>`);
       expect(html).toContain('mailto:consoleempty@gmail.com');
     });
   }

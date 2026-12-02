@@ -243,7 +243,7 @@ export class DiscordRelay extends DurableObject {
     const results = {};
     for (const [feed, f] of Object.entries(srv.feeds)) {
       const r = await this.post(srv, feed, f, {
-        content: `✅ mcstats test: the ${feed === 'status' ? 'status message' : feed === 'digest' ? 'daily summary' : feed} for **${esc(srv.name)}** posts here.`,
+        content: `✅ mcstats.live test: the ${feed === 'status' ? 'status message' : feed === 'digest' ? 'daily summary' : feed} for **${esc(srv.name)}** posts here.`,
         ...(f.webhook_id ? { username: 'mcstats' } : {}),
       });
       results[feed] = r.ok ? 'ok' : problem(r);
@@ -380,7 +380,7 @@ export class DiscordRelay extends DurableObject {
     const words = { status: 'the status message', events: 'joins, deaths and advancements', chat: 'the game’s chat', digest: 'a daily summary' };
     const here = Object.entries(srv.feeds).filter(([, x]) => x.channel_id === f.channel_id).map(([k]) => words[k]);
     await this.post(srv, feed, f, {
-      content: `${em.mcstats} mcstats is connected to **${esc(srv.name)}**. This channel gets ${here.join(', ')}. Try \`/online\`, \`/player\` or \`/top\`.`,
+      content: `${em.mcstats} mcstats.live is connected to **${esc(srv.name)}**. This channel gets ${here.join(', ')}. Try \`/online\`, \`/player\` or \`/top\`.`,
       ...(f.webhook_id ? { username: 'mcstats' } : {}),
     });
   }

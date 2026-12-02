@@ -97,7 +97,7 @@
     // The site's main address. The mod's config made on /new uploads here, and the workers.dev address the site
     // had before sends its pages here (src/index.js); that address still takes the uploads of mods set up before the domain.
     "SITE_ORIGIN": "https://mcstats.live",
-    "EMAIL_FROM": "mcstats <noreply@emptyconsole.com>",
+    "EMAIL_FROM": "\"mcstats.live\" <noreply@emptyconsole.com>",
     "MAX_SERVERS_PER_OWNER": "3",
     // The Discord app (DISCORD.md, "Operator setup"): its Application ID and Public Key from the Developer
     // Portal. Both are public. Left empty, the bot is off and Admin → Discord says so.

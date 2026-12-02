@@ -294,8 +294,8 @@ export async function handleSite(request, env, url) {
     const where = `${url.origin}${serverPath(row.slug)}`;
     await sendEmail(env, {
       to: who,
-      subject: `You’re ${role === 'admin' ? 'an admin' : 'a member'} of ${row.name} on mcstats`,
-      text: `${email} added you to ${row.name} on mcstats as ${role === 'admin' ? 'an admin' : 'a member'}.\n\nSign in to mcstats with this address (${who}) to get in. If you don’t have an account yet, choose "Create an account" there:\n\n${url.origin}/account?${new URLSearchParams({ next: serverPath(row.slug) })}\n\n${where}\n`,
+      subject: `You’re ${role === 'admin' ? 'an admin' : 'a member'} of ${row.name} on mcstats.live`,
+      text: `${email} added you to ${row.name} on mcstats.live as ${role === 'admin' ? 'an admin' : 'a member'}.\n\nSign in to mcstats.live with this address (${who}) to get in. If you don’t have an account yet, choose "Create an account" there:\n\n${url.origin}/account?${new URLSearchParams({ next: serverPath(row.slug) })}\n\n${where}\n`,
     });
     return json({ ok: true });
   }

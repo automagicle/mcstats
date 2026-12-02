@@ -57,7 +57,7 @@ export async function handleInteraction(request, env, ctx, origin) {
 
   const work = (i.type === COMMAND ? command(c) : component(c)).catch((err) => {
     console.error(`discord ${i.data?.name || i.data?.custom_id}:`, err.stack || err.message);
-    return { content: 'Something went wrong on mcstats’ side. Try again in a minute.', ephemeral: true };
+    return { content: 'Something went wrong on mcstats.live’s side. Try again in a minute.', ephemeral: true };
   });
   const ready = await Promise.race([work, sleep(IN_TIME_MS)]);
   if (ready) return json(answer(i, ready));
@@ -65,7 +65,7 @@ export async function handleInteraction(request, env, ctx, origin) {
   // not ready in time: say so now, and finish it when it is
   const isComponent = i.type === COMPONENT;
   ctx.waitUntil((async () => {
-    const out = await Promise.race([work, sleep(GIVE_UP_MS - IN_TIME_MS).then(() => ({ content: 'mcstats is slow right now. Try again in a minute.', ephemeral: true }))]);
+    const out = await Promise.race([work, sleep(GIVE_UP_MS - IN_TIME_MS).then(() => ({ content: 'mcstats.live is slow right now. Try again in a minute.', ephemeral: true }))]);
     const data = messageData(out);
     delete data.flags; // set by the deferred answer, and can't be changed
     const r = await discord(env, 'PATCH', `/webhooks/${env.DISCORD_APP_ID}/${i.token}/messages/@original`, data, { auth: 'none' });

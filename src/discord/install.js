@@ -100,7 +100,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 
 function page(title, body, status = 200) {
   return new Response(`<!doctype html><html lang="en"><head>${GTAG}<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · mcstats</title><link rel="stylesheet" href="/style.css">
+<title>${esc(title)} · mcstats.live</title><link rel="stylesheet" href="/style.css">
 <script>document.documentElement.dataset.theme='dark';try{if(localStorage.getItem('theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 </head><body class="site"><header class="top"><div class="top-left"><a class="brand" href="/"><span class="logo" aria-hidden="true"></span><span>mcstats</span></a></div></header>
 <main class="site-main"><section class="card site-card"><h1 class="site-title">${esc(title)}</h1>${body}</section></main></body></html>`, {

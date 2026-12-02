@@ -1,7 +1,7 @@
 # mcstats
 ### Check it out at [mcstats.live](https://mcstats.live/?utm_source=github-readme)!
 
-[mcstats](https://mcstats.live/?utm_source=github-readme) gives your Minecraft server a free stats page: who played and for how long, the full chat log, deaths and advancements, a live view of the world, and a Discord bot, for admins and players alike.
+[mcstats.live](https://mcstats.live/?utm_source=github-readme) (mcstats for short) gives your Minecraft server a free stats page: who played and for how long, the full chat log, deaths and advancements, a live view of the world, and a Discord bot, for admins and players alike.
 
 Beyond its accessible, browser-based statistics dashboard, mcstats offers several advanced features. These include Liveview, which allows admins to inspect players' inventories directly through their browser; a chat log that gives users on the website the ability to view and interact with the in-game chat; and a fully integrated Discord bot that makes server stats accessible to the entire community.
 

@@ -28,6 +28,11 @@ Nothing yet.
 
 ### Website
 
+- **The site goes by mcstats.live**: page titles, link previews, Google's site name, the "Not authorized" and
+  Discord linking pages, sign-in prompts, the share text on /new, error messages, and the Terms and Privacy Policy
+  (dated December 2, 2026, with no other change). "mcstats" stays as the short form ("your mcstats account") and
+  as the logo.
+- Emails come from "mcstats.live", and their subjects say so ("12345678 is your mcstats.live code").
 - The leaderboard lists everyone in the range, not just the top 25.
 - Profiles (RPG add-on): a whole row in Top levels and Best at opens that player's page, with the same hover as
   the Activity leaderboard.
@@ -57,6 +62,11 @@ Nothing yet.
   its dark purple box. This covers the held weapon on player pages, items in the chat log and the RPG equipment slots.
 - **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as
   an inventory does in game.
+
+### Discord bot
+
+- Footers, the header label, the help text and the buttons ("View on mcstats.live", "Link with mcstats.live") say
+  mcstats.live, and so do the `/mcstats` and `/mcstats unlink` descriptions.
 
 ### Mod 2.7.1
 

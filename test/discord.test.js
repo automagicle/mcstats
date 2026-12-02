@@ -118,7 +118,7 @@ describe('interactions', () => {
   it('a Discord server that isn’t linked is told how to link, and nothing else', async () => {
     const a = await answer(await slash(newGuild(), 'online'));
     expect(a.data.flags).toBe(64);
-    expect(text(a)).toContain('isn’t linked to mcstats yet');
+    expect(text(a)).toContain('isn’t linked to mcstats.live yet');
   });
 });
 
@@ -260,7 +260,7 @@ describe('feeds', () => {
     expect(await runDurableObjectAlarm(relay(s))).toBe(true);
 
     const contents = discord.posts.map((p) => p.body.content || '');
-    expect(contents.some((c) => c.includes('mcstats is connected'))).toBe(true); // the welcome
+    expect(contents.some((c) => c.includes('mcstats.live is connected'))).toBe(true); // the welcome
     const chatPost = discord.posts.find((p) => (p.body.content || '').includes('@​everyone'));
     expect(chatPost.body.username).toBe('Steve');
     expect(chatPost.body.content).toContain('\\*\\*bold\\*\\*');

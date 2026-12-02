@@ -80,7 +80,7 @@ async function proof(request, env, row, url) {
 async function mine(request, env, url, row, stub, { who, account, view }) {
   const r = await body(request, url, 256);
   if (r instanceof Response) return r;
-  if (!account) return json({ error: 'Sign in to mcstats first.', reason: 'signed_out' }, 401);
+  if (!account) return json({ error: 'Sign in to mcstats.live first.', reason: 'signed_out' }, 401);
   if (typeof r.b.saved !== 'boolean') return json({ error: 'expected { saved: true | false }' }, 400);
   if (!r.b.saved) {
     await unsaveServer(env, account.id, row.id);
@@ -260,7 +260,7 @@ async function server(request, env, url, ctx, slug, rest) {
   const script = `<script>window.MCS=${JSON.stringify(config).replace(/</g, '\\u003c')};</script><script src="/tenant.js"></script>`;
   // Link previews (Discord and the like) show the server: its name, its description and its icon, as set in
   // Admin → Server. The browser tab keeps the mcstats icon. A crawler only gets this far on a public server.
-  const ogDesc = (config.about || `Stats for ${row.name} on mcstats: who played, the chat, deaths and advancements.`).slice(0, 300);
+  const ogDesc = (config.about || `Stats for ${row.name} on mcstats.live: who played, the chat, deaths and advancements.`).slice(0, 300);
   const ogImage = config.icon ? new URL(config.icon, url).href : null;
   const out = absoluteOgImage(new HTMLRewriter(), url)
     // the server's accent color and tab style, on <html> before anything is drawn (src/look.js)

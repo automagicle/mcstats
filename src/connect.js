@@ -105,9 +105,9 @@ export async function accountRequest(env, m, page) {
   const where = page ? `${page.replace(/\/$/, '')}#/chat` : null;
   const emailed = await sendEmail(env, {
     to: email,
-    subject: `${name} wants to connect your mcstats account`,
+    subject: `${name} wants to connect your mcstats.live account`,
     text: `${name} asked on ${server} to connect this email to their Minecraft player.\n\n`
-      + (where ? `To say yes, sign in to mcstats with this email and open\n\n    ${where}\n\nthen click Connect above the chat box. ` : 'To say yes, sign in to mcstats with this email, open the server’s Chat log and click Connect. ')
+      + (where ? `To say yes, sign in to mcstats.live with this email and open\n\n    ${where}\n\nthen click Connect above the chat box. ` : 'To say yes, sign in to mcstats.live with this email, open the server’s Chat log and click Connect. ')
       + `Once connected, chat you send from the website shows in game as ${name}.\n\n`
       + `If that wasn't you, ignore this email: nothing is connected unless you say yes, and the request ends in ${REQUEST_HOURS} hours.\n`,
   }).catch(() => false);

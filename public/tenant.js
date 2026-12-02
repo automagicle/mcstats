@@ -89,7 +89,7 @@
     pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     const what = `To chat from the website or use admin pages on ${M.name}.`;
     if (!M.account) {
-      const go = h('a', { class: 'btn btn-primary', href: signInUrl, text: 'Sign in to mcstats' });
+      const go = h('a', { class: 'btn btn-primary', href: signInUrl, text: 'Sign in to mcstats.live' });
       // remembered in this tab only: coming back signed in finishes what this click asked for (see mount)
       go.addEventListener('click', () => { try { sessionStorage.setItem(ENTER_KEY, '1'); } catch { /* they'll press Continue */ } });
       pop.append(
@@ -114,7 +114,7 @@
       }
     });
     pop.append(
-      h('p', { class: 'acct-note', text: `You’re signed in to mcstats as ${M.account}. ${what}` }),
+      h('p', { class: 'acct-note', text: `You’re signed in to mcstats.live as ${M.account}. ${what}` }),
       h('div', { class: 'acct-row' }, go),
       h('p', { class: 'acct-note', text: 'The server’s owner will see your email.' }),
       err,
