@@ -33,6 +33,9 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
   line still works on any version). If nothing arrives, its tips say a `url=` line isn't needed.
 - **Find a player from any page.** The search box at the top of the dashboard (or press `/`) finds a player by
   in-game or real name and opens their page. With nothing typed, it lists who's online, then who's played most.
+- **Web chat's "not connected" is no longer out of date.** The message box used to refuse a message from what it
+  saw up to a minute earlier, so right after the server's mod reconnected (after every update to the site) it could
+  still say the server wasn't connected. It now just sends, and only says so if the server really isn't connected.
 
 ## 2026-12-01
 

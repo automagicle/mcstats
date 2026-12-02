@@ -194,7 +194,9 @@ export async function webChatMe(env, who) {
   const refused = chatRefusal(who);
   const blocked = !!refused;
   const player = blocked ? null : await playerFor(env, who.email, who.perms);
-  const linked = player ? (await linkUp(env)) === true : false;
+  // the connection itself, whoever is asking (it was only looked up for players, so everyone else was told
+  // "not connected" whatever the truth)
+  const linked = blocked ? false : (await linkUp(env)) === true;
   // a player who asked in game to connect this account, waiting for its yes (src/connect.js)
   const ask = who.email ? await pendingFor(env.DB, who.email) : null;
   // the account's picture can be its player's head (src/picture.js): the directory's copy of who it is here

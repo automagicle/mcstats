@@ -4580,10 +4580,8 @@ async function sendChat() {
   composeError('');
   closeSuggest();
   if (text.startsWith('/')) return sendWhisper(text);
-  if (!me.linked) {
-    composeError("The server isn't connected right now, so messages can't reach the game. You can still /w people on the website.");
-    return;
-  }
+  // No check of me.linked here: it's from the last look (up to a minute old), and the mod may have reconnected
+  // since (it does after every deploy). The server knows now; if it really isn't connected, the send says so.
   compose.sending = true;
   // (after: the newest message when it was sent; its logged copy comes after that)
   const p = { name: me.admin ? null : me.ign, admin: !!me.admin, text, ts: Date.now(), sent: false, fresh: true, after: chat.maxId };
@@ -4609,6 +4607,7 @@ async function sendChat() {
       if (body.reason === 'offline') me.linked = false;
       throw new Error(body.error || `Couldn't send it (HTTP ${res.status}).`);
     }
+    me.linked = true; // it got through, so the box stops saying otherwise
     if (body.unsure) {
       // the server didn't answer in time, which isn't a no: it stays "sending…" while the log is watched for it
       watchPending(p, 8_000, () => {
@@ -9603,7 +9602,7 @@ async function route() {
   } catch (err) {
     console.error(err);
     if (err instanceof AuthError) {
-      showError('Not signed in. Reload the page to log in through Cloudflare Access.');
+      showError('Not signed in. Reload the page and sign in.');
     } else if (err instanceof DbLimitError) {
       showError(err.message);
     } else {
