@@ -10,6 +10,8 @@ mcstats (mcstats.live) is a free stats site for Minecraft servers: playtime, who
 advancements, gear, a live 3D world view (Liveview) and a Discord bot. One Cloudflare Worker serves many servers;
 each server sends its data with a Fabric mod, Paper plugin or Forge mod (`mod/`) and has its own page at `/<slug>`.
 
+Note: We currently have Cloudflare Workers Paid
+
 Plain JavaScript everywhere: no framework, no bundler for the front end, no TypeScript. The pages in `public/` are
 served as they are; the Worker is bundled by wrangler.
 
