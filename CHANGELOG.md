@@ -22,8 +22,15 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-02 · mod 2.7.1
+
 ### Website
 
+- **Site analytics' People and Devices tiles show the last 30 days by default**, with a menu beside Growth for
+  today, the last 7 days, this week, this month or last month. The last 7 and 30 days count each device once,
+  however often it came back.
 - **Site analytics counts devices on light vs dark**: the theme they see mcstats in (dark unless they pick light)
   and what their own device is set to, by day, week and month, on a new "Light and dark" card.
 - **Removing a server from Your servers now leaves it**, and the page says so. If you're the server's only owner,
@@ -40,8 +47,6 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
   its dark purple box. This covers the held weapon on player pages, items in the chat log and the RPG equipment slots.
 - **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as
   an inventory does in game.
-
-## 2026-12-02 · mod 2.7.1
 
 ### Mod 2.7.1
 

@@ -274,6 +274,7 @@
     growth: { accounts: store.get('growth-accounts', 'total'), servers: store.get('growth-servers', 'total') },
     devices: store.get('devices', 'd'),
     theme: store.get('theme-period', 'm'),
+    window: store.get('people-window', '30'),
   };
   let census = { running: false, text: '' };
 
@@ -363,6 +364,57 @@
     return since > day && since <= end ? since : since > end;
   }
 
+  // The periods the People and Devices tiles can show. The last 7 and 30 days count each device once however many
+  // of those days it visited, worked out from how long it had been away on each visit (gap:<a|s>:<days>,
+  // src/siteanalytics.js). Days are the site analytics' time zone's, so "Today" rather than "the last 24 hours".
+  const WINDOWS = [
+    ['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'],
+    ['w', 'This week'], ['m', 'This month'], ['lm', 'Last month'],
+  ];
+  const windowName = (w) => (WINDOWS.find(([k]) => k === w) || WINDOWS[2])[1];
+
+  // Devices seen at least once in the last `n` days, ending today: on each day j of the window (0 = its first),
+  // the visits whose browser had been away more than j days, so it wasn't already counted earlier in the window.
+  function rollingDevices(kind, n) {
+    const start = addDays(D.periods.d, -(n - 1));
+    let total = 0;
+    for (let j = 0; j < n; j++) {
+      const day = addDays(start, j);
+      for (let g = j + 1; g <= 31; g++) total += cnt(`gap:${kind}:${g}`, day);
+    }
+    return total;
+  }
+  // The first day the away-gaps were counted, or null before any were.
+  function gapSince() {
+    let first = null;
+    for (const [day, m] of D.counts) if (m.startsWith('gap:a:') && (!first || day < first)) first = day;
+    return first;
+  }
+
+  // People and devices for one of WINDOWS: what people() gives, plus `since` (the day counting began, when that's
+  // inside the window, so its numbers are low) and `about` (the window in words, for the tiles' notes).
+  function peopleIn(w) {
+    const P = D.periods;
+    if (w === '1') return { ...people('d', P.d), since: partialDay('d', P.d), about: 'today' };
+    if (w === 'w') return { ...people('w', P.w), since: partialDay('w', P.w), about: 'this week (since Monday)' };
+    if (w === 'm') return { ...people('m', P.m), since: partialDay('m', P.m), about: 'this calendar month' };
+    if (w === 'lm') { const m = addMonths(P.m, -1); return { ...people('m', m), since: partialDay('m', m), about: 'last calendar month' }; }
+    const n = w === '7' ? 7 : 30;
+    const all = rollingDevices('a', n);
+    const signed = Math.min(all, rollingDevices('s', n));
+    const anon = Math.max(0, all - signed);
+    const accounts = D.totals.accounts_active[`r${n}`] || 0;
+    const perPerson = accounts > 0 && signed > 0 ? Math.max(1, signed / accounts) : 1;
+    const start = addDays(P.d, -(n - 1));
+    const first = gapSince();
+    return { all, signed, anon, accounts, perPerson, est: accounts + anon / perPerson, since: !first || first > start ? first || P.d : null, about: `the last ${n} days` };
+  }
+  // The day device counting began, when that's partway through the period (else null).
+  function partialDay(kind, day) {
+    const part = partial(kind, day);
+    return typeof part === 'string' ? part : null;
+  }
+
   // ---------- load ----------
   async function load() {
     try {
@@ -445,10 +497,14 @@
   // ----- growth: accounts and servers, with their baselines -----
   function growthSection(days, from) {
     const T = D.totals;
-    const out = [h('h2', { class: 'sa-section', text: 'Growth' })];
+    const pick = h('select', { class: 'adm-input', 'aria-label': 'People and devices for' }, WINDOWS.map(([v, text]) => h('option', { value: v, text })));
+    pick.value = WINDOWS.some(([k]) => k === view.window) ? view.window : '30';
+    pick.addEventListener('change', () => { view.window = pick.value; store.set('people-window', pick.value); render(); });
+    const out = [h('div', { class: 'sa-section-row' }, h('h2', { class: 'sa-section', text: 'Growth' }),
+      h('label', { class: 'sa-window' }, h('span', { text: 'People and devices for' }), pick))];
     const tiles = h('div', { class: 'tiles sa-tiles' });
-    const p = people('m', D.periods.m);
-    const monthPartial = partial('m', D.periods.m);
+    const p = peopleIn(view.window);
+    const wName = windowName(view.window);
     for (const metric of ['accounts', 'servers']) {
       const total = T[metric];
       const base = baselineFn(metric)(D.today);
@@ -458,10 +514,10 @@
         base != null ? `Baseline ${fmt(base)} (set below)` : null));
     }
     tiles.append(
-      tile('People this month, est.', p.all || p.accounts ? `≈${fmt(p.est)}` : '–', [h('b', { text: `${fmt(p.accounts)} active accounts` }), ` + ${fmt(p.anon)} devices never signed in`],
-        'Accounts active this month (from their sign-ins and visits), plus devices never signed in this month, divided by how many devices a signed-in person uses. See the table under People.'),
-      tile('Devices this month', fmt(p.all), [`${fmt(p.signed)} signed in`, typeof monthPartial === 'string' ? ` · counted since ${dayLabel(monthPartial)}` : ''],
-        'Browsers that opened any mcstats page this calendar month (UTC), each counted once. Counting started when the site analytics was deployed; browsers asking not to be tracked aren’t counted.'),
+      tile(`People, est. · ${wName}`, p.all || p.accounts ? `≈${fmt(p.est)}` : '–', [h('b', { text: `${fmt(p.accounts)} active accounts` }), ` + ${fmt(p.anon)} devices never signed in`],
+        `Accounts active ${p.about} (from their sign-ins and visits), plus devices never signed in ${p.about}, divided by how many devices a signed-in person uses. See the table under People.`),
+      tile(`Devices · ${wName}`, fmt(p.all), [`${fmt(p.signed)} signed in`, p.since ? ` · counted since ${dayLabel(p.since)}` : ''],
+        `Browsers that opened any mcstats page ${p.about}, each counted once however often they came back. Browsers asking not to be tracked aren’t counted.`),
     );
     out.push(tiles);
     const grid = h('div', { class: 'grid2' });

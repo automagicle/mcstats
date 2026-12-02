@@ -223,6 +223,20 @@ describe('counting devices', () => {
     expect(await count('os:light:d', p.d)).toBe(was.ol);
   });
 
+  it('counts how long each browser was away, for the last 7 and 30 days', async () => {
+    const { periods: p } = await (await visit({ a: null })).json();
+    const back = (n) => new Date(Date.parse(`${p.d}T00:00:00Z`) - n * 86400_000).toISOString().slice(0, 10);
+    const was = { g3: await count('gap:a:3', p.d), g31: await count('gap:a:31', p.d), g1: await count('gap:a:1', p.d) };
+    await visit({ a: { ...p, d: back(3) } });   // last counted three days ago
+    await visit({ a: {} });                       // never counted
+    await visit({ a: { d: back(90) } });          // months ago: 31 means 31 or more
+    await visit({ a: { d: 'not a day' } });       // nonsense counts as never seen
+    await visit({ a: p });                        // already counted today: no gap at all
+    expect(await count('gap:a:3', p.d)).toBe(was.g3 + 1);
+    expect(await count('gap:a:31', p.d)).toBe(was.g31 + 3);
+    expect(await count('gap:a:1', p.d)).toBe(was.g1);
+  });
+
   it('nothing from crawlers, nothing from other sites, nothing that isn’t JSON', async () => {
     const before = await count('dev:a:d');
     expect((await (await visit({ a: {} }, { headers: { 'User-Agent': 'Googlebot/2.1' } })).json()).counted).toBeNull();

@@ -771,7 +771,13 @@ on the page asks every server now; the page asks the stale ones by itself when i
   still on record and the days accounts were made (`directory-migrations/0007_backfill_active_accounts.sql`), so active
   accounts reach back about 30 days further than devices, which can only be counted from the deploy on. The page marks
   periods where device counting began partway through with *, and its tiles say which period each number covers
-  (accounts and servers all time; people and devices this month).
+  (accounts and servers all time; people and devices for the period picked beside Growth: today, the last 7 or 30
+  days (the default), this week, this month or last month).
+- **The last 7 and 30 days** count each device once, however many of those days it came back. With its first visit
+  of the day a browser's stored day says when it was last counted, so the Worker counts how long it was away
+  (`gap:<a|s>:<1..30>`, or `31` for longer or never); a browser seen in a window is one whose visit there reaches
+  back past the window's start. Nothing new is sent or stored, and active accounts for those windows come from
+  `accounts.seen_day`.
 - **The census** has no names (of servers, players or members) and no emails: members come as keyed hashes of their
   emails (`emailTag` in `src/session.js`, keyed with `SESSION_SECRET`), matched against the accounts' own when the
   page is drawn and then forgotten.

@@ -281,6 +281,21 @@ export async function recordVisit(request, env, url) {
   }
   // a browser seen for the first time (it had nothing stored), with its first visit of the day
   if (r.b.n === true && counted.a?.includes('d')) pairs.push([p.d, 'dev:new']);
+  // How long since this browser was last counted (any page, and signed in), in days, on its first visit of the day:
+  // gap:<a|s>:<1..30>, or gap:<a|s>:31 for 31 or more and for a browser never counted. Its stored day is the last day
+  // it was counted, so nothing new is sent. A browser seen within the last N days is one with a visit in that window
+  // whose gap reaches back past the window's start, so the page can count unique devices over any last-N-days
+  // window (up to 30) exactly from these, without ever telling browsers apart.
+  for (const kind of ['a', 's']) {
+    if (!counted[kind]?.includes('d')) continue;
+    const prev = r.b[kind]?.d;
+    let gap = 31;
+    if (typeof prev === 'string' && DAY_RE.test(prev)) {
+      const days = Math.round((Date.parse(`${p.d}T00:00:00Z`) - Date.parse(`${prev}T00:00:00Z`)) / 86400_000);
+      if (Number.isFinite(days)) gap = Math.min(31, Math.max(1, days));
+    }
+    pairs.push([p.d, `gap:${kind}:${gap}`]);
+  }
   // light or dark: the theme the page showed (t) and the device's own setting (o), counted with each period the
   // any-visit count is: once per browser per day, week and month. Anything else is left out, never guessed.
   for (const [key, v] of [['theme', r.b.t], ['os', r.b.o]]) {

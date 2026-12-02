@@ -43,6 +43,11 @@
     .sa-section { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 26px 0 8px; }
     .sa-section:first-of-type { margin-top: 0; }
     .tiles.sa-tiles { margin: 0 0 14px; }
+    .sa-section-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin: 26px 0 8px; }
+    .sa-section-row .sa-section { margin: 0; }
+    .sa-section-row:first-child { margin-top: 0; }
+    .sa-window { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+    .sa-window select.adm-input { width: auto; }
     .sa-tiles .tile-sub b { color: var(--ink-2); font-weight: 600; }
     .sa-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .tile[title] { cursor: help; }

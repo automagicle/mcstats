@@ -119,7 +119,7 @@ export async function aggregate(env) {
     servers_uploaded: 0, servers_active_1d: 0, servers_active_7d: 0, servers_active_30d: 0,
     servers_mod_now: 0, servers_mod_7d: 0, servers_online_now: 0, servers_discord: 0,
     accounts: accounts.results.length,
-    accounts_active: { d: 0, w: 0, m: 0 },
+    accounts_active: { d: 0, w: 0, m: 0, r7: 0, r30: 0 },
     roles: { member: 0, admin: 0, owner: 0, mixed: 0, none: 0 },
     invited_no_account: 0,
     servers_per_account: { 1: 0, 2: 0, '3+': 0 },
@@ -135,8 +135,14 @@ export async function aggregate(env) {
 
   for (const s of servers.results) if (s.step == null || s.step >= 7) out.servers_setup += 1;
 
+  // the last 7 and 30 days, today included
+  const back = (n) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86400_000).toISOString().slice(0, 10);
+  const r7 = back(6);
+  const r30 = back(29);
   for (const a of accounts.results) {
     const seen = a.seen_day || '';
+    if (seen >= r7) out.accounts_active.r7 += 1;
+    if (seen >= r30) out.accounts_active.r30 += 1;
     if (seen >= p.d) out.accounts_active.d += 1;
     if (seen >= p.w) out.accounts_active.w += 1;
     if (seen >= p.m) out.accounts_active.m += 1;
