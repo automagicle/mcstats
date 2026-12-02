@@ -34,7 +34,8 @@ export async function handleOps(request, env, url) {
     const owner = cleanEmail(b.owner);
     if (!EMAIL_RE.test(owner)) return json({ error: 'owner is an email' }, 400);
     const name = String(b.name || slug).slice(0, 60);
-    let row = await serverBySlug(env, slug, { fresh: true });
+    let row = await serverBySlug(env, slug, { fresh: true, closed: true });
+    if (row?.closed_at) return json({ error: 'that server is closed; it can be reopened from /servers until it is deleted' }, 409);
     const now = Math.floor(Date.now() / 1000);
     if (!row) {
       if (typeof b.password !== 'string' || b.password.length < MIN_PASSWORD) return json({ error: `password: at least ${MIN_PASSWORD} characters` }, 400);

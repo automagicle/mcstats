@@ -1,5 +1,6 @@
 // "Your servers" (src/myservers.js): each account's own list. What goes on it by itself (made, joined, opened as
-// a member), what "Add to my servers" does, removing and reordering, and what each row may say about a server.
+// a member), what "Add to my servers" does, its order (the one opened last first), and what each row may say
+// about a server. Remove on the list is leaving the server: test/closing.test.js.
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { accountCookie, call, makeServer, newKey, upload, viewerCookie } from './helpers.js';
@@ -60,7 +61,7 @@ describe('what goes on the list by itself', () => {
   });
 });
 
-describe('adding, removing and reordering', () => {
+describe('adding, taking off and the order', () => {
   it('“Add to my servers” on a public server, then off again; taken off, opening it doesn’t put it back', async () => {
     const p = await makePublic('mine-add', 'add-owner@example.org');
     const me = await accountCookie('adder@example.org');
@@ -73,16 +74,16 @@ describe('adding, removing and reordering', () => {
     expect((await pageConfig(p.slug, me)).saved).toBe(false);
   });
 
-  it('a member who took it off isn’t given it back by opening it', async () => {
+  it('a member who took it off (Saved, on its page) isn’t given it back by opening it', async () => {
     const s = await makeServer('mine-off');
     expect(await slugs(s.cookie)).toEqual(['mine-off']);
-    expect((await call('/api/site/mine/remove', { method: 'POST', cookie: s.cookie, body: { server: s.slug } })).status).toBe(200);
+    expect((await save(s.slug, false, s.cookie)).status).toBe(200);
     expect(await slugs(s.cookie)).toEqual([]);
     expect((await pageConfig(s.slug, s.cookie)).saved).toBe(false);
     expect(await slugs(s.cookie)).toEqual([]);
     // still the owner: the list was all that changed
     expect((await pageConfig(s.slug, s.cookie)).email).toBe(s.owner);
-    // and added again, at the end
+    // and added again
     expect((await save(s.slug, true, s.cookie)).status).toBe(200);
     expect(await slugs(s.cookie)).toEqual(['mine-off']);
   });
@@ -102,20 +103,27 @@ describe('adding, removing and reordering', () => {
     expect(other.status).toBe(403);
   });
 
-  it('keeps the order it’s given; servers it wasn’t told about stay, after them', async () => {
-    const me = await accountCookie('orderer@example.org');
+  it('the one opened last first; reloading within a minute doesn’t count again', async () => {
+    const me = await accountCookie('opener@example.org');
     for (const slug of ['ord-a', 'ord-b', 'ord-c']) {
       await makePublic(slug, `${slug}@example.org`);
       expect((await save(slug, true, me)).status).toBe(200);
     }
+    const account = await env.DIRECTORY.prepare('SELECT id FROM accounts WHERE email = ?').bind('opener@example.org').first('id');
+    const t = Math.floor(Date.now() / 1000);
+    // a, b and c last opened a day, two days and three days ago
+    for (const [slug, ago] of [['ord-a', 1], ['ord-b', 2], ['ord-c', 3]]) {
+      await env.DIRECTORY.prepare('UPDATE account_servers SET opened_at = ? WHERE account_id = ? AND server_id = (SELECT id FROM servers WHERE slug = ?)')
+        .bind(t - ago * 86400, account, slug).run();
+    }
     expect(await slugs(me)).toEqual(['ord-a', 'ord-b', 'ord-c']);
-    const res = await call('/api/site/mine/order', { method: 'POST', cookie: me, body: { servers: ['ord-c', 'nope', 'ord-a'] } });
-    expect(res.status).toBe(200);
+    // opening c's page puts it at the top
+    expect((await pageConfig('ord-c', me)).saved).toBe(true);
     expect(await slugs(me)).toEqual(['ord-c', 'ord-a', 'ord-b']);
+    const [top] = await mine(me);
+    expect(top.opened_at).toBeGreaterThanOrEqual(t);
     // someone else's list is theirs
-    const other = await accountCookie('other-orderer@example.org');
-    expect((await call('/api/site/mine/order', { method: 'POST', cookie: other, body: { servers: ['ord-b'] } })).status).toBe(200);
-    expect(await slugs(me)).toEqual(['ord-c', 'ord-a', 'ord-b']);
+    const other = await accountCookie('other-opener@example.org');
     expect(await slugs(other)).toEqual([]);
   });
 });

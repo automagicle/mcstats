@@ -59,7 +59,7 @@ export async function refreshCensus(env, { before = now() - STALE_SECONDS, max =
   const db = env.DIRECTORY;
   const { results } = await db.prepare(
     `SELECT s.id FROM servers s LEFT JOIN server_census c ON c.server_id = s.id
-     WHERE c.taken_at IS NULL OR c.taken_at < ?1 ORDER BY COALESCE(c.taken_at, 0), s.id LIMIT ?2`
+     WHERE s.closed_at IS NULL AND (c.taken_at IS NULL OR c.taken_at < ?1) ORDER BY COALESCE(c.taken_at, 0), s.id LIMIT ?2`
   ).bind(before, max).all();
   let failed = 0;
   const writes = [];
@@ -85,7 +85,7 @@ export async function refreshCensus(env, { before = now() - STALE_SECONDS, max =
   }
   if (writes.length) await db.batch(writes);
   const left = await db.prepare(
-    'SELECT COUNT(*) AS n FROM servers s LEFT JOIN server_census c ON c.server_id = s.id WHERE c.taken_at IS NULL OR c.taken_at < ?'
+    'SELECT COUNT(*) AS n FROM servers s LEFT JOIN server_census c ON c.server_id = s.id WHERE s.closed_at IS NULL AND (c.taken_at IS NULL OR c.taken_at < ?)'
   ).bind(before).first('n');
   return { asked: results.length, failed, left: Number(left) || 0 };
 }
@@ -106,7 +106,8 @@ export async function aggregate(env) {
   const today = await siteDay(env, t);
   const p = periodsOf(today);
   const [servers, accounts, census, guilds] = await db.batch([
-    db.prepare('SELECT s.id, s.created_at, s.has_password, w.step FROM servers s LEFT JOIN wizard w ON w.server_id = s.id'),
+    // a closed server (src/closing.js) is gone from the site, though it isn't deleted for a week
+    db.prepare('SELECT s.id, s.created_at, s.has_password, w.step FROM servers s LEFT JOIN wizard w ON w.server_id = s.id WHERE s.closed_at IS NULL'),
     db.prepare('SELECT email, created_at, seen_day FROM accounts'),
     db.prepare('SELECT server_id, data, taken_at FROM server_census'),
     db.prepare('SELECT COUNT(*) AS n FROM discord_guilds'),

@@ -292,6 +292,15 @@ export class LiveRelay extends DurableObject {
       }
       const [client, server] = Object.values(new WebSocketPair());
       server.serializeAttachment({ mod: true, at: Date.now() });
+    // the server closed (src/closing.js): every connection ends, the mod's and the pages'
+    if (url.pathname === '/drop' && request.method === 'POST') {
+      for (const ws of this.ctx.getWebSockets()) {
+        try { ws.close(CLOSE.SERVER_GONE, 'the server was closed'); } catch {}
+      }
+      this.pages = null;
+      return new Response(null, { status: 204 });
+    }
+
       this.ctx.acceptWebSocket(server, ['mod']);
       // everyone already waiting; each starts with controls off (its page switches them on again if they were)
       for (const [v, ws] of this.pageSockets()) {

@@ -59,27 +59,39 @@ const CACHE_MS = 5_000;
 const cache = new Map();
 export const forgetSlug = (slug) => cache.delete(slug);
 
-const COLS = 'id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at';
+const COLS = 'id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at, closed_at';
 
-export async function serverBySlug(env, slug, { fresh = false } = {}) {
+// A closed server (src/closing.js) is gone as far as the site goes: these answer null for it, so its pages,
+// join link, mod key and Discord bot all stop at once. closed: true finds it anyway, for what must still see it
+// (its address is held until it's deleted, so a new server can't take it).
+const open = (row, closed) => (row && (closed || !row.closed_at) ? row : null);
+
+export async function serverBySlug(env, slug, { fresh = false, closed = false } = {}) {
   if (!SLUG_RE.test(slug || '')) return null;
   const hit = cache.get(slug);
-  if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit.row;
+  if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return open(hit.row, closed);
   const row = await env.DIRECTORY.prepare(`SELECT ${COLS} FROM servers WHERE slug = ?`).bind(slug).first();
   cache.set(slug, { at: Date.now(), row: row ?? null });
   if (cache.size > 1000) cache.delete(cache.keys().next().value);
-  return row ?? null;
+  return open(row ?? null, closed);
 }
 
-export async function serverById(env, id) {
+export async function serverById(env, id, { closed = false } = {}) {
   if (!ID_RE.test(id || '')) return null;
-  return (await env.DIRECTORY.prepare(`SELECT ${COLS} FROM servers WHERE id = ?`).bind(id).first()) ?? null;
+  return open((await env.DIRECTORY.prepare(`SELECT ${COLS} FROM servers WHERE id = ?`).bind(id).first()) ?? null, closed);
+}
+
+// Everything the directory holds about a server, gone: for throwing away an unused one (/new's Start over) and
+// deleting a closed one (src/closing.js). Its own objects are emptied by the caller.
+export async function deleteServerRows(env, id) {
+  await env.DIRECTORY.batch(['account_servers', 'wizard', 'api_keys', 'discord_guilds', 'server_census', 'servers']
+    .map((t) => env.DIRECTORY.prepare(`DELETE FROM ${t} WHERE ${t === 'servers' ? 'id' : 'server_id'} = ?`).bind(id)));
 }
 
 export async function serversOwnedBy(env, email) {
   const { results } = await env.DIRECTORY.prepare(
     `SELECT s.id, s.slug, s.name, s.created_at, w.step FROM servers s LEFT JOIN wizard w ON w.server_id = s.id
-     WHERE s.owner_email = ? ORDER BY s.created_at`
+     WHERE s.owner_email = ? AND s.closed_at IS NULL ORDER BY s.created_at`
   ).bind(email).all();
   return results;
 }

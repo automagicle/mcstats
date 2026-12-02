@@ -68,7 +68,7 @@ export class Tenant extends DurableObject {
   // reports who's online by itself (the address is optional on /new, and without one the mod's list is
   // the whole check: src/poll.js).
   collecting() {
-    if (this.settings.PAUSED === '1') return false;
+    if (this.settings.PAUSED === '1' || this.settings.CLOSED_AT) return false;
     return ADDRESS_RE.test(this.settings.MC_SERVER || '') || !!this.settings.FIRST_UPLOAD_AT;
   }
 
@@ -105,11 +105,90 @@ export class Tenant extends DurableObject {
   // emptied. Refused once the mod has sent anything, or for the server from before servers had their own.
   async discardUnused() {
     if (this.settings.FIRST_UPLOAD_AT || this.settings.LEGACY === '1') return { error: 'in use' };
+    await this.wipe();
+    return { ok: true };
+  }
+
+  // Everything this server has, gone, and left empty, as a server that was never made.
+  async wipe() {
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
-    // left empty, as a server that was never made
     migrate(this.ctx.storage);
     this.load();
+  }
+
+  // ---------- leaving, and closing when nobody's left (src/closing.js) ----------
+
+  // `email` leaves this server: Remove on "Your servers". Their role here goes. Someone else still on it means
+  // the server carries on, except that its only owner can't leave them without one. The last person leaving
+  // closes it, and only when they've said they mean that (close), since a closed server is deleted after a week.
+  // People are the members with an mcstats account: an invitation nobody has taken up doesn't keep a server open.
+  //   { left: false }                        they had no role here (they only joined with the password, say)
+  //   { left: true, owner }                  gone; owner: an owner still here, for the directory's record
+  //   { last: true }                         they're the last one: asked again with close
+  //   { closed: true, closed_at }            they were, and the server is closed now
+  //   { error: 'only_owner' | 'legacy' }
+  async leave(email, { close = false } = {}) {
+    const e = cleanEmail(email);
+    const sql = this.ctx.storage.sql;
+    const mine = sql.exec('SELECT role FROM user_perms WHERE email = ?', e).toArray()[0];
+    if (!mine || this.settings.CLOSED_AT) return { left: false };
+    const others = sql.exec('SELECT email, role FROM user_perms WHERE email != ?', e).toArray();
+    const people = new Set(await this.withAccounts(others.map((r) => r.email)));
+    // an owner with an account first, for who the directory says owns it
+    const owners = others.filter((r) => r.role === 'owner').map((r) => r.email).sort((a, b) => people.has(b) - people.has(a));
+    if (people.size) {
+      if (mine.role === 'owner' && !owners.length) return { error: 'only_owner' };
+      sql.exec('DELETE FROM user_perms WHERE email = ?', e);
+      forgetPerms(this.serverEnv(), e);
+      return { left: true, owner: owners[0] ?? null };
+    }
+    // the server from before servers had their own is the site's operators' to keep or not
+    if (this.settings.LEGACY === '1') return { error: 'legacy' };
+    if (!close) return { last: true };
+    const at = Math.floor(Date.now() / 1000);
+    this.ctx.storage.transactionSync(() => {
+      this.put('CLOSED_AT', at);
+      this.put('CLOSED_BY', e);
+      this.put('CLOSED_ROLE', mine.role);
+      sql.exec('DELETE FROM user_perms WHERE email = ?', e);
+    });
+    forgetPerms(this.serverEnv(), e);
+    this.load();
+    await this.arm(); // no more status checks while it's closed
+    return { closed: true, closed_at: at };
+  }
+
+  // The emails, of these, that have an mcstats account.
+  async withAccounts(emails) {
+    const out = [];
+    for (let i = 0; i < emails.length; i += 50) {
+      const part = emails.slice(i, i + 50);
+      const { results } = await this.env.DIRECTORY.prepare(`SELECT email FROM accounts WHERE email IN (${part.map(() => '?').join(', ')})`).bind(...part).all();
+      out.push(...results.map((r) => r.email));
+    }
+    return out;
+  }
+
+  // Undoes closing, before it's deleted: whoever closed it is back with the role they had.
+  async reopen() {
+    if (!this.settings.CLOSED_AT) return { error: 'open' };
+    const email = this.settings.CLOSED_BY;
+    const role = ROLES.includes(this.settings.CLOSED_ROLE) ? this.settings.CLOSED_ROLE : 'owner';
+    await setRoleStmt(this.db, email, role, 'reopened').run();
+    forgetPerms(this.serverEnv(), email);
+    this.ctx.storage.transactionSync(() => {
+      for (const k of ['CLOSED_AT', 'CLOSED_BY', 'CLOSED_ROLE']) this.put(k, '');
+    });
+    this.load();
+    await this.arm();
+    return { ok: true, email, role };
+  }
+
+  // A closed server's week is up: everything it recorded is deleted. Refused for one that isn't closed.
+  async purgeClosed() {
+    if (!this.settings.CLOSED_AT) return { error: 'open' };
+    await this.wipe();
     return { ok: true };
   }
 
@@ -179,6 +258,8 @@ export class Tenant extends DurableObject {
       if (legacy && (await sameString(token, this.env.CHAT_INGEST_TOKEN))) ok = true;
       else ok = this.ctx.storage.sql.exec('SELECT 1 FROM api_keys WHERE key_hash = ?', await sha256Hex(token)).toArray().length > 0;
     }
+    // a closed server's key stops working at once (src/closing.js), as the directory's lookups do
+    if (this.settings.CLOSED_AT) ok = false;
     if (ok && this.noteUpload()) await this.arm(); // the mod's first upload starts the checks on a server with no address
     return { ok, paused: this.settings.PAUSED === '1' };
   }

@@ -396,6 +396,14 @@ export class ServerLink extends DurableObject {
       server.send(JSON.stringify({ type: 'hello', max: MAX_WEB_CHAT, ...(page && { page }), commands_off: off }));
       // a newer mod than this one is out (src/modupdate.js): 2.1.0 and newer tell operators in game; older ones ignore it
       const update = ua ? modUpdateMessage(ua[1], 8, mc ? mc[1] : null, edition) : null;
+    // the server closed (src/closing.js): the mod's connection ends, and its key no longer lets it back
+    if (path === '/drop' && request.method === 'POST') {
+      for (const ws of this.ctx.getWebSockets()) {
+        try { ws.close(4003, 'the server was closed'); } catch {}
+      }
+      return new Response(null, { status: 204 });
+    }
+
       if (update) server.send(JSON.stringify(update));
       server.send(JSON.stringify({ type: 'web', names: await this.webList() }));
       this.ctx.waitUntil(tellPresence(this.env, '/link', { up: true }));

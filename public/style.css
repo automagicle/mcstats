@@ -2728,48 +2728,20 @@ img.pic-img.mc { width: 40px; height: 40px; image-rendering: pixelated; }
   img.acct-face-pic.mc { width: 40px; height: 40px; }
 }
 
-/* "Your servers" (/servers): one row per server, set into the panel. grip | name and role | who's on | remove */
+/* "Your servers" (/servers): one row per server, set into the panel, the one opened last first. name and role | who's on | remove */
 .my-page { max-width: 720px; }
 .my-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
 .my-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(150px, auto) auto;
-  grid-template-areas: "grip main online remove";
+  grid-template-columns: minmax(0, 1fr) minmax(150px, auto) auto;
+  grid-template-areas: "main online remove";
   align-items: center;
   gap: 4px 12px;
-  padding: 8px 8px 8px 4px;
+  padding: 8px 8px 8px 12px;
   --pc: var(--surface-2);
   background: var(--surface-2);
   box-shadow: var(--pixel);
 }
-.my-row.dragging { --pc: var(--raise); background: var(--raise); box-shadow: var(--pixel), var(--lift); position: relative; z-index: 1; }
-.my-grip {
-  grid-area: grip;
-  align-self: stretch;
-  width: 22px;
-  border: 0;
-  padding: 0;
-  color: var(--muted);
-  cursor: grab;
-  touch-action: none;
-  background: none;
-  position: relative;
-}
-/* six 2px dots in two columns */
-.my-grip::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 6px;
-  height: 10px;
-  transform: translate(-50%, -50%);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10' shape-rendering='crispEdges' fill='%23878e97'%3E%3Cpath d='M0 0h2v2H0zM4 0h2v2H4zM0 4h2v2H0zM4 4h2v2H4zM0 8h2v2H0zM4 8h2v2H4z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
-  image-rendering: pixelated;
-}
-.my-grip:hover, .my-row.dragging .my-grip { background: var(--hover); }
-.my-row.dragging .my-grip { cursor: grabbing; }
-.my-grip:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
 .my-main { grid-area: main; min-width: 0; display: grid; gap: 3px; }
 .my-name { font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .my-name:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -2796,11 +2768,17 @@ img.pic-img.mc { width: 40px; height: 40px; image-rendering: pixelated; }
 .my-remove:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
 .my-empty { padding: 4px 0 0; }
 .my-note { margin: 14px 0 0; }
+/* servers the account closed, waiting to be deleted: quieter rows, with the day it goes and "Keep it" */
+.my-closing { margin: 18px 0 0; }
+.my-closing .site-label { margin: 0 0 6px; }
+.my-closing .my-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main remove"; }
+.my-closing .my-name { color: var(--ink-2); }
+.my-gone { color: var(--critical); font-weight: 600; }
 .top-mine[aria-current="page"] { color: var(--ink); }
 @media (max-width: 560px) {
   .my-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "grip main remove" "grip online online";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "main remove" "online online";
     row-gap: 8px;
   }
   .my-remove { min-width: 0; padding: 4px 8px; }

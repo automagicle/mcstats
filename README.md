@@ -339,7 +339,11 @@ with the team they were on then: their playtime in the by-team charts and their 
 show the team they're on now). Each player's row opens an editor of their earlier teams, oldest first, with a bar of
 the season in the teams' colors: move the moment a stretch ended (to the minute), change which team (or no team)
 they were on in it, add a stretch, or remove one. Removing the earlier team makes the new one count for everything.
-The web chat connection card shows the server mod's link and tests it.
+The web chat connection card shows the server mod's link and tests it. When the server's admin has switched web chat
+off in the mod's config (`web_chat=false`), the mod never opens that link, but from 2.7.0 it says so with each upload
+(`X-MCS-Web-Chat: off`). The card, the Chat log's message box, Liveview and the Discord bot's status then say web chat
+was turned off on the server, rather than that the server isn't connected (`webChatOff()` in src/link.js; it lapses
+5 minutes after the last upload that said so).
 
 ### Roles (who may do what)
 
@@ -589,9 +593,21 @@ Two things, separately:
 the site's pages and from the account menu on a server's page. A server goes on it by itself when you make it, join it
 with its password while signed in, or open it as a member; any server you can see can be added with **Add to my
 servers** at the top of its page. Each row shows your role there and who's on now (asked of the server's own object,
-which says nothing to an account that can no longer see it), and can be dragged to reorder or removed. Removing only
-takes it off the list, and it isn't put back by itself afterwards. The list is kept in the directory
-(`account_servers`); members from before it existed show up the next time they open their server.
+which says nothing to an account that can no longer see it) and when you last opened it; the one you opened last is
+at the top. The list is kept in the directory (`account_servers`); members from before it existed show up the next
+time they open their server. **Saved** on a server's own page only takes it off the list, and it isn't put back by
+itself afterwards.
+
+**Removing** a server on `/servers` is leaving it (`src/closing.js`): your role there goes (owner, admin or member)
+and it comes off your list. A server you only joined with its password, or a public one you added, just comes off the
+list. Its only owner can't leave while other people are on it: they make someone else an owner first (Admin →
+Roles). If the original owner leaves, the directory's `owner_email` moves to another owner. **The last person on a
+server** (invitations nobody took up don't count) is shown a popup first, because removing it **closes the server**.
+It stops at once: its pages, join link, mod key (and the mod's open connections) and the Discord bot. Its address
+stays taken for 7 days, while whoever closed it can undo that from `/servers` (**Closing → Keep it**), getting back
+the role they had. After that the hourly cron deletes it with everything it recorded, and its address is free for a
+new server. Closed servers are left out of the site analytics. The server from before servers had their own
+(`LEGACY`) can't be closed this way.
 
 **Sending chat** also needs the email to be linked to a player on Admin → Players, or set to chat as Admin on
 Admin → Roles (owners and admins without a player send as Admin anyway); anyone else sees the message box disabled with the reason. A member with no player also gets

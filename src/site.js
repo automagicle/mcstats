@@ -26,7 +26,7 @@ import {
   serverPath, sessionReady, sha256Hex, signToken, VIEW_DAYS,
 } from './session.js';
 import { accountOf } from './account.js';
-import { forgetSlug, newServerId, serverBySlug, serversOwnedBy, slugify, slugProblem } from './directory.js';
+import { deleteServerRows, forgetSlug, newServerId, serverBySlug, serversOwnedBy, slugify, slugProblem } from './directory.js';
 import { tenantStub } from './tenantenv.js';
 import { ipKey, limit, tooMany } from './limiter.js';
 import { sendEmail } from './email.js';
@@ -144,7 +144,8 @@ export async function handleSite(request, env, url) {
     const slug = slugify(url.searchParams.get('name') || '');
     const bad = slug ? slugProblem(slug) : 'Type an address.';
     if (bad) return json({ slug, ok: false, error: bad });
-    const taken = await serverBySlug(env, slug, { fresh: true });
+    // a closed server holds its address until it's deleted (src/closing.js)
+    const taken = await serverBySlug(env, slug, { fresh: true, closed: true });
     return json(taken ? { slug, ok: false, error: 'That address is taken. Pick another.' } : { slug, ok: true });
   }
 
@@ -232,8 +233,7 @@ export async function handleSite(request, env, url) {
     if (row.owner_email !== email) return json({ error: 'Only the server’s owner can start it over.' }, 403);
     const out = await stub.discardUnused();
     if (out.error) return json({ error: 'This server has already sent stats, so it can’t be thrown away from here.' }, 409);
-    await env.DIRECTORY.batch(['account_servers', 'wizard', 'api_keys', 'discord_guilds', 'server_census', 'servers']
-      .map((t) => env.DIRECTORY.prepare(`DELETE FROM ${t} WHERE ${t === 'servers' ? 'id' : 'server_id'} = ?`).bind(row.id)));
+    await deleteServerRows(env, row.id);
     forgetSlug(row.slug);
     console.log(`site: ${email} started over, throwing away ${row.slug}`);
     return json({ ok: true });

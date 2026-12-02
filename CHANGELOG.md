@@ -24,6 +24,13 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ### Website
 
+- **Removing a server from Your servers now leaves it**, and the page says so. If you're the server's only owner,
+  make someone else an owner first. **The last person to remove a server is warned that this disconnects it:** its
+  page, join link, mod key and Discord bot stop working at once, and it's deleted 7 days later, freeing its address.
+  Until then it's under "Closing" on Your servers, with **Keep it** to undo. (**Saved** on a server's page still
+  only takes it off your list.)
+- **Your servers lists the server you opened last at the top**, and says when you last opened each one. Servers
+  can no longer be dragged into an order.
 - **Item tooltips look exactly like the game's**: drawn in Minecraft's own font, with its shadows and italics, in
   its dark purple box. This covers the held weapon on player pages, items in the chat log and the RPG equipment slots.
 - **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as

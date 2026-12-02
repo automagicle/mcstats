@@ -530,8 +530,10 @@
   }
 
   // ---------------- /servers: the account's own list ----------------
-  // Each row: the server (a link to it), your role there, who's on now, and Remove. Dragged by its grip to
-  // reorder (or the grip's arrow keys). Who's on is asked for again every minute.
+  // Each row: the server (a link to it), your role there, who's on now, and Remove, the one you went into last
+  // first. Remove is leaving the server (src/closing.js): the last one on it is asked first, since that closes it
+  // and it's deleted a week later; until then it's under "Closing", with Keep it. Who's on is asked for again
+  // every minute.
   const ROLE = {
     owner: ['Owner', 'You made this server.'],
     admin: ['Admin', 'You can use its Admin page.'],
@@ -567,6 +569,16 @@
         ...heads, s.more ? h('span', { class: 'my-more', text: `+${s.more}` }) : null) : null);
   }
 
+  // "3 hours ago", "2 days ago": when a server was last opened, roughly
+  const ago = (ts) => {
+    const s = Math.max(0, Date.now() / 1000 - ts);
+    if (s < 3600) return 'just now';
+    if (s < 86400) return plural(Math.floor(s / 3600), 'hour', 'hours') + ' ago';
+    if (s < 60 * 86400) return plural(Math.floor(s / 86400), 'day', 'days') + ' ago';
+    return plural(Math.floor(s / (30 * 86400)), 'month', 'months') + ' ago';
+  };
+  const dayOf = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
   async function serversPage() {
     const me = emailed ? { email: null } : await meNow();
     if (!me.email) {
@@ -580,24 +592,11 @@
     const list = h('ol', { class: 'my-list', 'aria-label': 'Your servers' });
     const empty = h('div', { class: 'my-empty', hidden: true },
       h('p', { class: 'site-sub', text: 'Nothing here yet. Servers you make or join show up by themselves, and every server’s page has a Save button at the top.' }));
-    const rows = new Map(); // slug -> { li, name, meta, online }
-    let dragging = null;
-
-    // ---- saving the order: a moment after the last move, so a few quick ones are one request ----
-    let orderTimer = 0;
-    const order = () => [...list.children].map((li) => li.dataset.slug);
-    const saveOrder = () => {
-      clearTimeout(orderTimer);
-      orderTimer = setTimeout(async () => {
-        try {
-          say(err, '');
-          await api('/api/site/mine/order', { servers: order() });
-        } catch (x) {
-          say(err, `The new order wasn’t saved: ${x.message}`);
-          load();
-        }
-      }, 400);
-    };
+    // the servers you closed, until they're deleted
+    const closingList = h('ol', { class: 'my-list', 'aria-label': 'Servers you closed' });
+    const closing = h('div', { class: 'my-closing', hidden: true },
+      h('p', { class: 'site-label', text: 'Closing' }), closingList);
+    const rows = new Map(); // slug -> { li, name, meta, online, remove }
 
     // ---- one row ----
     function fill(r, s) {
@@ -608,91 +607,89 @@
       r.meta.replaceChildren(...[
         h('span', { class: `my-role my-role-${role}`, text: ROLE[role][0], title: ROLE[role][1] }),
         h('span', { class: 'my-slug', text: `/${s.slug}` }),
+        s.opened_at ? h('span', { text: `Opened ${ago(s.opened_at)}` }) : null,
         s.owner && s.step != null && s.step < 7 ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}`, text: `Finish setting up (step ${s.step} of 7)` }) : null,
         s.owner && s.step === 7 ? h('a', { class: 'my-setup', href: `/new?server=${encodeURIComponent(s.slug)}&step=6`, text: 'Setup' }) : null,
       ].filter(Boolean));
       const cell = onlineCell(s);
       r.online.replaceWith(cell);
       r.online = cell;
-      r.grip.setAttribute('aria-label', `Move ${s.name}`);
-      r.remove.setAttribute('aria-label', `Remove ${s.name} from your servers`);
+      // what Remove does depends on who you are there: with a role, it's leaving
+      const leaves = !!s.role;
+      r.remove.title = leaves ? `Leave ${s.name}: you stop being ${s.role === 'owner' ? 'an owner' : `a${s.role === 'admin' ? 'n admin' : ' member'}`} there, and it comes off this list` : 'Take it off this list';
+      r.remove.setAttribute('aria-label', leaves ? `Leave ${s.name}` : `Remove ${s.name} from your servers`);
     }
 
     function makeRow(s) {
       const li = h('li', { class: 'my-row', 'data-slug': s.slug });
-      const grip = h('button', { type: 'button', class: 'my-grip', title: 'Drag to move, or use the arrow keys' });
       const name = h('a', { class: 'my-name' });
       const meta = h('div', { class: 'my-meta' });
       const online = h('div', { class: 'my-online' });
       // two clicks: the first asks, in red, for a few seconds
       const remove = h('button', { type: 'button', class: 'btn btn-quiet my-remove', text: 'Remove' });
       let armed = 0;
+      const disarm = () => { clearTimeout(armed); armed = 0; remove.classList.remove('armed'); remove.textContent = 'Remove'; };
+      const gone = () => {
+        const next = li.nextElementSibling?.querySelector('.my-remove') || li.previousElementSibling?.querySelector('.my-remove');
+        li.remove();
+        rows.delete(s.slug);
+        empty.hidden = rows.size > 0;
+        next?.focus();
+      };
       remove.addEventListener('click', async () => {
         if (!armed) {
           remove.classList.add('armed');
           remove.textContent = 'Remove?';
-          armed = setTimeout(() => { armed = 0; remove.classList.remove('armed'); remove.textContent = 'Remove'; }, 3000);
+          armed = setTimeout(disarm, 3000);
           return;
         }
-        clearTimeout(armed);
+        disarm();
         remove.disabled = true;
+        say(err, '');
         try {
-          await api('/api/site/mine/remove', { server: s.slug });
-          const next = li.nextElementSibling?.querySelector('.my-grip') || li.previousElementSibling?.querySelector('.my-grip');
-          li.remove();
-          rows.delete(s.slug);
-          empty.hidden = rows.size > 0;
-          next?.focus();
+          let r = await api('/api/site/mine/remove', { server: s.slug });
+          // the last one on it: removing it closes the server, so they're asked first
+          if (r.confirm === 'close') {
+            const sure = confirm(`You’re the last person on ${r.name}.\n\n`
+              + `Removing it will disconnect the server: its page, join link and mod key stop working now, and the Discord bot stops answering for it.\n\n`
+              + `On ${dayOf(r.deletes_at)} it’s deleted for good, with everything it recorded (playtime, chat, deaths…), and the address /${r.slug} is free for someone else. Until then you can undo this here.\n\n`
+              + `Remove it and disconnect the server?`);
+            if (!sure) { remove.disabled = false; remove.focus(); return; }
+            r = await api('/api/site/mine/remove', { server: s.slug, close: true });
+          }
+          gone();
+          if (r.closed) load();
         } catch (x) {
           say(err, x.message);
           remove.disabled = false;
         }
       });
-      li.append(grip, h('div', { class: 'my-main' }, name, meta), online, remove);
-      const r = { li, grip, name, meta, online, remove };
+      li.append(h('div', { class: 'my-main' }, name, meta), online, remove);
+      const r = { li, name, meta, online, remove };
       fill(r, s);
-      dragBy(grip, li);
       return r;
     }
 
-    // ---- moving rows: drag the grip (mouse, pen or finger), or its arrow keys ----
-    function move(li, by) {
-      const to = by < 0 ? li.previousElementSibling : li.nextElementSibling?.nextElementSibling ?? null;
-      if (by < 0 && !to) return false;
-      if (by > 0 && !li.nextElementSibling) return false;
-      list.insertBefore(li, to);
-      return true;
-    }
-    function dragBy(grip, li) {
-      grip.addEventListener('keydown', (e) => {
-        const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-        if (!by) return;
-        e.preventDefault();
-        if (move(li, by)) { grip.focus(); saveOrder(); }
+    function closingRow(c) {
+      const keep = h('button', { type: 'button', class: 'btn my-remove', text: 'Keep it', title: `Open ${c.name} again, as you were` });
+      keep.addEventListener('click', async () => {
+        keep.disabled = true;
+        say(err, '');
+        try {
+          await api('/api/site/mine/reopen', { server: c.slug });
+          await load();
+        } catch (x) {
+          say(err, x.message);
+          keep.disabled = false;
+        }
       });
-      grip.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        grip.setPointerCapture(e.pointerId);
-        const start = order().join();
-        dragging = li;
-        li.classList.add('dragging');
-        const onMove = (ev) => {
-          // Past the middle of the row above or below: swap with it. It's always the other row that's moved:
-          // taking the dragged row out of the page, even for a moment, would let go of the pointer.
-          const prev = li.previousElementSibling, next = li.nextElementSibling;
-          if (prev) { const b = prev.getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { list.insertBefore(prev, next); return; } }
-          if (next) { const b = next.getBoundingClientRect(); if (ev.clientY > b.top + b.height / 2) list.insertBefore(next, li); }
-        };
-        const onUp = () => {
-          for (const [t, f] of ends) grip.removeEventListener(t, f);
-          li.classList.remove('dragging');
-          dragging = null;
-          if (order().join() !== start) saveOrder();
-        };
-        const ends = [['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onUp], ['lostpointercapture', onUp]];
-        for (const [t, f] of ends) grip.addEventListener(t, f);
-      });
+      return h('li', { class: 'my-row' },
+        h('div', { class: 'my-main' },
+          h('span', { class: 'my-name', text: c.name }),
+          h('div', { class: 'my-meta' },
+            h('span', { class: 'my-slug', text: `/${c.slug}` }),
+            h('span', { class: 'my-gone', text: `Disconnected. Deleted on ${dayOf(c.deletes_at)}` }))),
+        keep);
     }
 
     // ---- loading, and again every minute for who's on ----
@@ -704,7 +701,6 @@
         say(err, x.message);
         return;
       }
-      if (dragging) return; // not while a row is in someone's hand; the next minute will do
       const seen = new Set();
       for (const s of r.servers) {
         seen.add(s.slug);
@@ -713,16 +709,23 @@
         else rows.set(s.slug, makeRow(s));
       }
       for (const [slug, row] of rows) if (!seen.has(slug)) { row.li.remove(); rows.delete(slug); }
-      // in the order the server has (the same as on screen, unless it changed in another tab)
+      // the one opened last first, as the server sends them
       for (const s of r.servers) list.append(rows.get(s.slug).li);
       empty.hidden = rows.size > 0;
+      closingList.replaceChildren(...(r.closing || []).map(closingRow));
+      closing.hidden = !(r.closing || []).length;
     }
 
     main.replaceChildren(h('section', { class: 'card site-card my-page' },
       h('h1', { class: 'site-title', text: 'Your servers' }),
-      h('p', { class: 'site-sub', text: 'The servers you’ve made, joined or added. Drag one by its handle to change the order.' }),
-      list, empty, err,
-      h('p', { class: 'site-hint my-note', text: 'Removing a server only takes it off this list: you keep whatever you are there, and can add it again from its page.' }),
+      h('p', { class: 'site-sub', text: 'The servers you’ve made, joined or added, the one you opened last at the top.' }),
+      list, empty, closing, err,
+      h('p', { class: 'site-hint my-note' },
+        'Removing a server means leaving it: you stop being its owner, admin or member, and it comes off this list. ',
+        'A server you only joined with its password, or a public one you added, just comes off the list. ',
+        'If you’re the only owner, make someone else an owner first. ',
+        h('b', { text: 'If you’re the last person on a server, removing it disconnects the server' }),
+        ': it stops working at once, and it’s deleted 7 days later, freeing its address. You can undo that here until then.'),
       h('div', { class: 'site-row' }, h('a', { class: 'btn', href: '/join', text: 'Join a server' }), h('a', { class: 'btn', href: '/new?fresh=1', text: 'Link a server' }))));
     await load();
     setInterval(() => { if (!document.hidden) load(); }, 60_000);

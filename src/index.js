@@ -44,6 +44,7 @@ import { discordAdmin } from './discord/admin.js';
 import { uploadOrigin } from './site.js';
 import { handleSiteAnalytics, isSitePage, recordVisit, serveDownload, sitePage } from './siteanalytics.js';
 import { hourlyCensus } from './census.js';
+import { purgeClosed } from './closing.js';
 
 export { ServerLink } from './link.js';
 export { Presence } from './presence.js';
@@ -274,7 +275,8 @@ async function server(request, env, url, ctx, slug, rest) {
 
 export default {
   // Once an hour: the site analytics' census of the servers whose numbers are oldest, and today's totals
-  // (src/census.js). Each server's own status checks don't use this: they run on its own alarm (src/tenant.js).
+  // (src/census.js), and deleting the servers that closed a week ago (src/closing.js). Each server's own status
+  // checks don't use this: they run on its own alarm (src/tenant.js).
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(hourlyCensus(env).catch((err) => console.error('census:', err.message)));
   },
@@ -282,6 +284,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;
+    ctx.waitUntil(purgeClosed(env).catch((err) => console.error('closing:', err.message)));
 
     const ing = INGEST.exec(p);
     // The old workers.dev address: everything goes to the same place on the site's domain. Not the mod's own
