@@ -74,7 +74,7 @@ final class TrackingNotice {
 		}
 	}
 
-	// "[mcstats] This server's stats are tracked by mcstats. See them at https://…/s/<server>/", the link
+	// "[mcstats] This server's stats are tracked by mcstats. See them at https://mcstats.live/<server>/", the link
 	// clickable; null while the page isn't known.
 	Component message() {
 		String url = page.get();

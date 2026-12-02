@@ -89,9 +89,9 @@ Minecraft server ── mod queues each message ──► every few seconds, one
                                                  to /api/ingest/chat on the Worker
                     Worker ─────────────────────► the key (token=) says which server it's from; that
                                                   server's own Durable Object checks it and stores the rows
-Dashboard ◄──────── /s/<server>/api/chat ◄─────── read by that server's Chat log page
+Dashboard ◄────────── /<server>/api/chat ◄─────── read by that server's Chat log page
 
-Dashboard ── POST /s/<server>/api/chat/send ──► Worker checks the signed-in email is on the roster
+Dashboard ── POST /<server>/api/chat/send ────► Worker checks the signed-in email is on the roster
                                      ──► that server's link object ──► the mod's WebSocket (/api/ingest/link)
                                      ──► mod shows "[Web] <name> …" in game, answers ok, logs it as chat
 ```

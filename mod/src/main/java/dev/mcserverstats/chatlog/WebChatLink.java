@@ -91,7 +91,7 @@ final class WebChatLink {
 	private final String userAgent;
 	private final Handler handler;
 	private volatile Live live;
-	// this server's pages on the dashboard ("https://…/s/<server>/"), as its hello said; null until then
+	// this server's pages on the dashboard ("https://…/<server>/", from the server's slug, so a renamed server's new address), as its hello said; null until then
 	private volatile String page;
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
