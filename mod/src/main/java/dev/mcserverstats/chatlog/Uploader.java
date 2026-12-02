@@ -244,7 +244,6 @@ final class Uploader {
 		if (r == null) return false;
 		int status = r.status();
 		String reply = r.body();
-		boolean fromAccess = r.fromAccess();
 		if (status >= 200 && status < 300) {
 			if (lastWarning != null) ChatLogMod.LOG.info("Chat log is reaching the dashboard again");
 			else if (!connected) ChatLogMod.LOG.info("Chat log connected; messages are reaching the dashboard");
@@ -260,13 +259,13 @@ final class Uploader {
 			remove(batch);
 			return size() > 0;
 		}
-		fail(why(status, fromAccess));
+		fail(why(status));
 		return false;
 	}
 
-	private record Reply(int status, String body, boolean fromAccess) {}
+	private record Reply(int status, String body) {}
 
-	// One POST with the token and Access headers. Null if the dashboard couldn't be reached.
+	// One POST with the token. Null if the dashboard couldn't be reached.
 	private Reply post(String url, JsonObject body, Duration timeout) {
 		Config c = config;
 		try {
@@ -276,14 +275,8 @@ final class Uploader {
 					.header("Authorization", "Bearer " + c.token())
 					.header("User-Agent", userAgent)
 					.POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
-			if (!c.accessClientId().isEmpty()) {
-				req.header("CF-Access-Client-Id", c.accessClientId());
-				req.header("CF-Access-Client-Secret", c.accessClientSecret());
-			}
 			HttpResponse<String> res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
-			// Access answers with its own HTML page; the Worker answers with JSON
-			return new Reply(res.statusCode(), res.body(),
-					!res.headers().firstValue("Content-Type").orElse("").contains("application/json"));
+			return new Reply(res.statusCode(), res.body());
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			return null;
@@ -313,7 +306,7 @@ final class Uploader {
 			}
 			return;
 		}
-		fail(why(r.status(), r.fromAccess()));
+		fail(why(r.status()));
 	}
 
 	// The online list's answer has "link": true or false from a dashboard that knows (older ones leave it out).
@@ -367,7 +360,7 @@ final class Uploader {
 			if (done) sendNeeded(r.body());
 			return;
 		}
-		fail(why(r.status(), r.fromAccess()));
+		fail(why(r.status()));
 	}
 
 	// The gear answer's "need" (2.5.0): the pictures and models those reports' looks name that the dashboard
@@ -494,18 +487,13 @@ final class Uploader {
 			}
 			return;
 		}
-		fail(why(r.status(), r.fromAccess()));
+		fail(why(r.status()));
 	}
 
-	static String why(int status, boolean fromAccess) {
+	static String why(int status) {
 		return switch (status) {
-			case 401 -> fromAccess
-					? "Cloudflare Access doesn't recognise access_client_id / access_client_secret (deleted token or wrong secret)"
-					: "the token isn't this server's key on the dashboard (check token=, or make a new key on its setup page)";
+			case 401 -> "the token isn't this server's key on the dashboard (check token=, or make a new key on its setup page)";
 			case 503 -> "the dashboard isn't taking uploads right now; they're kept and sent again";
-			case 403 -> "Cloudflare Access knows this service token, but no Service Auth policy on the app allows it";
-			case 301, 302, 303, 307, 308 -> "Cloudflare Access sent it to the login page (HTTP " + status
-					+ "); check access_client_id / access_client_secret";
 			case 404 -> "the url isn't right (HTTP 404); delete the url= line from the file and the mod uses mcstats.live's own";
 			default -> "the dashboard answered HTTP " + status;
 		};

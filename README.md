@@ -688,8 +688,8 @@ Which player an account is on each server is that server's own business; the dir
 and dropped when the player disconnects in game or an admin takes the connection away. Heads come from
 `/api/discord/head/<uuid>.png` (src/discord/head.js), the same faces the Discord bot uses.
 
-Cloudflare Access isn't used any more; the mod's `access_client_id` / `access_client_secret` settings are only for a
-dashboard still behind it.
+Cloudflare Access isn't used any more, and the mod no longer reads `access_client_id` / `access_client_secret`
+(2.6.2); older config files may still have them, unused.
 
 ## Site analytics
 

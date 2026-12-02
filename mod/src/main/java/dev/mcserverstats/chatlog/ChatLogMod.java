@@ -294,7 +294,7 @@ public final class ChatLogMod {
 		if (!c.ready()) return null;
 		try {
 			java.net.URI uri = java.net.URI.create(c.url().replaceFirst("/chat/?$", "/liveview").replaceFirst("^http", "ws"));
-			return new RelayLink.Target(uri, c.token(), c.accessClientId(), c.accessClientSecret(), userAgent);
+			return new RelayLink.Target(uri, c.token(), userAgent);
 		} catch (IllegalArgumentException e) {
 			return null;
 		}

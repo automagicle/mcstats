@@ -200,10 +200,6 @@ final class WebChatLink {
 				.connectTimeout(Duration.ofSeconds(15))
 				.header("Authorization", "Bearer " + c.token())
 				.header("User-Agent", userAgent);
-		if (!c.accessClientId().isEmpty()) {
-			b.header("CF-Access-Client-Id", c.accessClientId());
-			b.header("CF-Access-Client-Secret", c.accessClientSecret());
-		}
 		b.buildAsync(uri, new Listener()).whenComplete((ws, err) -> {
 			if (connectStarted != attempt || !connecting) { // given up on as stuck; a newer attempt may be under way
 				if (ws != null) ws.abort();
@@ -218,7 +214,7 @@ final class WebChatLink {
 					if (status == 404 && type.contains("application/json")) {
 						fail("the dashboard doesn't have web chat yet (update it with npm run deploy)", MISSING_BACKOFF_MS);
 					} else {
-						fail(Uploader.why(status, !type.contains("application/json")), 0);
+						fail(Uploader.why(status), 0);
 					}
 				} else {
 					fail("couldn't reach the dashboard (" + cause.getClass().getSimpleName()

@@ -21,6 +21,17 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.6.2 (2026-12-01)
+
+### Changed
+
+- **Only the key in the config file.** `config/mcstats-chat.properties` (`plugins/mcstats/` on Paper) no longer
+  has `access_client_id` / `access_client_secret`. They were for when the dashboard sat behind Cloudflare Access,
+  which mcstats doesn't use any more, and the mod now ignores them. A file that still has them keeps working;
+  you can delete those two lines (and their comment) or leave them.
+- **Clearer upload errors.** When an upload is refused, the console no longer blames Cloudflare Access; it says
+  the key is wrong, or the url is.
+
 ## 2.6.1 (2026-12-01)
 
 ### Changed

@@ -55,7 +55,7 @@ import java.util.regex.Pattern;
  */
 public final class RelayLink {
 	/** Where and how to connect: the dashboard's {@code /api/ingest/liveview}, with the same credentials as chat. */
-	public record Target(URI uri, String token, String accessClientId, String accessClientSecret, String userAgent) {
+	public record Target(URI uri, String token, String userAgent) {
 	}
 
 	/** Someone watching, for {@code /liveview who}. */
@@ -130,10 +130,6 @@ public final class RelayLink {
 				.connectTimeout(Duration.ofSeconds(15))
 				.header("Authorization", "Bearer " + t.token())
 				.header("User-Agent", t.userAgent());
-		if (!t.accessClientId().isEmpty()) {
-			builder.header("CF-Access-Client-Id", t.accessClientId());
-			builder.header("CF-Access-Client-Secret", t.accessClientSecret());
-		}
 		builder.buildAsync(t.uri(), new Listener()).whenComplete((ws, error) -> {
 			if (error != null || closed) {
 				connecting = false;

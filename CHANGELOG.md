@@ -22,6 +22,16 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-01 · mod 2.6.1, 2.6.2
+
+### Mod 2.6.2
+
+- **No Cloudflare Access settings.** The config file no longer has `access_client_id` / `access_client_secret`, left
+  over from before mcstats had its own sign-in; older files that still have them keep working, and the lines can be
+  deleted. [Details](mod/CHANGELOG.md#262-2026-12-01).
+
 ### Mod 2.6.1
 
 - **Only the key to fill in.** The mod's config file has no `url=` line any more; it uploads to mcstats.live by
@@ -36,11 +46,6 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 - **Web chat's "not connected" is no longer out of date.** The message box used to refuse a message from what it
   saw up to a minute earlier, so right after the server's mod reconnected (after every update to the site) it could
   still say the server wasn't connected. It now just sends, and only says so if the server really isn't connected.
-
-## 2026-12-01
-
-### Website
-
 - **"Link a server"** instead of "Create a server" on every button that leads to /new (the landing page, /account
   and Your servers), since you link a Minecraft server you already run rather than make one. The /new page's
   first step and its title say so too; its address stays /new.

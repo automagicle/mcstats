@@ -42,7 +42,7 @@ Pages ignore unknown `type` values, and so does the mod (with one log line per t
 
 ## Keys and who may do what
 
-Nothing here is a login: the dashboard has already signed the person in (Cloudflare Access) and checked the
+Nothing here is a login: the dashboard has already signed the person in (their mcstats account) and checked the
 account has its Liveview permission (and, for controls, its Liveview controls permission). On top of that, the
 mod keeps its own list of accounts it lets in, and that list is what counts: it is sent to the dashboard as
 `access` in `{"type":"liveview","enabled","control","viewer_key","control_key","access":{"a@b.c":"viewer"|"control"}}`

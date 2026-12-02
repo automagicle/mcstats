@@ -12,10 +12,12 @@ import dev.mcserverstats.liveview.LiveSettings;
 // config/mcstats-chat.properties. Created with blank values on first start; edits are
 // picked up within a few seconds, without a restart. The only thing an owner fills in is token: every server
 // uploads to the same address (the key says which server it is), so url isn't in the file. A url= line still
-// wins when there is one: files made before 2.6.1 have it, and a test copy of the site needs it.
-record Config(String url, String token, String accessClientId, String accessClientSecret, boolean systemMessages, boolean webChat,
+// wins when there is one: files made before 2.6.1 have it, and a test copy of the site needs it. Files made before
+// 2.6.2 also have access_client_id / access_client_secret (for the old dashboard behind Cloudflare Access); they're
+// ignored now.
+record Config(String url, String token, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack) {
-	static final Config EMPTY = new Config("", "", "", "", true, true, LiveSettings.DEFAULT, "");
+	static final Config EMPTY = new Config("", "", true, true, LiveSettings.DEFAULT, "");
 	// Where uploads go when the file has no url= line (or a blank one).
 	static final String DEFAULT_URL = "https://mcstats.live/api/ingest/chat";
 
@@ -26,11 +28,6 @@ record Config(String url, String token, String accessClientId, String accessClie
 			# This server's key, from the dashboard's setup page (/new, "Connect the mod"). It starts with mcs_
 			# and is shown once; making a new one there stops the old one at once.
 			token=
-
-			# Only if the dashboard sits behind Cloudflare Access: a service token, so the request gets past
-			# the login page (Zero Trust > Access > Service credentials > Service tokens). Otherwise leave blank.
-			access_client_id=
-			access_client_secret=
 
 			# Also log joins, leaves, deaths and advancements.
 			system_messages=true
@@ -82,7 +79,7 @@ record Config(String url, String token, String accessClientId, String accessClie
 		Properties p = new Properties();
 		p.load(new StringReader(text));
 		return new Config(
-				get(p, "url").isEmpty() ? DEFAULT_URL : get(p, "url"), get(p, "token"), get(p, "access_client_id"), get(p, "access_client_secret"),
+				get(p, "url").isEmpty() ? DEFAULT_URL : get(p, "url"), get(p, "token"),
 				!get(p, "system_messages").equalsIgnoreCase("false"),
 				!get(p, "web_chat").equalsIgnoreCase("false"),
 				new LiveSettings(

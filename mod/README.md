@@ -55,7 +55,7 @@ that's done. Pictures and models go by their SHA-1, and only the ones the dashbo
 `/api/ingest/pack` next to the chat url (same token).
 **RPG stats** (2.5.0 or newer, Paper only): see [RPG stats](#rpg-stats-paper) below.
 **Web chat** (1.3.0 or newer): players signed in to the dashboard with a roster email can type in the Chat log. The mod
-keeps one WebSocket open to `/api/ingest/link` next to the chat url (same token and service token, no extra setup) and
+keeps one WebSocket open to `/api/ingest/link` next to the chat url (same token, no extra setup) and
 shows each message to everyone as `[Web] <name> message`, the name in its team's colors. It's logged like other chat,
 with a "web" tag on the dashboard. Admins (emails listed as admins on the dashboard's roster) show as `[Web] [Admin] message`, the tag in yellow. If the server isn't connected, the dashboard says so and nothing is queued.
 **Messages sent to everyone one by one** (1.8.0 or newer): some mods announce things by sending each player the message
@@ -121,8 +121,8 @@ The dashboard walks you through this: open it, choose **Create a server**, and f
    which server it is. (Files made before 2.6.1 have a `url=` line with that address; it can stay or go.)
 
    Saved changes are picked up within a few seconds; no restart needed. Making a new key on the setup page stops
-   the old one at once. `access_client_id` / `access_client_secret` stay blank (they're only for a dashboard behind
-   Cloudflare Access).
+   the old one at once. (Files made before 2.6.2 also have `access_client_id` / `access_client_secret`, from when
+   the dashboard sat behind Cloudflare Access; the mod ignores them now, so they can go.)
 3. **Check it.** The server console should say `Sending chat to …`, and the setup page turns green when the
    first upload arrives. If anything is wrong, the console says what (wrong key, wrong url), at most once every
    10 minutes.
@@ -208,7 +208,7 @@ Liveview command from someone@example.org: /gamemode creative Steve
 
 **How it connects.** Nothing listens on the server. When an admin opens the tab, the dashboard asks for the view
 over the web chat connection, and the mod opens a second WebSocket to `/api/ingest/liveview` next to the chat url
-(same token and service token, no extra setup). It closes again a minute after the last viewer leaves. Liveview
+(same token, no extra setup). It closes again a minute after the last viewer leaves. Liveview
 therefore needs `web_chat=true`.
 
 **Textures.** The server jar has no textures, so the first time someone watches, the mod downloads the official
@@ -347,7 +347,7 @@ Search the server console (latest.log) for `mcstats-chat`:
 | `Liveview connected to the dashboard`, `… is watching` | An admin opened the Liveview tab. |
 | `Liveview terrain is disabled: …` | The game's textures couldn't be fetched or packed; the rest of the line says why. Players, mobs and the feed still show. |
 | `Liveview is off: config/mcstats-liveview.json could not be read` | The keys file is damaged. Running `/liveview key viewer` starts it afresh (players who opted out have to do so again). |
-| `Couldn't send chat: …` | The rest of the line says which part is wrong. Note that Cloudflare Access answers 401 for a service token it doesn't recognise and 403 for one it knows but no Service Auth policy allows. |
+| `Couldn't send chat: …` | The rest of the line says which part is wrong. |
 
 To test a config file from your own computer, put a copy named `mcstats-chat.properties` in the repo root
 (it's gitignored) and run `node scripts/test-chat-ingest.mjs`. It sends one test message the same way the
@@ -358,7 +358,6 @@ or pass another file's path.
 | Key | |
 | --- | --- |
 | `token` | Your server's key from the dashboard's setup page (`mcs_…`) |
-| `access_client_id`, `access_client_secret` | Only for a dashboard behind Cloudflare Access: its service token |
 | `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
 | `web_chat` | `false` to stop showing chat sent from the dashboard (default `true`) |
 | `liveview` | `false` to turn Liveview off (default `true`; nobody can watch until a viewer key is made) |
@@ -382,9 +381,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.6.1+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.6.1+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.6.1+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.6.2+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.6.2+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.6.2+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version
