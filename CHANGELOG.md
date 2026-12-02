@@ -28,6 +28,12 @@ Nothing yet.
 
 ### Website
 
+- The leaderboard shows about fifteen players and scrolls for the rest, with a thin scroll bar and the next row
+  fading out at the bottom, instead of running far down the page.
+- Busiest times has a bar chart of the average players online in each hour of the day, under the week grid.
+- Chat log: "Online then" is a grid of heads, with each player's name the moment you point at one. "Names"
+  switches to the list, and your choice is remembered. Servers that are rarely above five players start on the
+  list.
 - **Site analytics' People and Devices tiles show the last 30 days by default**, with a menu beside Growth for
   today, the last 7 days, this week, this month or last month. The last 7 and 30 days count each device once,
   however often it came back; until they've been counted this way for a whole window, the days before are filled

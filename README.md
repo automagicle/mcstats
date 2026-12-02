@@ -864,8 +864,8 @@ connections; the page reconnects by itself.
   names as you type (online players first when it's empty); picking one opens their player page.
 
 - **Home**: an About header (the server's icon, name and description, once an admin has set one), live status and online players, stat tiles, players online over time, daily activity bars,
-  leaderboard (bars in each player's team color), and busiest hours as a week calendar (days across, hours down)
-  that can show everyone, one team in its color, or both teams blended by their share. The players online chart adds a 1-hour moving-average trend line
+  leaderboard (bars in each player's team color; past about fifteen rows it scrolls in place, the next row fading out), and busiest hours as a week calendar (days across, hours down)
+  that can show everyone, one team in its color, or both teams blended by their share, with everyone's average by hour of day as bars under it. The players online chart adds a 1-hour moving-average trend line
   for ranges over 6 hours, switches to hourly average/peak for longer ranges, and its
   tooltip lists who was online. Its y-axis always reaches at least the most players ever online at once,
   so every range is drawn on the same scale.
@@ -955,7 +955,8 @@ connections; the page reconnects by itself.
   as `[Web] <name> message` (needs mod 1.3.0 and the server online; the box says when it can't send) and comes back into
   the log with a "web" tag. At most one message every 1.5 seconds and 8 per 30 seconds per player, 256 characters each.
   Above it, a players online graph follows the chat. Its cursor marks the time of the bottom message on screen,
-  and the graph pages back a day when that time leaves its left edge. Beside it is who was online at that moment.
+  and the graph pages back a day when that time leaves its left edge. Beside it is who was online at that moment,
+  as a grid of heads (name on hover) or a list of names; it starts on the list where the server is rarely above five players.
   Clicking the graph jumps the chat to that time. Names show as they do in game chat, with team prefixes and colors
   (exact on the light page, with a Minecraft-style shadow on pale ones; lightened where needed on the dark page). Deaths and advancements show the whole message in its
   game colors: a killer's name, a named weapon, the advancement's title. Deaths are highlighted in red, as are leaves.
