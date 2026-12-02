@@ -9967,6 +9967,145 @@ document.addEventListener('visibilitychange', () => {
 });
 scheduleRefresh();
 
+/* ---------- find a player: the header's search, straight to a player's page ---------- */
+
+// Everyone seen this season, from the all-season leaderboard (uuid, name, secs, last_seen), so each one
+// has a page to go to. Fetched when the search first opens and again once it's a minute old.
+const pfind = { players: null, at: 0, matches: [], active: 0, req: 0 };
+const PFIND_MAX = 8;
+
+async function loadFindPlayers() {
+  if (pfind.players && Date.now() - pfind.at < 60_000) return;
+  const req = ++pfind.req;
+  const r = await api(`/api/leaderboard?from=1&to=${nowSec()}`);
+  if (req !== pfind.req) return;
+  pfind.players = r.players;
+  pfind.at = Date.now();
+  for (const p of r.players) knownNames.set(p.uuid, p.name);
+}
+
+// Best first: an IGN that starts with what was typed, then a real name (or a word of it) that does, then
+// either one containing it anywhere; ties go to whoever has played longest.
+function findMatches(q) {
+  const players = pfind.players || [];
+  const needle = q.trim().toLowerCase();
+  if (!needle) {
+    const on = new Set(archived() ? [] : onlineNow().online.map((p) => p.uuid));
+    return [...players].sort((a, b) => on.has(b.uuid) - on.has(a.uuid) || b.secs - a.secs).slice(0, PFIND_MAX);
+  }
+  const scored = [];
+  for (const p of players) {
+    const ign = p.name.toLowerCase();
+    const real = (realName(p.name) || '').toLowerCase();
+    let rank = -1;
+    if (ign.startsWith(needle)) rank = 0;
+    else if (real && (real.startsWith(needle) || real.split(/\s+/).some((w) => w.startsWith(needle)))) rank = 1;
+    else if (ign.includes(needle) || real.includes(needle)) rank = 2;
+    if (rank >= 0) scored.push([rank, p]);
+  }
+  return scored.sort((a, b) => a[0] - b[0] || b[1].secs - a[1].secs).map((s) => s[1]).slice(0, PFIND_MAX);
+}
+
+function renderFind() {
+  const q = $('#pfind-q').value;
+  const list = $('#pfind-list');
+  const note = $('#pfind-note');
+  if (!pfind.players) {
+    note.textContent = 'Loading players…';
+    list.replaceChildren();
+    return;
+  }
+  pfind.matches = findMatches(q);
+  pfind.active = Math.min(pfind.active, Math.max(0, pfind.matches.length - 1));
+  if (!pfind.players.length) note.textContent = 'Nobody has played this season yet.';
+  else if (!q.trim()) note.textContent = 'Online now first, then who’s played most';
+  else if (!pfind.matches.length) note.textContent = `No player matches “${q.trim()}”. Try part of their in-game name.`;
+  else note.textContent = '';
+  const on = new Set(archived() ? [] : onlineNow().online.map((p) => p.uuid));
+  list.replaceChildren(...pfind.matches.map((p, i) => {
+    const real = realName(p.name);
+    const nameEl = teamName(el('span', { class: 'pfind-name' }, ...highlighted(p.name, q.trim())), p.name);
+    nameEl.removeAttribute('title');
+    const li = el('li', { id: `pfind-o${i}`, role: 'option', class: 'pfind-item', 'aria-selected': String(i === pfind.active) },
+      headImg(p.name, 24),
+      el('span', { class: 'pfind-names' }, nameEl,
+        real ? el('span', { class: 'pfind-real' }, ...highlighted(real, q.trim())) : null),
+      on.has(p.uuid)
+        ? el('span', { class: 'pfind-meta pfind-on', text: 'online' })
+        : el('span', { class: 'pfind-meta', text: dur(p.secs), title: `Time played this season. Last seen ${ago(p.last_seen)}` })
+    );
+    li.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the focus in the box
+    li.addEventListener('click', () => pickFind(i));
+    li.addEventListener('pointerenter', () => { setFindActive(i); prefetchPlayer(p.uuid); });
+    return li;
+  }));
+  syncFindActive();
+}
+
+function setFindActive(i) {
+  if (!pfind.matches.length) return;
+  pfind.active = (i + pfind.matches.length) % pfind.matches.length;
+  syncFindActive();
+}
+
+function syncFindActive() {
+  const q = $('#pfind-q');
+  [...$('#pfind-list').children].forEach((li, i) => li.setAttribute('aria-selected', String(i === pfind.active)));
+  const cur = $(`#pfind-o${pfind.active}`);
+  if (cur) { q.setAttribute('aria-activedescendant', cur.id); cur.scrollIntoView({ block: 'nearest' }); }
+  else q.removeAttribute('aria-activedescendant');
+}
+
+function pickFind(i) {
+  const p = pfind.matches[i];
+  if (!p) return;
+  closeFind();
+  location.hash = `#/player/${p.uuid}`;
+}
+
+function openFind() {
+  const pop = $('#pfind-pop');
+  const q = $('#pfind-q');
+  if (pop.hidden) {
+    closeCard();
+    pop.hidden = false;
+    $('#pfind-btn').setAttribute('aria-expanded', 'true');
+    q.value = '';
+    pfind.active = 0;
+    renderFind();
+    loadFindPlayers().then(renderFind, () => { $('#pfind-note').textContent = 'Couldn’t load the players. Close this and try again.'; });
+  }
+  q.focus();
+}
+
+function closeFind(refocus = false) {
+  const pop = $('#pfind-pop');
+  if (pop.hidden) return;
+  pop.hidden = true;
+  $('#pfind-btn').setAttribute('aria-expanded', 'false');
+  if (refocus) $('#pfind-btn').focus();
+}
+
+$('#pfind-btn').addEventListener('click', () => ($('#pfind-pop').hidden ? openFind() : closeFind()));
+$('#pfind-q').addEventListener('input', () => { pfind.active = 0; renderFind(); });
+$('#pfind-q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); setFindActive(pfind.active + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setFindActive(pfind.active - 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); pickFind(pfind.active); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFind(true); }
+});
+// A click anywhere else closes it, and so does going to another page.
+document.addEventListener('pointerdown', (e) => { if (!$('#pfind').contains(e.target)) closeFind(); });
+window.addEventListener('hashchange', () => closeFind());
+// "/" opens it from anywhere on the page, except while typing somewhere.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target;
+  if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  e.preventDefault();
+  openFind();
+});
+
 /* ---------- live online list ---------- */
 
 // Who's online is pushed over a WebSocket the moment someone joins or leaves (src/presence.js): the

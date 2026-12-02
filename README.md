@@ -830,6 +830,8 @@ connections; the page reconnects by itself.
   (leaderboard, online chips, charts' who-was-online, chat, player pages and cards) between their in-game name and their
   real name, with the other one on hover; the choice is remembered in the browser. On the leaderboard, names are in
   their team's color (red or blue), and player pages show the team.
+  **Find a player** (the search box beside it, or `/`) lists everyone seen this season, matching in-game or real
+  names as you type (online players first when it's empty); picking one opens their player page.
 
 - **Home**: an About header (the server's icon, name and description, once an admin has set one), live status and online players, stat tiles, players online over time, daily activity bars,
   leaderboard (bars in each player's team color), and busiest hours as a week calendar (days across, hours down)

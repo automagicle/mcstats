@@ -67,6 +67,22 @@
       </nav>
     </div>
     <div class="top-right">
+      <!-- find a player: type part of an IGN or real name, pick one, land on their page (app.js "find a player") -->
+      <div class="pfind" id="pfind">
+        <button type="button" class="pfind-btn" id="pfind-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="pfind-pop" title="Find a player (/)">
+          <svg class="pfind-icon" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2zM6 6h1v1H6zM7 7h1v1H7z"/></svg>
+          <span class="pfind-label">Find a player</span>
+          <kbd class="pfind-kbd">/</kbd>
+        </button>
+        <div class="pfind-pop" id="pfind-pop" role="dialog" aria-label="Find a player" hidden>
+          <div class="search-bar">
+            <svg class="pfind-icon" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2zM6 6h1v1H6zM7 7h1v1H7z"/></svg>
+            <input id="pfind-q" type="search" role="combobox" aria-autocomplete="list" aria-controls="pfind-list" aria-expanded="true" aria-label="Player name" placeholder="Name or real name" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="pfind-note" id="pfind-note" aria-live="polite"></div>
+          <ul class="pfind-list" id="pfind-list" role="listbox" aria-label="Players"></ul>
+        </div>
+      </div>
       <div class="seg name-toggle" id="name-toggle" role="group" aria-label="Show players by" hidden>
         <button type="button" data-v="ign" title="Show in-game names">IGN</button><button type="button" data-v="real" title="Show real names">Name</button>
       </div>

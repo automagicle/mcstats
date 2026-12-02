@@ -1462,6 +1462,64 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
   .name-toggle { order: 4; }
   .name-toggle button { padding: 4px 7px; }
 }
+/* find a player: a set-in box in the header that drops a list of players below it, as the chat search does */
+.pfind { position: relative; flex: none; }
+.pfind-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px 0 9px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pfind-btn:hover, .pfind-btn[aria-expanded="true"] { color: var(--ink-2); background: var(--grid); }
+.pfind-btn:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.pfind-icon { width: 12px; height: 12px; flex: none; }
+.pfind-label { min-width: 96px; text-align: left; white-space: nowrap; }
+.pfind-kbd { padding: 1px 6px; background: var(--surface); color: var(--muted); font: inherit; font-size: 11px; }
+.pfind-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(70vh, 470px);
+  background: var(--surface);
+  box-shadow: var(--frame), var(--lift);
+  animation: rise-in 0.16s ease-out;
+}
+.pfind-pop[hidden] { display: none; }
+.pfind-pop .search-bar { padding-left: 12px; }
+.pfind-pop .search-bar input { font-size: 14px; }
+.pfind-pop .search-bar input::-webkit-search-cancel-button { display: none; }
+.pfind-note { padding: 8px 12px 2px; font-size: 12px; color: var(--muted); }
+.pfind-note:empty { display: none; }
+.pfind-list { margin: 0; padding: 4px 0 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.pfind-item { display: flex; align-items: center; gap: 10px; padding: 6px 12px; cursor: pointer; }
+.pfind-item img { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+.pfind-item[aria-selected="true"] { background: color-mix(in srgb, var(--series-1) 12%, transparent); box-shadow: inset 3px 0 0 var(--series-1); }
+.pfind-names { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pfind-name { font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfind-real { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfind-meta { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pfind-on { color: var(--good); font-weight: 600; }
+.pfind-pop mark { background: color-mix(in srgb, var(--warning) 45%, transparent); color: inherit; }
+/* where the bar is tight the box is its magnifier alone; on a phone the list spans the bar's width */
+@media (max-width: 1100px) { .pfind-label, .pfind-kbd { display: none; } .pfind-btn { padding: 0 8px; } }
+@media (max-width: 600px) {
+  .pfind { position: static; }
+  .pfind-pop { top: 100%; left: 10px; right: 10px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .pfind-pop { animation: none; } }
+.live-mode .pfind { display: none; }
+
 .team-red { color: var(--team-red); }
 .team-blue { color: var(--team-blue); }
 .pname a.team { font-weight: 650; }

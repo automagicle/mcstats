@@ -31,6 +31,8 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 - **The setup page's config file is just the key**, with no address to copy (needs mod 2.6.1; a file with a `url=`
   line still works on any version). If nothing arrives, its tips say a `url=` line isn't needed.
+- **Find a player from any page.** The search box at the top of the dashboard (or press `/`) finds a player by
+  in-game or real name and opens their page. With nothing typed, it lists who's online, then who's played most.
 
 ## 2026-12-01
 
