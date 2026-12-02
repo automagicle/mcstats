@@ -4,6 +4,9 @@
 // a visit signed in (s) and a visit to a server's dashboard (b), and sends those back the first time each day
 // (by this browser's clock). The Worker adds 1 to each period they're behind on and says which to remember now
 // (src/siteanalytics.js, recordVisit). Nothing it sends can tell this browser from another one.
+// With the any-visit counts it also says which theme the page is showing (t: dark or light, dark unless the switch
+// picked light) and what the device's own setting is (o: dark, light, or null when it has none), so the site
+// analytics can count devices on each.
 //
 // Not counted at all: a browser asking not to be tracked (Global Privacy Control or Do Not Track), one driven by
 // automation, one whose storage is off (it couldn't remember, so it would be counted on every page), and a developer's
@@ -47,6 +50,10 @@
     const due = KINDS.filter((k) => want[k] && st.cd[k] !== day);
     if (!due.length) return;
     const msg = { n: fresh };
+    if (due.includes('a')) {
+      msg.t = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      msg.o = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : null;
+    }
     for (const k of KINDS) msg[k] = due.includes(k) ? (st[k] || {}) : null;
     sending = true;
     let again = false;

@@ -205,6 +205,24 @@ describe('counting devices', () => {
     expect(await count('dev:s:d')).toBe(before + 1);
   });
 
+  it('counts light and dark with the any-visit periods, and nothing it doesn’t recognise', async () => {
+    const { periods: p } = await (await visit({ a: null })).json();
+    const was = { td: await count('theme:dark:d', p.d), tl: await count('theme:light:m', p.m), od: await count('os:dark:w', p.w), ol: await count('os:light:d', p.d) };
+    const first = await (await visit({ a: {}, t: 'light', o: 'dark' })).json();
+    expect(first.counted.a).toBe('dwm');
+    expect(await count('theme:light:m', p.m)).toBe(was.tl + 1);
+    expect(await count('os:dark:w', p.w)).toBe(was.od + 1);
+    expect(await count('theme:dark:d', p.d)).toBe(was.td);
+    // already counted this period: the theme isn't counted again either
+    await visit({ a: first.periods, t: 'dark', o: 'light' });
+    expect(await count('theme:dark:d', p.d)).toBe(was.td);
+    expect(await count('os:light:d', p.d)).toBe(was.ol);
+    // anything but dark or light is left out; a missing system setting just isn't counted
+    await visit({ a: {}, t: 'purple', o: null });
+    expect(await count('theme:purple:d', p.d)).toBe(0);
+    expect(await count('os:light:d', p.d)).toBe(was.ol);
+  });
+
   it('nothing from crawlers, nothing from other sites, nothing that isn’t JSON', async () => {
     const before = await count('dev:a:d');
     expect((await (await visit({ a: {} }, { headers: { 'User-Agent': 'Googlebot/2.1' } })).json()).counted).toBeNull();

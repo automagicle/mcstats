@@ -727,7 +727,7 @@ signed in, as everywhere else.
 | Section | What | Where it comes from |
 | --- | --- | --- |
 | Growth | Accounts and servers, total and above your baseline, as charts with the baseline as a dashed line | `accounts.created_at`, `servers.created_at` (whole history); baselines in `site_baselines` |
-| People | Devices by day, week and month (signed in, never signed in, opened a dashboard, new), and an estimate of people | `site_counts` from `public/visit.js`; active accounts from `accounts.seen_day` |
+| People | Devices by day, week and month (signed in, never signed in, opened a dashboard, new), an estimate of people, and devices on light vs dark (the site's theme and the system setting) | `site_counts` from `public/visit.js`; active accounts from `accounts.seen_day` |
 | Accounts | Active today, this week, this month; what accounts are across servers (player only, admin only, owner only, mixed, in no server); servers per account; members invited by email with no account yet | the census, matched against `accounts` |
 | Servers | From created to active (finished setup, mod connected, active in 30 days, 7 days, 24 hours, players on now); public or private, address set, Discord linked; members and Minecraft players per server; players and chat lines across the site | the census and the directory |
 | Mod | Servers with the mod connected now and this week; versions in use (and how many are on the latest); Minecraft versions; downloads by day and by jar | the census (each server's mod connection), `site_counts` |
@@ -760,6 +760,10 @@ on the page asks every server now; the page asks the stale ones by itself when i
   No id, cookie, IP address or user agent is stored, so nobody can be followed from one day to the next. Browsers with
   Do Not Track or Global Privacy Control, and automated ones, aren't counted. Whether a visit was signed in is
   checked from the account cookie, not taken from the browser.
+- **Light and dark**: with its any-page count, a browser also says which theme the page is showing (dark, the
+  default, or light, picked with the switch) and what the device's own system setting is. Each is counted once per
+  browser per day, week and month, as `theme:<dark|light>:<d|w|m>` and `os:<dark|light>:<d|w|m>`, and shown on the
+  page's "Light and dark" card. It's two words added to an already anonymous count, so it can't tell anyone apart.
 - **People, estimated** = active accounts + devices never signed in ÷ devices per account (signed-in devices ÷ active
   accounts, at least 1). Private windows and cleared storage count as new devices; Do Not Track browsers don't count.
 - **Active accounts**: the last UTC day each account used the site (`accounts.seen_day`, a day and not a time),

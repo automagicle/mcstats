@@ -24,6 +24,8 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ### Website
 
+- **Site analytics counts devices on light vs dark**: the theme they see mcstats in (dark unless they pick light)
+  and what their own device is set to, by day, week and month, on a new "Light and dark" card.
 - **Removing a server from Your servers now leaves it**, and the page says so. If you're the server's only owner,
   make someone else an owner first. **The last person to remove a server is warned that this disconnects it:** its
   page, join link, mod key and Discord bot stop working at once, and it's deleted 7 days later, freeing its address.

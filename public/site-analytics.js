@@ -273,6 +273,7 @@
     range: store.get('range', '90'),
     growth: { accounts: store.get('growth-accounts', 'total'), servers: store.get('growth-servers', 'total') },
     devices: store.get('devices', 'd'),
+    theme: store.get('theme-period', 'm'),
   };
   let census = { running: false, text: '' };
 
@@ -565,8 +566,45 @@
         'Active accounts are counted on the server: every signed-in visit, and before that, every sign-in on record. Devices are counted by each browser once per period, with no id; ',
         '“devices per account” is signed-in devices ÷ active accounts, taken as at least 1, and corrects for one person using a phone and a laptop. ',
         'Browsers with Do Not Track or Global Privacy Control, private windows (each one is a new device) and cleared storage make the device numbers a little off, the first two low and the others high.'));
-    out.push(devCard, estCard);
+    out.push(devCard, estCard, themeCard());
     return out;
+  }
+
+  // Light and dark: the theme devices saw mcstats in (dark unless they picked light with the switch), and what their
+  // own system is set to, for one period. Each browser is counted once per period, with its first visit in it
+  // (public/visit.js), so a switch made later that day shows up the next day.
+  function themeCard() {
+    const P = D.periods;
+    const periods = [['d', P.d, 'Today'], ['w', P.w, 'This week'], ['m', P.m, 'This month'], ['lm', addMonths(P.m, -1), 'Last month']];
+    const [, day, name] = periods.find(([k]) => k === view.theme) || periods[2];
+    const f = view.theme === 'lm' ? 'm' : view.theme;
+    const n = (key, v) => cnt(`${key}:${v}:${f}`, day);
+    const site = { dark: n('theme', 'dark'), light: n('theme', 'light') };
+    const os = { dark: n('os', 'dark'), light: n('os', 'light') };
+    const counted = site.dark + site.light;
+    let since = null;
+    for (const [d, m] of D.counts) if (m.startsWith('theme:') && m.endsWith(':d') && (!since || d < since)) since = d;
+    const unset = Math.max(0, counted - os.dark - os.light);
+    const body = counted
+      ? h('div', { class: 'sa-cols' },
+        h('div', {}, h('div', { class: 'sa-sub-h', text: 'Theme on mcstats' }),
+          hbars([
+            { label: 'Dark', value: site.dark, small: 'the default' },
+            { label: 'Light', value: site.light, alt: true, small: 'picked with the switch' },
+          ], { of: counted })),
+        h('div', {}, h('div', { class: 'sa-sub-h', text: 'Device’s own setting' }),
+          hbars([
+            { label: 'Dark', value: os.dark },
+            { label: 'Light', value: os.light, alt: true },
+            ...(unset ? [{ label: 'None', value: unset, small: 'no preference' }] : []),
+          ], { of: counted })))
+      : h('p', { class: 'sa-note', text: since ? `No devices counted ${name.toLowerCase()}.` : 'Nothing counted yet: light and dark are counted from the day this was deployed.' });
+    const c = card('Light and dark', `${fmt(counted)} devices · ${name.toLowerCase()}`, body,
+      h('p', { class: 'sa-note' },
+        'Each browser once per period, with the theme it was showing on its first visit in it. The site is dark unless someone picks light, so “Light” is people who chose it; the device’s setting shows how many would get light if the site followed the system. ',
+        since ? `Counted from ${dayLabel(since, true)}.` : ''));
+    $('.card-head', c).append(seg(periods.map(([k, , t]) => [k, t]), view.theme, (v) => { view.theme = v; store.set('theme-period', v); render(); }, 'Light and dark for'));
+    return c;
   }
 
   // ----- accounts: roles across servers -----
@@ -925,7 +963,7 @@
 
   function privacySection() {
     return [h('h2', { class: 'sa-section', text: 'How this is counted' }), h('section', { class: 'card sa-priv' },
-      h('p', {}, h('b', { text: 'Devices' }), ': each browser keeps, in its own storage, the day, week and month it was last counted, and sends those back once a day. The site adds one to each period it is behind on. No id, cookie, address or browser details are stored, so devices can be counted but never told apart or followed. Browsers with Do Not Track or Global Privacy Control are left out.'),
+      h('p', {}, h('b', { text: 'Devices' }), ': each browser keeps, in its own storage, the day, week and month it was last counted, and sends those back once a day. The site adds one to each period it is behind on. No id, cookie, address or browser details are stored, so devices can be counted but never told apart or followed. With it comes whether the page was light or dark and what the device is set to, counted the same way. Browsers with Do Not Track or Global Privacy Control are left out.'),
       h('p', {}, h('b', { text: 'Accounts' }), ': the last day each account used the site (a day, not a time). Roles across servers come from a census of each server’s members, which keeps keyed hashes of their emails, never the emails, matched against the accounts here and then forgotten.'),
       h('p', {}, h('b', { text: 'Servers, the mod and Discord' }), ': counts and version numbers from each server’s own objects, asked once an hour (Refresh asks now). No server names, player names or chat leave them. Downloads are counted one per address and jar a day, with the address only ever as an unreadable rate-limit key.'),
       h('p', {}, 'Everything is aggregate. This page shows nothing about a single person or server that its owner couldn’t see on their own pages.'))];

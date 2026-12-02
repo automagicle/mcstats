@@ -14,7 +14,8 @@
 // sign in when nobody is), the API answers { error: 'not authorized' }, and the script isn't served.
 //
 // Counted from the rest of the site, without naming anyone:
-//   POST /api/site/visit  { a, s, b, n }   a browser's first visit of the day, week or month (public/visit.js)
+//   POST /api/site/visit  { a, s, b, n, t, o }   a browser's first visit of the day, week or month, and its
+//                                        theme (t) and system setting (o), light or dark (public/visit.js)
 //   GET  /downloads/*.jar                  mod downloads, one per address and file a day
 // and accounts.seen_day (src/account.js) for active accounts. See README, "Site analytics".
 import { accountOf } from './account.js';
@@ -280,6 +281,12 @@ export async function recordVisit(request, env, url) {
   }
   // a browser seen for the first time (it had nothing stored), with its first visit of the day
   if (r.b.n === true && counted.a?.includes('d')) pairs.push([p.d, 'dev:new']);
+  // light or dark: the theme the page showed (t) and the device's own setting (o), counted with each period the
+  // any-visit count is: once per browser per day, week and month. Anything else is left out, never guessed.
+  for (const [key, v] of [['theme', r.b.t], ['os', r.b.o]]) {
+    if (v !== 'dark' && v !== 'light') continue;
+    for (const f of counted.a || '') pairs.push([p[f], `${key}:${v}:${f}`]);
+  }
   await bump(env, pairs);
   return json({ ok: true, signedIn, counted, periods: p });
 }
