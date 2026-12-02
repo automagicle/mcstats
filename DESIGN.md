@@ -205,8 +205,11 @@ multiple of its size (24px heads in badges, 14px in tooltips).
 
 Focus is always `outline: 2px solid var(--series-1)` (offset 1–2px, or -1px on inputs).
 
-In-game tooltips are the deliberate exception to the palette: item tooltips (`.tip-item`, dark purple
-`#150a1f` with a `#2f0a6b` inner line) and advancement tooltips (`.adv-tip`, blue `#036a96` title,
+In-game tooltips are the deliberate exception to the palette: item tooltips are drawn as the game draws them,
+in its own bitmap font out of the client jar, with its box (background `#100010` at 94%, a border shading from
+`#5000ff` to `#28007f` at 31%), at 2 CSS pixels to the game's (public/mcfont.js); until the font is in, or if it
+can't be had, they're text in `.tip-item` (dark purple `#150a1f` with a `#2f0a6b` inner line). An enchanted item
+in a slot has the game's glint over it (`.item-glint`), and leather is drawn in its dye. Advancement tooltips (`.adv-tip`, blue `#036a96` title,
 gold `#a8782a` when earned, green `#55ff55` description) copy the game's own colours in both themes.
 
 ## Charts

@@ -97,7 +97,7 @@
 .rpg-slot[data-slot="mainhand"] { margin-left: 8px; }
 .rpg-slot.empty::before { content: ''; position: absolute; inset: 9px; opacity: 0.18; background: #000;
   clip-path: polygon(30% 0, 70% 0, 70% 30%, 100% 30%, 100% 70%, 70% 70%, 70% 100%, 30% 100%, 30% 70%, 0 70%, 0 30%, 30% 30%); }
-.rpg-slot-glint { position: absolute; inset: 2px; pointer-events: none; background: rgba(170, 90, 255, 0.28); mix-blend-mode: screen; }
+.rpg-slot .item-glint { left: 2px; top: 2px; width: 32px; height: 32px; }
 .rpg-slot-n { position: absolute; right: 2px; bottom: 0; font: 400 20px/1 var(--px-20); color: #fff; text-shadow: 2px 2px 0 #3f3f3f; pointer-events: none; }
 
 /* ---------- the details, full width after it ---------- */
@@ -236,6 +236,6 @@
 @media (max-width: 600px) {
   .rpg-cols, .rpg-col-stats .rpg-stat-groups { grid-template-columns: minmax(0, 1fr); }
   .rpg-slot { width: 32px; height: 32px; }
-  .rpg-slot img { width: 28px; height: 28px; }
+  .rpg-slot img, .rpg-slot .item-glint { width: 28px; height: 28px; }
   .rpg-slot[data-slot="mainhand"] { margin-left: 4px; }
 }

@@ -8,7 +8,7 @@ import { advancementsFor, advancementsSummary, ingestAdvancements } from './adva
 import { ADDONS, addonOptions, hasAddon } from './addons.js';
 import { ingestPack, servePack, serveSkull } from './pack.js';
 import { ingestOnline } from './online.js';
-import { serveItem, serveSkin, serveTexture } from './mcassets.js';
+import { serveFont, serveItem, serveSkin, serveTexture } from './mcassets.js';
 import { connectLink, playerFor, sendWebChat, webChatMe } from './link.js';
 import { answerConnect } from './connect.js';
 import { notePlayer, playerOfEmail } from './picture.js';
@@ -155,6 +155,7 @@ export async function handleApi(request, env, url, ctx) {
 
   // Game textures and skins, for the 3D player model.
   if (url.pathname.startsWith('/api/mc/item/')) return serveItem(env, url.pathname.slice(13));
+  if (url.pathname === '/api/mc/font.json') return serveFont(env);
   if (url.pathname.startsWith('/api/mc/')) return serveTexture(env, url.pathname.slice(8));
   const skin = url.pathname.match(/^\/api\/skin\/([^/]+)$/);
   if (skin) return serveSkin(env, decodeURIComponent(skin[1]), (url.searchParams.get('uuid') || '').replace(/-/g, '').toLowerCase());

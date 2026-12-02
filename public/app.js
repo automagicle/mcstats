@@ -400,7 +400,7 @@ function addons(hook, ...args) {
     for (const a of ADDONS) a.setup?.({
       el, $, icon, recall, remember, ago, rosterOf, BASE,
       // for an add-on's page: the server's data, players as the rest of the site shows them, teams, tooltips
-      api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, setItemIcon, advTexture,
+      api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, setItemIcon, itemGlint, advTexture,
       rosterLoad, activityTeams, activityTeam, archived,
       // items as the rest of the page shows them: name in its colors, the game's tooltip
       gearItemLook, itemTip, itemTipNode, mcRuns, dur, sv, nowSec,
@@ -3322,11 +3322,61 @@ const ADV = { scale: 2, dx: 28, dy: 27, box: 26, pad: 9 };
 const adv = { key: null, tab: recall('advTab') || null, data: null };
 const advTexture = (path) => `${BASE}/api/mc/textures/${path}.png`;
 let mcIcons = null;
+// icon: { id, model?, dye? }; resolves once the picture is in (true) or it couldn't be drawn and is gone (false).
 function setItemIcon(img, icon) {
   mcIcons ??= import('/mcicons.js');
-  mcIcons.then((m) => m.itemIcon(icon.model || icon.id).then((url) => url || (icon.model ? m.itemIcon(icon.id) : null)))
-    .then((url) => { if (url) img.src = url; else img.remove(); })
-    .catch(() => img.remove());
+  const opts = { dye: icon.dye };
+  return mcIcons.then((m) => m.itemIcon(icon.model || icon.id, opts).then((url) => url || (icon.model ? m.itemIcon(icon.id, opts) : null)))
+    .then((url) => { if (url) img.src = url; else img.remove(); return !!url; })
+    .catch(() => { img.remove(); return false; });
+}
+
+// The game's enchantment shimmer on an item's picture in a slot, as its item renderer draws it: the glint texture
+// at 8 times the item's size, turned 10°, drifting across (one way every 13.75 s, the other every 3.75 s), only
+// where the picture is (masked by it) and added to its colors. The game blends the glint with itself as it adds
+// it (SRC_COLOR, ONE), so it's squared here once, to match. It shows once the picture is in, and goes if it never comes.
+const GLINT_TEX = `${BASE}/api/mc/textures/misc/enchanted_glint_item.png`;
+let glintPic = null;
+function glintPicture() {
+  glintPic ??= new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const data = g.getImageData(0, 0, c.width, c.height);
+      const d = data.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3] / 255; // a transparent pixel adds nothing
+        for (let k = 0; k < 3; k++) d[i + k] = (d[i + k] * d[i + k] * a) / 255;
+        d[i + 3] = 255;
+      }
+      g.putImageData(data, 0, 0);
+      resolve(`url("${c.toDataURL()}")`);
+    };
+    img.onerror = () => resolve(null);
+    img.src = GLINT_TEX;
+  });
+  return glintPic;
+}
+function itemGlint(img) {
+  const g = el('i', { class: 'item-glint', 'aria-hidden': 'true' });
+  const pictureIn = new Promise((resolve) => {
+    if (img.complete && img.naturalWidth) resolve(true);
+    else {
+      img.addEventListener('load', () => resolve(true), { once: true });
+      img.addEventListener('error', () => resolve(false), { once: true });
+    }
+  });
+  Promise.all([pictureIn, glintPicture()]).then(([ok, glint]) => {
+    if (!ok || !glint) { g.remove(); return; }
+    const mask = `url("${img.src}")`;
+    g.style.webkitMaskImage = mask;
+    g.style.maskImage = mask;
+    g.style.setProperty('--glint', glint);
+    g.classList.add('on');
+  });
+  return g;
 }
 
 async function renderPlayerAdvancements(name) {
@@ -3964,13 +4014,31 @@ function itemSpan(run) {
   return node;
 }
 const mcRuns = (run) => run.map((p) => (p.c ? el('span', { class: 'mc', style: mcStyle(p.c), text: p.t }) : p.t));
-// An item's tooltip as the game draws it (lines of { t, c?, i? } pieces), with an optional note under it.
-const itemTipNode = (lines, note) => el('div', { class: 'item-tip' },
+// The game's own font (public/mcfont.js), fetched the first time an item's tooltip may show. Until it's in, or if
+// it can't be had, tooltips are text in the game's colors instead.
+let mcFont = null;
+let mcFontLoad = null;
+function wantMcFont() {
+  mcFontLoad ??= import('/mcfont.js').then((m) => m.loadFont().then(() => { mcFont = m; })).catch(() => {});
+}
+// An item's tooltip as the game draws it (lines of { t, c?, i? } pieces), with an optional note under it: a
+// picture of it in the game's font and box, with its words beside it for screen readers.
+function itemTipNode(lines, note) {
+  wantMcFont();
+  const pic = mcFont?.tooltipPicture(lines);
+  if (!pic) return itemTipText(lines, note);
+  return el('div', { class: 'item-tip mc-drawn' },
+    el('img', { src: pic.url, width: pic.width, height: pic.height, alt: '' }),
+    el('div', { class: 'sr-only', text: lines.map((l) => l.map((p) => p.t).join('')).join('\n') }),
+    note ? el('div', { class: 'it-note', text: note }) : null);
+}
+const itemTipText = (lines, note) => el('div', { class: 'item-tip' },
   ...lines.map((line, k) => el('div', { class: `it-line${k ? '' : ' it-name'}` },
     ...(line.length ? line.map((p) => el('span', { style: `${p.c ? `color:${p.c};` : ''}${p.i ? 'font-style:italic' : ''}`, text: p.t })) : ['\u00a0']))),
   note ? el('div', { class: 'it-note', text: note }) : null);
 // Hovering (or focusing, or tapping) the node shows it.
 function itemTip(node, lines, note) {
+  wantMcFont();
   node.classList.add('has-tip');
   node.tabIndex = 0;
   const tipNode = () => itemTipNode(lines, note);

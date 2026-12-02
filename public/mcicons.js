@@ -3,7 +3,7 @@
 //
 // What to draw comes from /api/mc/item/<id>.json (the game's own item and model files, with parents
 // folded in) and the textures from /api/mc/textures/…; three.js is only loaded for 3D items.
-// Loaded on demand by app.js: itemIcon(id) -> Promise<data URL | null> (a 64×64 picture: one slot).
+// Loaded on demand by app.js: itemIcon(id, { dye? }) -> Promise<data URL | null> (a 64×64 picture: one slot).
 
 // under this server's address: images don't go through public/tenant.js's fetch
 const TEX = (path) => `${window.MCS?.base ?? ''}/api/mc/textures/${path}.png`;
@@ -292,13 +292,23 @@ async function drawFlat(def) {
 const icons = new Map();
 let queue = Promise.resolve(); // one 3D picture at a time: they share a renderer
 
-// The item as its inventory icon: a data URL, or null if it can't be drawn.
-export function itemIcon(id) {
+// The item's layers that take its dye (part.dyes, from the Worker) drawn in that color instead of the undyed one.
+function dyed(def, dye) {
+  if (dye == null || !def.parts.some((p) => p.dyes)) return def;
+  return { ...def, parts: def.parts.map((p) => (p.dyes ? { ...p, tints: p.dyes.reduce((t, i) => { t[i] = dye; return t; }, [...(p.tints || [])]) } : p)) };
+}
+
+// The item as its inventory icon: a data URL, or null if it can't be drawn. dye (0xRRGGBB) colors a dyeable
+// item (leather armor) as the game does.
+export function itemIcon(id, { dye } = {}) {
   id = String(id).replace(/^minecraft:/, '');
   if (!ID_RE.test(id)) return Promise.resolve(null);
-  if (!icons.has(id)) {
-    icons.set(id, itemDef(id).then((def) => {
-      if (!def?.parts?.length) return null;
+  if (!Number.isInteger(dye) || dye < 0 || dye > 0xffffff) dye = null;
+  const key = dye == null ? id : `${id}#${dye}`;
+  if (!icons.has(key)) {
+    icons.set(key, itemDef(id).then((raw) => {
+      if (!raw?.parts?.length) return null;
+      const def = dyed(raw, dye);
       if (def.parts.every((p) => p.layers)) return drawFlat(def);
       const job = queue.then(() => draw3d(def));
       queue = job.catch(() => null);
@@ -308,5 +318,5 @@ export function itemIcon(id) {
       return null;
     }));
   }
-  return icons.get(id);
+  return icons.get(key);
 }

@@ -512,6 +512,10 @@ tr.link:hover td { background: var(--hover); }
 .tooltip.tip-item { background: #150a1f; box-shadow: 0 0 0 1px #100010, inset 0 0 0 2px #2f0a6b, 0 6px 20px rgba(0, 0, 0, 0.3); padding: 8px 11px; max-width: 320px; }
 .item-tip { color: #fff; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; }
 .item-tip .it-name { font-weight: 650; margin-bottom: 2px; }
+/* drawn in the game's font, the picture is the game's own box (public/mcfont.js): the site's frame steps aside */
+.tooltip.tip-item:has(.mc-drawn) { background: none; box-shadow: none; padding: 0; max-width: none; }
+.item-tip.mc-drawn img { display: block; max-width: calc(100vw - 16px); height: auto; image-rendering: pixelated; }
+.item-tip.mc-drawn .it-note { margin-top: 2px; padding: 5px 8px; border-top: 0; background: rgb(16 0 16 / 0.94); }
 .msg-item { font-weight: 600; }
 .msg-item.has-tip { cursor: help; }
 .msg-item.has-tip:hover, .msg-item.has-tip:focus-visible { text-decoration: underline dotted; text-underline-offset: 3px; outline: none; }
@@ -2265,6 +2269,17 @@ a.pcb-who:hover { text-decoration: underline; }
 .mc-slot .dura { position: absolute; background: #000; pointer-events: none; }
 .mc-slot .dura i { position: absolute; left: 0; top: 0; bottom: 50%; }
 .mc-slot.sel::before { content: ''; position: absolute; inset: -2px; z-index: 1; border: 2px solid #fff; pointer-events: none; }
+/* an enchanted item's shimmer in a dashboard slot (app.js itemGlint): masked to the item's picture and added to
+   its colors; inside, the (squared) glint texture at 8 times the slot, turned 10°, drifting the game's two ways */
+.item-glint { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none;
+  mix-blend-mode: plus-lighter; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.item-glint.on { display: block; }
+.item-glint::before { content: ''; position: absolute; inset: -50%; transform: rotate(10deg); background: var(--glint) 0 0 / 400% auto repeat;
+  animation: item-glint-u 13.75s linear infinite, item-glint-v 3.75s linear infinite; }
+/* the picture is 4 boxes wide, so 133.33% moves it exactly one picture: (100% − 400%) × 1.3333 */
+@keyframes item-glint-u { from { background-position-x: 0%; } to { background-position-x: 133.333%; } }
+@keyframes item-glint-v { from { background-position-y: 0%; } to { background-position-y: -133.333%; } }
+@media (prefers-reduced-motion: reduce) { .item-glint::before { animation: none; } }
 /* the game's item tooltip, drawn in its own font; it follows the mouse anywhere on the page */
 .mc-tip { position: fixed; z-index: 80; pointer-events: none; image-rendering: pixelated; }
 .mc-tip canvas { display: block; image-rendering: pixelated; }

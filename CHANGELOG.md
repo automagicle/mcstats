@@ -22,7 +22,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Website
+
+- **Item tooltips look exactly like the game's**: drawn in Minecraft's own font, with its shadows and italics, in
+  its dark purple box. This covers the held weapon on player pages, items in the chat log and the RPG equipment slots.
+- **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as
+  an inventory does in game.
 
 ## 2026-12-01 · mod 2.6.1, 2.6.2
 

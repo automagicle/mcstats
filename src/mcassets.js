@@ -10,7 +10,7 @@
 import { json } from './util.js';
 
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
-const TEXTURE_RE = /^textures\/(item|block|misc|particle|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield)|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
+const TEXTURE_RE = /^textures\/(item|block|misc|particle|font|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield)|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
 const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 const WEEK = 7 * 86400;
 
@@ -104,6 +104,30 @@ export async function serveTexture(env, path) {
   } catch (err) {
     console.error(`texture ${path}:`, err.message);
     return json({ error: 'texture unavailable' }, 502);
+  }
+}
+
+// GET /api/mc/font.json: the game's default font, as the bitmap pictures it's drawn from and the characters in
+// each (assets/minecraft/font/include/default.json; default.json itself before 1.20). The pictures are
+// textures/font/*.png. Item tooltips on the dashboard are drawn with it (public/mcfont.js), as the game draws them.
+export async function serveFont(env) {
+  const version = env.MC_VERSION || '26.2';
+  try {
+    const res = await cached(`mc-font/1/${version}`, 30 * 86400, async () => {
+      const def = await jarJson(version, 'assets/minecraft/font/include/default.json')
+        ?? await jarJson(version, 'assets/minecraft/font/default.json');
+      const providers = (def?.providers || [])
+        .filter((p) => p.type === 'bitmap' && typeof p.file === 'string' && Array.isArray(p.chars))
+        .map(({ file, height, ascent, chars }) => ({ file: local(file).replace(/^font\//, '').replace(/\.png$/, ''), height, ascent, chars }))
+        .filter((p) => /^[a-z0-9_]{1,64}$/.test(p.file));
+      if (!providers.length) return json({ error: 'not found' }, 404);
+      return new Response(JSON.stringify({ providers }), { headers: { 'Content-Type': 'application/json' } });
+    });
+    if (!res.ok) return res;
+    return new Response(res.body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `private, max-age=${WEEK}` } });
+  } catch (err) {
+    console.error('font:', err.message);
+    return json({ error: 'font unavailable' }, 502);
   }
 }
 
@@ -238,7 +262,7 @@ export async function serveItem(env, path) {
   if (!ITEM_RE.test(id)) return json({ error: 'not found' }, 404);
   const version = env.MC_VERSION || '26.2';
   try {
-    const res = await cached(`mc-item/2/${version}/${id}`, 30 * 86400, async () => {
+    const res = await cached(`mc-item/3/${version}/${id}`, 30 * 86400, async () => {
       const def = await jarJson(version, `assets/minecraft/items/${id}.json`);
       if (!def) return json({ error: 'not found' }, 404);
       const parts = [];
@@ -252,6 +276,9 @@ export async function serveItem(env, path) {
         else if (m.layers) part.layers = m.layers;
         else Object.assign(part, { elements: m.elements, textures: m.textures });
         if (p.tints) part.tints = p.tints.map(tintColor);
+        // which layers take the item's dye (leather armor, leather horse armor, wolf armor…), so a dyed one can be drawn in its color
+        const dyes = (p.tints || []).flatMap((t, i) => (local(t?.type) === 'dye' ? [i] : []));
+        if (dyes.length) part.dyes = dyes;
         parts.push(part);
       }
       return new Response(JSON.stringify({ gui: gui ?? null, light: light ?? 'front', parts }), {

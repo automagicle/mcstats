@@ -23,7 +23,7 @@
 (() => {
   // the dashboard's own helpers, handed over by setup()
   let el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
-    setItemIcon, gearItemLook, itemTip, mcRuns, sv, nowSec;
+    setItemIcon, itemGlint, gearItemLook, itemTip, mcRuns, sv, nowSec;
 
   // How the server's admins set the add-on up (Admin → Add-ons, src/addons.js): the tab's name, how the RPG profile
   // opens, what's left out, which stats are key or hidden, and what stamina and stellium are called.
@@ -188,7 +188,8 @@
         return;
       }
     }
-    setItemIcon(img, { id: it.id, model: it.model });
+    // leather in its dye, as the game draws it in a slot
+    setItemIcon(img, { id: it.id, model: it.model, dye: it.dye });
   }
 
   // Their equipment as the game's inventory slots, on the page's backdrop for game screens; each item's
@@ -203,7 +204,7 @@
       const img = el('img', { alt: '', width: 32, height: 32 });
       slotPicture(img, it).catch(() => img.remove());
       cell.append(img);
-      if (it.glint) cell.append(el('i', { class: 'rpg-slot-glint' }));
+      if (it.glint) cell.append(itemGlint(img));
       if (it.n > 1) cell.append(el('b', { class: 'rpg-slot-n', text: it.n }));
       const look = gearItemLook(it, gear.styles);
       itemTip(cell, look.tip, look.note);
@@ -666,7 +667,7 @@
     id: 'mmocore',
     setup(h) {
       ({ el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
-        setItemIcon, gearItemLook, itemTip, mcRuns, sv, nowSec } = h);
+        setItemIcon, itemGlint, gearItemLook, itemTip, mcRuns, sv, nowSec } = h);
       st.cls = recall('rpgClass') || 'all';
       st.prof = recall('rpgProf') || null;
       chartSeries = recall('rpgSeries') || 'level';

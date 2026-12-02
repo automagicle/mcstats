@@ -97,7 +97,7 @@ describe('viewer sessions', () => {
     const b = await makeServer('see-b');
     await upload(await newKey(b), [chatEvent('B’s secret chat')]);
     const viewA = await viewerCookie(a);
-    for (const path of ['/api/status', '/api/chat', '/api/roster', '/api/leaderboard', '/api/me', '/api/chat/search?q=secret', '/api/mc/textures/item/diamond.png']) {
+    for (const path of ['/api/status', '/api/chat', '/api/roster', '/api/leaderboard', '/api/me', '/api/chat/search?q=secret', '/api/mc/textures/item/diamond.png', '/api/mc/font.json']) {
       const res = await call(`/${b.slug}${path}`, { cookie: viewA });
       expect(res.status, path).toBe(401);
       expect(await res.text(), path).not.toContain('secret chat');
