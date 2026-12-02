@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { call, cookieOf, siteCookie } from './helpers.js';
+import { configFor } from '../src/site.js';
 
 const make = (cookie, body) => call('/api/site/servers', { method: 'POST', cookie, body });
 const check = (cookie, name) => call(`/api/site/slug?name=${encodeURIComponent(name)}`, { cookie });
@@ -37,9 +38,20 @@ describe('the mod’s config', () => {
     const cookie = await siteCookie('config-owner@example.org');
     expect((await make(cookie, { name: 'Config', slug: 'config-one', visibility: 'public' })).status).toBe(200);
     const key = await (await call('/api/site/servers/config-one/key', { method: 'POST', cookie, body: {} })).json();
-    expect(key.config).toContain(`url=${env.SITE_ORIGIN}/api/ingest/chat`);
+    // mcstats.live is where the mod uploads anyway, so the file has only the key: no url line to get wrong
+    expect(key.config).toContain(`token=${key.key}`);
+    expect(key.config).not.toMatch(/^url=/m);
     expect(env.SITE_ORIGIN).toBe('https://mcstats.live');
-    expect((await (await call('/api/site/mod')).json()).ingest_url).toBe('https://mcstats.live/api/ingest/chat');
+    const mod = await (await call('/api/site/mod')).json();
+    expect(mod.ingest_url).toBe('https://mcstats.live/api/ingest/chat');
+    expect(mod.default_url).toBe(mod.ingest_url);
+  });
+
+  it('names the address only for another copy of the site, such as a developer’s machine', () => {
+    const config = configFor('http://localhost:8787', 'mcs_test');
+    expect(config).toMatch(/^token=mcs_test$/m);
+    expect(config).toMatch(/^url=http:\/\/localhost:8787\/api\/ingest\/chat$/m);
+    expect(configFor('https://mcstats.live', 'mcs_test')).not.toMatch(/^url=/m);
   });
 });
 

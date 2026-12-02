@@ -10,18 +10,18 @@ import java.util.Properties;
 import dev.mcserverstats.liveview.LiveSettings;
 
 // config/mcstats-chat.properties. Created with blank values on first start; edits are
-// picked up within a few seconds, without a restart.
+// picked up within a few seconds, without a restart. The only thing an owner fills in is token: every server
+// uploads to the same address (the key says which server it is), so url isn't in the file. A url= line still
+// wins when there is one: files made before 2.6.1 have it, and a test copy of the site needs it.
 record Config(String url, String token, String accessClientId, String accessClientSecret, boolean systemMessages, boolean webChat,
 		LiveSettings liveview, String resourcePack) {
 	static final Config EMPTY = new Config("", "", "", "", true, true, LiveSettings.DEFAULT, "");
+	// Where uploads go when the file has no url= line (or a blank one).
+	static final String DEFAULT_URL = "https://mcstats.live/api/ingest/chat";
 
 	private static final String TEMPLATE = """
 			# mcstats chat log: sends this server's public chat to your mcstats dashboard.
 			# Saved changes are picked up within a few seconds; no restart needed.
-
-			# Your dashboard's address followed by /api/ingest/chat,
-			# e.g. https://mcstats.example.workers.dev/api/ingest/chat
-			url=
 
 			# This server's key, from the dashboard's setup page (/new, "Connect the mod"). It starts with mcs_
 			# and is shown once; making a new one there stops the old one at once.
@@ -66,14 +66,14 @@ record Config(String url, String token, String accessClientId, String accessClie
 			""";
 
 	boolean ready() {
-		return !url.isEmpty() && !token.isEmpty();
+		return !token.isEmpty();
 	}
 
 	static Config load(Path file) throws IOException {
 		if (!Files.exists(file)) {
 			Files.createDirectories(file.getParent());
 			Files.writeString(file, TEMPLATE, StandardCharsets.UTF_8);
-			ChatLogMod.LOG.warn("Created {}. Fill in url and token to start sending chat.", file);
+			ChatLogMod.LOG.warn("Created {}. Fill in token to start sending chat.", file);
 		}
 		// Files saved by some web panels and Windows editors start with a byte-order mark,
 		// which would otherwise become part of the first key.
@@ -82,7 +82,7 @@ record Config(String url, String token, String accessClientId, String accessClie
 		Properties p = new Properties();
 		p.load(new StringReader(text));
 		return new Config(
-				get(p, "url"), get(p, "token"), get(p, "access_client_id"), get(p, "access_client_secret"),
+				get(p, "url").isEmpty() ? DEFAULT_URL : get(p, "url"), get(p, "token"), get(p, "access_client_id"), get(p, "access_client_secret"),
 				!get(p, "system_messages").equalsIgnoreCase("false"),
 				!get(p, "web_chat").equalsIgnoreCase("false"),
 				new LiveSettings(

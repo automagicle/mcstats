@@ -78,6 +78,13 @@ function configTemplate() {
   return lines.map((l) => l.slice(indent)).join('\n').replace(/\s+$/, '') + '\n';
 }
 
+// Config.java's DEFAULT_URL: where the mod uploads when its file has no url= line.
+function defaultUrl() {
+  const m = /DEFAULT_URL = "([^"]+)";/.exec(read('mod/src/main/java/dev/mcserverstats/chatlog/Config.java'));
+  if (!m) throw new Error('Config.java: DEFAULT_URL not found');
+  return m[1];
+}
+
 export function modInfo() {
   const props = properties(read('mod/gradle.properties'));
   // one jar per folder in mod/versions/ (target.gradle); the default one is the version gradle.properties names
@@ -141,6 +148,8 @@ export function modInfo() {
     },
     // The file the mod writes on its first start (Config.java TEMPLATE), so /new can show it filled in.
     config_template: configTemplate(),
+    // Where it uploads without a url= line, so the site only writes one into a config for another address.
+    default_url: defaultUrl(),
     // mod/CHANGELOG.md, for telling admins what a newer version brings (src/modupdate.js)
     releases: parseChangelog(read('mod/CHANGELOG.md')),
   };

@@ -22,7 +22,15 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Mod 2.6.1
+
+- **Only the key to fill in.** The mod's config file has no `url=` line any more; it uploads to mcstats.live by
+  itself. [Details](mod/CHANGELOG.md#261-2026-12-01).
+
+### Website
+
+- **The setup page's config file is just the key**, with no address to copy (needs mod 2.6.1; a file with a `url=`
+  line still works on any version). If nothing arrives, its tips say a `url=` line isn't needed.
 
 ## 2026-12-01
 

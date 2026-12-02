@@ -111,12 +111,14 @@ The dashboard walks you through this: open it, choose **Create a server**, and f
    server needs Forge). Restart the server once; that creates
    `config/mcstats-chat.properties`.
 2. **Connect it.** The setup page makes your server's key (it starts with `mcs_` and is shown once) and shows
-   the file filled in. The two lines that matter:
+   the file filled in. The one line that matters:
 
    ```properties
-   url=https://<the dashboard>/api/ingest/chat
    token=mcs_…
    ```
+
+   There's no address to fill in: every server uploads to `https://mcstats.live/api/ingest/chat`, and the key says
+   which server it is. (Files made before 2.6.1 have a `url=` line with that address; it can stay or go.)
 
    Saved changes are picked up within a few seconds; no restart needed. Making a new key on the setup page stops
    the old one at once. `access_client_id` / `access_client_secret` stay blank (they're only for a dashboard behind
@@ -336,7 +338,7 @@ Search the server console (latest.log) for `mcstats-chat`:
 | `This mcstats jar is for Paper …, but this server runs …` | Paper: the jar is for another Minecraft version. Download the one for the server's version; if there isn't one, update Paper to a version there is. |
 | `Unsupported API version …` (naming `mcstats-paper-…`) | Paper: the jar is for a newer Minecraft than the server runs. Download the one for the server's version. |
 | `Created …/mcstats-chat.properties` on every start | The filled-in file isn't where the mod looks, or has a different name. It must be exactly `config/mcstats-chat.properties`. |
-| `Not sending chat: url is blank` (or `token`) | The file was found but that value is empty. Check spelling of the keys (`url=`, `token=`). |
+| no `Sending chat to …` after the server starts | The file was found but `token=` is empty or misspelled. |
 | `Sending chat to …` then `Chat log connected` | Working. |
 | `Web chat connected` | Messages typed on the dashboard will show in game. |
 | `The dashboard lost the web chat connection; reconnecting` | 1.7.1 or newer: the dashboard said for 40 seconds that it no longer has the connection (usually just after a deploy); it reconnects by itself. |
@@ -355,7 +357,6 @@ or pass another file's path.
 
 | Key | |
 | --- | --- |
-| `url` | The dashboard address plus `/api/ingest/chat` |
 | `token` | Your server's key from the dashboard's setup page (`mcs_…`) |
 | `access_client_id`, `access_client_secret` | Only for a dashboard behind Cloudflare Access: its service token |
 | `system_messages` | `false` to send only chat, without joins, leaves, deaths and advancements (default `true`) |
@@ -367,6 +368,7 @@ or pass another file's path.
 | `liveview_entity_blocks` | How far from a player or camera mobs are sent, in blocks, 0 to 128 (default `64`) |
 | `liveview_client_jar` | A Minecraft client jar to read textures from; blank downloads the official one |
 | `resource_pack` | Where custom items' looks come from (2.5.0): pack addresses (`https://…`) or paths on the server (a .zip or a folder), separated by commas, the first winning; blank uses server.properties' `resource-pack` plus Nexo's, Oraxen's or ItemsAdder's pack |
+| `url` | Not in the file, and not needed: uploads go to `https://mcstats.live/api/ingest/chat`. Only add `url=` to send them to another copy of the site (a test one on your own computer, say), ending in `/api/ingest/chat` |
 
 A properties file made by an older version has none of the `liveview` keys (or `resource_pack`); add the ones you want to change.
 The on/off switches are picked up within a few seconds, like the rest; the three sizes and the client jar
@@ -380,9 +382,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.6.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.6.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.6.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.6.1+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.6.1+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.6.1+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

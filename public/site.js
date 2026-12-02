@@ -1089,7 +1089,7 @@
       out.replaceChildren(
         h('p', { class: 'wiz-warn', text: 'This key is shown only now. Copy it somewhere safe; if it’s lost, make a new one.' }),
         h('div', { class: 'wiz-keyline' }, h('code', { class: 'wiz-keytext', text: r.key }), copyButton(() => r.key, 'Copy key')),
-        h('p', {}, 'Open ', ...whereConfig(r), ' in the Minecraft server’s folder and replace everything in it with this (or set just its ', h('code', { text: 'url=' }), ' and ', h('code', { text: 'token=' }), ' lines). The mod picks it up within a few seconds; no restart needed.'),
+        h('p', {}, 'Open ', ...whereConfig(r), ' in the Minecraft server’s folder and replace everything in it with this (or set just its ', h('code', { text: 'token=' }), ' line). The mod picks it up within a few seconds; no restart needed.'),
         area, h('p', {}, copyButton(() => r.config, 'Copy the file')));
     };
     make.addEventListener('click', () => {
@@ -1120,7 +1120,9 @@
       h('p', { class: 'site-label', text: 'Nothing yet? Check:' }),
       h('ul', {},
         h('li', {}, h('strong', { text: 'The key. ' }), 'The ', h('code', { text: 'token=' }), ' line must be the whole key, starting ', h('code', { text: 'mcs_' }), ', from the last time you made one. The server’s log says “the token isn’t this server’s key” if not.'),
-        h('li', {}, h('strong', { text: 'The url. ' }), 'It must be ', h('code', { text: upload }), '.'),
+        h('li', {}, h('strong', { text: 'The url. ' }), ...(upload === W.mod?.default_url
+          ? ['The file doesn’t need one. If it has a ', h('code', { text: 'url=' }), ' line, delete it (or make it ', h('code', { text: upload }), ').']
+          : ['It must be ', h('code', { text: upload }), '.'])),
         h('li', {}, h('strong', { text: 'The mod loaded. ' }), 'Look in the server log, just after it starts, for “mcstats”. ', ...(W.edition === 'paper'
           ? ['If it isn’t there, the jar isn’t in ', h('code', { text: 'plugins/' }), ', or the server isn’t on Paper. If the log says the jar is for another version, download the one for the version the server runs.']
           : W.edition === 'fabric' || W.edition === 'forge'

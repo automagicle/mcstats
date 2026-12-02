@@ -66,11 +66,12 @@ export function uploadOrigin(env, url) {
   return !local && /^https:\/\/[a-z0-9.-]+$/.test(env.SITE_ORIGIN || '') ? env.SITE_ORIGIN : url.origin;
 }
 
-// The file the mod reads, filled in for this server.
+// The file the mod reads, filled in for this server. Only the key, normally: the mod uploads to mcstats.live by
+// itself (MOD.default_url), so a url= line is added only for another address, such as a developer's machine.
 export function configFor(origin, key) {
-  return MOD.config_template
-    .replace(/^url=.*$/m, `url=${origin}/api/ingest/chat`)
-    .replace(/^token=.*$/m, `token=${key}`);
+  const upload = `${origin}/api/ingest/chat`;
+  const url = upload === MOD.default_url ? '' : `\n\n# Where to upload: this copy of the site, not mcstats.live.\nurl=${upload}`;
+  return MOD.config_template.replace(/^token=.*$/m, `token=${key}${url}`);
 }
 
 export async function handleSite(request, env, url) {

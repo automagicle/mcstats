@@ -21,6 +21,15 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.6.1 (2026-12-01)
+
+### Changed
+
+- **No url to fill in.** `config/mcstats-chat.properties` (`plugins/mcstats/` on Paper) no longer has a `url=` line:
+  every server uploads to the same address, `https://mcstats.live/api/ingest/chat`, and its key says which server it
+  is, so the only line to fill in is `token=`. A file that already has a `url=` line keeps using it, so nothing
+  changes for a server that's set up.
+
 ## 2.6.0 (2026-11-30)
 
 ### Added

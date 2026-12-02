@@ -506,7 +506,7 @@ final class Uploader {
 			case 403 -> "Cloudflare Access knows this service token, but no Service Auth policy on the app allows it";
 			case 301, 302, 303, 307, 308 -> "Cloudflare Access sent it to the login page (HTTP " + status
 					+ "); check access_client_id / access_client_secret";
-			case 404 -> "the url isn't right (HTTP 404); it should end in /api/ingest/chat";
+			case 404 -> "the url isn't right (HTTP 404); delete the url= line from the file and the mod uses mcstats.live's own";
 			default -> "the dashboard answered HTTP " + status;
 		};
 	}

@@ -9,7 +9,9 @@ describe('mod info', () => {
     expect(MOD.minecraft).not.toMatch(/\$\{/); // the real range, not fabric.mod.json's template
     expect(MOD.environment).toBe('server');
     expect(MOD.fabric_api.bundled).toBe(true);
-    expect(MOD.config_template).toMatch(/^url=$/m);
+    // every server uploads to the same address, so the file a new server gets has no url line, only its key
+    expect(MOD.config_template).not.toMatch(/^url=/m);
+    expect(MOD.default_url).toBe('https://mcstats.live/api/ingest/chat');
     expect(MOD.config_template).toMatch(/^token=$/m);
   });
 
