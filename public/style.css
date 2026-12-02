@@ -565,6 +565,12 @@ tr.link:hover td { background: var(--hover); }
   z-index: 2;
 }
 #leaderboard, .chips { position: relative; }
+.lb-search {
+  display: block; width: 100%; margin: 0 0 8px; padding: 6px 9px; font: inherit; font-size: 14px;
+  border: 1px solid var(--edge); background: var(--surface-2); color: var(--ink);
+}
+.lb-search:focus { outline: 2px solid var(--series-1); outline-offset: -1px; }
+.lb-none { padding: 14px 8px; font-size: 13px; color: var(--muted); }
 /* past about fifteen rows the leaderboard scrolls in place (app.js fitLeaderboard): a thin bar at the side, the
    column names held at the top, and the last half row fading into the card until the end is reached */
 #leaderboard.lb-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-color: auto; } /* not body's: Chrome draws the bar below only when this is auto */

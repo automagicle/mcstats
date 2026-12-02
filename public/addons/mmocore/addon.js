@@ -500,7 +500,7 @@
 
   /* ---------- the RPG tab ---------- */
 
-  const st = { data: null, key: '', cls: 'all', prof: null, more: false };
+  const st = { data: null, key: '', cls: 'all', prof: null, more: false, q: '' };
   const TOP = 25;
 
   const who = (n, uuid, size = 22) => el('span', { class: 'rpg-who' }, headImg(n, size, { width: size, height: size }),
@@ -555,10 +555,10 @@
     const classIds = Object.keys(d.classes).sort((a, b) => players.filter((x) => x.class === b).length - players.filter((x) => x.class === a).length);
     if (st.cls !== 'all' && !classIds.includes(st.cls)) st.cls = 'all';
     const listed = byLevel.filter((x) => st.cls === 'all' || x.class === st.cls);
-    const shown = st.more ? listed : listed.slice(0, TOP);
+    const shown = listed; // all of them, the ones past TOP hidden until Show all or a search (filterLevels)
     const best = listed[0]?.level || 1;
     const tbody = el('tbody');
-    shown.forEach((x, i) => tbody.append(rowLink(el('tr', {},
+    shown.forEach((x, i) => tbody.append(rowLink(el('tr', { 'data-find': `${x.name} ${realName(x.name) || ''}`.toLowerCase() },
       el('td', { class: 'rank', text: String(i + 1) }),
       el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
         el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.level / best) * 100)}%;--c:${classColor(d.classes[x.class])}` })),
@@ -575,11 +575,31 @@
         ? el('table', { class: 'rpg-table' }, el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: 'Player' }), el('th', { class: 'hide-sm', text: 'Class' }),
           el('th', { class: 'num', text: 'Level' }), el('th', { class: 'num hide-sm', text: 'Next' }))), tbody)
         : el('div', { class: 'empty', text: 'Nobody plays this class yet.' }));
-    if (listed.length > shown.length) {
-      const more = el('button', { type: 'button', class: 'rpg-all', text: `Show all ${listed.length}` });
-      more.addEventListener('click', rerender(() => { st.more = true; }));
+    // the search: names that match, from the whole list (not only the first TOP), keeping their ranks
+    const find = el('input', { class: 'lb-search rpg-search', type: 'search', placeholder: 'Find a player', 'aria-label': 'Find a player in the top levels', autocomplete: 'off', spellcheck: 'false' });
+    find.value = st.q;
+    const none = el('div', { class: 'lb-none', hidden: '' });
+    let more = null;
+    const filterLevels = () => {
+      const q = st.q.trim().toLowerCase();
+      let n = 0;
+      [...tbody.children].forEach((tr, i) => {
+        tr.hidden = q ? !tr.dataset.find.includes(q) : !st.more && i >= TOP;
+        if (!tr.hidden) n++;
+      });
+      none.hidden = !q || n > 0;
+      none.textContent = `Nobody here matches “${st.q.trim()}”.`;
+      if (more) more.hidden = !!q || st.more;
+    };
+    find.addEventListener('input', () => { st.q = find.value; filterLevels(); });
+    if (listed.length) levels.querySelector('.card-head').after(find);
+    levels.append(none);
+    if (listed.length > TOP) {
+      more = el('button', { type: 'button', class: 'rpg-all', text: `Show all ${listed.length}` });
+      more.addEventListener('click', () => { st.more = true; filterLevels(); });
       levels.append(more);
     }
+    filterLevels();
 
     /* how many play each class (clicking one shows its top levels) */
     const total = players.filter((x) => x.class).length || 1;

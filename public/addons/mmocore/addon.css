@@ -195,6 +195,7 @@
 .rpg-table td.rpg-lv { font: 400 20px/1 var(--px-20); color: var(--ink); }
 .rpg-all { display: block; margin: 10px auto 0; font: inherit; font-size: 13px; color: var(--series-1); border: 0; background: none; padding: 0; cursor: pointer; }
 .rpg-all:hover { text-decoration: underline; }
+.rpg-all[hidden] { display: none; }
 
 /* how many play each class: labelled bars, one colour (DESIGN.md: a breakdown is bars, not many colours) */
 .rpg-hbars { display: grid; gap: 2px; }

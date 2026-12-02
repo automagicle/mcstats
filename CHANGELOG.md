@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- The leaderboard and Profiles' Top levels have a search box: type part of a name (or real name) to see just
+  those players, with their ranks.
+- Find a player says "Username" when the server has no real names, and "Username or real name" when it does. It
+  no longer explains how the list is ordered before you type.
 - **The site goes by mcstats.live**: page titles, link previews, Google's site name, the "Not authorized" and
   Discord linking pages, sign-in prompts, the share text on /new, error messages, and the Terms and Privacy Policy
   (dated December 2, 2026, with no other change). "mcstats" stays as the short form ("your mcstats account") and

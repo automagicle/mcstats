@@ -2881,6 +2881,24 @@ function fitLeaderboard(root, n) {
   }
   syncLeaderboardFade(root);
 }
+// The search above the leaderboard: only the rows whose IGN or real name has what was typed, keeping their ranks.
+function filterLeaderboard() {
+  const root = $('#leaderboard');
+  const q = $('#lb-q').value.trim().toLowerCase();
+  let shown = 0;
+  for (const tr of root.querySelectorAll('tbody tr')) {
+    tr.hidden = !!q && !tr.dataset.find.includes(q);
+    if (!tr.hidden) shown++;
+  }
+  const none = root.querySelector('.lb-none');
+  if (none) {
+    none.hidden = shown > 0;
+    none.textContent = `Nobody on the leaderboard matches “${$('#lb-q').value.trim()}”.`;
+  }
+  fitLeaderboard(root, shown);
+}
+$('#lb-q').addEventListener('input', () => { $('#leaderboard').scrollTop = 0; filterLeaderboard(); });
+
 function syncLeaderboardFade(root) {
   root.classList.toggle('lb-end', root.scrollTop + root.clientHeight >= root.scrollHeight - 2);
 }
@@ -2964,7 +2982,7 @@ async function loadLeaderboard() {
   const tbody = el('tbody');
   r.players.forEach((p, i) => {
     const link = teamName(el('a', { href: `#/player/${p.uuid}`, text: shownName(p.name) }), p.name);
-    const tr = el('tr', { class: 'link', 'data-uuid': p.uuid },
+    const tr = el('tr', { class: 'link', 'data-uuid': p.uuid, 'data-find': `${p.name} ${realName(p.name) || ''}`.toLowerCase() },
       el('td', { class: 'rank', text: String(i + 1) }),
       el('td', {},
         el('div', { class: 'pname' }, headImg(p.name, 22), link),
@@ -2985,8 +3003,8 @@ async function loadLeaderboard() {
       el('th', {}), el('th', { text: 'Player' }), el('th', { class: 'num', text: 'Played' }), el('th', { class: 'num hide-sm', text: 'Last seen' })
     )),
     tbody
-  ), el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
-  fitLeaderboard(root, r.players.length);
+  ), el('div', { class: 'lb-none', hidden: '' }), el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
+  filterLeaderboard();
   reserveRows(root, Math.min(reserve, LB_SHOWN));
   const moved = moveRows(root, oldTops);
 
@@ -10175,7 +10193,6 @@ function renderFind() {
   pfind.matches = findMatches(q);
   pfind.active = Math.min(pfind.active, Math.max(0, pfind.matches.length - 1));
   if (!pfind.players.length) note.textContent = 'Nobody has played this season yet.';
-  else if (!q.trim()) note.textContent = 'Online now first, then who’s played most';
   else if (!pfind.matches.length) note.textContent = `No player matches “${q.trim()}”. Try part of their in-game name.`;
   else note.textContent = '';
   const on = new Set(archived() ? [] : onlineNow().online.map((p) => p.uuid));
@@ -10228,6 +10245,8 @@ function openFind() {
     pop.hidden = false;
     $('#pfind-btn').setAttribute('aria-expanded', 'true');
     q.value = '';
+    // real names are searchable too, but only say so where the roster has some
+    q.placeholder = [...roster.values()].some((r) => r.name && r.name.toLowerCase() !== r.ign.toLowerCase()) ? 'Username or real name' : 'Username';
     pfind.active = 0;
     renderFind();
     loadFindPlayers().then(renderFind, () => { $('#pfind-note').textContent = 'Couldn’t load the players. Close this and try again.'; });
