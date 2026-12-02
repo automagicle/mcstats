@@ -22,14 +22,13 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-### Website
-
-- A server that has stopped shows as "Offline" at the top of its page and in the chat log, instead of "Paused".
+Nothing yet.
 
 ## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0
 
 ### Website
 
+- A server that has stopped shows as "Offline" at the top of its page and in the chat log, instead of "Paused".
 - **Liveview works with web chat turned off on the server** (needs mod 2.8.0). The Chat log's message box,
   the Admin page's connection card ("Connected, web chat off") and the Discord bot still say web chat is off, and
   messages and whispers to players in game are refused. With an older mod and `web_chat=false`, Liveview says to
