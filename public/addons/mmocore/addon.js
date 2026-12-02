@@ -513,6 +513,16 @@
     return el('span', { class: 'rpg-cls' }, itemIcon(c.icon, size), el('span', {}, ...classRun(c, words(id))));
   };
 
+  // A whole row opens the player's page, like the Activity leaderboard's rows (the name itself still opens their card).
+  const rowLink = (tr, uuid) => {
+    if (!uuid) return tr;
+    tr.classList.add('link');
+    tr.dataset.uuid = uuid;
+    tr.addEventListener('click', (e) => { if (!e.target.closest('a, button, select')) location.hash = `#/player/${uuid}`; });
+    tr.addEventListener('pointerenter', () => prefetchPlayer(uuid));
+    return tr;
+  };
+
   function render(root) {
     if (!st.data) return;
     hideTip();
@@ -548,13 +558,13 @@
     const shown = st.more ? listed : listed.slice(0, TOP);
     const best = listed[0]?.level || 1;
     const tbody = el('tbody');
-    shown.forEach((x, i) => tbody.append(el('tr', {},
+    shown.forEach((x, i) => tbody.append(rowLink(el('tr', {},
       el('td', { class: 'rank', text: String(i + 1) }),
       el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
         el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.level / best) * 100)}%;--c:${classColor(d.classes[x.class])}` })),
       el('td', { class: 'hide-sm' }, x.class ? classTag(x.class) : el('span', { class: 'muted', text: '–' })),
       el('td', { class: 'num rpg-lv', text: num(x.level, 0) }),
-      el('td', { class: 'num muted hide-sm', text: x.pct != null ? `${num(x.pct, 0)}%` : '' }))));
+      el('td', { class: 'num muted hide-sm', text: x.pct != null ? `${num(x.pct, 0)}%` : '' })), x.uuid)));
     const clsPick = classIds.length > 1 ? el('select', { class: 'tile-select', 'aria-label': 'Which class' },
       el('option', { value: 'all', text: 'All classes' }),
       ...classIds.map((id) => { const o = el('option', { value: id, text: d.classes[id].name || words(id) }); o.selected = id === st.cls; return o; })) : null;
@@ -598,11 +608,11 @@
       const topP = ranked[0]?.profs[st.prof] || 1;
       profCard = el('section', { class: 'card', style: '--span:3' },
         el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Best at' }), pick)),
-        ranked.length ? el('table', { class: 'rpg-table' }, el('tbody', {}, ...ranked.map((x, i) => el('tr', {},
+        ranked.length ? el('table', { class: 'rpg-table' }, el('tbody', {}, ...ranked.map((x, i) => rowLink(el('tr', {},
           el('td', { class: 'rank', text: String(i + 1) }),
           el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
             el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.profs[st.prof] / topP) * 100)}%;--c:${colorOf('prof', st.prof)}` })),
-          el('td', { class: 'num rpg-lv', text: num(x.profs[st.prof], 0) })))))
+          el('td', { class: 'num rpg-lv', text: num(x.profs[st.prof], 0) })), x.uuid))))
           : el('div', { class: 'empty', text: 'Nobody has levels in it yet.' }));
     }
 

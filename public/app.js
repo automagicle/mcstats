@@ -2947,13 +2947,13 @@ async function loadLeaderboard() {
   const root = $('#leaderboard');
   // Keep the card as tall as the most rows seen for this range size, so paging doesn't make the page jump.
   const sizeKey = `${w.unit}:${w.count}`;
-  const rows = Math.min(25, r.players.length);
+  const rows = r.players.length;
   const reserve = Math.max(rows, lbRowsBySize.get(sizeKey) || 0);
   lbRowsBySize.set(sizeKey, reserve);
   const oldTops = rowTops(root);
   if (!r.players.length) {
     root.replaceChildren(el('div', { class: 'empty', text: 'Nobody seen in this range yet.' }));
-    reserveRows(root, reserve);
+    reserveRows(root, Math.min(reserve, LB_SHOWN));
     return;
   }
   const top = r.players[0].secs || 1;
@@ -2962,7 +2962,7 @@ async function loadLeaderboard() {
   state.lbPrev = { range: windowKey(w), secs: new Map(r.players.map((p) => [p.uuid, p.secs])) };
   const changed = [];
   const tbody = el('tbody');
-  r.players.slice(0, 25).forEach((p, i) => {
+  r.players.forEach((p, i) => {
     const link = teamName(el('a', { href: `#/player/${p.uuid}`, text: shownName(p.name) }), p.name);
     const tr = el('tr', { class: 'link', 'data-uuid': p.uuid },
       el('td', { class: 'rank', text: String(i + 1) }),

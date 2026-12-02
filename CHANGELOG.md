@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- The leaderboard lists everyone in the range, not just the top 25.
+- Profiles (RPG add-on): a whole row in Top levels and Best at opens that player's page, with the same hover as
+  the Activity leaderboard.
 - The leaderboard shows about fifteen players and scrolls for the rest, with a thin scroll bar and the next row
   fading out at the bottom, instead of running far down the page.
 - Busiest times has a bar chart of the average players online in each hour of the day, under the week grid.
