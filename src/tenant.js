@@ -274,6 +274,21 @@ export class Tenant extends DurableObject {
     return first;
   }
 
+  // Whether the mod's web chat is switched off in its config (web_chat=false), as each upload says (mod 2.7.0,
+  // X-MCS-Web-Chat). WEB_CHAT_OFF is when an upload last said "off", written at most once a minute like
+  // LAST_UPLOAD_AT; an upload saying "on", or an older mod saying nothing, clears it. src/link.js webChatOff()
+  // reads it, so the dashboard says web chat was turned off rather than that the server isn't connected.
+  noteWebChat(said) {
+    const now = Math.floor(Date.now() / 1000);
+    if (said === 'off') {
+      if (now - (Number(this.settings.WEB_CHAT_OFF) || 0) < 60) return;
+      this.put('WEB_CHAT_OFF', now);
+    } else if (this.settings.WEB_CHAT_OFF) {
+      this.put('WEB_CHAT_OFF', '');
+    } else return;
+    this.load();
+  }
+
   // Changes from /new's settings step. Returns info(), or { error }.
   async updateSettings(patch) {
     const clean = {};
@@ -584,6 +599,7 @@ export class Tenant extends DurableObject {
       const auth = request.headers.get('Authorization') || '';
       const { ok, paused } = await this.verifyKey(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
       if (!ok) return json({ error: 'unauthorized' }, 401);
+      this.noteWebChat(request.headers.get('X-MCS-Web-Chat'));
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)
       if (paused) return json({ error: 'paused' }, 503);
       return handleApi(request, this.serverEnv({ INGEST_OK: true }), url, this.ctx);

@@ -168,7 +168,12 @@ async function ingest(request, env, url, ctx, kind) {
     const g = await stub.gate(null);
     return handleApi(request, tenantEnv(env, g.tenant, remoteDb(stub), g.settings, { INGEST_OK: true }), url, ctx);
   }
-  return stub.fetch(forServer(request, url, url.pathname, { 'X-MCS-Ingest': '1' }));
+  // whether the mod's web chat is switched on (mod 2.7.0, src/tenant.js noteWebChat): forServer drops every
+  // X-MCS- header the request came with, so the one the mod sends is passed on here, as 'on' or 'off' only
+  const webChat = request.headers.get('X-MCS-Web-Chat');
+  return stub.fetch(forServer(request, url, url.pathname, {
+    'X-MCS-Ingest': '1', ...(webChat === 'on' || webChat === 'off' ? { 'X-MCS-Web-Chat': webChat } : {}),
+  }));
 }
 
 // rest: what follows /<slug> in the address. '' is the server's page (its current season), /sN an earlier
@@ -279,12 +284,12 @@ export default {
   // checks don't use this: they run on its own alarm (src/tenant.js).
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(hourlyCensus(env).catch((err) => console.error('census:', err.message)));
+    ctx.waitUntil(purgeClosed(env).catch((err) => console.error('closing:', err.message)));
   },
 
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;
-    ctx.waitUntil(purgeClosed(env).catch((err) => console.error('closing:', err.message)));
 
     const ing = INGEST.exec(p);
     // The old workers.dev address: everything goes to the same place on the site's domain. Not the mod's own

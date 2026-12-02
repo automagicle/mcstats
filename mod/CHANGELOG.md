@@ -21,6 +21,15 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.7.0 (2026-12-01)
+
+### Added
+
+- **The dashboard knows when web chat is off.** With `web_chat=false` in `config/mcstats-chat.properties`
+  (`plugins/mcstats/` on Paper), the dashboard used to say your server wasn't connected, though its chat and stats
+  kept arriving. The mod now tells it with each upload, so the Chat log's message box, the Admin page, Liveview and
+  the Discord bot say web chat was turned off on the server instead. Nothing to change in your config.
+
 ## 2.6.2 (2026-12-01)
 
 ### Changed

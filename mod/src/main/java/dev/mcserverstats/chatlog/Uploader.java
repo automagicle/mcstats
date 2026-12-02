@@ -265,7 +265,9 @@ final class Uploader {
 
 	private record Reply(int status, String body) {}
 
-	// One POST with the token. Null if the dashboard couldn't be reached.
+	// One POST with the token. Null if the dashboard couldn't be reached. X-MCS-Web-Chat (2.7.0) says whether
+	// web_chat is on, so that with it off the dashboard can say web chat was turned off here, rather than that
+	// the server isn't connected (with it off, the web chat connection is never opened).
 	private Reply post(String url, JsonObject body, Duration timeout) {
 		Config c = config;
 		try {
@@ -274,6 +276,7 @@ final class Uploader {
 					.header("Content-Type", "application/json")
 					.header("Authorization", "Bearer " + c.token())
 					.header("User-Agent", userAgent)
+					.header("X-MCS-Web-Chat", c.webChat() ? "on" : "off")
 					.POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
 			HttpResponse<String> res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
 			return new Reply(res.statusCode(), res.body());

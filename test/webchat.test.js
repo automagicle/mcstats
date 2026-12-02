@@ -1,7 +1,7 @@
 // Who may send chat from the dashboard, and as whom: what Admin → Players and Roles say, nothing else.
 import { describe, expect, it } from 'vitest';
-import { env } from 'cloudflare:test';
-import { accountCookie, call, makeServer, newKey, viewerCookie } from './helpers.js';
+import { env, SELF } from 'cloudflare:test';
+import { accountCookie, call, makeServer, newKey, ORIGIN, viewerCookie } from './helpers.js';
 import { hashAccountPassword } from '../src/password.js';
 
 const me = async (s, cookie) => (await call(`/${s.slug}/api/chat/me`, { cookie })).json();
@@ -207,5 +207,63 @@ describe('making an owner', () => {
     const roles = (body) => call(`/${s.slug}/api/admin/roles`, { method: 'POST', cookie: s.cookie, body });
     for (let i = 0; i < 5; i++) expect((await roles({ email: 'x@example.org', role: 'owner', password: `guess-${i}` })).status).toBe(403);
     expect((await roles({ email: 'x@example.org', role: 'owner', password: 'the-owners-password' })).status).toBe(429);
+  });
+});
+
+describe('web chat turned off on the server', () => {
+  // an upload from the mod, saying (mod 2.7.0) whether its web chat is on; undefined: an older mod, saying nothing
+  const online = (key, webChat) => SELF.fetch(`${ORIGIN}/api/ingest/online`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(webChat ? { 'X-MCS-Web-Chat': webChat } : {}) },
+    body: JSON.stringify({ players: [] }),
+  });
+
+  it('says the admin turned it off, not that the server isn\'t connected', async () => {
+    const s = await makeServer('chat-off');
+    const key = await newKey(s);
+    // nothing heard yet: just not connected
+    expect(await me(s, s.cookie)).toMatchObject({ linked: false, off: false });
+
+    expect((await online(key, 'off')).status).toBe(200);
+    expect(await me(s, s.cookie)).toMatchObject({ linked: false, off: true });
+    const sent = await call(`/${s.slug}/api/chat/send`, { method: 'POST', cookie: s.cookie, body: { text: 'hi' } });
+    expect(sent.status).toBe(503);
+    expect(await sent.json()).toMatchObject({ reason: 'off', error: expect.stringContaining('turned web chat off') });
+    // the admin page's connection card, Liveview and the Roles page say so too
+    const admin = await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json();
+    expect(admin.link).toMatchObject({ linked: false, off: true });
+    const live = await (await call(`/${s.slug}/api/liveview`, { cookie: s.cookie })).json();
+    expect(live.server).toMatchObject({ linked: false, chat_off: true });
+    const unlock = await call(`/${s.slug}/api/liveview/unlock`, { method: 'POST', cookie: s.cookie, body: { level: 'viewer', key: 'whatever' } });
+    expect(unlock.status).toBe(409);
+    expect(await unlock.json()).toMatchObject({ reason: 'off' });
+    const roles = await (await call(`/${s.slug}/api/admin/roles`, { cookie: s.cookie })).json();
+    expect(roles).toMatchObject({ linked: false, chat_off: true });
+
+    // someone who can't chat here is told why, not about the server
+    expect(await me(s, `${await viewerCookie(s)}; ${await accountCookie('stranger@example.org')}`)).toMatchObject({ refused: 'not_member', off: false });
+
+    // switched back on: back to "not connected" until the mod connects
+    expect((await online(key, 'on')).status).toBe(200);
+    expect(await me(s, s.cookie)).toMatchObject({ linked: false, off: false });
+    const again = await call(`/${s.slug}/api/chat/send`, { method: 'POST', cookie: s.cookie, body: { text: 'hi' } });
+    expect(await again.json()).toMatchObject({ reason: 'offline' });
+  });
+
+  it('forgets it when an older mod says nothing, or the mod stops uploading', async () => {
+    const s = await makeServer('chat-off-old');
+    const key = await newKey(s);
+    await online(key, 'off');
+    expect(await me(s, s.cookie)).toMatchObject({ off: true });
+    await online(key);
+    expect(await me(s, s.cookie)).toMatchObject({ off: false });
+
+    // last said off long ago: the server may just be down, so it's "not connected" again
+    await online(key, 'off');
+    expect(await me(s, s.cookie)).toMatchObject({ off: true });
+    const stub = env.TENANT.get(env.TENANT.idFromName(s.id));
+    await stub.put('WEB_CHAT_OFF', Math.floor(Date.now() / 1000) - 3600);
+    await stub.load();
+    expect(await me(s, s.cookie)).toMatchObject({ off: false });
   });
 });

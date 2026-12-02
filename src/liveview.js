@@ -33,6 +33,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { siblingEnv } from './tenantenv.js';
 import { loadPerms } from './roles.js';
 import { json, ingestDenied } from './util.js';
+import { webChatOff } from './link.js';
 
 const MAX_VIEWERS = 8;
 const MAX_PAGE_MESSAGE = 8 * 1024; // what the mod accepts from a page
@@ -48,15 +49,17 @@ const mayWatch = new Map(); // email -> when it was last found allowed to watch 
 const MAY_WATCH_MS = 20_000;
 
 // What the mod last said about Liveview on the server: { linked, version, live: { enabled, control,
-// viewer_key, control_key } | null }. live is null when the mod is older than 2.0.0 or not connected.
+// viewer_key, control_key } | null, chat_off }. live is null when the mod is older than 2.0.0 or not connected.
+// chat_off: not connected because the server's admin turned web chat off, which Liveview needs (src/link.js).
 async function serverState(env) {
-  if (!env.LINK) return { linked: false, version: null, live: null };
+  const chat_off = webChatOff(env);
+  if (!env.LINK) return { linked: false, version: null, live: null, chat_off };
   try {
     const s = await (await link(env).fetch('https://link/status')).json();
-    return { linked: !!s.linked, version: s.version ?? null, live: s.linked ? s.liveview ?? null : null };
+    return { linked: !!s.linked, version: s.version ?? null, live: s.linked ? s.liveview ?? null : null, chat_off: !s.linked && chat_off };
   } catch (err) {
     console.error('liveview state:', err.message);
-    return { linked: false, version: null, live: null };
+    return { linked: false, version: null, live: null, chat_off };
   }
 }
 
@@ -72,13 +75,14 @@ function grants(perms, email, live) {
   return { view, control: view && level === 'control' && !!live.control && !!perms.liveview_op };
 }
 
-// For the roles page: { linked, access: { email: 'viewer' | 'control' } } as the server has it.
+// For the roles page: { linked, chat_off, access: { email: 'viewer' | 'control' } } as the server has it.
 export async function serverAccess(env) {
   const s = await serverState(env);
-  return { linked: s.linked, access: s.live?.access || {} };
+  return { linked: s.linked, chat_off: s.chat_off, access: s.live?.access || {} };
 }
 
-// GET /api/liveview: { server: { linked, version, liveview, control, keys: { viewer, control } }, may_control, view, control }
+// GET /api/liveview: { server: { linked, chat_off, version, liveview, control, keys: { viewer, control } }, may_control, view, control }
+//   server.chat_off  not connected because the server's admin turned web chat off (Liveview needs it)
 //   server.liveview  whether the server has Liveview at all (false: mod too old, or turned off)
 //   server.control   whether the server lets the dashboard run commands
 //   server.keys      which keys have been made in game
@@ -89,6 +93,7 @@ async function liveviewState(env, who) {
   return json({
     server: {
       linked: s.linked,
+      chat_off: s.chat_off,
       version: s.version,
       liveview: !!s.live?.enabled,
       old: s.linked && !s.live, // connected, but the mod doesn't know about Liveview (older than 2.0.0)
@@ -122,6 +127,7 @@ async function unlock(request, env, url, who) {
   if (level === 'control' && !who.perms.liveview_op) return json({ error: 'not allowed', reason: 'not_allowed' }, 403);
 
   const s = await serverState(env);
+  if (!s.linked && s.chat_off) return json({ error: 'The server’s admin has turned web chat off, and Liveview needs it.', reason: 'off' }, 409);
   if (!s.linked) return json({ error: "The server isn't connected right now.", reason: 'offline' }, 503);
   if (!s.live?.enabled) return json({ error: 'Liveview is off on the server.', reason: 'off' }, 409);
   // the control key is a second step: watching comes first
@@ -286,12 +292,6 @@ export class LiveRelay extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
 
-    if (url.pathname === '/mod') {
-      for (const old of this.ctx.getWebSockets('mod')) {
-        try { old.close(CLOSE.REPLACED, 'replaced by a newer connection'); } catch {}
-      }
-      const [client, server] = Object.values(new WebSocketPair());
-      server.serializeAttachment({ mod: true, at: Date.now() });
     // the server closed (src/closing.js): every connection ends, the mod's and the pages'
     if (url.pathname === '/drop' && request.method === 'POST') {
       for (const ws of this.ctx.getWebSockets()) {
@@ -301,6 +301,12 @@ export class LiveRelay extends DurableObject {
       return new Response(null, { status: 204 });
     }
 
+    if (url.pathname === '/mod') {
+      for (const old of this.ctx.getWebSockets('mod')) {
+        try { old.close(CLOSE.REPLACED, 'replaced by a newer connection'); } catch {}
+      }
+      const [client, server] = Object.values(new WebSocketPair());
+      server.serializeAttachment({ mod: true, at: Date.now() });
       this.ctx.acceptWebSocket(server, ['mod']);
       // everyone already waiting; each starts with controls off (its page switches them on again if they were)
       for (const [v, ws] of this.pageSockets()) {

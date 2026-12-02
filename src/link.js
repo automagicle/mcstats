@@ -52,8 +52,24 @@ const BURST_MS = 30_000;
 const QUIET_MS = 100_000;
 const link = (env) => env.LINK.get(env.LINK.idFromName('server'));
 
-// What the web chat connection is doing, for the logs and the admin page: { linked, sockets, version,
-// connected_ago, heard_ago, started_ago (this object), log: recent connects and closes }.
+// The server's admin switched web chat off in the mod's config (web_chat=false), and the mod said so in an
+// upload within the last few minutes (mod 2.7.0; src/tenant.js noteWebChat). The mod then never opens the web
+// chat connection, so without this the dashboard could only say the server isn't connected, though its chat
+// and stats are still arriving.
+const WEB_CHAT_OFF_FRESH = 300;
+export function webChatOff(env) {
+  const at = Number(env.WEB_CHAT_OFF) || 0;
+  return at > 0 && Date.now() / 1000 - at < WEB_CHAT_OFF_FRESH;
+}
+export const WEB_CHAT_OFF_TEXT = 'The server’s admin has turned web chat off (web_chat=false in the mod’s config), so messages from here can’t reach the game.';
+
+// A refusal from ServerLink because the mod isn't connected, said as what it is when web chat was turned off:
+// { status, body } with reason 'off' instead of 'offline'.
+function offInstead(env, status, body) {
+  if (body?.reason !== 'offline' || !webChatOff(env)) return { status, body };
+  return { status: 503, body: { error: WEB_CHAT_OFF_TEXT, reason: 'off' } };
+}
+
 export async function linkProbe(env) {
   try {
     return await (await link(env).fetch('https://link/probe')).json();
@@ -62,10 +78,14 @@ export async function linkProbe(env) {
   }
 }
 
+// What the web chat connection is doing, for the logs and the admin page: { linked, sockets, version,
+// connected_ago, heard_ago, started_ago (this object), log: recent connects and closes, off: not connected
+// because the server's admin turned web chat off }.
 export async function linkStatus(env) {
   if (!env.LINK) return null;
   try {
-    return await (await link(env).fetch('https://link/status')).json();
+    const s = await (await link(env).fetch('https://link/status')).json();
+    return { ...s, off: !s.linked && webChatOff(env) };
   } catch (err) {
     console.error('link status:', err.message);
     return null;
@@ -106,7 +126,7 @@ export async function sendFromDiscord(env, { name, guest = false, key, text }) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: guest ? name : await gameName(env, name), key, text: cleanWebText(text), via: 'discord', guest }),
   });
-  return { status: res.status, body: await res.json().catch(() => ({})) };
+  return offInstead(env, res.status, await res.json().catch(() => ({})));
 }
 
 // One line of plain text: no control characters or § formatting codes.
@@ -188,7 +208,8 @@ const REFUSALS = {
   blocked: 'This account isn’t allowed to send messages from the dashboard. An admin can change that on Admin → Roles.',
 };
 
-// GET /api/chat/me: who you'd be sending as, and whether the server is connected.
+// GET /api/chat/me: who you'd be sending as, and whether the server is connected (linked), or has web chat
+// turned off (off).
 export async function webChatMe(env, who) {
   // someone who can't chat here is told why, rather than "not on the roster"
   const refused = chatRefusal(who);
@@ -197,13 +218,14 @@ export async function webChatMe(env, who) {
   // the connection itself, whoever is asking (it was only looked up for players, so everyone else was told
   // "not connected" whatever the truth)
   const linked = blocked ? false : (await linkUp(env)) === true;
+  const off = !blocked && !linked && webChatOff(env);
   // a player who asked in game to connect this account, waiting for its yes (src/connect.js)
   const ask = who.email ? await pendingFor(env.DB, who.email) : null;
   // the account's picture can be its player's head (src/picture.js): the directory's copy of who it is here
   if (who.email) await notePlayer(env, who.email, await playerOfEmail(env, who.email, currentSeason(env)).catch(() => null));
   return json({
     email: who.email, account: who.email ?? who.account ?? null, ign: player?.ign ?? null, team: player?.team ?? null, admin: !!player?.admin, connected: !!player?.connected,
-    linked, max: MAX_WEB_CHAT, blocked, refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,
+    linked, off, max: MAX_WEB_CHAT, blocked, refused, connect: ask ? { name: ask.name, at: ask.requested_at } : null,
   });
 }
 
@@ -249,7 +271,10 @@ export async function sendWebChat(request, env, url, who) {
       body: JSON.stringify({ name: sendAs, admin: !!player.admin, key: player.admin ? who.email : player.ign, target: command.target, text: command.text }),
     });
     const r = await res.json().catch(() => ({ error: 'Something went wrong.' }));
-    if (!res.ok) return json(r, res.status);
+    if (!res.ok) {
+      const refused = offInstead(env, res.status, r);
+      return json(refused.body, refused.status);
+    }
     const whisper = await deliverWhisper(env, { sender, target: r.to, text: command.text, via: 'web' });
     return json({ ok: true, whisper, where: r.where, unsure: !!r.unsure });
   }
@@ -261,6 +286,10 @@ export async function sendWebChat(request, env, url, who) {
     body: JSON.stringify(player.admin ? { admin: true, key: who.email, text } : { name: sendAs, key: player.ign, text }),
   });
   console.log(`web chat send: HTTP ${res.status} after ${Date.now() - began}ms`);
+  if (res.status === 503 && webChatOff(env)) {
+    const refused = offInstead(env, res.status, await res.json().catch(() => ({})));
+    return json(refused.body, refused.status);
+  }
   return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
@@ -367,6 +396,14 @@ export class ServerLink extends DurableObject {
     const reqUrl = new URL(request.url);
     const path = reqUrl.pathname;
 
+    // the server closed (src/closing.js): the mod's connection ends, and its key no longer lets it back
+    if (path === '/drop' && request.method === 'POST') {
+      for (const ws of this.ctx.getWebSockets()) {
+        try { ws.close(4003, 'the server was closed'); } catch {}
+      }
+      return new Response(null, { status: 204 });
+    }
+
     if (path === '/connect') {
       const page = reqUrl.searchParams.get('page') || '';
       // One server at a time: a new connection (say, after a restart) replaces any old one.
@@ -396,14 +433,6 @@ export class ServerLink extends DurableObject {
       server.send(JSON.stringify({ type: 'hello', max: MAX_WEB_CHAT, ...(page && { page }), commands_off: off }));
       // a newer mod than this one is out (src/modupdate.js): 2.1.0 and newer tell operators in game; older ones ignore it
       const update = ua ? modUpdateMessage(ua[1], 8, mc ? mc[1] : null, edition) : null;
-    // the server closed (src/closing.js): the mod's connection ends, and its key no longer lets it back
-    if (path === '/drop' && request.method === 'POST') {
-      for (const ws of this.ctx.getWebSockets()) {
-        try { ws.close(4003, 'the server was closed'); } catch {}
-      }
-      return new Response(null, { status: 204 });
-    }
-
       if (update) server.send(JSON.stringify(update));
       server.send(JSON.stringify({ type: 'web', names: await this.webList() }));
       this.ctx.waitUntil(tellPresence(this.env, '/link', { up: true }));

@@ -4494,6 +4494,7 @@ function renderComposer() {
     : refused ? 'This account isn’t allowed to send messages here · an admin can change that'
     : !me.ign && !me.admin
     ? (me.email ? 'Connect your Minecraft player to send messages · /mcstats connect in game' : 'Sign in to send messages')
+    : !me.linked && me.off ? 'The server’s admin turned web chat off · /w still reaches people on the website'
     : !me.linked ? "The server isn't connected · /w still reaches people on the website"
     : `Message the server as ${me.admin ? 'Admin' : shownName(me.ign)} · /w to whisper`;
   $('#chat-compose-me').replaceChildren(me.admin ? adminTag() : me.ign ? headImg(me.ign, 24) : '');
@@ -4672,10 +4673,10 @@ async function sendChat() {
     const body = await res.json().catch(() => ({}));
     if (res.status === 401) throw new Error('Your login expired; reload the page to sign in again.');
     if (!res.ok) {
-      if (body.reason === 'offline') me.linked = false;
+      if (body.reason === 'offline' || body.reason === 'off') { me.linked = false; me.off = body.reason === 'off'; }
       throw new Error(body.error || `Couldn't send it (HTTP ${res.status}).`);
     }
-    me.linked = true; // it got through, so the box stops saying otherwise
+    me.linked = true; me.off = false; // it got through, so the box stops saying otherwise
     if (body.unsure) {
       // the server didn't answer in time, which isn't a no: it stays "sending…" while the log is watched for it
       watchPending(p, 8_000, () => {
@@ -8147,7 +8148,9 @@ function renderRoles() {
     }
   };
   const serverCell = (u) => {
-    if (!d.linked) return el('span', { class: 'muted', text: 'server off' });
+    if (!d.linked) return d.chat_off
+      ? el('span', { class: 'muted', text: 'web chat off', title: 'The server’s admin turned web chat off (web_chat=false in the mod’s config), and Liveview needs it' })
+      : el('span', { class: 'muted', text: 'server off' });
     if (u.server === 'control') return el('span', { class: 'role-server control', text: 'Watch and control', title: 'The Minecraft server lets this account watch and use controls' });
     if (u.server === 'viewer') return el('span', { class: 'role-server', text: 'Watch', title: 'The Minecraft server lets this account watch' });
     return el('span', { class: 'muted', text: 'Not let in', title: 'They enter the viewer key in the Liveview tab, or an operator runs /liveview access viewer with their email in game' });
@@ -9029,9 +9032,10 @@ function renderAdmin() {
       !l ? empty('Couldn’t be checked.') : el('div', {},
         el('div', { class: 'adm-link-now' },
           el('span', { class: `adm-link-dot${l.linked ? ' up' : ''}` }),
-          el('strong', { text: l.linked ? 'Connected' : 'Not connected' }),
+          el('strong', { text: l.linked ? 'Connected' : l.off ? 'Turned off on the server' : 'Not connected' }),
           el('span', { class: 'muted', text: l.linked
             ? `mod ${l.version || '(version unknown)'}${l.version && !d.mod_update ? ' (the newest)' : ''}${l.connected_ago != null ? ` · connected ${secs(l.connected_ago)} ago` : ''} · last heard ${secs(l.heard_ago)} ago`
+            : l.off ? 'web_chat=false in the mod’s config: the mod still uploads chat and stats, but messages and Liveview can’t reach the game until it’s set back to true'
             : 'messages can’t reach the game until the mod reconnects' })),
         el('div', { class: 'adm-form' }, button('Test connection', async () => {
           linkNote.textContent = 'Testing…';
@@ -9524,6 +9528,7 @@ function renderDiscordAdmin() {
   if (d.link.broken) health.push(el('p', { class: 'site-err', text: `Posting stopped: ${d.link.broken} Pick a setup again to start it.` }));
   if (g.error) health.push(el('p', { class: 'site-err', text: g.error }));
   health.push(note(d.mod.linked ? `The Minecraft server’s mod is connected (${d.mod.version || 'version unknown'}).`
+    : d.mod.off ? 'The Minecraft server’s admin turned web chat off (web_chat=false in the mod’s config): chat and deaths still come, but /say can’t reach the game.'
     : d.has_mod ? 'The Minecraft server’s mod isn’t connected right now: chat, deaths and /say wait for it.'
       : 'The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.'));
   const linkedBy = d.link.linked_by ? ` by ${d.link.linked_by}` : '';
@@ -10289,6 +10294,7 @@ function onLink(up) {
   const me = compose.me;
   if (!me || me.linked === up) return;
   me.linked = up;
+  if (up) me.off = false;
   compose.checked = Date.now();
   renderComposer();
 }

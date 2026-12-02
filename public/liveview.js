@@ -3817,6 +3817,11 @@ const GATES = {
     text: ['Liveview needs version 2.0.0 or newer of the mcstats mod on the Minecraft server.'],
     retry: true
   },
+  chatOff: {
+    title: 'Web chat is off on the server',
+    text: ['Liveview goes through the web chat connection, and the server’s admin switched it off in the mod’s settings: ', code('web_chat=false'), ' in ', code('config/mcstats-chat.properties'), '.'],
+    retry: true
+  },
   off: {
     title: 'Liveview is off on the server',
     text: ['It’s switched off in the mod’s settings: ', code('liveview=false'), ' in ', code('config/mcstats-chat.properties'), '.'],
@@ -3853,7 +3858,7 @@ function showGate(kind) {
 
 function gateFor(a) {
   if (a.forbidden) return 'forbidden';
-  if (!a.server.linked) return 'offline';
+  if (!a.server.linked) return a.server.chat_off ? 'chatOff' : 'offline';
   if (a.server.old) return 'old';
   if (!a.server.liveview) return 'off';
   if (!a.server.keys.viewer) return 'noKey';

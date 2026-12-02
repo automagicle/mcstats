@@ -130,7 +130,7 @@ async function state(env, srv, owner) {
     ...base,
     link: { ...srv.link, linked_by: owner ? srv.link.linked_by : null, guild_name: info.guild?.name ?? srv.link.guild_name },
     guild: info.error ? { error: info.error } : { channels: info.channels, can_make_channels: info.can_make_channels, suggested: suggestChannels(info, srv.name) },
-    feeds, relay, mod: { linked: !!mod?.linked, version: mod?.version ?? mod?.last_version ?? null },
+    feeds, relay, mod: { linked: !!mod?.linked, off: !!mod?.off, version: mod?.version ?? mod?.last_version ?? null },
     players,
   };
 }

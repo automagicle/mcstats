@@ -14,6 +14,8 @@
 //   ADMIN_EMAIL             not used: who's an admin is in this server's user_perms (roles)
 //   CHAT_INGEST_TOKEN       not passed on: the mod's key is checked before a request gets here,
 //                           and INGEST_OK says it was
+//   WEB_CHAT_OFF            when an upload from the mod last said its web chat is switched off (src/tenant.js
+//                           noteWebChat; read by src/link.js webChatOff). Not a setting anyone can change
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
@@ -38,6 +40,7 @@ export function tenantEnv(raw, tenant, db, settings = {}, extra = {}) {
   const out = {};
   for (const k of SHARED) if (raw[k] !== undefined) out[k] = raw[k];
   for (const [k, v] of Object.entries(settings)) if (SETTING_RE.test(k)) out[k] = v;
+  if (settings.WEB_CHAT_OFF) out.WEB_CHAT_OFF = settings.WEB_CHAT_OFF;
   out.TZ_NAME ||= 'UTC';
   out.CURRENT_SEASON ||= '1';
   return {
