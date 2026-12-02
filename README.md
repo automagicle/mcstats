@@ -343,7 +343,9 @@ The web chat connection card shows the server mod's link and tests it. When the 
 off in the mod's config (`web_chat=false`), the mod never opens that link, but from 2.7.0 it says so with each upload
 (`X-MCS-Web-Chat: off`). The card, the Chat log's message box, Liveview and the Discord bot's status then say web chat
 was turned off on the server, rather than that the server isn't connected (`webChatOff()` in src/link.js; it lapses
-5 minutes after the last upload that said so).
+5 minutes after the last upload that said so). Every upload that gets in is answered with the server's page
+(`X-MCS-Page`, src/index.js `ingest()`), as the link's hello is: mod 2.7.1 and newer link to it in their "stats are
+tracked by mcstats" notice and `/mcstats` menus, so those work with web chat off too.
 
 ### Roles (who may do what)
 

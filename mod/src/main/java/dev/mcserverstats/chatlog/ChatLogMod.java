@@ -146,10 +146,18 @@ public final class ChatLogMod {
 		uploader.packAssets(packLooks::asset);
 		// players connect their mcstats account in game (2.3.0), to chat as themselves from the website
 		McstatsCommands.load(dir.resolve("mcstats-commands-off.txt")); // the ones switched off on the dashboard (2.4.0)
-		menus = new McstatsMenus(profiles, link::page, new Accounts(link));
+		menus = new McstatsMenus(profiles, this::page, new Accounts(link));
 		advancements = new AdvancementReporter(uploader);
 		// "this server's stats are tracked by mcstats", every 15 minutes and on each join
-		notice = new TrackingNotice(link::page, this::unlogged);
+		notice = new TrackingNotice(this::page, this::unlogged);
+	}
+
+	// This server's pages on the dashboard ("https://…/<server>/"), or null while nobody has said: the web chat
+	// connection's hello says it, and so does every upload (2.7.1), which is how a server with web_chat=false
+	// knows it. Without it there's nothing to link to, and the tracking notice isn't sent.
+	private String page() {
+		String p = link.page();
+		return p != null ? p : uploader.page();
 	}
 
 	public LiveviewMod liveview() {

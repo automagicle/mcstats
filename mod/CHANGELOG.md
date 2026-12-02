@@ -21,6 +21,16 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.7.1 (2026-12-02)
+
+### Fixed
+
+- **The "stats are tracked by mcstats" message now shows with web chat off.** Players are told, when they join and
+  every 15 minutes, that the server's stats are on mcstats, with a link to its page. The mod only learned that link
+  over the web chat connection, so with `web_chat=false` the message was never sent. The dashboard now gives the
+  link with every upload too. The `/mcstats` menus' links work with web chat off for the same reason. Nothing to
+  change in your config.
+
 ## 2.7.0 (2026-12-01)
 
 ### Added

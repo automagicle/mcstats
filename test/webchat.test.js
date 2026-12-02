@@ -250,6 +250,25 @@ describe('web chat turned off on the server', () => {
     expect(await again.json()).toMatchObject({ reason: 'offline' });
   });
 
+  it('every upload that gets in says where the server’s page is, for the mod’s notice (mod 2.7.1)', async () => {
+    const s = await makeServer('chat-off-page');
+    const key = await newKey(s);
+    const res = await online(key, 'off');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-MCS-Page')).toMatch(/^https:\/\/[a-z0-9.-]+\/chat-off-page\/$/);
+    // the chat upload too, not only the online list
+    const chat = await SELF.fetch(`${ORIGIN}/api/ingest/chat`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events: [] }),
+    });
+    expect(chat.headers.get('X-MCS-Page')).toMatch(/^https:\/\/[a-z0-9.-]+\/chat-off-page\/$/);
+    // and nothing about any server for a key that doesn't get in
+    const wrong = await online(`mcs_${s.id}_${'x'.repeat(40)}`, 'off');
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers.get('X-MCS-Page')).toBe(null);
+  });
+
   it('forgets it when an older mod says nothing, or the mod stops uploading', async () => {
     const s = await makeServer('chat-off-old');
     const key = await newKey(s);

@@ -14,9 +14,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 // Lets players know this server's stats are tracked by mcstats, with a link to the server's page: everyone on
-// hears it every 15 minutes the server is up, and each player hears it shortly after they join. Only while the
-// server is connected to mcstats (the dashboard's hello has said where its page is); before that there's
-// nothing to link to, and nothing is being tracked. Never goes in the chat log.
+// hears it every 15 minutes the server is up, and each player hears it shortly after they join. Only once the
+// dashboard has said where the server's page is: the web chat connection's hello, or any upload that got in
+// (2.7.1; before that a server with web_chat=false never sent it). Until then there's nothing to link to, and
+// nothing is being tracked. Never goes in the chat log.
 final class TrackingNotice {
 	private static final long EVERY_NANOS = 15L * 60 * 1_000_000_000L;
 	// after a join, so it lands below the join message and whatever else greets them, not lost among it

@@ -22,7 +22,30 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Website
+
+- **Removing a server from Your servers now leaves it**, and the page says so. If you're the server's only owner,
+  make someone else an owner first. **The last person to remove a server is warned that this disconnects it:** its
+  page, join link, mod key and Discord bot stop working at once, and it's deleted 7 days later, freeing its address.
+  Until then it's under "Closing" on Your servers, with **Keep it** to undo. (**Saved** on a server's page still
+  only takes it off your list.)
+- **Your servers lists the server you opened last at the top**, and says when you last opened each one. Servers
+  can no longer be dragged into an order.
+- **"Web chat is turned off" instead of "not connected"** when the server's admin switched web chat off in the mod's
+  config (`web_chat=false`): in the Chat log's message box and when a message is refused, on Admin's web chat
+  connection card and Roles, in Liveview (which needs web chat) and in the Discord bot's status (needs mod 2.7.0).
+- **Item tooltips look exactly like the game's**: drawn in Minecraft's own font, with its shadows and italics, in
+  its dark purple box. This covers the held weapon on player pages, items in the chat log and the RPG equipment slots.
+- **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as
+  an inventory does in game.
+
+## 2026-12-02 · mod 2.7.1
+
+### Mod 2.7.1
+
+- **Players are told the server's stats are on mcstats even with web chat off.** The "tracked by mcstats" message
+  needed the web chat connection for its link, so servers with `web_chat=false` never showed it.
+  [Details](mod/CHANGELOG.md#271-2026-12-02).
 
 ## 2026-12-01 · mod 2.6.1, 2.6.2, 2.7.0
 
@@ -44,20 +67,6 @@ Nothing yet.
 
 ### Website
 
-- **Removing a server from Your servers now leaves it**, and the page says so. If you're the server's only owner,
-  make someone else an owner first. **The last person to remove a server is warned that this disconnects it:** its
-  page, join link, mod key and Discord bot stop working at once, and it's deleted 7 days later, freeing its address.
-  Until then it's under "Closing" on Your servers, with **Keep it** to undo. (**Saved** on a server's page still
-  only takes it off your list.)
-- **Your servers lists the server you opened last at the top**, and says when you last opened each one. Servers
-  can no longer be dragged into an order.
-- **"Web chat is turned off" instead of "not connected"** when the server's admin switched web chat off in the mod's
-  config (`web_chat=false`): in the Chat log's message box and when a message is refused, on Admin's web chat
-  connection card and Roles, in Liveview (which needs web chat) and in the Discord bot's status (needs mod 2.7.0).
-- **Item tooltips look exactly like the game's**: drawn in Minecraft's own font, with its shadows and italics, in
-  its dark purple box. This covers the held weapon on player pages, items in the chat log and the RPG equipment slots.
-- **The RPG equipment slots show enchanted gear with the game's moving glint, and leather armor in its dye**, as
-  an inventory does in game.
 - **The setup page's config file is just the key**, with no address to copy (needs mod 2.6.1; a file with a `url=`
   line still works on any version). If nothing arrives, its tips say a `url=` line isn't needed.
 - **Find a player from any page.** The search box at the top of the dashboard (or press `/`) finds a player by

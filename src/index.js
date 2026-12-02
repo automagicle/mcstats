@@ -171,9 +171,17 @@ async function ingest(request, env, url, ctx, kind) {
   // whether the mod's web chat is switched on (mod 2.7.0, src/tenant.js noteWebChat): forServer drops every
   // X-MCS- header the request came with, so the one the mod sends is passed on here, as 'on' or 'off' only
   const webChat = request.headers.get('X-MCS-Web-Chat');
-  return stub.fetch(forServer(request, url, url.pathname, {
+  const res = await stub.fetch(forServer(request, url, url.pathname, {
     'X-MCS-Ingest': '1', ...(webChat === 'on' || webChat === 'off' ? { 'X-MCS-Web-Chat': webChat } : {}),
   }));
+  if (!res.ok) return res;
+  // Where this server's pages are, on every upload that got in (mod 2.7.1): the mod links to it in its "stats are
+  // tracked by mcstats" notice and its /mcstats menus. The web chat connection's hello says the same, but a server
+  // with web_chat=false never opens that, and without this the notice was never sent there. Ends in a slash, as
+  // the hello's does (the mod only takes an address that does).
+  const out = new Response(res.body, res);
+  out.headers.set('X-MCS-Page', `${uploadOrigin(env, url)}/${encodeURIComponent(row.slug)}/`);
+  return out;
 }
 
 // rest: what follows /<slug> in the address. '' is the server's page (its current season), /sN an earlier

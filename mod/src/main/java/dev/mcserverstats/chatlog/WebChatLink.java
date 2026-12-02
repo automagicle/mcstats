@@ -341,6 +341,12 @@ final class WebChatLink {
 		return page;
 	}
 
+	// Whether the dashboard's address for this server's pages looks like one: http(s), ending in a slash. Uploads
+	// say it too (Uploader, X-MCS-Page), and the same check goes for both.
+	static boolean pageOk(String p) {
+		return p != null && p.matches("https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._~/-]*)?/");
+	}
+
 	private static java.util.List<String> strings(com.google.gson.JsonArray a) {
 		java.util.List<String> out = new java.util.ArrayList<>();
 		for (JsonElement e : a) if (e.isJsonPrimitive() && out.size() < 64) out.add(e.getAsString());
@@ -359,7 +365,7 @@ final class WebChatLink {
 		if (type.equals("hello")) { // the dashboard's greeting; from 2.2.0's dashboard it says where this server's pages are
 			if (m.has("page") && m.get("page").isJsonPrimitive()) {
 				String p = m.get("page").getAsString();
-				if (p.matches("https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._~/-]*)?/")) page = p;
+				if (pageOk(p)) page = p;
 			}
 			if (m.has("commands_off") && m.get("commands_off").isJsonArray()) handler.commands(strings(m.getAsJsonArray("commands_off")));
 			return;

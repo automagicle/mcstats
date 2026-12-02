@@ -73,6 +73,8 @@ final class Uploader {
 	// it last said so. WebChatLink reconnects when this goes on too long.
 	private volatile long linkDownSince;
 	private volatile long linkDownLast;
+	// this server's pages on the dashboard, as the last upload that got in said (X-MCS-Page, 2.7.1); null until then
+	private volatile String page;
 	private long nextAttempt;
 	private long backoff;
 	private String lastWarning;
@@ -265,6 +267,13 @@ final class Uploader {
 
 	private record Reply(int status, String body) {}
 
+	// Where this server's pages are on the dashboard, as uploads say (X-MCS-Page, 2.7.1): what the tracking notice
+	// and /mcstats link to when the web chat connection hasn't said, because web_chat=false never opens it. Null
+	// until an upload has got in, or from a dashboard that doesn't say.
+	String page() {
+		return page;
+	}
+
 	// One POST with the token. Null if the dashboard couldn't be reached. X-MCS-Web-Chat (2.7.0) says whether
 	// web_chat is on, so that with it off the dashboard can say web chat was turned off here, rather than that
 	// the server isn't connected (with it off, the web chat connection is never opened).
@@ -279,6 +288,10 @@ final class Uploader {
 					.header("X-MCS-Web-Chat", c.webChat() ? "on" : "off")
 					.POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
 			HttpResponse<String> res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+			if (res.statusCode() >= 200 && res.statusCode() < 300) {
+				String p = res.headers().firstValue("X-MCS-Page").orElse(null);
+				if (WebChatLink.pageOk(p)) page = p;
+			}
 			return new Reply(res.statusCode(), res.body());
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
