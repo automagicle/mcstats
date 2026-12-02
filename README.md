@@ -488,7 +488,7 @@ and the Chat log's online bar) change within a second or two of someone joining 
 - Hidden players are left out and other accounts are shown as the player they belong to, as everywhere else; the admin
   page's changes reach open pages at once.
 - With no list for 75 seconds (the server asleep, the mod not running, or the connection down) a page goes back to the
-  minute check's numbers, and keeps trying to reconnect (up to a minute apart). A shutdown shows as *Paused* at once.
+  minute check's numbers, and keeps trying to reconnect (up to a minute apart). A shutdown shows as *Offline* at once.
 - Cost: no database reads per page. The object sleeps between updates and keeps what it knows in its own storage; it reads
   the hidden players and aliases at most every 5 minutes and a newcomer's session start when there's no join line for
   them. A tab in the background lets go of its connection after 15 minutes (whispers reach it until then).
@@ -967,7 +967,7 @@ connections; the page reconnects by itself.
   **Search** (the button at the top, or ⌘F / Ctrl+F on the chat page) finds messages and names as you type; its filters
   narrow it to message text or names only, one player, or one kind of message (chat, deaths, advancements, joins and
   leaves). Picking a result opens the chat there. When the server shuts down (the mod logs "Server stopped"), the status
-  at the top says **Paused** until it's back. Chat, deaths and advancements you haven't seen yet are counted in red
+  at the top says **Offline** until it's back. Chat, deaths and advancements you haven't seen yet are counted in red
   on the Chat log tab and in the page title, and on the jump button while you're scrolled up. The count is remembered in
   the browser, and a "New" line marks where they start when you open the page. Both the graph and the bar of who's online now
   (along the bottom) fold away, and the page remembers that.

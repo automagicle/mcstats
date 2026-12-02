@@ -2238,7 +2238,7 @@ function renderLive() {
     text.textContent = 'Waiting for first check';
   } else if (paused) {
     live.dataset.state = 'paused';
-    text.textContent = 'Paused';
+    text.textContent = 'Offline';
   } else if (nowSec() - last.ts > 300) {
     live.dataset.state = 'none';
     text.textContent = `No data since ${ago(last.ts)}`;
@@ -5182,10 +5182,10 @@ function renderChatOnline() {
   const empty = $('#chat-online-empty');
   const paused = pausedSince();
   empty.hidden = fresh && online.length > 0;
-  empty.textContent = paused ? `Server paused since ${clock(paused)}`
+  empty.textContent = paused ? `Server offline since ${clock(paused)}`
     : !fresh ? 'No recent data' : !last.up ? 'Server offline' : 'Nobody online right now';
   const n = fresh && last.up ? last.online : 0;
-  $('#chat-online-pill-text').textContent = paused ? 'Paused' : !fresh ? 'No data' : !last.up ? 'Offline' : `${n} online`;
+  $('#chat-online-pill-text').textContent = paused ? 'Offline' : !fresh ? 'No data' : !last.up ? 'Offline' : `${n} online`;
   $('#chat-online-pill').classList.toggle('none', !n);
 }
 

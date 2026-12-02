@@ -22,7 +22,9 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Website
+
+- A server that has stopped shows as "Offline" at the top of its page and in the chat log, instead of "Paused".
 
 ## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0
 
