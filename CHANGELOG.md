@@ -24,11 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-1
+## 2026-12-01
 
 ### Website
 
-- Write "©2026 Empty Console. All Rights Reserved" in website front page footer
+- **"Link a server"** instead of "Create a server" on every button that leads to /new (the landing page, /account
+  and Your servers), since you link a Minecraft server you already run rather than make one. The /new page's
+  first step and its title say so too; its address stays /new.
+- The landing page's footer says "© 2026 Empty Console. All Rights Reserved."
 
 ## 2026-11-30 · mod 2.6.0
 
