@@ -18,7 +18,8 @@ import net.minecraft.server.level.ServerPlayer;
 // dashboard has said where the server's page is: the web chat connection's hello, or any upload that got in
 // (2.7.1; before that a server with web_chat=false never sent it). Until then there's nothing to link to, and
 // nothing is being tracked. The one for everyone goes in the chat log as a server message (2.9.1), since everyone
-// on saw it; the one after a join doesn't, since only the player who joined saw it.
+// on saw it, even with system_messages=false (2.9.2); the one after a join doesn't, since only the player who
+// joined saw it.
 final class TrackingNotice {
 	private static final long EVERY_NANOS = 15L * 60 * 1_000_000_000L;
 	// after a join, so it lands below the join message and whatever else greets them, not lost among it
@@ -79,7 +80,7 @@ final class TrackingNotice {
 		}
 	}
 
-	// "[mcstats] This server's stats are tracked by mcstats.live. See them at https://mcstats.live/<server>/", and on
+	// "[mcstats.live] This server's stats are tracked by mcstats.live. See them at https://mcstats.live/<server>/", and on
 	// a second line an invitation to link a server of your own at https://mcstats.live/, both links clickable; null
 	// while the page isn't known.
 	Component message() {
@@ -87,7 +88,7 @@ final class TrackingNotice {
 		if (url == null) return null;
 		MutableComponent link = clickable(url);
 		return Component.empty()
-				.append(Component.literal("[mcstats] ").withStyle(ChatFormatting.GRAY))
+				.append(Component.literal("[mcstats.live] ").withStyle(ChatFormatting.GRAY))
 				.append(Component.literal("This server's stats are tracked by mcstats.live. See them at ").withStyle(ChatFormatting.GREEN))
 				.append(link)
 				.append(Component.literal("\nEasily link your own server at ").withStyle(ChatFormatting.GREEN))

@@ -22,13 +22,9 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-### Mod 2.9.1
+Nothing yet.
 
-The "stats are tracked by mcstats" message sent to everyone every 15 minutes now shows in the chat log; the one a
-player gets after joining still doesn't. The message now says mcstats.live and invites players to link a server of
-their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
-
-## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0, 2.9.0
+## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0, 2.9.0, 2.9.1, 2.9.2
 
 ### Website
 
@@ -123,6 +119,18 @@ their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 
 - Footers, the header label, the help text and the buttons ("View on mcstats.live", "Link with mcstats.live") say
   mcstats.live, and so do the `/mcstats` and `/mcstats unlink` descriptions.
+
+### Mod 2.9.2
+
+The "tracked by mcstats.live" message starts with `[mcstats.live]` instead of `[mcstats]`, and the 15-minute one is
+always in the chat log, even with `system_messages=false`.
+[Details](mod/CHANGELOG.md#292-2026-12-02)
+
+### Mod 2.9.1
+
+The "stats are tracked by mcstats" message sent to everyone every 15 minutes now shows in the chat log; the one a
+player gets after joining still doesn't. The message now says mcstats.live and invites players to link a server of
+their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 
 ### Mod 2.9.0
 

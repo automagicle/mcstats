@@ -21,6 +21,14 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.9.2 (2026-12-02)
+
+### Changed
+
+- **The "tracked by mcstats.live" message starts with `[mcstats.live]`**, instead of `[mcstats]`, to match the name
+  it gives.
+- **The 15-minute message is always in the chat log**, even with `system_messages=false`, since everyone on saw it.
+
 ## 2.9.1 (2026-12-02)
 
 ### Changed

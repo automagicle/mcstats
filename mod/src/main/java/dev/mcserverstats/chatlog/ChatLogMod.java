@@ -149,7 +149,7 @@ public final class ChatLogMod {
 		menus = new McstatsMenus(profiles, this::page, new Accounts(link));
 		advancements = new AdvancementReporter(uploader);
 		// "this server's stats are tracked by mcstats", every 15 minutes and on each join
-		notice = new TrackingNotice(this::page, this::unlogged, this::sentToEveryone);
+		notice = new TrackingNotice(this::page, this::unlogged, this::noticeToEveryone);
 	}
 
 	// This server's pages on the dashboard ("https://…/<server>/"), or null while nobody has said: the web chat
@@ -294,6 +294,12 @@ public final class ChatLogMod {
 	// A system message every player on got, one by one: logged as a server message (unless system messages are off).
 	public void sentToEveryone(MinecraftServer s, Component message) {
 		if (uploader.systemMessages()) systemMessage(s, message, null, null);
+	}
+
+	// The "tracked by mcstats.live" message everyone on got (TrackingNotice): always logged as a server message,
+	// whatever system_messages says, since it's how the chat log shows players were told (2.9.2).
+	private void noticeToEveryone(MinecraftServer s, Component message) {
+		systemMessage(s, message, null, null);
 	}
 
 	// Where Liveview connects: /api/ingest/liveview next to the chat url, with the same token. Null until
