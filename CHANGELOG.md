@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0, 2.9.0, 2.9.1, 2.9.2
+## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0, 2.9.0, 2.9.1, 2.9.2, 2.9.3
 
 ### Website
 
@@ -119,6 +119,11 @@ Nothing yet.
 
 - Footers, the header label, the help text and the buttons ("View on mcstats.live", "Link with mcstats.live") say
   mcstats.live, and so do the `/mcstats` and `/mcstats unlink` descriptions.
+
+### Mod 2.9.3
+
+The tracked-by message's second line now just says "Link your own server at mcstats.live", the name clickable.
+[Details](mod/CHANGELOG.md#293-2026-12-02)
 
 ### Mod 2.9.2
 

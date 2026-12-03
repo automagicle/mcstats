@@ -21,6 +21,13 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.9.3 (2026-12-02)
+
+### Changed
+
+- **The tracked-by message's second line is short:** "Link your own server at mcstats.live", the name clickable (it
+  opens https://mcstats.live/), in place of the longer invitation.
+
 ## 2.9.2 (2026-12-02)
 
 ### Changed

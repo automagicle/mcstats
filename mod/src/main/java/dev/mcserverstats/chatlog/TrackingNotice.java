@@ -81,7 +81,7 @@ final class TrackingNotice {
 	}
 
 	// "[mcstats.live] This server's stats are tracked by mcstats.live. See them at https://mcstats.live/<server>/", and on
-	// a second line an invitation to link a server of your own at https://mcstats.live/, both links clickable; null
+	// a second line "Link your own server at mcstats.live" (2.9.3; it opens https://mcstats.live/), both links clickable; null
 	// while the page isn't known.
 	Component message() {
 		String url = page.get();
@@ -91,24 +91,27 @@ final class TrackingNotice {
 				.append(Component.literal("[mcstats.live] ").withStyle(ChatFormatting.GRAY))
 				.append(Component.literal("This server's stats are tracked by mcstats.live. See them at ").withStyle(ChatFormatting.GREEN))
 				.append(link)
-				.append(Component.literal("\nEasily link your own server at ").withStyle(ChatFormatting.GREEN))
-				.append(clickable(SITE))
-				.append(Component.literal(" to gain revolutionary data and stat tracking, groundbreaking admin tools, and an "
-						+ "extremely helpful Discord bot to keep your players updated!").withStyle(ChatFormatting.GREEN));
+				.append(Component.literal("\nLink your own server at ").withStyle(ChatFormatting.GREEN))
+				.append(clickable("mcstats.live", SITE));
 	}
 
 	// the site's own front page, where anyone can link a server of their own
 	private static final String SITE = "https://mcstats.live/";
 
-	// A link that opens in the browser when clicked.
+	// A link that opens in the browser when clicked, showing the address itself.
 	private static MutableComponent clickable(String url) {
+		return clickable(url, url);
+	}
+
+	// The same, showing `label` (a shorter "mcstats.live") but opening `url`.
+	private static MutableComponent clickable(String label, String url) {
 		try {
 			java.net.URI uri = java.net.URI.create(url);
-			return Component.literal(url).withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true)
+			return Component.literal(label).withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true)
 					.withClickEvent(dev.mcserverstats.compat.Compat.openUrl(uri))
 					.withHoverEvent(dev.mcserverstats.compat.Compat.showText(Component.literal("Click to open in your browser"))));
 		} catch (IllegalArgumentException e) {
-			return Component.literal(url).withStyle(ChatFormatting.AQUA);
+			return Component.literal(label).withStyle(ChatFormatting.AQUA);
 		}
 	}
 }
