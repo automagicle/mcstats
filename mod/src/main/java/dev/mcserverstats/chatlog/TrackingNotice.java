@@ -17,7 +17,8 @@ import net.minecraft.server.level.ServerPlayer;
 // hears it every 15 minutes the server is up, and each player hears it shortly after they join. Only once the
 // dashboard has said where the server's page is: the web chat connection's hello, or any upload that got in
 // (2.7.1; before that a server with web_chat=false never sent it). Until then there's nothing to link to, and
-// nothing is being tracked. Never goes in the chat log.
+// nothing is being tracked. The one for everyone goes in the chat log as a server message (2.9.1), since everyone
+// on saw it; the one after a join doesn't, since only the player who joined saw it.
 final class TrackingNotice {
 	private static final long EVERY_NANOS = 15L * 60 * 1_000_000_000L;
 	// after a join, so it lands below the join message and whatever else greets them, not lost among it
@@ -25,15 +26,17 @@ final class TrackingNotice {
 
 	private final Supplier<String> page; // the server's dashboard page, ending in "/", or null
 	private final BiConsumer<Component, Runnable> unlogged;
+	private final BiConsumer<MinecraftServer, Component> logged; // into the chat log, as sent to everyone on
 	private long next; // System.nanoTime() of the next one for everyone
 	private long ticks;
 	private final List<Pending> joins = new ArrayList<>();
 
 	private record Pending(UUID player, long due) {}
 
-	TrackingNotice(Supplier<String> page, BiConsumer<Component, Runnable> unlogged) {
+	TrackingNotice(Supplier<String> page, BiConsumer<Component, Runnable> unlogged, BiConsumer<MinecraftServer, Component> logged) {
 		this.page = page;
 		this.unlogged = unlogged;
+		this.logged = logged;
 	}
 
 	// Server thread: the server is up; the first one for everyone is 15 minutes from now.
@@ -67,30 +70,44 @@ final class TrackingNotice {
 			Component msg = message();
 			List<ServerPlayer> online = s.getPlayerList().getPlayers();
 			if (msg != null && !online.isEmpty()) {
+				// sent unlogged, so each player's copy isn't picked up one by one, then logged once
 				unlogged.accept(msg, () -> {
 					for (ServerPlayer p : List.copyOf(online)) p.sendSystemMessage(msg);
 				});
+				logged.accept(s, msg);
 			}
 		}
 	}
 
-	// "[mcstats] This server's stats are tracked by mcstats. See them at https://mcstats.live/<server>/", the link
-	// clickable; null while the page isn't known.
+	// "[mcstats] This server's stats are tracked by mcstats.live. See them at https://mcstats.live/<server>/", and on
+	// a second line an invitation to link a server of your own at https://mcstats.live/, both links clickable; null
+	// while the page isn't known.
 	Component message() {
 		String url = page.get();
 		if (url == null) return null;
-		MutableComponent link;
+		MutableComponent link = clickable(url);
+		return Component.empty()
+				.append(Component.literal("[mcstats] ").withStyle(ChatFormatting.GRAY))
+				.append(Component.literal("This server's stats are tracked by mcstats.live. See them at ").withStyle(ChatFormatting.GREEN))
+				.append(link)
+				.append(Component.literal("\nEasily link your own server at ").withStyle(ChatFormatting.GREEN))
+				.append(clickable(SITE))
+				.append(Component.literal(" to gain revolutionary data and stat tracking, groundbreaking admin tools, and an "
+						+ "extremely helpful Discord bot to keep your players updated!").withStyle(ChatFormatting.GREEN));
+	}
+
+	// the site's own front page, where anyone can link a server of their own
+	private static final String SITE = "https://mcstats.live/";
+
+	// A link that opens in the browser when clicked.
+	private static MutableComponent clickable(String url) {
 		try {
 			java.net.URI uri = java.net.URI.create(url);
-			link = Component.literal(url).withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true)
+			return Component.literal(url).withStyle(st -> st.withColor(ChatFormatting.AQUA).withUnderlined(true)
 					.withClickEvent(dev.mcserverstats.compat.Compat.openUrl(uri))
 					.withHoverEvent(dev.mcserverstats.compat.Compat.showText(Component.literal("Click to open in your browser"))));
 		} catch (IllegalArgumentException e) {
-			link = Component.literal(url).withStyle(ChatFormatting.AQUA);
+			return Component.literal(url).withStyle(ChatFormatting.AQUA);
 		}
-		return Component.empty()
-				.append(Component.literal("[mcstats] ").withStyle(ChatFormatting.GRAY))
-				.append(Component.literal("This server's stats are tracked by mcstats. See them at ").withStyle(ChatFormatting.GREEN))
-				.append(link);
 	}
 }

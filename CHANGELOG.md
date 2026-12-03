@@ -22,7 +22,11 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Mod 2.9.1
+
+The "stats are tracked by mcstats" message sent to everyone every 15 minutes now shows in the chat log; the one a
+player gets after joining still doesn't. The message now says mcstats.live and invites players to link a server of
+their own. [Details](mod/CHANGELOG.md#291-2026-12-02)
 
 ## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0, 2.9.0
 

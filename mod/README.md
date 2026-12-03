@@ -102,8 +102,10 @@ reached, messages wait and are retried with backoff. Anything still unsent at sh
 retried batch is never stored twice.
 
 **Telling players** (2.5.0 or newer): once the server is connected, everyone on hears "[mcstats] This server's stats
-are tracked by mcstats. See them at <its page>" every 15 minutes, and each player a couple of seconds after joining.
-It's never logged as chat. The link comes from the dashboard: the web chat connection's greeting says it, and from
+are tracked by mcstats.live. See them at <its page>" every 15 minutes, and each player a couple of seconds after joining;
+from 2.9.1 it has a second line inviting players to link a server of their own at https://mcstats.live/.
+The one every 15 minutes goes in the chat log as a server message (2.9.1; before that neither did), since everyone on
+saw it; the one after joining doesn't, since only that player did. The link comes from the dashboard: the web chat connection's greeting says it, and from
 2.7.1 every upload does too (the `X-MCS-Page` response header), so it shows with `web_chat=false` as well.
 
 ## Setup (once)
@@ -417,9 +419,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.9.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.9.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.9.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.9.1+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.9.1+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.9.1+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

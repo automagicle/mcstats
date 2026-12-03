@@ -149,7 +149,7 @@ public final class ChatLogMod {
 		menus = new McstatsMenus(profiles, this::page, new Accounts(link));
 		advancements = new AdvancementReporter(uploader);
 		// "this server's stats are tracked by mcstats", every 15 minutes and on each join
-		notice = new TrackingNotice(this::page, this::unlogged);
+		notice = new TrackingNotice(this::page, this::unlogged, this::sentToEveryone);
 	}
 
 	// This server's pages on the dashboard ("https://…/<server>/"), or null while nobody has said: the web chat

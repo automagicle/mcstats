@@ -21,6 +21,16 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.9.1 (2026-12-02)
+
+### Changed
+
+- **The 15-minute "tracked by mcstats" message shows in the chat log.** Everyone on sees it, so it now goes in the
+  dashboard's chat log as a server message, like other messages the whole server gets. The one a player sees after
+  joining still doesn't, since only they see it. With `system_messages=false` neither is logged.
+- **The message names mcstats.live** ("tracked by mcstats.live") and has a second line inviting players to link a
+  server of their own at https://mcstats.live/, clickable like the link to your server's page.
+
 ## 2.9.0 (2026-12-02)
 
 ### Added
