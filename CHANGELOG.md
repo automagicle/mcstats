@@ -24,6 +24,13 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-03
+
+### Website
+
+- **Server pages' footer starts with the mcstats mark**, and a line under it, "Track your own server at mcstats.live",
+  both linking to the front page. The mcstats logo in the top bar now goes to mcstats.live too.
+
 ## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0, 2.9.0, 2.9.1, 2.9.2, 2.9.3
 
 ### Website

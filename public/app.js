@@ -2358,6 +2358,12 @@ function renderLive() {
   // doesn't close under someone who has it open.
   const foot = $('#foot');
   if (!foot.firstChild) {
+    // mcstats.live's own mark at the start, and a line for anyone who'd like a page like this for their server
+    // (the utm_source says which link brought them, in the site's analytics)
+    const SITE_LINK = 'https://mcstats.live/?utm_source=serverfooter';
+    foot.append(el('div', { class: 'foot-brand' },
+      el('a', { class: 'foot-mark', href: SITE_LINK, 'aria-label': 'mcstats.live' }, el('span', { class: 'logo', 'aria-hidden': 'true' }), 'mcstats'),
+      el('a', { class: 'foot-own', href: SITE_LINK, text: 'Track your own server at mcstats.live' })));
     foot.append(el('span', { class: 'foot-info', id: 'foot-info' }));
     const picker = seasonPicker();
     if (picker) foot.append(picker);
