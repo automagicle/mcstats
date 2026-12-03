@@ -28,12 +28,13 @@ import { handleServerAdmin } from './serveradmin.js';
 import { handleSeasons } from './seasonadmin.js';
 import { modOnline } from './online.js';
 import { cleanCommandsOff } from './commands.js';
+import { TEAM_SOURCES, TEAM_USES } from './teamsync.js';
 
 const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
 
 // Settings anyone with access may see (the page and /new show them). The rest stay inside.
-const PUBLIC_SETTINGS = ['TZ_NAME', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE'];
+const PUBLIC_SETTINGS = ['TZ_NAME', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE'];
 
 export class Tenant extends DurableObject {
   constructor(ctx, env) {
@@ -351,8 +352,13 @@ export class Tenant extends DurableObject {
         // '0': the leaderboard names the season; '' (as it comes): it says where the data starts
         clean[k] = v === '0' ? '0' : '';
       } else if (k === 'TEAM_SOURCE') {
-        // where the teams come from (src/teamsync.js): '' the roster, 'groups', 'guilds'
-        if (!['', 'groups', 'guilds'].includes(v)) return { error: 'Teams come from the roster, LuckPerms groups or MMOCore guilds.' };
+        // where the teams come from (src/teamsync.js): '' the roster, 'groups', 'guilds', 'classes'
+        if (!TEAM_SOURCES.includes(v)) return { error: 'Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.' };
+        clean[k] = v;
+      } else if (k === 'TEAM_USE') {
+        // what the teams are used for (src/teamsync.js teamUseOf): some of names, activity, combat, or '-'
+        const on = String(v || '').split(',').filter(Boolean);
+        if (!(v === '-' || v === '' || (on.length && on.every((x) => TEAM_USES.includes(x))))) return { error: 'Teams are used for names, activity and combat.' };
         clean[k] = v;
       } else if (k === 'CURRENT_SEASON') {
         const n = Number(v || 1);

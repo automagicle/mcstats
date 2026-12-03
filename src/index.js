@@ -45,6 +45,7 @@ import { uploadOrigin } from './site.js';
 import { handleSiteAnalytics, isSitePage, recordVisit, serveDownload, sitePage } from './siteanalytics.js';
 import { hourlyCensus } from './census.js';
 import { purgeClosed } from './closing.js';
+import { teamUseOf } from './teamsync.js';
 
 export { ServerLink } from './link.js';
 export { Presence } from './presence.js';
@@ -251,8 +252,10 @@ async function server(request, env, url, ctx, slug, rest) {
     banner: g.settings.BANNER || '',
     // whether a leaderboard range reaching back before the data says where it starts, rather than the season
     data_note: g.settings.DATA_NOTE !== '0',
-    // where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore guilds (src/teamsync.js)
+    // where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore guilds, 'classes' MMOCore
+    // classes, and what they're used for: { names, activity, combat } (src/teamsync.js)
     team_source: g.settings.TEAM_SOURCE || '',
+    team_use: teamUseOf(g.settings),
     // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/commands.js)
     commands: commandsOf(g.settings),
   };

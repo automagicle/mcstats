@@ -20,7 +20,7 @@ describe('teams from groups and guilds', () => {
     const st = await (await admin(s)).json();
     expect(st.addons).toEqual(['luckperms']);
     expect(st.team_source).toBe('groups');
-    expect(st.team_sources).toEqual({ groups: true, guilds: false });
+    expect(st.team_sources).toEqual({ groups: true, guilds: false, classes: false });
     expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"team_source":"groups"');
 
     // teams named and coloured by group, heaviest first, out of the Combat scoreboard until shown; everyone on theirs
@@ -59,5 +59,44 @@ describe('teams from groups and guilds', () => {
     await online(key, [{ uuid: A, name: 'Ann', group: 'vip' }], [{ id: 'vip' }]);
     const st = await (await admin(s)).json();
     expect([st.addons, st.team_source]).toEqual([['luckperms'], 'guilds']);
+  });
+
+  it('MMOCore classes can be the teams, named and coloured as the game has them', async () => {
+    const s = await makeServer('grp-c');
+    const key = await newKey(s);
+    const viewer = await viewerCookie(s);
+    const rpg = (name, uuid, cls) => ({ uuid, name, ts: Date.now(), armor: {}, items: [], rpg: { src: 'mmocore', level: 5, ...(cls && { class: cls }) } });
+    await upload(key, null, { path: '/api/ingest/gear', body: { players: [rpg('Ann', A, { id: 'mage', name: 'Mage', color: '#55ffff' }), rpg('Bob', B, null)] } });
+    expect((await (await admin(s)).json()).team_sources).toEqual({ groups: false, guilds: false, classes: true });
+    expect((await (await admin(s, { team_source: 'classes' })).json()).team_source).toBe('classes');
+    const r = await roster(s, viewer);
+    expect(r.teams.map((t) => [t.id, t.name, t.color])).toEqual([['mage', 'Mage', '#55ffff']]);
+    expect(r.players.map((p) => [p.ign, p.team])).toEqual([['Ann', 'mage']]);
+    // a new class: their team follows on the next report
+    await upload(key, null, { path: '/api/ingest/gear', body: { players: [rpg('Ann', A, { id: 'warrior', name: 'Warrior' })] } });
+    const r2 = await roster(s, viewer);
+    expect(r2.players.map((p) => [p.ign, p.team])).toEqual([['Ann', 'warrior']]);
+    expect(r2.history).toEqual([expect.objectContaining({ ign: 'Ann', team: 'mage' })]);
+  });
+});
+
+describe('what teams are used for', () => {
+  it('all of it until an admin switches parts off; the page is told, and only admins can change it', async () => {
+    const s = await makeServer('use-a');
+    const viewer = await viewerCookie(s);
+    expect((await (await admin(s)).json()).team_use).toEqual({ names: true, activity: true, combat: true });
+    expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"team_use":{"names":true,"activity":true,"combat":true}');
+
+    const st = await (await admin(s, { team_use: { names: true, activity: false, combat: false } })).json();
+    expect(st.team_use).toEqual({ names: true, activity: false, combat: false });
+    expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"team_use":{"names":true,"activity":false,"combat":false}');
+    // none at all is remembered as none, not as never set
+    expect((await (await admin(s, { team_use: { names: false } })).json()).team_use).toEqual({ names: false, activity: false, combat: false });
+
+    expect((await admin(s, { team_use: 'names' })).status).toBe(400);
+    expect((await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: viewer, body: { team_use: { names: true } } })).status).toBe(403);
+    const stranger = await call(`/${s.slug}/api/admin/server`, { method: 'POST', body: { team_use: { names: true } } });
+    expect([401, 403]).toContain(stranger.status);
+    expect((await (await admin(s)).json()).team_use).toEqual({ names: false, activity: false, combat: false });
   });
 });

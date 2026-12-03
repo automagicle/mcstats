@@ -1,9 +1,13 @@
-// Teams that come from the game: LuckPerms groups or MMOCore guilds, instead of the roster an admin keeps by hand.
+// Teams that come from the game: LuckPerms groups, MMOCore guilds or MMOCore classes, instead of the roster an admin
+// keeps by hand. And what a server's teams are used for (TEAM_USE): colouring names, the Activity page's by-team
+// charts, the Combat page's scoreboard and kills chart, each switched on or off apart.
 //
 // A server's TEAM_SOURCE setting says where its teams come from (Admin → Teams → "Teams come from"):
 //   ''        the roster (Admin → Players and Teams, or npm run roster:remote), as always
 //   'groups'  each player's LuckPerms primary group (mod 2.9.0 sends it with who's online, any edition)
 //   'guilds'  each player's MMOCore guild (mod 2.9.0, Paper with PlaceholderAPI, with their RPG stats)
+//   'classes' each player's MMOCore class (any mod that sends RPG stats; read from the rpg table the MMOCore
+//             extension keeps, src/tenant/schema.js v8)
 // What the mod last said is kept in player_groups (one row per player: their group and their guild) and the server's
 // groups in group_catalog (display name, weight, prefix colour; schema v10). With groups or guilds as the source, the current
 // season's roster and teams are kept in step with them here, so everything the dashboard does with teams (names in
@@ -12,13 +16,30 @@
 //     gets one from a palette), and left out of the Combat scoreboard and chart until an admin shows it there
 //   - a player whose group or guild changed gets a team_history row for the old one, so what they did before counts
 //     for the team they were on then (as when an admin moves someone)
-//   - a player with no guild (guilds as the source) has no team
+//   - a player with no guild (guilds as the source) or class has no team
 // An admin's own edits to these teams (colours, names, where they show) stay; only who's on which team follows the game.
 
 const SLUG_MAX = 24;
 const PALETTE = ['#2f7de0', '#d4552d', '#1fa64a', '#a855f7', '#dd9a00', '#14918c', '#cf4689', '#6b7280', '#c42f2a', '#4f46e5'];
 
-export const TEAM_SOURCES = ['', 'groups', 'guilds'];
+export const TEAM_SOURCES = ['', 'groups', 'guilds', 'classes'];
+
+// What teams can be used for (Admin → Teams → "Use teams for"), kept in TEAM_USE as the ones switched on, joined by
+// commas ('-' for none). Unset, all of them are on, as before the setting existed.
+//   names     names coloured by team everywhere (a name off a team keeps its own colour from the game)
+//   activity  the Activity page's By team and Share views (Players online, Daily activity, Busiest times)
+//   combat    the Combat page's team scoreboard and its kills chart's colour per team
+export const TEAM_USES = ['names', 'activity', 'combat'];
+export function teamUseOf(settings) {
+  const v = settings.TEAM_USE;
+  const on = v == null || v === '' ? TEAM_USES : v.split(',');
+  return Object.fromEntries(TEAM_USES.map((k) => [k, on.includes(k)]));
+}
+// The setting from { names, activity, combat } (true / false), or null if that isn't one.
+export function cleanTeamUse(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  return TEAM_USES.filter((k) => v[k] === true).join(',') || '-';
+}
 
 // A team id from a group's or guild's name: lowercase letters, digits and dashes (roster.team's rule).
 export const teamSlug = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, SLUG_MAX) || null;
@@ -93,29 +114,48 @@ export async function groupCatalog(db) {
   }
 }
 
-// Whether there's anything to take teams from: { groups, guilds } (some player has one).
+// Whether there's anything to take teams from: { groups, guilds, classes } (some player has one).
 export async function teamSourcesSeen(db) {
+  const out = { groups: false, guilds: false, classes: false };
   try {
     const r = await db.prepare('SELECT COUNT(grp) AS groups, COUNT(guild) AS guilds FROM player_groups').first();
-    return { groups: (r?.groups || 0) > 0, guilds: (r?.guilds || 0) > 0 };
-  } catch {
-    return { groups: false, guilds: false };
+    out.groups = (r?.groups || 0) > 0;
+    out.guilds = (r?.guilds || 0) > 0;
+  } catch { /* nothing yet */ }
+  try {
+    const r = await db.prepare('SELECT COUNT(class) AS n FROM rpg').first();
+    out.classes = (r?.n || 0) > 0;
+  } catch { /* nothing yet */ }
+  return out;
+}
+
+// Players' MMOCore classes, as [{ name, v }] (v the class's id), and each class as the game names and colours it.
+async function playerClasses(db) {
+  const { results } = await db.prepare('SELECT name, class AS v, data FROM rpg').all();
+  const catalog = new Map();
+  for (const r of results) {
+    if (!r.v || catalog.has(r.v)) continue;
+    let c = null;
+    try { c = JSON.parse(r.data)?.class || null; } catch { /* the id will do */ }
+    catalog.set(r.v, { id: r.v, name: c?.name || r.v, color: c?.color || null });
   }
+  return { people: results.map((r) => ({ name: r.name, v: r.v })), catalog: [...catalog.values()] };
 }
 
 // Puts the current season's roster and teams in step with players' groups or guilds (see the top of this file).
 // Returns how many players' teams it changed.
 export async function syncTeams(env) {
   const source = env.TEAM_SOURCE;
-  if (source !== 'groups' && source !== 'guilds') return 0;
+  if (!TEAM_SOURCES.includes(source) || !source) return 0;
   const db = env.DB;
   const season = Number(env.CURRENT_SEASON) || 1;
+  const classes = source === 'classes' ? await playerClasses(db) : null;
   const col = source === 'groups' ? 'grp' : 'guild';
   const [people, teamsNow, roster, catalog] = await Promise.all([
-    db.prepare(`SELECT name, ${col} AS v FROM player_groups`).all().then((r) => r.results),
+    classes ? classes.people : db.prepare(`SELECT name, ${col} AS v FROM player_groups`).all().then((r) => r.results),
     db.prepare('SELECT id, sort FROM teams WHERE season = ?').bind(season).all().then((r) => r.results),
     db.prepare('SELECT ign, name, team FROM roster WHERE season = ?').bind(season).all().then((r) => r.results),
-    source === 'groups' ? groupCatalog(db) : [],
+    source === 'groups' ? groupCatalog(db) : classes ? classes.catalog : [],
   ]);
   const stmts = [];
   const have = new Set(teamsNow.map((t) => t.id));

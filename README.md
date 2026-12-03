@@ -262,10 +262,11 @@ once an admin switches it off (`ADDONS_AUTO` remembers). Each player's group sho
 the groups are already the teams). On a server with no teams that season, switching on makes the groups its teams.
 
 **Teams from the game** (Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
-groups** or **MMOCore guilds**. With either of the last two, `src/teamsync.js` keeps the current season's roster and
+groups**, **MMOCore guilds** or **MMOCore classes** (named and coloured as MMOCore has them, read from the `rpg`
+table). With any of the last three, `src/teamsync.js` keeps the current season's roster and
 teams in step with what the mod last said (`player_groups`, `group_catalog`; schema v10): a team for each group or
 guild (named after it; a group's coloured by its prefix, heaviest first), everyone on theirs, a `team_history` row when
-someone moves (so what they did before stays with the old team), and no team for a player in no guild. New ones start
+someone moves (so what they did before stays with the old team), and no team for a player in no guild or class. New ones start
 out of the Combat scoreboard and chart (shown from the Teams card). Admins still set the teams' colours, names and
 where they show; who's on which follows the game, so the team picks on Players and the roster are greyed out.
 
@@ -328,7 +329,9 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
 ### Players
 
 Admin → **Players** is a list beside an editor for one player. The list searches by in-game name or real name and
-filters to the roster, people not on it, or hidden players. The editor sets their team, real name, any add-on
+filters to the roster, people not on it, or hidden players, and to one team (or nobody's). Under the filters, three
+actions work on everyone listed at once: **Hide** them all (out of Activity and Combat), **Unhide** them, or **Take them
+off the roster** (not while the game decides the teams). Like every edit there, nothing changes until Save. The editor sets their team, real name, any add-on
 fields, the teams they were on earlier, which sign-in emails can send chat from the site as them, whether they
 are hidden (and the note that goes with that), and which accounts merge into them. Typing a name the server has
 not seen yet offers to add that player. On a phone, picking a player hides the list; **All players** brings it back.
@@ -380,6 +383,12 @@ everywhere. Three settings per team say how much of the dashboard it's part of:
 
 A team left out of a chart still has its players, in their color, everywhere else. A team can be removed once
 nobody's on it.
+
+**Use teams for** (`TEAM_USE`, `teamUseOf` in src/teamsync.js) switches whole parts of the dashboard apart from the
+teams themselves, for every team at once, saved as soon as it's ticked: **Colour names by team** (names everywhere;
+off, they keep the game's colour), **Split Activity by team** (the By team and Share views; off, the charts count
+everyone together), and **Teams in Combat** (the scoreboard and the kills chart's team colours). So a server can colour
+names by LuckPerms group without its charts being split by group. All are on until changed.
 
 **Teams over time** (table `team_history`): changing a player's team counts from now on. What they did before stays
 with the team they were on then: their playtime in the by-team charts and their kills and deaths in Combat (names

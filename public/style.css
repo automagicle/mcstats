@@ -695,7 +695,7 @@ tr.link:hover td { background: var(--hover); }
 }
 .icon-btn:hover:not(:disabled) { --pc: var(--grid); color: var(--ink); background: var(--grid); }
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
-.seg button[hidden] { display: none; }
+.seg[hidden], .seg button[hidden] { display: none; }
 
 .range-pop {
   position: absolute;
@@ -3472,6 +3472,18 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .adm-psearch { width: 100%; padding: 6px 9px; font-size: 14px; margin-bottom: 8px; }
 .adm-pfilter { display: flex; margin-bottom: 8px; }
 .adm-pfilter button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
+.adm-pteam { width: 100%; margin-bottom: 8px; }
+/* the actions on everyone the list shows */
+.adm-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--grid); font-size: 12.5px; }
+.adm-bulk[hidden] { display: none; }
+.adm-bulk-label { flex: 1 0 100%; }
+.adm-bulk .btn { padding: 2px 8px; font-size: 12.5px; }
+/* Admin → Teams → Use teams for */
+.adm-uses { display: grid; gap: 10px; }
+.adm-use { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.adm-use input { margin-top: 3px; }
+.adm-use-text { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.adm-use-text .muted { font-size: 12.5px; line-height: 1.4; }
 .adm-seg-n { margin-left: 5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .adm-seg-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: 2px; background: var(--warning); }
 .adm-plist { flex: 1 1 auto; min-height: 120px; overflow-y: auto; margin: 0 -8px; padding: 2px 8px; scrollbar-width: thin; }

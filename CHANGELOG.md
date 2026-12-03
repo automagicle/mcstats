@@ -28,6 +28,13 @@ Nothing yet.
 
 ### Website
 
+- **Admin → Players: act on many players at once.** Filter the list by team, then hide everyone listed, unhide them, or
+  take them off the roster in one go (still saved with Save).
+- **Admin → Teams → Use teams for:** switch apart colouring names by team, splitting the Activity charts by team, and
+  teams in Combat. Colour names by LuckPerms group, say, without the charts being split by group.
+- **MMOCore classes can be a server's teams** (Admin → Teams → Teams come from), named and coloured as MMOCore has them.
+- A chart's By team toggle no longer shows when there's only one team to split by.
+
 - The admin page's update notice and site analytics name the mod version a server is really running when its web chat
   and Liveview are both off: they went by the last version that connected for those, so a server updated since kept
   showing its old version. Uploads now say it too.

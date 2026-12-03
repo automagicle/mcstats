@@ -44,7 +44,7 @@ import { MOD } from './modinfo.gen.js';
 import { iconFromDataUrl, layoutOf } from './layout.js';
 import { cleanCommandsOff, commandsOf } from './commands.js';
 import { tellCommands } from './link.js';
-import { syncTeams, TEAM_SOURCES, teamSourcesSeen } from './teamsync.js';
+import { cleanTeamUse, syncTeams, TEAM_SOURCES, teamSourcesSeen, teamUseOf } from './teamsync.js';
 
 // Why the address can't be changed, or null. The old shared mod token finds the first server by its address
 // (LEGACY_SLUG), so that server stays put until it has a key of its own and the shared token is gone.
@@ -52,12 +52,14 @@ const slugLock = (t) => (t.settings.LEGACY === '1' && (t.env.CHAT_INGEST_TOKEN |
   ? 'This server still takes the old shared mod token, which finds it by this address. Give it its own key on /new and delete the CHAT_INGEST_TOKEN secret first.'
   : null);
 
-function state(t, row, perms, seen = { groups: false, guilds: false }) {
+function state(t, row, perms, seen = { groups: false, guilds: false, classes: false }) {
   const look = lookOf(t.settings);
   return {
     // where its teams come from, and what there is to take them from (players' groups and guilds the mod has sent)
     team_source: t.settings.TEAM_SOURCE || '',
     team_sources: seen,
+    // what the teams are used for: { names, activity, combat }
+    team_use: teamUseOf(t.settings),
     name: row.name,
     slug: row.slug,
     public: t.settings.PUBLIC === '1',
@@ -141,8 +143,13 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('accent')) patch.ACCENT = String(b.accent);
   if (has('tab_style')) patch.TAB_STYLE = String(b.tab_style);
   if (has('team_source')) {
-    if (!TEAM_SOURCES.includes(b.team_source)) return bad('Teams come from the roster, LuckPerms groups or MMOCore guilds.', 'team_source');
+    if (!TEAM_SOURCES.includes(b.team_source)) return bad('Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.', 'team_source');
     if (b.team_source !== (t.settings.TEAM_SOURCE || '')) patch.TEAM_SOURCE = b.team_source;
+  }
+  if (has('team_use')) {
+    const use = cleanTeamUse(b.team_use);
+    if (use == null) return bad('Say which of names, activity and combat the teams are used for.', 'team_use');
+    patch.TEAM_USE = use;
   }
   if (has('data_note')) patch.DATA_NOTE = b.data_note === false || b.data_note === '0' ? '0' : '';
   if (has('banner')) patch.BANNER = b.banner === true || b.banner === '1' ? '1' : '0';

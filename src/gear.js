@@ -124,8 +124,8 @@ export async function ingestGear(request, env) {
   // the add-ons' own parts of it (the MMOCore add-on: RPG profiles), kept whether or not they're switched on
   for (const a of Object.values(ADDONS)) if (a.server?.gear) rows.push(...await a.server.gear(env.DB, kept));
   if (rows.length) await env.DB.batch(rows);
-  // teams from MMOCore guilds (src/teamsync.js): kept in step with the guilds these reports said
-  if (env.TEAM_SOURCE === 'guilds' && kept.some((k) => k.report?.rpg)) await syncTeams(env).catch((err) => console.error('teams from guilds:', err.message));
+  // teams from MMOCore guilds or classes (src/teamsync.js): kept in step with what these reports said
+  if ((env.TEAM_SOURCE === 'guilds' || env.TEAM_SOURCE === 'classes') && kept.some((k) => k.report?.rpg)) await syncTeams(env).catch((err) => console.error('teams from guilds:', err.message));
   // the resource pack's files these looks use that aren't here yet: the mod uploads them next (src/pack.js)
   const need = await missingAssets(env.DB, lookRefs(looks)).catch(() => []);
   return json({ stored, ...(need.length && { need }) });

@@ -218,6 +218,10 @@ let nameMode = recall('nameMode') === 'real' ? 'real' : 'ign'; // what the IGN /
 // its color from a stylesheet written here (the page's own carries red and blue until this loads).
 let teams = [];
 const teamById = new Map();
+// What the server's teams are used for (Admin → Teams → Use teams for; src/teamsync.js teamUseOf): names in their
+// team's colour, the Activity page's by-team views, and the Combat page's scoreboard and kills chart. Each is
+// switched off apart, so a server can, say, colour names by LuckPerms group without splitting its charts by them.
+const teamUse = { names: true, activity: true, combat: true, ...(MCS.team_use || {}) };
 const teamInfo = (id) => teamById.get(id) || null;
 const teamLabel = (id) => teamInfo(id)?.name || id;
 const teamShort = (id) => teamInfo(id)?.short || id;
@@ -250,6 +254,11 @@ function setTeams(list, players) {
     const d = TEAM_DEFAULTS[p.team];
     const name = p.team[0].toUpperCase() + p.team.slice(1);
     out.push({ id: p.team, name: d?.name || name, short: d?.short || name, color: d?.color || '#7a7f87', color_dark: d?.color_dark || null, bar: true, middle: false, chart: true, activity: true, activity_with: null });
+  }
+  // a use switched off leaves every team out of it, as if each team's own switch for it were off
+  for (const t of out) {
+    if (!teamUse.activity) { t.activity = false; t.activity_with = null; }
+    if (!teamUse.combat) { t.bar = false; t.chart = false; }
   }
   teams = out;
   teamById.clear();
@@ -350,7 +359,7 @@ function swapParts(parts, ign) {
 // Colors a name by team, with the other name on hover.
 function teamName(node, ign) {
   const r = rosterOf(ign);
-  if (r) node.classList.add('team', `team-${r.team}`);
+  if (r && teamUse.names) node.classList.add('team', `team-${r.team}`);
   const other = otherName(ign);
   if (other) node.title = other;
   // a tag an extension puts after the name (the MMOCore extension: their guild's), but not in the chat log, where
@@ -4063,7 +4072,7 @@ function mcStyle(hex) {
 }
 
 function colorName(node, uuid, ign) {
-  if (ign && rosterOf(ign)) { // on a team: the team's color, as everywhere else
+  if (ign && rosterOf(ign) && teamUse.names) { // on a team: the team's color, as everywhere else
     node.classList.remove('mc');
     node.removeAttribute('style');
     node.classList.add('team', `team-${rosterOf(ign).team}`);
@@ -6924,7 +6933,7 @@ const admin = {
   busy: false,
   tab: 'players', // the admin section showing (ADMIN_SECTIONS)
   pick: null, // Players: the lowercased name being edited
-  pf: { q: '', show: 'all' }, // Players: the list's search and filter
+  pf: { q: '', show: 'all', team: '' }, // Players: the list's search and filters (team: '' any, '-' none, or its id)
   stale: false, // the draft changed without the page being redrawn (typing in a field)
 };
 
@@ -8768,6 +8777,7 @@ async function commandsSave(body, fk, done, game = false) {
 
 // What there is to take teams from, for Admin → Teams (loaded once from Admin → Server's answer).
 const teamSources = { data: null, load: null };
+const TEAM_SOURCE_NAMES = { groups: 'LuckPerms groups', guilds: 'MMOCore guilds', classes: 'MMOCore classes' };
 function renderAdmin() {
   const d = admin.data;
   if (!d) return;
@@ -8799,7 +8809,7 @@ function renderAdmin() {
     const s = select(teamIds.map((t) => [t, teamName(t)]), v, 'Team', fk);
     if (MCS.team_source) {
       s.disabled = true;
-      s.title = `Teams come from ${MCS.team_source === 'groups' ? 'LuckPerms groups' : 'MMOCore guilds'} (Teams → Teams come from): the game sets who’s on which.`;
+      s.title = `Teams come from ${TEAM_SOURCE_NAMES[MCS.team_source] || 'the game'} (Teams → Teams come from): the game sets who’s on which.`;
     }
     return s;
   };
@@ -8905,12 +8915,13 @@ function renderAdmin() {
       ['', 'The roster', 'Kept here (Players and below): you put each player on a team.'],
       ['groups', 'LuckPerms groups', seen?.groups === false ? 'Needs mod 2.9.0 on a server with LuckPerms: no groups have come in yet.' : 'Each player’s primary group, as LuckPerms ranks them; colours from their prefixes.'],
       ['guilds', 'MMOCore guilds', seen?.guilds === false ? 'Needs mod 2.9.0 on Paper with MMOCore and PlaceholderAPI: no guilds have come in yet.' : 'Each player’s guild; a player in none has no team.'],
+      ['classes', 'MMOCore classes', seen?.classes === false ? 'Needs the mod on Paper with MMOCore and PlaceholderAPI: no classes have come in yet.' : 'Each player’s class; a player with none has no team.'],
     ];
     const pick = async (v) => {
       if (v === now) return;
-      const what = v === 'groups' ? 'LuckPerms groups' : v === 'guilds' ? 'MMOCore guilds' : 'the roster';
+      const what = TEAM_SOURCE_NAMES[v] || 'the roster';
       const ok = confirm(v
-        ? `Take this season’s teams from ${what}?\n\nEveryone the mod has reported goes on the team for their ${v === 'groups' ? 'group' : 'guild'}, and a team is made for each one (out of the Combat scoreboard until you show it). From then on, who’s on which team follows the game; colours, names and where each team shows stay yours to set here. What players did before still counts for the team they were on then.`
+        ? `Take this season’s teams from ${what}?\n\nEveryone the mod has reported goes on the team for their ${{ groups: 'group', guilds: 'guild', classes: 'class' }[v]}, and a team is made for each one (out of the Combat scoreboard until you show it). From then on, who’s on which team follows the game; colours, names and where each team shows stay yours to set here. What players did before still counts for the team they were on then.`
         : 'Go back to the roster kept here?\n\nThe teams stay as they are now; from then on you put players on teams yourself.');
       if (!ok) return;
       try {
@@ -8921,12 +8932,44 @@ function renderAdmin() {
       } catch { toast('Couldn’t reach the server. Nothing changed.', { error: true }); }
     };
     return card('Teams come from', now ? 'the game decides who’s on which team' : 'you decide who’s on which team',
+      el('p', { class: 'muted adm-note', text: 'Not wanting the game’s groups as teams? Pick The roster. To keep teams but use them less, see Use teams for, below.' }),
       el('div', { class: 'wiz-vis adm-source', role: 'radiogroup', 'aria-label': 'Teams come from' }, ...choices.map(([v, title, about]) => {
         const radio = el('input', { type: 'radio', name: 'adm-team-source', class: 'wiz-vis-radio', 'data-fk': `teams:source:${v}` });
         radio.checked = v === now;
         radio.disabled = !!v && seen?.[v] === false && v !== now;
         radio.addEventListener('change', () => { pick(v); radio.checked = v === now; });
         return el('label', { class: `wiz-vis-opt${radio.disabled ? ' off' : ''}` }, radio, el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
+      })));
+  };
+
+  // What the teams are used for (TEAM_USE, src/teamsync.js): each part of the dashboard switched apart, saved at once.
+  // Off, that part acts as if there were no teams; the teams and who's on them stay, for the parts still on.
+  const useCard = () => {
+    const use = { names: true, activity: true, combat: true, ...(MCS.team_use || {}) };
+    const parts = [
+      ['names', 'Colour names by team', 'Players’ names in their team’s colour everywhere: leaderboards, the chat log, tooltips, player pages. Off, names keep the colour the game gives them.'],
+      ['activity', 'Split Activity by team', 'The By team and Share views of Players online, Daily activity and Busiest times. Off, those charts count everyone together.'],
+      ['combat', 'Teams in Combat', 'The team scoreboard and each team’s colour in the kills chart. Off, Combat counts players only.'],
+    ];
+    const save = async (key, on) => {
+      const next = { ...use, [key]: on };
+      try {
+        const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team_use: next }) });
+        const r = await res.json().catch(() => null);
+        if (!res.ok) { toast(`Not saved: ${r?.error || res.status}`, { error: true }); return redraw(); }
+        MCS.team_use = r?.team_use || next;
+        Object.assign(teamUse, MCS.team_use);
+        await reloadRoster().catch(() => {}); // the pages behind this one, redrawn with it
+        toast('Saved');
+      } catch { toast('Couldn’t reach the server. Nothing changed.', { error: true }); }
+      redraw();
+    };
+    return card('Use teams for', 'switch each apart: the teams and who’s on them stay',
+      el('div', { class: 'adm-uses' }, ...parts.map(([key, title, about]) => {
+        const box = el('input', { type: 'checkbox', 'data-fk': `teams:use:${key}` });
+        box.checked = !!use[key];
+        box.addEventListener('change', () => save(key, box.checked));
+        return el('label', { class: 'adm-use' }, box, el('span', { class: 'adm-use-text' }, el('strong', { text: title }), el('span', { class: 'muted', text: about })));
       })));
   };
 
@@ -9086,6 +9129,9 @@ function renderAdmin() {
       if (p.hidden) tally.hidden++;
     }
     const listBox = el('div', { class: 'adm-plist', role: 'list' });
+    if (pf.team && pf.team !== '-' && !teamIds.includes(pf.team)) pf.team = '';
+    let listed = []; // the keys the list shows now, for the actions on all of them
+    const bulk = el('div', { class: 'adm-bulk' });
     const drawList = () => {
       const q = pf.q.trim().toLowerCase();
       const shown = keys.filter((k) => {
@@ -9093,8 +9139,12 @@ function renderAdmin() {
         if (pf.show === 'roster' && !p.r) return false;
         if (pf.show === 'off' && (p.r || p.aliasOf)) return false;
         if (pf.show === 'hidden' && !p.hidden) return false;
+        if (pf.team === '-' && p.r) return false;
+        if (pf.team && pf.team !== '-' && p.r?.team !== pf.team) return false;
         return !q || k.includes(q) || (p.r?.name || '').toLowerCase().includes(q);
       });
+      listed = shown;
+      drawBulk();
       const rows = shown.map((k) => {
         const p = about(k);
         const sub = p.aliasOf ? `counted as ${p.aliasOf.name}` : p.r ? [p.r.name, teamName(p.r.team)].filter(Boolean).join(' · ') : 'not on the roster';
@@ -9117,7 +9167,38 @@ function renderAdmin() {
         : null;
       listBox.replaceChildren(...rows, ...(offer ? [offer] : []), ...(!rows.length && !offer ? [empty(q ? 'Nobody matches that.' : 'Nobody here yet.')] : []));
     };
+    // Everyone listed at once (narrow it with the search, the filter and the team first): hidden from Activity and
+    // Combat, shown again, or taken off the roster. Like any edit here, nothing changes until Save.
+    function drawBulk() {
+      const ps = listed.map(about).filter((p) => !p.aliasOf);
+      const toHide = ps.filter((p) => !p.hidden);
+      const toShow = ps.filter((p) => p.hidden);
+      const onRoster = ps.filter((p) => p.r);
+      const n = (k) => `${k} ${k === 1 ? 'player' : 'players'}`;
+      const act = (text, list, run, title) => {
+        const b = button(text, () => { run(list); redraw(); }, 'btn-quiet', `pl:bulk:${text}`);
+        b.disabled = !list.length;
+        if (title) b.title = title;
+        return b;
+      };
+      const offTitle = MCS.team_source ? `Teams come from ${TEAM_SOURCE_NAMES[MCS.team_source]}: the game puts players on the roster.` : 'Their team and real name are dropped for this season. Hidden players stay hidden.';
+      const off = act(`Take ${onRoster.length} off the roster`, onRoster, (list) => {
+        const out = new Set(list.map((p) => p.r));
+        draft.roster = draft.roster.filter((r) => !out.has(r));
+      }, offTitle);
+      if (MCS.team_source) off.disabled = true;
+      bulk.replaceChildren(
+        el('span', { class: 'adm-bulk-label muted', text: `All ${n(ps.length)} listed:` }),
+        act(`Hide ${toHide.length}`, toHide, (list) => { for (const p of list) draft.hidden.push({ name: p.name, note: null }); },
+          'Leave them out of Activity and Combat (their pages and the chat log still have them).'),
+        act(`Unhide ${toShow.length}`, toShow, (list) => { const back = new Set(list.map((p) => p.hidden)); draft.hidden = draft.hidden.filter((h) => !back.has(h)); }),
+        off);
+      bulk.hidden = !ps.length;
+    }
     drawList();
+    const teamFilter = select([['', 'Any team'], ...teamIds.map((t) => [t, teamName(t)]), ['-', 'No team']], pf.team, 'Team', 'pl:team');
+    teamFilter.classList.add('adm-pteam');
+    teamFilter.addEventListener('change', () => { pf.team = teamFilter.value; drawList(); });
     const search = el('input', { class: 'adm-input adm-psearch', type: 'search', placeholder: 'Find a player', 'aria-label': 'Find a player', autocomplete: 'off', spellcheck: 'false', 'data-fk': 'pl:search' });
     search.value = pf.q;
     search.addEventListener('input', () => { pf.q = search.value; drawList(); });
@@ -9130,7 +9211,7 @@ function renderAdmin() {
     }
     const listCard = el('section', { class: 'card adm-card adm-plist-card' },
       el('div', { class: 'card-head' }, el('h2', { text: 'Players' }), el('span', { class: 'card-sub', text: `${tally.roster} on the Season ${d.season} roster` })),
-      search, filter, listBox);
+      search, filter, teamIds.length ? teamFilter : null, bulk, listBox);
 
     // the editor
     let editor;
@@ -9518,7 +9599,7 @@ function renderAdmin() {
 
   const views = {
     players: playersView,
-    teams: () => [sourceCard(), teamsCard(), rosterCard()],
+    teams: () => [sourceCard(), useCard(), teamsCard(), rosterCard()],
     moderation: () => [rulesCard(), deletedCard(), uncountedCard()],
     mod: () => [updateCard(), downloadCard(), commandsCard(), liveviewCard()],
     data: () => [linkCard(), gapsCard()],
