@@ -2,6 +2,7 @@
 // what the mod is told over its connection, and what the server's pages are told.
 import { describe, expect, it } from 'vitest';
 import { accountCookie, call, makeServer, newKey, viewerCookie } from './helpers.js';
+import { MOD } from '../src/modinfo.gen.js';
 
 const settings = (server, cookie, body) => call(`/${server.slug}/api/admin/server`, { method: body ? 'POST' : 'GET', cookie, body });
 const invite = async (server, email, role) => {
@@ -141,6 +142,23 @@ describe('which edition the server runs', () => {
     expect(state.mod.suggested).toMatch(/^mcstats-paper-/);
     expect(state.mod_update).toMatchObject({ edition: 'paper', jar: expect.stringMatching(/^mcstats-paper-/) });
     mod.sock.close();
+  });
+
+  it('goes by the version of the mod that uploads, when it no longer connects for web chat or Liveview', async () => {
+    const a = await makeServer('ed-agent');
+    const owner = await accountCookie(a.owner);
+    const old = await modSocket(a, 'mcstats-chat/2.6.0 (Minecraft 1.21.11) Paper');
+    await old.next('hello');
+    old.sock.close();
+    await new Promise((r) => setTimeout(r, 50));
+    // the update: web chat and Liveview off, so it only uploads
+    const key = await newKey(a);
+    const up = await call('/api/ingest/online', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'User-Agent': `mcstats-chat/${MOD.version} (Minecraft 1.21.11) Paper` }, body: { players: [] } });
+    expect(up.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 50));
+    const state = await (await call(`/${a.slug}/api/admin?season=1`, { cookie: owner })).json();
+    expect(state.link.last_version).toBe(MOD.version);
+    expect(state.mod_update).toBeNull();
   });
 
   it('takes a mod that says nothing more for the Fabric mod', async () => {

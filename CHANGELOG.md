@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- The admin page's update notice and site analytics name the mod version a server is really running when its web chat
+  and Liveview are both off: they went by the last version that connected for those, so a server updated since kept
+  showing its old version. Uploads now say it too.
 - The leaderboard's search box sits beside its heading, like the top bar's Find a player, instead of taking a line of
   its own (and the same on the RPG tab's Top levels).
 - **Money on RPG servers** (MMOCore extension; needs mod 2.9.0): a Money section on each player's page, beside the

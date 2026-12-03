@@ -278,6 +278,18 @@ export class Tenant extends DurableObject {
   // X-MCS-Web-Chat). WEB_CHAT_OFF is when an upload last said "off", written at most once a minute like
   // LAST_UPLOAD_AT; an upload saying "on", or an older mod saying nothing, clears it. src/link.js webChatOff()
   // reads it, so the dashboard says web chat was turned off rather than that the server isn't connected.
+  // Which mod is uploading, from its User-Agent ("mcstats-chat/2.9.0 (Minecraft 1.21.11) Paper"): handed to the server's
+  // ServerLink when it changes, which keeps the version the admin page's update notice and site analytics go by.
+  // (Its web chat connection says the same when it connects, but a mod with web chat and Liveview off never does.)
+  noteAgent(agent) {
+    if (!agent || !/mcstats-chat\//.test(agent) || agent === this.agentSeen) return;
+    this.agentSeen = agent;
+    const env = this.serverEnv();
+    if (!env.LINK) return;
+    const stub = env.LINK.get(env.LINK.idFromName('server'));
+    this.ctx.waitUntil(stub.fetch('https://link/agent', { method: 'POST', headers: { 'X-MCS-Agent': agent } }).catch(() => {}));
+  }
+
   noteWebChat(said) {
     const now = Math.floor(Date.now() / 1000);
     if (said === 'off') {
@@ -626,6 +638,7 @@ export class Tenant extends DurableObject {
       const { ok, paused } = await this.verifyKey(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
       if (!ok) return json({ error: 'unauthorized' }, 401);
       this.noteWebChat(request.headers.get('X-MCS-Web-Chat'));
+      this.noteAgent(request.headers.get('User-Agent'));
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)
       if (paused) return json({ error: 'paused' }, 503);
       // AUTO_ADDON: an upload that finds what an extension is for switches it on, once (src/addons.js `auto`)

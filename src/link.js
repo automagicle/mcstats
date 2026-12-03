@@ -512,6 +512,20 @@ export class ServerLink extends DurableObject {
       return json({ ok: false, reason: ['wrong', 'not_set', 'limited', 'off'].includes(r.error) ? r.error : 'off' });
     }
 
+    // The mod's version, Minecraft version and edition from one of its uploads (src/tenant.js noteAgent): kept as the
+    // last ones it said, as /connect does. A mod with web chat and Liveview both off never connects (mod 2.8.0), so
+    // without this the admin page and site analytics would go on naming the version that connected last.
+    if (path === '/agent' && request.method === 'POST') {
+      const agent = request.headers.get('X-MCS-Agent') || '';
+      const ua = agent.match(/mcstats-chat\/([\w.+-]{1,20})/);
+      if (!ua) return json({ ok: false });
+      const mc = agent.match(/\(Minecraft ([\w.+-]{1,24})\)/);
+      const was = await this.ctx.storage.get('version');
+      await this.ctx.storage.put({ version: ua[1], ...(mc && { minecraft: mc[1] }), edition: editionFromAgent(agent) });
+      if (was !== ua[1]) this.note(`${editionFromAgent(agent) === 'paper' ? 'Paper plugin' : editionFromAgent(agent) === 'forge' ? 'Forge mod' : 'mod'} ${ua[1]} uploading${mc ? ` (Minecraft ${mc[1]})` : ''}`);
+      return json({ ok: true });
+    }
+
     if (path === '/status') {
       const ws = this.socket();
       const a = ws?.deserializeAttachment() || {};
