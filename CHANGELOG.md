@@ -28,6 +28,11 @@ Nothing yet.
 
 ### Website
 
+- **The Activity leaderboard ends level with Busiest times.** Beside it, the leaderboard now scrolls in place where that
+  card's hourly chart ends, so the two cards finish together, instead of always showing fifteen rows.
+- **RPG: the long boards scroll in place.** Top levels, Richest and Guilds show about ten rows and scroll for the
+  rest, like the Activity leaderboard, instead of 25 rows and a Show all button.
+- **Scrolling past the end of a leaderboard carries on down the page**, instead of stopping at the bottom of the list.
 - **Admin → Players: act on many players at once.** Filter the list by team, then hide everyone listed, unhide them, or
   take them off the roster in one go (still saved with Save).
 - **Admin → Teams → Use teams for:** switch apart colouring names by team, splitting the Activity charts by team, and

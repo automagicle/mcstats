@@ -584,24 +584,26 @@ tr.link:hover td { background: var(--hover); }
 .lb-find input.lb-search::placeholder { color: var(--muted); }
 .lb-find input.lb-search:focus { outline: 0; }
 .lb-none { padding: 14px 8px; font-size: 13px; color: var(--muted); }
-/* past about fifteen rows the leaderboard scrolls in place (app.js fitLeaderboard): a thin bar at the side, the
-   column names held at the top, and the last half row fading into the card until the end is reached */
-#leaderboard.lb-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-color: auto; } /* not body's: Chrome draws the bar below only when this is auto */
+/* past so many rows a board scrolls in place (the Activity leaderboard, app.js fitLeaderboard; the RPG tab's boards):
+   a thin bar at the side, the column names held at the top, and the last part row fading into the card until the
+   end is reached */
+/* no overscroll containment: at either end of the list the wheel carries on scrolling the page, as on the landing page */
+.lb-scroll { overflow-y: auto; scrollbar-color: auto; } /* not body's: Chrome draws the bar below only when this is auto */
 /* drawn by the page so it shows all the time, even where the system hides scroll bars until you scroll */
-#leaderboard.lb-scroll::-webkit-scrollbar { width: 4px; }
-#leaderboard.lb-scroll::-webkit-scrollbar-track { background: transparent; }
-#leaderboard.lb-scroll::-webkit-scrollbar-thumb { background: var(--edge); }
-#leaderboard.lb-scroll:hover::-webkit-scrollbar-thumb { background: var(--muted); }
+.lb-scroll::-webkit-scrollbar { width: 4px; }
+.lb-scroll::-webkit-scrollbar-track { background: transparent; }
+.lb-scroll::-webkit-scrollbar-thumb { background: var(--edge); }
+.lb-scroll:hover::-webkit-scrollbar-thumb { background: var(--muted); }
 @supports not selector(::-webkit-scrollbar) {
-  #leaderboard.lb-scroll { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+  .lb-scroll { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 }
-#leaderboard.lb-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.lb-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 .lb-fade { display: none; }
-#leaderboard.lb-scroll .lb-fade {
+.lb-scroll .lb-fade {
   display: block; position: sticky; bottom: 0; height: 44px; margin-top: -44px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--surface)); transition: opacity 0.2s;
 }
-#leaderboard.lb-scroll.lb-end .lb-fade { opacity: 0; }
+.lb-scroll.lb-end .lb-fade { opacity: 0; }
 
 /* rolling digits */
 .odo { display: inline-flex; vertical-align: top; }

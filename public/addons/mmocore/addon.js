@@ -714,8 +714,30 @@
 
   /* ---------- the RPG tab ---------- */
 
-  const st = { data: null, key: '', cls: 'all', guild: 'all', prof: null, more: false, q: '', sort: null, moneyMore: false, coll: 'tiers' };
-  const TOP = 25;
+  const st = { data: null, key: '', cls: 'all', guild: 'all', prof: null, q: '', sort: null, coll: 'tiers' };
+
+  // Every board shows about ten and a half rows and scrolls in place past that, like the Activity leaderboard: the
+  // part row fades into the card and a thin bar at the side says there are more (the .lb-scroll styles are shared).
+  const ROWS_SHOWN = 10.6;
+  const rowsBox = (table) => {
+    const box = el('div', { class: 'rpg-rows' }, table, el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
+    box.addEventListener('scroll', () => rowsFade(box), { passive: true });
+    // measured whenever its table takes a new size: once on the page, on a narrower window, or drawn while hidden
+    if (window.ResizeObserver) new ResizeObserver(() => box.isConnected && fitRows(box)).observe(table);
+    return box;
+  };
+  const rowsFade = (box) => box.classList.toggle('lb-end', box.scrollTop + box.clientHeight >= box.scrollHeight - 2);
+  const fitRows = (box) => {
+    const rows = [...box.querySelectorAll('tbody tr')].filter((tr) => !tr.hidden);
+    const head = box.querySelector('thead');
+    const rowH = rows[0]?.getBoundingClientRect().height || 0;
+    const headH = head ? head.getBoundingClientRect().height : 0;
+    const cap = headH + ROWS_SHOWN * rowH;
+    const scrolls = rowH > 0 && headH + rows.length * rowH > cap + 1;
+    box.classList.toggle('lb-scroll', scrolls);
+    box.style.maxHeight = scrolls ? `${Math.ceil(cap)}px` : '';
+    rowsFade(box);
+  };
 
   const who = (n, uuid, size = 22) => el('span', { class: 'rpg-who' }, headImg(n, size, { width: size, height: size }),
     teamName(playerLink(el('a', { text: shownName(n) }), uuid, n), n));
@@ -781,7 +803,7 @@
     const guildNames = [...new Set(d.players.map((x) => x.guild).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     if (st.guild !== 'all' && !guildNames.includes(st.guild)) st.guild = 'all';
     const listed = byLevel.filter((x) => (st.cls === 'all' || x.class === st.cls) && (st.guild === 'all' || x.guild === st.guild));
-    const shown = listed; // all of them, the ones past TOP hidden until Show all or a search (filterLevels)
+    const shown = listed; // all of them, scrolling in place past ten or so (fitRows)
     const best = listed[0]?.level || 1;
     const tbody = el('tbody');
     shown.forEach((x, i) => tbody.append(rowLink(el('tr', { 'data-find': `${x.name} ${realName(x.name) || ''}`.toLowerCase() },
@@ -794,32 +816,32 @@
     const clsPick = classIds.length > 1 ? el('select', { class: 'tile-select', 'aria-label': 'Which class' },
       el('option', { value: 'all', text: 'All classes' }),
       ...classIds.map((id) => { const o = el('option', { value: id, text: d.classes[id].name || words(id) }); o.selected = id === st.cls; return o; })) : null;
-    clsPick?.addEventListener('change', rerender(() => { st.cls = clsPick.value; st.more = false; remember('rpgClass', st.cls); }));
+    clsPick?.addEventListener('change', rerender(() => { st.cls = clsPick.value; remember('rpgClass', st.cls); }));
     const guildPick = guildNames.length ? el('select', { class: 'tile-select', 'aria-label': 'Which guild' },
       el('option', { value: 'all', text: 'All guilds' }),
       ...guildNames.map((g) => { const o = el('option', { value: g, text: g }); o.selected = g === st.guild; return o; })) : null;
-    guildPick?.addEventListener('change', rerender(() => { st.guild = guildPick.value; st.more = false; }));
+    guildPick?.addEventListener('change', rerender(() => { st.guild = guildPick.value; }));
     const levels = el('section', { class: 'card', 'data-sec': 'levels' },
       el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Top levels' }), clsPick, guildPick)),
       listed.length
-        ? el('table', { class: 'rpg-table' }, el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: 'Player' }), el('th', { class: 'hide-sm', text: 'Class' }),
-          el('th', { class: 'num', text: 'Level' }), el('th', { class: 'num hide-sm', text: 'Next' }))), tbody)
+        ? rowsBox(el('table', { class: 'rpg-table' }, el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: 'Player' }), el('th', { class: 'hide-sm', text: 'Class' }),
+          el('th', { class: 'num', text: 'Level' }), el('th', { class: 'num hide-sm', text: 'Next' }))), tbody))
         : el('div', { class: 'empty', text: st.guild !== 'all' ? 'Nobody in this guild plays this class yet.' : 'Nobody plays this class yet.' }));
-    // the search: names that match, from the whole list (not only the first TOP), keeping their ranks
+    // the search: names that match, from the whole list, keeping their ranks
     const find = el('input', { class: 'lb-search rpg-search', type: 'search', placeholder: 'Find a player', 'aria-label': 'Find a player in the top levels', autocomplete: 'off', spellcheck: 'false' });
     find.value = st.q;
     const none = el('div', { class: 'lb-none', hidden: '' });
-    let more = null;
     const filterLevels = () => {
       const q = st.q.trim().toLowerCase();
       let n = 0;
-      [...tbody.children].forEach((tr, i) => {
-        tr.hidden = q ? !tr.dataset.find.includes(q) : !st.more && i >= TOP;
+      for (const tr of tbody.children) {
+        tr.hidden = !!q && !tr.dataset.find.includes(q);
         if (!tr.hidden) n++;
-      });
+      }
       none.hidden = !q || n > 0;
       none.textContent = `Nobody here matches “${st.q.trim()}”.`;
-      if (more) more.hidden = !!q || st.more;
+      const box = tbody.closest('.rpg-rows');
+      if (box?.isConnected) { box.scrollTop = 0; fitRows(box); }
     };
     find.addEventListener('input', () => { st.q = find.value; filterLevels(); });
     // beside the heading, as the Activity leaderboard's (the top bar's Find a player style)
@@ -830,11 +852,6 @@
       levels.querySelector('.card-title').append(box);
     }
     levels.append(none);
-    if (listed.length > TOP) {
-      more = el('button', { type: 'button', class: 'rpg-all', text: `Show all ${listed.length}` });
-      more.addEventListener('click', () => { st.more = true; filterLevels(); });
-      levels.append(more);
-    }
     filterLevels();
 
     /* how many play each class (clicking one shows its top levels) */
@@ -848,7 +865,7 @@
           el('span', { class: 'rpg-hbar-name' }, classTag(id)),
           el('span', { class: 'rpg-hbar-n' }, num(n, 0), el('span', { class: 'muted', text: ` ${Math.round((n / total) * 100)}%` })),
           meter(n / total, `${n} of ${total}`, classColor(d.classes[id])));
-        b.addEventListener('click', rerender(() => { st.cls = st.cls === id ? 'all' : id; st.more = false; remember('rpgClass', st.cls); }));
+        b.addEventListener('click', rerender(() => { st.cls = st.cls === id ? 'all' : id; remember('rpgClass', st.cls); }));
         return b;
       }))) : null;
 
@@ -899,7 +916,7 @@
     const guilds = d.guilds?.length ? el('section', { class: 'card', 'data-sec': 'guilds' },
       el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Guilds' }),
         el('span', { class: 'card-sub', text: `${d.guilds.length} · pick one to see its members in Top levels` }))),
-      el('table', { class: 'rpg-table rpg-guilds' },
+      rowsBox(el('table', { class: 'rpg-table rpg-guilds' },
         el('thead', {}, el('tr', {}, el('th', { text: 'Guild' }), el('th', { class: 'num', text: 'Members' }), el('th', { class: 'num hide-sm', text: 'Average level' }),
           el('th', { class: 'num hide-sm', text: 'Total level' }), anyMoney ? el('th', { class: 'num', text: moneyName('total') }) : null)),
         el('tbody', {}, ...d.guilds.map((g) => {
@@ -913,11 +930,11 @@
             el('td', { class: 'num hide-sm', text: num(g.level, 0) }),
             el('td', { class: 'num hide-sm', text: num(members.reduce((t, x) => t + (x.level || 0), 0), 0) }),
             anyMoney ? el('td', { class: 'num rpg-cash-td', text: money(guildMoney(g)) }) : null);
-          const go = rerender(() => { st.guild = st.guild === g.name ? 'all' : g.name; st.more = false; });
+          const go = rerender(() => { st.guild = st.guild === g.name ? 'all' : g.name; });
           tr.addEventListener('click', go);
           tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
           return tr;
-        })))) : null;
+        }))))) : null;
 
     /* money: the richest, by any currency or all of them together, and a board for each currency on its own */
     const moneyBoards = [];
@@ -930,10 +947,10 @@
       const head = (id) => {
         const label = id === 'total' ? moneyName('total') : moneyName(id, d.money[id].name);
         const b = el('button', { type: 'button', class: 'rpg-sort', 'aria-pressed': String(id === st.sort), title: `Sort by ${label}` }, label);
-        b.addEventListener('click', rerender(() => { st.sort = id; st.moneyMore = false; remember('rpgMoneySort', id); }));
+        b.addEventListener('click', rerender(() => { st.sort = id; remember('rpgMoneySort', id); }));
         return el('th', { class: `num${id === st.sort ? ' sorted' : ''}` }, b);
       };
-      const rows = ranked.map((x, i) => rowLink(el('tr', { hidden: !st.moneyMore && i >= TOP ? '' : null },
+      const rows = ranked.map((x, i) => rowLink(el('tr', {},
         el('td', { class: 'rank', text: String(i + 1) }),
         el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
           el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (val(x, st.sort) / topV) * 100)}%;--c:${moneyColor(st.sort)}` })),
@@ -941,14 +958,9 @@
       const richCard = el('section', { class: 'card', 'data-sec': 'richest' },
         el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Richest' }),
           el('span', { class: 'card-sub', text: 'click a column to sort by it' }))),
-        ranked.length ? el('table', { class: 'rpg-table rpg-money-table' },
-          el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: 'Player' }), ...cols.map(head))), el('tbody', {}, ...rows))
+        ranked.length ? rowsBox(el('table', { class: 'rpg-table rpg-money-table' },
+          el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: 'Player' }), ...cols.map(head))), el('tbody', {}, ...rows)))
           : el('div', { class: 'empty', text: 'Nobody’s money has been reported yet.' }));
-      if (ranked.length > TOP && !st.moneyMore) {
-        const more = el('button', { type: 'button', class: 'rpg-all', text: `Show all ${ranked.length}` });
-        more.addEventListener('click', rerender(() => { st.moneyMore = true; }));
-        richCard.append(more);
-      }
       moneyBoards.push(richCard);
       // one currency each, in the order the plugin sends them (money1 is the balance, money2 the bank…): to put side by side
       curIds.slice(0, 4).forEach((id, n) => {

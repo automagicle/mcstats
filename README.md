@@ -921,7 +921,7 @@ connections; the page reconnects by itself.
   names as you type (online players first when it's empty); picking one opens their player page.
 
 - **Home**: an About header (the server's icon, name and description, once an admin has set one), live status and online players, stat tiles, players online over time, daily activity bars,
-  leaderboard (bars in each player's team color; past about fifteen rows it scrolls in place, the next row fading out), and busiest hours as a week calendar (days across, hours down)
+  leaderboard (bars in each player's team color; beside Busiest times it ends where that card does and scrolls in place past that, the next row fading out), and busiest hours as a week calendar (days across, hours down)
   that can show everyone, one team in its color, or both teams blended by their share, with everyone's average by hour of day as bars under it. The players online chart adds a 1-hour moving-average trend line
   for ranges over 6 hours, switches to hourly average/peak for longer ranges, and its
   tooltip lists who was online. Its y-axis always reaches at least the most players ever online at once,

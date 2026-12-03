@@ -2963,21 +2963,49 @@ function reserveRows(root, n) {
   const head = root.querySelector('thead');
   const rowH = row ? row.getBoundingClientRect().height : 39;
   const headH = head ? head.getBoundingClientRect().height : 24;
-  root.style.minHeight = `${Math.ceil(headH + n * rowH)}px`;
+  root.style.minHeight = `${Math.ceil(Math.min(headH + n * rowH, lbCap(root, headH, rowH)))}px`;
 }
 
-// The leaderboard shows about fifteen and a half rows: the half row, fading into the card at the bottom, and a
-// thin scroll bar say there are more below. The fade goes once the list is scrolled to its end.
+// How tall the leaderboard's rows may be before it scrolls in place. Beside the Busiest times card (the usual
+// layout) it ends where that card's last chart ends, so the two cards finish level; anywhere else (stacked on a
+// phone, or moved in Admin → Layout & UI) it shows about fifteen and a half rows. Either way the part row at the
+// bottom fades into the card and a thin scroll bar says there are more; the fade goes once the end is reached.
 const LB_SHOWN = 15.6;
+function lbCap(root, headH, rowH) {
+  const card = root.closest('.card');
+  const busy = document.querySelector('.card[data-sec="busiest"]');
+  if (card && busy?.offsetParent && busy.lastElementChild) {
+    const a = card.getBoundingClientRect(), b = busy.getBoundingClientRect();
+    const beside = Math.abs(a.top - b.top) < 4 && (b.left >= a.right - 1 || b.right <= a.left + 1);
+    if (beside) {
+      const pad = (x) => parseFloat(getComputedStyle(x).paddingBottom) || 0;
+      // where Busiest times' own content ends (not its stretched height, which follows this card's)
+      const cap = busy.lastElementChild.getBoundingClientRect().bottom + pad(busy) - pad(card) - root.getBoundingClientRect().top;
+      if (cap >= headH + 6 * rowH) return cap;
+    }
+  }
+  return headH + LB_SHOWN * rowH;
+}
 function fitLeaderboard(root, n) {
   const row = root.querySelector('tbody tr');
   const head = root.querySelector('thead');
-  const scrolls = n > Math.ceil(LB_SHOWN) && row && head;
-  root.classList.toggle('lb-scroll', !!scrolls);
-  root.style.maxHeight = scrolls ? `${Math.ceil(head.getBoundingClientRect().height + LB_SHOWN * row.getBoundingClientRect().height)}px` : '';
+  let cap = 0;
+  if (row && head) {
+    const rowH = row.getBoundingClientRect().height, headH = head.getBoundingClientRect().height;
+    cap = lbCap(root, headH, rowH);
+    if (headH + n * rowH <= cap + 1) cap = 0;
+  }
+  root.classList.toggle('lb-scroll', !!cap);
+  root.style.maxHeight = cap ? `${Math.floor(cap)}px` : '';
   if (!root.dataset.fadeWatch) {
     root.dataset.fadeWatch = '1';
     root.addEventListener('scroll', () => syncLeaderboardFade(root), { passive: true });
+    // refitted when the window changes size or Busiest times redraws to a new height
+    let t = null;
+    const refit = () => { clearTimeout(t); t = setTimeout(() => root.isConnected && filterLeaderboard(), 100); };
+    addEventListener('resize', refit);
+    const busy = document.querySelector('.card[data-sec="busiest"]');
+    if (busy && window.ResizeObserver) new ResizeObserver(refit).observe(busy.lastElementChild || busy);
   }
   syncLeaderboardFade(root);
 }
@@ -3079,7 +3107,7 @@ async function loadLeaderboard() {
   const oldTops = rowTops(root);
   if (!r.players.length) {
     root.replaceChildren(el('div', { class: 'empty', text: 'Nobody seen in this range yet.' }));
-    reserveRows(root, Math.min(reserve, LB_SHOWN));
+    reserveRows(root, reserve);
     return;
   }
   const top = r.players[0].secs || 1;
@@ -3113,7 +3141,7 @@ async function loadLeaderboard() {
     tbody
   ), el('div', { class: 'lb-none', hidden: '' }), el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
   filterLeaderboard();
-  reserveRows(root, Math.min(reserve, LB_SHOWN));
+  reserveRows(root, reserve);
   const moved = moveRows(root, oldTops);
 
   // Updated rows get a blue tint that dissolves away in sparkly pixels (after any reordering settles).
