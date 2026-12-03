@@ -157,13 +157,19 @@
         <section class="card" data-sec="leaderboard">
           <div class="card-head">
             <div class="card-title card-title-stacked">
-              <h2>Leaderboard</h2>
+              <div class="lb-title-row">
+                <h2>Leaderboard</h2>
+                <!-- narrows the rows to names that match; ranks stay as they are (app.js filterLeaderboard). Looks like
+                     the top bar's Find a player -->
+                <label class="lb-find">
+                  <svg class="pfind-icon" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2zM6 6h1v1H6zM7 7h1v1H7z"/></svg>
+                  <input id="lb-q" class="lb-search" type="search" placeholder="Find a player" aria-label="Find a player on the leaderboard" autocomplete="off" spellcheck="false">
+                </label>
+              </div>
               <span id="lb-note" class="card-sub"></span>
             </div>
             <div class="range-ctl" id="lb-ctl"></div>
           </div>
-          <!-- narrows the rows to names that match; ranks stay as they are (app.js filterLeaderboard) -->
-          <input id="lb-q" class="lb-search" type="search" placeholder="Find a player" aria-label="Find a player on the leaderboard" autocomplete="off" spellcheck="false">
           <div id="leaderboard"></div>
         </section>
 

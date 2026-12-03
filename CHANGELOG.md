@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- The leaderboard's search box sits beside its heading, like the top bar's Find a player, instead of taking a line of
+  its own (and the same on the RPG tab's Top levels).
 - **Money on RPG servers** (MMOCore extension; needs mod 2.9.0): a Money section on each player's page, beside the
   Character card: their balance and Sky Banker bank (and any currency of the server's own), their net worth, where
   they rank for each, their bank account's tier, limit, interest and next upgrade, and their money over time.

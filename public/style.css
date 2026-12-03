@@ -567,11 +567,22 @@ tr.link:hover td { background: var(--hover); }
   z-index: 2;
 }
 #leaderboard, .chips { position: relative; }
-.lb-search {
-  display: block; width: 100%; margin: 0 0 8px; padding: 6px 9px; font: inherit; font-size: 14px;
-  border: 1px solid var(--edge); background: var(--surface-2); color: var(--ink);
+/* the leaderboard's search, beside its heading, in the top bar's Find a player style: a 28px set-in control with
+   the pixel magnifier */
+.lb-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lb-find {
+  --pc: var(--surface-2);
+  display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px; width: 200px; max-width: 100%;
+  background: var(--surface-2); box-shadow: var(--pixel); color: var(--muted); cursor: text;
 }
-.lb-search:focus { outline: 2px solid var(--series-1); outline-offset: -1px; }
+.lb-find:hover { color: var(--ink-2); }
+.lb-find:focus-within { outline: 2px solid var(--series-1); outline-offset: 2px; color: var(--ink-2); }
+.lb-find input.lb-search {
+  flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; box-shadow: none;
+  background: none; color: var(--ink); font: inherit; font-size: 13px;
+}
+.lb-find input.lb-search::placeholder { color: var(--muted); }
+.lb-find input.lb-search:focus { outline: 0; }
 .lb-none { padding: 14px 8px; font-size: 13px; color: var(--muted); }
 /* past about fifteen rows the leaderboard scrolls in place (app.js fitLeaderboard): a thin bar at the side, the
    column names held at the top, and the last half row fading into the card until the end is reached */

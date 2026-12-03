@@ -822,7 +822,13 @@
       if (more) more.hidden = !!q || st.more;
     };
     find.addEventListener('input', () => { st.q = find.value; filterLevels(); });
-    if (listed.length) levels.querySelector('.card-head').after(find);
+    // beside the heading, as the Activity leaderboard's (the top bar's Find a player style)
+    if (listed.length) {
+      const box = el('label', { class: 'lb-find' });
+      box.innerHTML = '<svg class="pfind-icon" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges" fill="currentColor"><path d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2zM6 6h1v1H6zM7 7h1v1H7z"/></svg>';
+      box.append(find);
+      levels.querySelector('.card-title').append(box);
+    }
     levels.append(none);
     if (listed.length > TOP) {
       more = el('button', { type: 'button', class: 'rpg-all', text: `Show all ${listed.length}` });
