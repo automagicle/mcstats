@@ -418,7 +418,9 @@ export class ServerLink extends DurableObject {
       // kept for the admin page while the mod isn't connected (it still needs updating then)
       if (ua) this.ctx.waitUntil(this.ctx.storage.put('version', ua[1]));
       if (mc) this.ctx.waitUntil(this.ctx.storage.put('minecraft', mc[1]));
-      if (ua) this.ctx.waitUntil(this.ctx.storage.put('edition', edition));
+      // kept as 'edition_said': the old 'edition' key was overwritten with "fabric" by uploads, whose User-Agent
+      // doesn't say (see /agent), so what it holds can't be trusted
+      if (ua) this.ctx.waitUntil(this.ctx.storage.put('edition_said', edition));
       this.ctx.acceptWebSocket(server);
       // commands_off: the /mcstats commands this server's admins switched off (mod 2.4.0 takes them away; older ones ignore it)
       const off = (cleanCommandsOff(reqUrl.searchParams.get('off') || '') || '').split(',').filter(Boolean);
@@ -521,8 +523,11 @@ export class ServerLink extends DurableObject {
       if (!ua) return json({ ok: false });
       const mc = agent.match(/\(Minecraft ([\w.+-]{1,24})\)/);
       const was = await this.ctx.storage.get('version');
-      await this.ctx.storage.put({ version: ua[1], ...(mc && { minecraft: mc[1] }), edition: editionFromAgent(agent) });
-      if (was !== ua[1]) this.note(`${editionFromAgent(agent) === 'paper' ? 'Paper plugin' : editionFromAgent(agent) === 'forge' ? 'Forge mod' : 'mod'} ${ua[1]} uploading${mc ? ` (Minecraft ${mc[1]})` : ''}`);
+      // Only an agent that names the game says the edition: the uploads' is just "mcstats-chat/2.9.3" whatever the
+      // edition, and reading "fabric" into that told Paper and Forge servers to download the Fabric jar.
+      await this.ctx.storage.put({ version: ua[1], ...(mc && { minecraft: mc[1], edition_said: editionFromAgent(agent) }) });
+      const kind = !mc ? 'mod' : editionFromAgent(agent) === 'paper' ? 'Paper plugin' : editionFromAgent(agent) === 'forge' ? 'Forge mod' : 'mod';
+      if (was !== ua[1]) this.note(`${kind} ${ua[1]} uploading${mc ? ` (Minecraft ${mc[1]})` : ''}`);
       return json({ ok: true });
     }
 
@@ -540,8 +545,9 @@ export class ServerLink extends DurableObject {
         last_version: a.version ?? (await this.ctx.storage.get('version')) ?? null,
         // the Minecraft version it last said it runs on (mods from 2.3.0 say), or null
         minecraft: a.minecraft ?? (await this.ctx.storage.get('minecraft')) ?? null,
-        // 'fabric' (the mod), 'paper' (the plugin) or 'forge' (the Forge mod), as it last said; null before it ever connected
-        edition: a.edition ?? (await this.ctx.storage.get('edition')) ?? (a.version ? 'fabric' : null),
+        // 'fabric' (the mod), 'paper' (the plugin) or 'forge' (the Forge mod), as it last said when it connected; null
+        // when it hasn't said since the edition began to be kept reliably (src/admin.js modEdition then asks the ping)
+        edition: a.edition ?? (await this.ctx.storage.get('edition_said')) ?? null,
         // what the mod said about Liveview: { enabled, control, viewer_key, control_key, access: { email: 'viewer' | 'control' } }
         liveview: a.live ? { ...a.live, access: await this.liveAccess() } : null,
         connected_ago: ago(a.at), heard_ago: ago(a.heard), started_ago: ago(this.started),

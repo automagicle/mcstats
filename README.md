@@ -624,8 +624,13 @@ Fabric mod, `mcstats-paper-*.jar` the Paper plugin and `mcstats-forge-*.jar` the
 the browser), then that edition's download, what
 the server needs (read from the mod itself) and where the key comes from. /new asks the same on its install step and
 shows the config file's path for the edition picked. On **Admin → Mod and commands** the edition starts on the one the
-server's mod said it is when it last connected (the plugin's User-Agent ends in `Paper`, the Forge mod's in `Forge`), and update notices (on the page
-and in game) offer that edition's jar. `/mod` is linked from the home
+server needs (`modEdition` in `src/admin.js`): what its mod says while connected (the WebSocket's User-Agent ends in
+`Paper` or `Forge`; the uploads' names no edition and is never read as one), else what the status ping says the server
+runs ("Paper 1.21.4", kept by `src/poll.js softwareFrom`), else what the mod said when it last connected. Update notices
+(on the page and in game) offer that edition's jar, with the other two a click away; when nothing says, the notice asks
+which software the server runs. A jar for the wrong software doesn't load at all, so when the ping finds the server up
+but nothing has come from the mod for 15 minutes (`modQuiet`), admins get a notice on every page saying so, with the jar
+for each software. `/mod` is linked from the home
 page (top bar, the closing section, the footer) and, on a server's page, from **Admin → Mod and commands** (for its admins)
 and a small "Server owners: get the mod" link in the footer. Players never need it, and nothing else points them at it.
 The Worker serves `/downloads/` itself so it can count jar downloads for the [site analytics](#site-analytics).

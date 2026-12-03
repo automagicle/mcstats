@@ -12,7 +12,7 @@ import { fillGaps } from './gapfill.js';
 import { clearCache } from './cache.js';
 import { tellPresence } from './presence.js';
 import { linkProbe, linkStatus } from './link.js';
-import { modJar, modUpdate } from './modupdate.js';
+import { EDITIONS, modJar, modJars, modUpdate } from './modupdate.js';
 import { MOD } from './modinfo.gen.js';
 import { teamRows } from './teams.js';
 import { applyRules, cleanRule, MAX_RULES, rulesState } from './chatrules.js';
@@ -38,6 +38,37 @@ const ADMIN_IGN = '@admin'; // roster_email's stand-in IGN for an admin chatting
 // by every /api/ request first). Nobody without an email, and nobody whose permissions weren't loaded.
 export const isAdmin = (env, who) => !!who?.email && !!who?.perms?.admin;
 
+// Which edition of the mod the server needs (Fabric, Paper or Forge), so admins are handed the jar that will load:
+//   { edition: 'fabric' | 'paper' | 'forge' | null (not known: the page asks), from: 'mod' | 'ping' | null,
+//     software: what the status ping says the server runs ("Paper 1.21.4"), or null }
+// The mod connected now says for sure. Otherwise the status ping wins when it names the software, since the server
+// may have changed software since its mod last said (or never ran the mod that suits it); failing that, what the mod
+// said when it last connected.
+export function modEdition(env, link) {
+  let ping = null;
+  try { ping = JSON.parse(env.PING_SOFTWARE || 'null'); } catch { /* none */ }
+  const software = ping?.name || null;
+  const pinged = EDITIONS.includes(ping?.edition) ? ping.edition : null;
+  if (link?.linked && link.edition) return { edition: link.edition, from: 'mod', software };
+  if (pinged) return { edition: pinged, from: 'ping', software };
+  if (link?.edition) return { edition: link.edition, from: 'mod', software };
+  return { edition: null, from: null, software };
+}
+
+// Whether the mod has gone quiet while the server is up: nothing from it in 15 minutes (it sends who's online every
+// 20 seconds, even with nobody on) though the status ping found the server online in the last five. Most often it's
+// a jar for the wrong software (a Fabric jar on a Paper server loads as nothing), or one that failed to start.
+//   { since (unix seconds, its last upload), edition, from, software, jars (every edition's newest) }, or null
+const QUIET_SECS = 15 * 60;
+export async function modQuiet(env, link, ed = modEdition(env, link)) {
+  const last = Number(env.LAST_UPLOAD_AT) || 0;
+  const now = Math.floor(Date.now() / 1000);
+  if (!last || now - last < QUIET_SECS || link?.linked) return null;
+  const snap = await env.DB.prepare('SELECT ts, up FROM snapshots ORDER BY ts DESC LIMIT 1').first().catch(() => null);
+  if (!snap?.up || now - snap.ts > 300) return null;
+  return { since: last, ...ed, jars: modJars(link?.minecraft) };
+}
+
 // GET /api/me: who's signed in and what they may do (the page shows or hides things by it).
 //   super  may use the Roles tab and the owner-and-admin things (src/roles.js canManage)
 //   owner  may make owners (this server's owners, and the site's super admins)
@@ -45,12 +76,17 @@ export async function me(env, who) {
   const admin = isAdmin(env, who);
   // admins are told on every page when the server's mod has a newer version (the admin page has the details)
   const status = admin ? await linkStatus(env) : null;
-  const u = admin ? modUpdate(status?.last_version, undefined, status?.minecraft, status?.edition ?? 'fabric') : null;
+  const ed = admin ? modEdition(env, status) : null;
+  const u = admin ? modUpdate(status?.last_version, undefined, status?.minecraft, ed.edition) : null;
+  const quiet = admin ? await modQuiet(env, status, ed) : null;
   return json({
     email: who.email, admin, super: canManage(who.perms), owner: !!(who.perms?.super || who.perms?.owner),
     role: who.perms?.role ?? null, perms: who.perms ?? null,
     server: env.TENANT ? { slug: env.TENANT.slug, name: env.TENANT.name } : null,
-    mod_update: u && { current: u.current, latest: u.latest, urgent: u.urgent, behind: u.behind, jar: u.jar, jar_url: u.jar_url },
+    // edition null: the page asks which software the server runs before offering a jar; from/software say how it knows
+    mod_update: u && { current: u.current, latest: u.latest, urgent: u.urgent, behind: u.behind, jar: u.jar, jar_url: u.jar_url, jars: u.jars, edition: u.edition, from: ed.from, software: ed.software },
+    // the mod has gone quiet while the server is up (modQuiet): the page says so, with the jar for each software
+    mod_quiet: quiet && { ...quiet, latest: MOD.version },
   });
 }
 
@@ -72,6 +108,7 @@ export async function adminState(env, season) {
     db.prepare("SELECT email, ign FROM roster_email WHERE season = ? AND ign != ? ORDER BY ign COLLATE NOCASE, email").bind(season.n, ADMIN_IGN),
   ]);
   const link = await linkStatus(env); // the server mod's web chat connection (src/link.js)
+  const ed = modEdition(env, link); // which edition it needs (Fabric, Paper or Forge), or null when not known
   return json({
     // emails players connected from in game (/mcstats connect, src/connect.js): confirmed_at null while waiting
     connected: await connectedList(db),
@@ -88,10 +125,13 @@ export async function adminState(env, season) {
     uncounted: uncounted.results,
     deleted: deleted.results,
     link,
-    mod_update: modUpdate(link?.last_version, undefined, link?.minecraft, link?.edition ?? 'fabric'), // a newer mod to install, with what changed (src/modupdate.js)
+    // a newer mod to install, with what changed (src/modupdate.js), for the edition the server needs (modEdition)
+    mod_update: modUpdate(link?.last_version, undefined, link?.minecraft, ed.edition),
+    mod_edition: ed,
+    mod_quiet: await modQuiet(env, link, ed),
     // every jar the site has, for the Mod and commands page's download picker
     // suggested: the newest jar of the server's edition (Fabric, Paper or Forge) for the Minecraft version its mod last said it runs on
-    mod: { version: MOD.version, minecraft_built: MOD.minecraft_built, downloads: MOD.downloads, server_minecraft: link?.minecraft ?? null, server_edition: link?.edition ?? null, suggested: modJar(link?.minecraft, null, MOD, link?.edition ?? 'fabric').file },
+    mod: { version: MOD.version, minecraft_built: MOD.minecraft_built, downloads: MOD.downloads, server_minecraft: link?.minecraft ?? null, server_edition: ed.edition, suggested: ed.edition ? modJar(link?.minecraft, null, MOD, ed.edition).file : null },
     // which /mcstats commands are switched off and whether the Activity page's box starts closed (src/commands.js);
     // supported: whether the server's mod is new enough to take them away (null: it has never connected)
     commands: { ...commandsOf(env), needs: COMMANDS_MOD, supported: commandsSupported(link?.last_version) },

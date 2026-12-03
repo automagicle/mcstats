@@ -134,6 +134,7 @@ describe('Minecraft versions', () => {
     expect(modJar('1.21.11', null, mod, 'fabric').file).toBe('mcstats-chat-1.2.0+mc1.21.11.jar');
     expect(modUpdate('1.0.0', mod, '1.21.11', 'paper')).toMatchObject({ edition: 'paper', jar_url: '/downloads/mcstats-paper-1.2.0+mc1.21.11.jar' });
     expect(modUpdate('1.0.0', mod, '1.21.11')).toMatchObject({ edition: 'fabric', jar_url: '/downloads/mcstats-chat-1.2.0+mc1.21.11.jar' });
+    expect(modUpdate('1.0.0', mod, '1.21.11', null)).toMatchObject({ edition: null, jar: null, jar_url: null, jars: { paper: { file: 'mcstats-paper-1.2.0+mc1.21.11.jar' } } });
   });
 
   it('picks the Forge mod for a Forge server, and never a Fabric or Paper jar for one', () => {
@@ -150,5 +151,49 @@ describe('Minecraft versions', () => {
     expect(editionFromAgent('mcstats-chat/2.4.0 (Minecraft 26.2)')).toBe('fabric');
     expect(editionFromAgent('mcstats-chat/1.2.0')).toBe('fabric');
     expect(editionFromAgent(null)).toBe('fabric');
+  });
+});
+
+// Which software the status ping says a server runs (src/poll.js), and which jar its admins are handed (src/admin.js).
+import { softwareFrom } from '../src/poll.js';
+import { modEdition, modQuiet } from '../src/admin.js';
+
+describe('the server software', () => {
+  it('reads it from the status ping when the ping names it', () => {
+    const ping = (name, extra = {}) => softwareFrom({ online: true, version: { name_clean: name }, ...extra });
+    expect(ping('Paper 1.21.4')).toEqual({ edition: 'paper', name: 'Paper 1.21.4' });
+    expect(ping('Purpur 1.21.1').edition).toBe('paper');
+    expect(ping('Spigot 1.20.1').edition).toBe('paper');
+    expect(ping('Forge 1.20.1').edition).toBe('forge');
+    expect(ping('1.20.1', { mods: [{ name: 'minecraft' }, { name: 'forge' }] }).edition).toBe('forge');
+    expect(ping('NeoForge 1.21.1').edition).toBeNull();
+    expect(ping('Fabric 1.21.4').edition).toBe('fabric');
+    expect(ping('Velocity 3.3.0 (Paper 1.21.4)').edition).toBeNull(); // a proxy: the mod is on the servers behind it
+    expect(ping('1.21.4')).toEqual({ edition: null, name: '1.21.4' });
+    expect(softwareFrom({ online: false })).toBeNull();
+    expect(softwareFrom(null)).toBeNull();
+  });
+
+  it('trusts a connected mod first, then the ping, then what the mod last said', () => {
+    const env = (p) => ({ PING_SOFTWARE: p ? JSON.stringify(p) : undefined });
+    expect(modEdition(env({ edition: 'fabric', name: 'Fabric 1.21.4' }), { linked: true, edition: 'paper' })).toMatchObject({ edition: 'paper', from: 'mod' });
+    expect(modEdition(env({ edition: 'paper', name: 'Paper 1.21.4' }), { linked: false, edition: 'fabric' })).toEqual({ edition: 'paper', from: 'ping', software: 'Paper 1.21.4' });
+    expect(modEdition(env({ edition: null, name: '1.21.4' }), { linked: false, edition: 'forge' })).toMatchObject({ edition: 'forge', from: 'mod' });
+    expect(modEdition(env(null), { linked: false, edition: null })).toEqual({ edition: null, from: null, software: null });
+    expect(modEdition(env(null), null).edition).toBeNull();
+  });
+
+  it('says the mod has gone quiet when the server is up and nothing has come from it for a while', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const db = (snap) => ({ prepare: () => ({ first: async () => snap }) });
+    const env = (last, snap) => ({ LAST_UPLOAD_AT: String(last), DB: db(snap), PING_SOFTWARE: JSON.stringify({ edition: 'paper', name: 'Paper 1.21.4' }) });
+    const q = await modQuiet(env(now - 3600, { ts: now - 60, up: 1 }), { linked: false, minecraft: '1.21.11' });
+    expect(q).toMatchObject({ since: now - 3600, edition: 'paper', from: 'ping', software: 'Paper 1.21.4' });
+    expect(q.jars.paper.file).toMatch(/^mcstats-paper-/);
+    expect(await modQuiet(env(now - 120, { ts: now - 60, up: 1 }), { linked: false })).toBeNull(); // heard from lately
+    expect(await modQuiet(env(now - 3600, { ts: now - 60, up: 0 }), { linked: false })).toBeNull(); // the server is down too
+    expect(await modQuiet(env(now - 3600, { ts: now - 3000, up: 1 }), { linked: false })).toBeNull(); // no recent check
+    expect(await modQuiet(env(now - 3600, { ts: now - 60, up: 1 }), { linked: true })).toBeNull(); // connected now
+    expect(await modQuiet({ DB: db({ ts: now, up: 1 }) }, null)).toBeNull(); // never uploaded
   });
 });

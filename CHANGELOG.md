@@ -28,6 +28,13 @@ Nothing yet.
 
 ### Website
 
+- **Mod updates offer the jar for the server's software.** Paper and Forge servers were sometimes offered the Fabric
+  jar, which doesn't load on them, so the server stopped being tracked. The update notice now goes by what the mod says
+  when it connects, or what the server itself reports (like "Paper 1.21.4"); when neither says, it asks which software
+  the server runs. A "not Paper?" link offers the other two in case it's wrong.
+- **Admins are told when the mod stops reporting** while the server is online, which is what happens when the jar is
+  for the wrong software, with the download for each software.
+
 - **Server pages' footer starts with the mcstats mark**, and a line under it, "Track your own server at mcstats.live",
   both linking to the front page. The mcstats logo in the top bar now goes to mcstats.live too.
 

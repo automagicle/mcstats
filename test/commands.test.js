@@ -161,6 +161,46 @@ describe('which edition the server runs', () => {
     expect(state.mod_update).toBeNull();
   });
 
+  // The bug this guards: the uploads' User-Agent is only "mcstats-chat/x.y.z", and it used to be read as Fabric,
+  // so a Paper server was told to download the Fabric jar, which doesn't load on Paper.
+  it('keeps the Paper plugin as Paper when its uploads, which name no edition, come in', async () => {
+    const a = await makeServer('ed-keep');
+    const owner = await accountCookie(a.owner);
+    const mod = await modSocket(a, 'mcstats-chat/2.3.0 (Minecraft 1.21.11) Paper');
+    await mod.next('hello');
+    mod.sock.close();
+    await new Promise((r) => setTimeout(r, 50));
+    const key = await newKey(a);
+    const up = await call('/api/ingest/online', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'mcstats-chat/2.3.0' }, body: { players: [] } });
+    expect(up.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 50));
+    const state = await (await call(`/${a.slug}/api/admin?season=1`, { cookie: owner })).json();
+    expect(state.link.edition).toBe('paper');
+    expect(state.mod_update).toMatchObject({ edition: 'paper', jar: expect.stringMatching(/^mcstats-paper-/) });
+    const me = await (await call(`/${a.slug}/api/me`, { cookie: owner })).json();
+    expect(me.mod_update).toMatchObject({ edition: 'paper', from: 'mod', jar: expect.stringMatching(/^mcstats-paper-/) });
+  });
+
+  it('asks rather than guessing when nothing has said which software the server runs', async () => {
+    const a = await makeServer('ed-unknown');
+    const owner = await accountCookie(a.owner);
+    const key = await newKey(a);
+    await call('/api/ingest/online', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'mcstats-chat/2.3.0' }, body: { players: [] } });
+    await new Promise((r) => setTimeout(r, 50));
+    const me = await (await call(`/${a.slug}/api/me`, { cookie: owner })).json();
+    expect(me.mod_update).toMatchObject({ current: '2.3.0', edition: null, jar: null, jar_url: null });
+    expect(Object.keys(me.mod_update.jars).sort()).toEqual(['fabric', 'forge', 'paper']);
+    expect(me.mod_update.jars.paper.file).toMatch(/^mcstats-paper-/);
+    expect(me.mod_update.jars.forge.file).toMatch(/^mcstats-forge-/);
+    expect(me.mod_update.jars.fabric.file).toMatch(/^mcstats-chat-/);
+    const state = await (await call(`/${a.slug}/api/admin?season=1`, { cookie: owner })).json();
+    expect(state.mod.server_edition).toBeNull();
+    expect(state.mod.suggested).toBeNull();
+    // and it's for admins only
+    const viewer = await viewerCookie(a);
+    expect((await (await call(`/${a.slug}/api/me`, { cookie: viewer })).json().catch(() => ({}))).mod_update ?? null).toBeNull();
+  });
+
   it('takes a mod that says nothing more for the Fabric mod', async () => {
     const a = await makeServer('ed-fabric');
     const owner = await accountCookie(a.owner);

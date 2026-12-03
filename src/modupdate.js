@@ -73,26 +73,35 @@ export function modJar(minecraft, version = null, mod = MOD, edition = 'fabric')
   return { file, edition: ed, version: mod.version, url: `/downloads/${file}` };
 }
 
+// The newest jar of each edition for `minecraft`: { fabric: { file, url }, paper, forge }, for asking which one
+// when the server's edition isn't known (and for "not this one?" when it is).
+export const modJars = (minecraft, mod = MOD) => Object.fromEntries(EDITIONS.map((e) => {
+  const j = modJar(minecraft, mod.version, mod, e);
+  return [e, { file: j.file, url: j.url }];
+}));
+
 // What's newer than `version`, or null if nothing is (or the version can't be told):
-//   { current, latest, edition, urgent, urgent_why: [why, one per urgent release], behind (releases),
-//     jar, jar_url (the server's edition, built for `minecraft` when it's known),
+//   { current, latest, edition (null: not known), urgent, urgent_why: [why, one per urgent release], behind (releases),
+//     jar, jar_url (the server's edition, built for `minecraft` when it's known; null when the edition isn't known),
+//     jars (every edition's, the same way: src/modupdate.js modJars),
 //     releases: [{ version, date, urgent, urgent_why, summary, changes }] newest first }
 export function modUpdate(version, mod = MOD, minecraft = null, edition = 'fabric') {
   if (compareVersions(version, mod.version) !== -1) return null;
   const newer = (mod.releases || []).filter((r) => compareVersions(r.version, version) === 1
     && compareVersions(r.version, mod.version) <= 0);
   const urgent = newer.filter((r) => r.urgent);
-  const jar = modJar(minecraft, mod.version, mod, edition);
+  const jar = EDITIONS.includes(edition) ? modJar(minecraft, mod.version, mod, edition) : null;
   return {
     current: version,
     latest: mod.version,
-    edition: jar.edition ?? 'fabric',
+    edition: jar ? jar.edition ?? edition : null,
     urgent: urgent.length > 0,
     urgent_why: urgent.map((r) => `${r.version}: ${r.urgent_why}`),
     behind: newer.length,
     minecraft,
-    jar: jar.file,
-    jar_url: jar.url,
+    jar: jar?.file ?? null,
+    jar_url: jar?.url ?? null,
+    jars: modJars(minecraft, mod),
     releases: newer,
   };
 }

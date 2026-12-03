@@ -8,8 +8,28 @@ const SESSION_GAP = 210;
 const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 
+// What server software the status ping says the server runs, for handing its admins the right jar when its mod
+// hasn't said (src/admin.js modEdition). Paper and its forks put their name in the version ("Paper 1.21.4"), as do
+// many Forge and Fabric servers; a Forge server also lists its mods. A vanilla-looking version ("1.21.4") says
+// nothing, and neither does a proxy (Velocity, BungeeCord), since the mod runs on the servers behind it.
+//   { edition: 'paper' | 'forge' | 'fabric' | null, name: the version text as the ping has it }, or null
+export function softwareFrom(d) {
+  if (!d?.online) return null;
+  const name = String(d.version?.name_clean ?? d.version?.name_raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const said = `${name} ${d.software ?? ''}`;
+  const mods = Array.isArray(d.mods) ? d.mods.map((m) => String(m?.name ?? '').toLowerCase()) : [];
+  let edition = null;
+  if (/velocity|bungee|waterfall/i.test(said)) edition = null;
+  else if (/neoforge/i.test(said) || mods.includes('neoforge')) edition = null; // not one of the three editions
+  else if (/\b(paper|purpur|spigot|bukkit|craftbukkit|folia|pufferfish|leaf|leaves|airplane|tuinity)\b/i.test(said)) edition = 'paper';
+  else if (/\bforge\b/i.test(said) || mods.includes('forge') || mods.includes('fml')) edition = 'forge';
+  else if (/\b(fabric|quilt)\b/i.test(said)) edition = 'fabric';
+  return name || edition ? { edition, name } : null;
+}
+
 // A server with no address (it's optional on /new) is checked from the server mod's list alone.
-export async function poll(env, nowSeconds) {
+// onPing(data): told what the status ping answered, when it answered (src/tenant.js keeps the server software).
+export async function poll(env, nowSeconds, onPing = null) {
   const address = (env.MC_SERVER || '').trim();
   const pingable = ADDRESS_RE.test(address);
 
@@ -24,6 +44,7 @@ export async function poll(env, nowSeconds) {
       });
       if (!res.ok) throw new Error(`mcstatus.io responded ${res.status}`);
       data = await res.json();
+      try { onPing?.(data); } catch { /* not worth the minute's check */ }
     } catch (err) {
       console.error('status check failed:', err.message);
     }

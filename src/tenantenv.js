@@ -22,6 +22,9 @@
 //                           and INGEST_OK says it was
 //   WEB_CHAT_OFF            when an upload from the mod last said its web chat is switched off (src/tenant.js
 //                           noteWebChat; read by src/link.js webChatOff). Not a setting anyone can change
+//   PING_SOFTWARE           the server software the status ping last named, { edition, name } as JSON (src/tenant.js
+//                           noteSoftware; read by src/admin.js modEdition). Not a setting anyone can change
+//   LAST_UPLOAD_AT          when the mod last uploaded anything (unix seconds), for telling admins it has gone quiet
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
@@ -47,6 +50,8 @@ export function tenantEnv(raw, tenant, db, settings = {}, extra = {}) {
   for (const k of SHARED) if (raw[k] !== undefined) out[k] = raw[k];
   for (const [k, v] of Object.entries(settings)) if (SETTING_RE.test(k)) out[k] = v;
   if (settings.WEB_CHAT_OFF) out.WEB_CHAT_OFF = settings.WEB_CHAT_OFF;
+  if (settings.PING_SOFTWARE) out.PING_SOFTWARE = settings.PING_SOFTWARE;
+  if (settings.LAST_UPLOAD_AT) out.LAST_UPLOAD_AT = settings.LAST_UPLOAD_AT;
   out.TZ_NAME ||= 'UTC';
   out.CURRENT_SEASON ||= '1';
   return {

@@ -6851,6 +6851,7 @@ function setMe(r) {
   site.owner = !!r?.owner;
   site.perms = r?.perms ?? null;
   site.modUpdate = site.admin ? r?.mod_update ?? null : null;
+  site.modQuiet = site.admin ? r?.mod_quiet ?? null : null;
   syncLiveTab();
   renderModUpdate();
   $('#adm-tab-roles').hidden = !site.super;
@@ -6863,31 +6864,82 @@ function modPicker(downloads, { suggested = null, latest = null, edition = 'fabr
   return window.mcstatsUI.modDownload(downloads, { suggested, latest, edition });
 }
 
+// The three editions of the mod, as the banner and Admin → Mod and commands name them: a jar for the wrong one
+// doesn't load at all (a Fabric jar on a Paper server is just ignored), so the server goes untracked.
+const MOD_EDS = {
+  fabric: { name: 'Fabric', kind: 'Fabric mod', folder: 'mods', old: 'mcstats-chat', hint: 'a Fabric server' },
+  paper: { name: 'Paper', kind: 'Paper plugin', folder: 'plugins', old: 'mcstats-paper', hint: 'Paper, or a fork of it like Purpur or Spigot' },
+  forge: { name: 'Forge', kind: 'Forge mod', folder: 'mods', old: 'mcstats-forge', hint: 'a Forge server' },
+};
+// A download link for each edition's jar ("Paper · Fabric · Forge"), `first` first and in bold.
+function editionLinks(jars, first = null) {
+  const order = Object.keys(MOD_EDS).sort((a, b) => (b === first) - (a === first));
+  const out = [];
+  for (const e of order) {
+    const j = jars?.[e];
+    if (!j?.url) continue;
+    if (out.length) out.push(' · ');
+    const a = el('a', { href: j.url, download: j.file || '', title: `${j.file} — for ${MOD_EDS[e].hint}; it goes in the ${MOD_EDS[e].folder} folder` }, MOD_EDS[e].name);
+    out.push(e === first ? el('strong', {}, a) : a);
+  }
+  return out;
+}
+// How the page knows which software the server runs, said plainly.
+const editionWhy = (x) => (x.from === 'ping' && x.software ? ` (the server says it runs ${x.software})` : '');
+
 // A newer version of the server's mod (src/modupdate.js), on every page for admins. An ordinary one can be
-// put away until the next version comes out (remembered in this browser only); an urgent one stays.
+// put away until the next version comes out (remembered in this browser only); an urgent one stays. The jar
+// offered is the one for the server's software (src/admin.js modEdition); when that isn't known, it asks.
+// Before either: the mod has gone quiet while the server is up (src/admin.js modQuiet), most often a jar for the
+// wrong software, with the right one to download. That can be put away until it happens again.
 const MOD_SEEN_KEY = 'mcstats:mod-update-seen';
+const MOD_QUIET_KEY = 'mcstats:mod-quiet-seen';
 function renderModUpdate() {
   const box = $('#mod-update');
-  const u = site.modUpdate;
-  let seen = null;
-  try { seen = localStorage.getItem(MOD_SEEN_KEY); } catch {}
-  if (!box || !u || (!u.urgent && seen === u.latest)) {
-    if (box) box.hidden = true;
+  if (!box) return;
+  const u = site.modUpdate, q = site.modQuiet;
+  let seen = null, quietSeen = null;
+  try { seen = localStorage.getItem(MOD_SEEN_KEY); quietSeen = localStorage.getItem(MOD_QUIET_KEY); } catch {}
+  const later = (key, value) => {
+    const b = el('button', { type: 'button', class: 'mod-update-later', text: 'Not now' });
+    b.addEventListener('click', () => {
+      try { localStorage.setItem(key, value); } catch {}
+      box.hidden = true;
+    });
+    return b;
+  };
+
+  if (q && quietSeen !== String(q.since)) {
+    const ed = MOD_EDS[q.edition];
+    box.classList.add('mod-update-urgent');
+    box.replaceChildren(
+      el('strong', { text: 'The mcstats mod has stopped reporting. ' }),
+      `Nothing has come from it for ${dur(Math.max(60, nowSec() - q.since))}, though the server is online, so nothing is being tracked. `,
+      ed ? `If it was just updated, make sure it’s the ${ed.kind}: this server runs ${q.from === 'ping' && q.software ? q.software : ed.name}, and a jar for other software won’t load. `
+        : 'If it was just updated, make sure the jar is for the server’s software (Fabric, Paper or Forge): one for other software won’t load. ',
+      `Download ${q.latest} for `, ...editionLinks(q.jars, q.edition), ' · ',
+      el('a', { href: '#/admin/data', text: 'Connection details' }), ' · ', later(MOD_QUIET_KEY, String(q.since)));
+    box.hidden = false;
+    return;
+  }
+  if (!u || (!u.urgent && seen === u.latest)) {
+    box.hidden = true;
     return;
   }
   box.classList.toggle('mod-update-urgent', !!u.urgent);
-  const later = el('button', { type: 'button', class: 'mod-update-later', text: 'Not now' });
-  later.addEventListener('click', () => {
-    try { localStorage.setItem(MOD_SEEN_KEY, u.latest); } catch {}
-    box.hidden = true;
-  });
+  const ed = MOD_EDS[u.edition];
+  // the server's own jar, with the others a click away in case it's wrong; or, not knowing, all three to pick from
+  const get = ed && u.jar_url
+    ? [el('a', { href: u.jar_url, download: u.jar || '', title: `${u.jar}${editionWhy(u)}` }, `Download ${u.latest} for ${ed.name}`),
+      el('span', { class: 'muted' }, ` (not ${ed.name}? `, ...editionLinks(Object.fromEntries(Object.entries(u.jars || {}).filter(([e]) => e !== u.edition))), ')')]
+    : [`Download ${u.latest} for your server’s software: `, ...editionLinks(u.jars)];
   box.replaceChildren(
     el('strong', { text: u.urgent ? 'Urgent mod update. ' : 'Mod update available. ' }),
     `The server runs mcstats ${u.current}; ${u.latest} is out${u.behind > 1 ? ` (${u.behind} releases newer)` : ''}`
       + (u.urgent ? ' and fixes something serious, so update it soon. ' : '. '),
     el('a', { href: '#/admin/mod', text: 'See what changed' }),
-    ...(u.jar_url ? [' · ', el('a', { href: u.jar_url, download: u.jar || '', text: `Download ${u.latest}` })] : []),
-    ...(u.urgent ? [] : [' · ', later]));
+    ' · ', ...get,
+    ...(u.urgent ? [] : [' · ', later(MOD_SEEN_KEY, u.latest)]));
   box.hidden = false;
 }
 
@@ -9526,7 +9578,9 @@ function renderAdmin() {
           el('a', { href: '/mod', text: 'What it needs and how to install it' })));
     };
     fill(admin.edition);
-    const what = known && UI.EDITIONS[known] ? `The server runs the ${UI.EDITIONS[known].kind}${runs ? ` on Minecraft ${runs}` : ''}, so that’s picked below.`
+    const said = d.mod_edition || {};
+    const what = known && UI.EDITIONS[known] && said.from === 'ping' && said.software ? `The server says it runs ${said.software}, so the ${UI.EDITIONS[known].kind} is picked below.`
+      : known && UI.EDITIONS[known] ? `The server runs the ${UI.EDITIONS[known].kind}${runs ? ` on Minecraft ${runs}` : ''}, so that’s picked below.`
       : runs ? `The server runs Minecraft ${runs}, so that’s picked below.` : 'Players don’t install anything.';
     return el('section', { class: 'card adm-card mod-page adm-mod-dl' },
       el('h2', { class: 'site-title', text: 'The mcstats mod' }),
@@ -9588,6 +9642,22 @@ function renderAdmin() {
       el('h3', { class: 'adm-cmds-cap', text: 'Operators' }), list(LIVEVIEW_COMMANDS.filter((r) => r[2])));
   };
 
+  // How to update: the jar for the server's software (src/admin.js modEdition) with the others a click away in case
+  // that's wrong, or, when it isn't known, each one and where it goes. The wrong one doesn't load at all.
+  const updateHow = (mu) => {
+    const ed = MOD_EDS[mu.edition];
+    if (ed && mu.jar_url) {
+      const others = Object.fromEntries(Object.entries(mu.jars || {}).filter(([e]) => e !== mu.edition));
+      return el('p', { class: 'adm-note' },
+        'To update: ', el('a', { href: mu.jar_url, download: '', text: `download ${mu.jar}` }),
+        `, the ${ed.kind}${editionWhy(d.mod_edition || {})}. Put it in the server’s ${ed.folder} folder in place of the old ${ed.old} jar, and restart the server. The config file stays as it is. `,
+        el('span', { class: 'muted' }, `Not ${ed.name}? `, ...editionLinks(others)));
+    }
+    return el('p', { class: 'adm-note' },
+      'To update, download the jar for the server’s software: ', ...editionLinks(mu.jars),
+      '. Paper’s (for Paper, Purpur and Spigot) goes in the plugins folder; Fabric’s and Forge’s go in the mods folder. Put it in place of the old mcstats jar and restart the server; the config file stays as it is. A jar for other software won’t load.');
+  };
+
   // a newer mod than the server runs (src/modupdate.js): what changed in each release since, and how to update
   const updateCard = () => {
     const mu = d.mod_update;
@@ -9624,10 +9694,7 @@ function renderAdmin() {
         el('h2', { text: mu.urgent ? 'Urgent: update the server mod' : 'A newer server mod is out' }),
         el('span', { class: 'card-sub', text: `mcstats ${mu.current} → ${mu.latest}` })),
       ...(mu.urgent ? [el('ul', { class: 'adm-update-why' }, ...mu.urgent_why.map((w) => el('li', { text: w })))] : []),
-      el('p', { class: 'adm-note' },
-        'To update: ', el('a', { href: mu.jar_url, download: '', text: `download ${mu.jar}` }),
-        mu.edition === 'paper' ? `, put it in the server’s plugins folder in place of the old mcstats-paper jar, and restart the server. The config file stays as it is.`
-          : `, put it in the server’s mods folder in place of the old ${mu.edition === 'forge' ? 'mcstats-forge' : 'mcstats-chat'} jar, and restart the server. The config file stays as it is.`),
+      updateHow(mu),
       body, more);
   };
 

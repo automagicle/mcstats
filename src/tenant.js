@@ -13,7 +13,7 @@ import { localDb } from './sql.js';
 import { DATA_TABLES, migrate } from './tenant/schema.js';
 import { SETTING_RE, tenantEnv } from './tenantenv.js';
 import { handleApi } from './api.js';
-import { poll } from './poll.js';
+import { poll, softwareFrom } from './poll.js';
 import { fillGaps } from './gapfill.js';
 import { forgetPerms, loadPerms, ROLES, setRoleStmt } from './roles.js';
 import { clearCache } from './cache.js';
@@ -86,7 +86,7 @@ export class Tenant extends DurableObject {
     try {
       if (this.collecting()) {
         const env = this.serverEnv();
-        await poll(env, now);
+        await poll(env, now, (d) => this.noteSoftware(d));
         // once an hour, fill in minutes an outage kept from being recorded (src/gapfill.js)
         if (Math.floor(now / 60) % 60 === 7) await fillGaps(env, now);
       }
@@ -263,6 +263,16 @@ export class Tenant extends DurableObject {
     if (this.settings.CLOSED_AT) ok = false;
     if (ok && this.noteUpload()) await this.arm(); // the mod's first upload starts the checks on a server with no address
     return { ok, paused: this.settings.PAUSED === '1' };
+  }
+
+  // The server software the status ping last named (src/poll.js softwareFrom), kept as PING_SOFTWARE when it changes.
+  noteSoftware(data) {
+    const s = softwareFrom(data);
+    if (!s) return;
+    const v = JSON.stringify(s);
+    if (v === this.settings.PING_SOFTWARE) return;
+    this.put('PING_SOFTWARE', v);
+    this.load();
   }
 
   // Returns true for the server's first upload ever.

@@ -135,7 +135,7 @@ describe('admins and members', () => {
     // the Mod and data page's download picker: every jar, starting on one the site has
     const { mod } = await adminA.json();
     expect(mod.downloads.length).toBeGreaterThan(0);
-    expect(mod.downloads.map((d) => d.file)).toContain(mod.suggested);
+    expect(mod.suggested).toBeNull(); // its mod has never said which software it runs, so nothing is guessed
     expect((await (await call(`/${a.slug}/api/me`, { cookie: ownerA })).json()).admin).toBe(true);
 
     // A's owner, signed in, on B: not let in at all
