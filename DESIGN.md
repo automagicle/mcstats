@@ -74,7 +74,7 @@ Always use the variable, never the hex. Dark follows the system unless the theme
 
 ### Accent and tab style
 
-Each server picks these on Admin → Server; the Worker puts the choice on `<html>` before the page is drawn
+Each server picks these on Admin → Layout & UI; the Worker puts the choice on `<html>` before the page is drawn
 ([src/look.js](src/look.js)), and the stylesheet's "accent" block turns it into `--series-1` and `--lv1`…`--lv4`.
 
 | On `<html>` | Values | What it does |
@@ -182,7 +182,7 @@ multiple of its size (24px heads in badges, 14px in tooltips).
 | Admin menu | `.adm-rail` | 196px column, sticky under the top bar; section links 14px/600, `padding: 6px 10px`; current one `--picked` with a 3px `--series-1` bar on the left (frame tab style: a frame, no bar). Unsaved count `.adm-rail-n` on `--warning`. Under 800px the links sit in one scrolling row and the current one uses the tab's underline |
 | Admin save bar | `#adm-bar` > `.adm-bar` | one bar for every section, sticky 12px off the bottom, only while something is unsaved; 10px `--warning` square, the count, a "What changes" list, Reset and Save (`.btn-primary`) |
 | Player row | `.adm-prow` | Admin → Players list: 24px head, name 13.5px/600, the other name 12px `--muted`; current row `--picked` with the 3px accent bar. A 7px `--warning` square marks a player with unsaved edits |
-| Layout block | `.lay-block` | Admin → Layout: the page drawn small on `--stage`. Each block is a panel (frame + drop) spanning 2, 3, 4 or 6 of 6 columns; grip is the same six 2px dots as a server-list row; a 44px pixel drawing of the section; width control is a `.seg`. A hidden section sits in the tray as a `.lay-chip`. Drop target is a 4px `--series-1` bar |
+| Layout block | `.lay-block` | Admin → Layout & UI: the page drawn small on `--stage`. Each block is a panel (frame + drop) spanning 2, 3, 4 or 6 of 6 columns; grip is the same six 2px dots as a server-list row; a 44px pixel drawing of the section; width control is a `.seg`. A hidden section sits in the tray as a `.lay-chip`. Drop target is a 4px `--series-1` bar |
 | About header | `.about-card` | top of Activity once the server has an icon or a description: 64px pixel icon, name `400 40px/1.05 var(--px-40)` (30px under 600px), description 15px `--ink-2` |
 | Colour swatch | `.srv-swatch` | a raised button (`--raise`, frame), `padding: 6px 12px 6px 8px`, 16px colour square, 13px/600; chosen: `--picked` with `--picked-line` |
 | Quiet button | `.btn-quiet` | transparent, `--muted`, `padding: 4px 10px`; hover `--surface-2` |
@@ -365,6 +365,9 @@ night). A class's bars (its level, its share, its players on the RPG tab) are it
 | Skill | `.rpg-skill` | 28px set-in tag; the slot number in a 22px square of a palette color, white `--px-20` with a 1px shadow |
 | Level chart | `.rpg-chart` | a step line in the class's color (a profession's when it follows one; 2px, square joins), a 5px square at each level-up (squares, not the round hover marker), gridlines `--grid`, labels 11.5px `--muted`, a dashed `--axis` guide on hover |
 | Class breakdown | `.rpg-hbar` | labelled bars, each in its class's color; the picked one `--picked` with `--picked-line` |
+| Money | `.rpg-money` > `.rpg-cash` | a player's Money section: number cells joined by 1px `--edge` lines like the tiles, Net worth first across the row on a 7% wash of its color; label 13px/500 `--ink-2` after an 8px key square, amount `400 30px var(--px-30)` (short), the exact amount and the rank (600 `--ink-2`) in 12px under it. Currency colors: balance `--rpg-amber`, bank `--rpg-teal`, total `--rpg-green`. Sky Banker's account beside it (`.rpg-bank`: tier, an 8px fill of the limit, interest and next tier as a fact list); the money over time below, a line (not steps) with round joins |
+| Richest | `.rpg-money-table` | a column per currency and the total; the sorted column's heading is a quiet button picked with 13% of the accent and its cells 7%, as Combat's leaderboard |
+| Collections | `.rpg-colls` > `.rpg-coll` | a `.seg` of categories (an 6px key square in the category's color, then "started/all" in 11.5px `--muted`); a grid of set-in cards (`--surface-2`, cut corners, 190px min): 24px item icon, name 13px/600, the roman level in `--px-20` (MAX in the category's color, on a 12% wash), a 4px bar, "amount / next" in 11.5px `--muted`. Category colors: farming amber, mining blue, combat red, foraging green, fishing teal. Not started: hidden behind a quiet "Show the N not started" |
 
 ## Motion
 
@@ -376,7 +379,7 @@ Short and functional: 0.2–0.35s, `cubic-bezier(0.2, 0.8, 0.3, 1)` (a slight ov
 
 1. Wrap content in `.card` panels, 14px apart; use `.card-head`, `h2`, `.card-sub` for the header.
 2. Colours only from the tokens above; check both themes with the switch in the top bar, and both accents and
-   tab styles (Admin → Server tries them on the page as you pick).
+   tab styles (Admin → Layout & UI tries them on the page as you pick).
 3. Big numbers and titles in a Jersey face at its own size; everything else Archivo.
 4. No `border-radius`, blur, gradient or soft shadow. Pick the row from the Shape table that matches.
 5. Reuse `.seg`, `.btn`, `.icon-btn`, `.chip`, `.adm-input`, `.tooltip` before writing a new control.

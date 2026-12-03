@@ -37,6 +37,19 @@ const profile = (level, mining) => ({
   skills: [{ slot: 1, id: 'FIREBALL', name: 'Fireball', level: 3 }],
   guild: { name: 'Dragons', tag: 'DRG' }, party: ['Alex'],
   extra: [{ label: 'Coins', value: '1,234' }],
+  money: [
+    { id: 'balance', name: 'Balance', v: level * 100.5, t: `${level * 100.5}` },
+    { id: 'bank', name: 'Bank', v: 1000000, t: '1,000,000', bank: { account: '§6Gold Account', level: 3, limit: 5000000, space: 4000000, progress: 20, interest: '3h 12m', upgrade: 250000 } },
+    { id: 'c1', name: 'Net worth', v: 5, total: false },
+    { id: 'BAD ID', name: 'x', v: 1 },
+  ],
+  collections: {
+    cats: [
+      { id: 'mining', items: [{ id: 'diamond', name: '§bDiamond', l: 4, a: 1340, n: 2500, p: 53.6, m: 9 }, { id: 'coal', l: 9, a: 99999, m: 9 }, { id: 'Bad!', l: 1 }] },
+      { id: 'farming', items: [{ id: 'wheat', l: 2, a: 300 + level, n: 500, p: 60, m: 9 }] },
+    ],
+    tiers: 15, started: 3, maxed: 1, total: 82, rank: 7,
+  },
 });
 
 describe('MMOCore add-on and custom items', () => {
@@ -64,6 +77,22 @@ describe('MMOCore add-on and custom items', () => {
     expect(all.classes.mage).toMatchObject({ name: 'Mage', icon: 'blaze_rod' });
     expect(all.recent).toEqual([expect.objectContaining({ name: 'Mage_Ann', level: [9, 10], profs: [['mining', 4]] })]);
     expect(all.guilds).toEqual([{ name: 'Dragons', tag: 'DRG', members: 1, level: 10 }]);
+    // guild tags for after players' names
+    expect((await (await call(`/${s.slug}/api/rpg/tags`, { cookie: viewer })).json()).tags).toEqual({ Mage_Ann: { tag: 'DRG', guild: 'Dragons' } });
+    // money (mod 2.9.0): kept as sent, minus what doesn't check out; by the hour for their page, by player for the boards
+    expect(one.rpg.money.map((c) => c.id)).toEqual(['balance', 'bank', 'c1']);
+    expect(one.rpg.money[1].bank).toEqual({ account: 'Gold Account', level: 3, limit: 5000000, space: 4000000, progress: 20, interest: '3h 12m', upgrade: 250000 });
+    expect(one.money.length).toBeGreaterThan(0);
+    expect(one.money.at(-1)[1]).toEqual({ balance: 1005, bank: 1000000, c1: 5 });
+    expect(all.players[0].money).toEqual({ balance: 1005, bank: 1000000, c1: 5 });
+    expect(one.ranks).toEqual({ balance: [1, 1], bank: [1, 1], c1: [1, 1], total: [1, 1] });
+    // collections (mod 2.9.0): kept as sent, minus what doesn't check out; amounts and tiers for the boards
+    expect(one.rpg.collections.cats[0].items.map((x) => x.id)).toEqual(['diamond', 'coal']);
+    expect(one.rpg.collections.cats[0].items[0]).toEqual({ id: 'diamond', name: 'Diamond', l: 4, a: 1340, n: 2500, p: 53.6, m: 9 });
+    expect(one.rpg.collections).toMatchObject({ tiers: 15, maxed: 1, total: 82, rank: 7 });
+    expect(all.players[0]).toMatchObject({ coll: { diamond: 1340, coal: 99999, wheat: 310 }, tiers: 15, profsum: 4 });
+    expect(all.collections).toEqual([{ id: 'mining', items: [{ id: 'diamond', name: 'Diamond' }, { id: 'coal' }] }, { id: 'farming', items: [{ id: 'wheat' }] }]);
+    expect(all.money).toEqual({ balance: { name: 'Balance' }, bank: { name: 'Bank' }, c1: { name: 'Net worth', total: false } });
 
     // its settings: text and choices are checked, and what's set reaches the page
     const set = async (o) => call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: o } } });
@@ -73,6 +102,12 @@ describe('MMOCore add-on and custom items', () => {
     expect([val('tab'), val('profile'), val('keystats'), val('noequip'), val('stellium')]).toEqual(['Classes', 'full', 'magic_damage, max_mana', true, '']);
     expect(opts.find((o) => o.key === 'profile')).toMatchObject({ type: 'choice', section: 'Player pages', choices: [['short', 'Short'], ['full', 'Everything']] });
     expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"tab":"Classes"');
+
+    // leaving out money takes it out of both
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: { nomoney: true } } } });
+    const noMoney = await (await call(`/${s.slug}/api/rpg/player?name=Mage_Ann`, { cookie: viewer })).json();
+    expect([noMoney.rpg.money, noMoney.money]).toEqual([undefined, []]);
+    expect((await (await call(`/${s.slug}/api/rpg/summary`, { cookie: viewer })).json()).money).toBeUndefined();
 
     // the options: no guilds anywhere, then no RPG tab
     await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: { noguilds: true } } } });

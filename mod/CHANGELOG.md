@@ -21,6 +21,28 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.9.0 (2026-12-02)
+
+### Added
+
+- **Money on the dashboard (Paper).** With PlaceholderAPI installed, each player's money now goes with their RPG
+  stats: their balance (Vault's, through PlaceholderAPI's Vault expansion: `/papi ecloud download Vault`) and, with
+  Sky Banker installed, their bank, with its account, level, limit, the room left, when interest is next paid and
+  what the next tier costs. Their page shows it with where they rank and how it's changed over time, and the
+  MMOCore extension's tab gets money leaderboards. Nothing to set up: it's on unless you put `money=off` in
+  `plugins/mcstats/mcstats-rpg.properties`.
+- **Currencies of your own.** Up to six more, as `money_1=Gems|%playerpoints_points%` (any placeholder that gives a
+  number; "1,234", "1.2k" and "$1,234" are all read). Add `|nototal` to leave one out of a player's total, for one
+  that's already a sum (a PlaceholderAPI Math expression, say).
+- **LuckPerms groups (Fabric, Paper and Forge).** With LuckPerms installed, the mod sends each online player's primary
+  group, and the server's groups (display name, weight, and the colour of the prefix), with the list of who's online.
+  The dashboard shows players' groups, and can use them as the server's teams: names coloured by group, the by-team
+  charts and leaderboards by group. Nothing to set up; it's read through LuckPerms' own API.
+- **Collections (Paper).** A collections plugin's per-item collections (Wystern Collections'
+  `%wysterncollections_<id>_level%` and the like) on each player's page, by category, and a collections
+  leaderboard. List them in `mcstats-rpg.properties` as `collections_<category>=id,id,id` (and
+  `collections_prefix=` for another plugin with the same placeholder names). They're read once a minute.
+
 ## 2.8.0 (2026-12-02)
 
 ### Added

@@ -62,6 +62,22 @@ describe('who can change what', () => {
     expect((await settings(a, await idCookie(b, b.owner), { accent: 'green' })).status).toBe(401);
   });
 
+  it('the leaderboard says where the data starts unless the server was new when it was linked', async () => {
+    const a = await makeServer('sa-datanote');
+    const admin = await invite(a, 'note-helper@example.org', 'admin');
+    expect((await (await settings(a, admin)).json()).data_note).toBe(true);
+    expect(await (await call(`/${a.slug}`, { cookie: admin })).text()).toContain('"data_note":true');
+    expect((await (await settings(a, admin, { data_note: false })).json()).data_note).toBe(false);
+    expect(await (await call(`/${a.slug}`, { cookie: admin })).text()).toContain('"data_note":false');
+    // made on /new with "This is a new server" ticked: off from the start
+    const cookie = await idCookie(a, 'fresh-owner@example.org');
+    const made = await call('/api/site/servers', { method: 'POST', cookie, body: { name: 'Fresh', slug: 'sa-fresh', visibility: 'public', fresh: true } });
+    expect(made.status, await made.clone().text()).toBe(200);
+    expect(await (await call('/sa-fresh', { cookie })).text()).toContain('"data_note":false');
+    // members can't change it
+    expect((await settings(a, await invite(a, 'note-member@example.org', 'member'), { data_note: true })).status).toBe(403);
+  });
+
   it('an admin picks the time zone by place; the dashboard then shows times in it', async () => {
     const a = await makeServer('sa-tz');
     const admin = await invite(a, 'tz-helper@example.org', 'admin');

@@ -343,6 +343,39 @@ export const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Money on RPG servers (the MMOCore extension, mod 2.9.0): each player's money as it stood at the end of each hour
+    // they were on, { currency id: amount }, for their money over time. One row per player and hour, rewritten while
+    // the hour lasts.
+    v: 9,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS rpg_money (
+        name   TEXT NOT NULL,
+        hour   INTEGER NOT NULL,
+        data   TEXT NOT NULL,
+        PRIMARY KEY (name, hour)
+      )`);
+    },
+  },
+  {
+    // Teams from the game (src/teamsync.js, mod 2.9.0): each player's LuckPerms group and MMOCore guild as the mod last
+    // said, and the server's LuckPerms groups (display name, weight, prefix colour) as JSON.
+    v: 10,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS player_groups (
+        name   TEXT PRIMARY KEY,
+        uuid   TEXT,
+        grp    TEXT,
+        guild  TEXT,
+        ts     INTEGER NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS group_catalog (
+        id    INTEGER PRIMARY KEY CHECK (id = 1),
+        data  TEXT NOT NULL,
+        ts    INTEGER NOT NULL
+      )`);
+    },
+  },
 ];
 
 // The table behind /mcstats connect (src/connect.js). Only adds what is missing.

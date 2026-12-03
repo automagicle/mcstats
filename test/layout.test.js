@@ -26,7 +26,17 @@ describe('layouts', () => {
     expect(l.player).toEqual(defaultLayout().player);
     // a section added since a layout was saved goes where it is by default, between the two it sits between
     const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'addon'].map((id) => ({ id, w: 'full' })).reverse() });
-    expect(saved.player.map((x) => x.id)).toEqual(['addon', 'combat', 'addonwide', 'activity', 'when', 'recent', 'advancements']);
+    expect(saved.player.map((x) => x.id)).toEqual(['addon', 'money', 'combat', 'addonwide', 'collections', 'activity', 'when', 'recent', 'advancements']);
+    // an extension's own page (the MMOCore extension's Profiles), with blocks and tiles that start hidden
+    const rpg = defaultLayout();
+    expect(rpg.rpg.find((x) => x.id === 'money1')).toEqual({ id: 'money1', w: 'half', hide: true });
+    expect(rpg.tiles.rpg.find((x) => x.id === 'wealth')).toEqual({ id: 'wealth', hide: true });
+    const two = cleanLayout({ rpg: [{ id: 'money1', w: 'half' }, { id: 'money2', w: 'half' }, { id: 'levels', w: 'full' }] });
+    expect(two.rpg.slice(0, 3)).toEqual([{ id: 'money1', w: 'half' }, { id: 'money2', w: 'half' }, { id: 'levels', w: 'full' }]);
+    expect(two.rpg.find((x) => x.id === 'money3')).toEqual({ id: 'money3', w: 'half', hide: true });
+    // the top bar's tabs in an order: ids only, once each
+    expect(cleanLayout({ tabs: ['rpg', 'activity', 'rpg', 'Bad Id', 'chat'] }).tabs).toEqual(['rpg', 'activity', 'chat']);
+    expect(cleanLayout({}).tabs).toBeUndefined();
     expect(cleanLayout('not json')).toBeNull();
     expect(layoutSetting(cleanLayout({}))).toBe('');
     // a row of tiles is never left empty

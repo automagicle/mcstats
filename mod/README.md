@@ -330,9 +330,37 @@ PlaceholderAPI is found; saved changes are picked up within a few seconds:
 | `stats` | The stat ids to show, separated by commas; blank is the usual ones (health, mana, stamina and stellium with their regeneration, damage of each kind, attack speed, armor, defense, crits, dodge, parry, block, cooldown reduction, speed, luck) |
 | `skill_slots` | How many bound skill slots to show, 0 to 12 (default `8`) |
 | `extra_1` … `extra_16` | Your own placeholders, from any plugin, as `Label\|%placeholder%` (e.g. `Coins\|%vault_eco_balance_formatted%`) |
+| `money` | `auto` (the default, and what a file from before 2.9.0 gets): the balance and Sky Banker's bank; `off`: no money |
+| `money_1` … `money_6` | Currencies of your own (2.9.0), as `Label\|%placeholder%`, the placeholder giving a number; add `\|nototal` to leave one out of the total |
+| `collections_prefix` | The collections plugin's placeholder prefix (2.9.0; default `wysterncollections`) |
+| `collections_<category>` | Its collections in that category, by id, separated by commas (2.9.0), e.g. `collections_mining=cobblestone,coal,diamond` |
 
 **Whatever you set there is shown to everyone who can see the dashboard.** Never add `%player_ip%` or anything else
 private.
+
+**LuckPerms groups** (2.9.0, every edition, not only Paper): with LuckPerms installed, each player in the online report
+has `group` (their primary group's name, lower case), and the report has `groups: [{ id, name?, weight?, color?, prefix? }]`
+(display name, weight, the first colour in the group's prefix as `#rrggbb`, the prefix without colours), read at most once
+a minute. Read through LuckPerms' API by reflection, so the mod needs nothing to build or run without it.
+
+**Money** (2.9.0) goes with the RPG stats as `money: [{ id, name, v, t, total?, bank? }]`:
+
+| Currency | Placeholders |
+| --- | --- |
+| Balance (`balance`), with Vault | `%vault_eco_balance%` (PlaceholderAPI's Vault expansion), else Sky Banker's `%skybanker_purse%` |
+| Bank (`bank`), with Sky Banker (`Sky_Banker`) | `%skybanker_balance%`, and for its account `%skybanker_account%`, `_level%`, `_limit%`, `_space_left%`, `_progress%`, `_interest_timer%`, `_next_upgrade_cost%` |
+| Your own (`c1` … `c6`) | `money_1` … `money_6` |
+
+Numbers are read as the plugins write them: "1,234,567" (Sky Banker), "1234.5" (Vault), "1.2k", "$1,234" and
+"1.000.000" all work. Sky Banker answers only for players who are online, which is when the mod reads anyway.
+A player's total is worked out by the dashboard; PlaceholderAPI Math can't add Sky Banker's numbers (they have
+thousands separators), so a Math currency of your own should use `{vault_eco_balance}` and the like, marked `nototal`.
+
+**Collections** (2.9.0) are read once a minute per player (there can be a hundred of them), for the ids in the
+`collections_<category>` lines, as `collections: { cats: [{ id, items: [{ id, name, l, a, n, p, m }] }], tiers,
+started, maxed, total, rank }` from `%<prefix>_<id>_level%`, `_amount%`, `_next%`, `_levelpercent%`, `_maxlevel%`,
+`_name%` and `%<prefix>_tiers%`, `_started%`, `_maxed%`, `_total%`, `_global_rank%`. For Wystern Collections, list
+the ids from its collections.yml under their categories.
 
 ## Troubleshooting
 
@@ -389,9 +417,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.8.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.8.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.8.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.9.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.9.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.9.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

@@ -139,7 +139,8 @@ rename the internals without a migration. To add one:
 1. Make `public/addons/<id>/` with `addon.js` (pushes `{ id, setup(api), …hooks }` onto `window.MCS_ADDONS`;
    the hooks are documented in app.js under "add-ons") and usually `addon.css`.
 2. List it in `ADDONS` in src/addons.js (`name`, `about`, `scripts`, `styles`, optional `options`, `superOnly`,
-   `server`).
+   `server`, `layout`). `layout` gives its sections on the site's pages and any page of its own to src/layout.js; its
+   addon.js gives the same, with names, as a `layout` property, so Admin → Layout & UI can arrange them.
 3. Worker-side routes go in `public/addons/<id>/server.js`, imported in src/addons.js. It's bundled, never served
    (public/.assetsignore). Routes answer only where `hasAddon()` is true.
 
@@ -176,7 +177,9 @@ The Worker injects only the add-ons a server has switched on, so other servers n
 - To sign in locally without email: insert an account and a session in the local DIRECTORY; the cookie
   `__Host-mcs` is a random 43-character base64url token whose sha256 hex is `sessions.token_hash` (see
   `accountCookie` in test/helpers.js).
-- wrangler dev restarts the Worker on every file change, which drops WebSockets; the pages reconnect.
+- wrangler dev restarts the Worker on every file change, which drops WebSockets; the pages reconnect. It doesn't
+  rebuild for an extension's `public/addons/<id>/server.js` (it's under the assets folder): restart the dev server
+  after changing one.
 - Never load analytics on dev hosts: see Analytics below.
 
 ## Versions and the changelog

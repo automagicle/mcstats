@@ -4,7 +4,9 @@
 //   GET  /api/site/me                 { email, servers: [{ slug, name, step }], max }
 //   GET  /api/site/mod                what to install, from mod/ (src/modinfo.gen.js)
 //   GET  /api/site/slug?name=…        { slug, ok, error? }  whether that address is free (signed in only)
-//   POST /api/site/servers            { name, slug, visibility, password?, confirm?, tz? }  a new server; you're its owner.
+//   POST /api/site/servers            { name, slug, visibility, password?, confirm?, tz?, fresh? }  a new server; you're its owner.
+//                                     fresh: true when the Minecraft server itself is new (nobody played on it before):
+//                                     its leaderboard then names the season, not where its data starts (DATA_NOTE)
 //                                     tz: the maker's time zone ("America/Los_Angeles"), which its times are shown in
 //                                     visibility: 'private' (the stats need the join password) or 'public' (anyone
 //                                     with the address can look; the password is then optional)
@@ -185,7 +187,7 @@ export async function handleSite(request, env, url) {
     // its times are shown in the zone of whoever made it: the one their browser says, or else the one their
     // connection comes from; with neither it's UTC until they pick one (Admin → Server)
     const tz = cleanTz(r.b.tz) || cleanTz(request.cf?.timezone);
-    await tenantStub(env, id).setup({ slug, name, owner: email, settings: { PUBLIC: visibility === 'public' ? '1' : '', ...(tz && { TZ_NAME: tz }) } });
+    await tenantStub(env, id).setup({ slug, name, owner: email, settings: { PUBLIC: visibility === 'public' ? '1' : '', ...(tz && { TZ_NAME: tz }), ...(r.b.fresh === true && { DATA_NOTE: '0' }) } });
     await saveServer(env, account.id, id);
     return json({ ok: true, server: { slug, name, step: 3, public: visibility === 'public' } });
   }

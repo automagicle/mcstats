@@ -5,30 +5,67 @@
 //
 //   { home:   [{ id, w, hide?, title? }],   in their order; w is 'full' | 'wide' | 'half' | 'narrow'
 //     player: [...], combat: [...],
-//     tiles:  { home: [{ id, hide? }], player: [...] } }
+//     tiles:  { home: [{ id, hide? }], player: [...] },
+//     tabs?:  ['activity', 'combat', 'rpg', 'chat', 'live'] }   the top bar's tabs in order (Admin stays last); ones
+//                                                               not named keep their place after these
 //
 // The ids are the sections' data-sec and the tiles' data-tile in public/stats.html; public/app.js has the
 // same lists (LAYOUT_PAGES) with their names. A section or tile this list doesn't know is dropped, and one
 // it knows that's missing is added (a section right after the one it follows by default; a tile at the end),
 // so a layout saved before it existed still shows it.
+//
+// Extensions (src/addons.js `layout`) can add sections to the site's own pages and bring a page of their own (the
+// MMOCore extension's Profiles page): they're listed here for every server, whether or not it has the extension,
+// so a layout keeps them while it's switched off. A section or tile can start hidden ([id, w, true]), for ones an
+// admin may choose to show.
+import { ADDONS } from './addons.js';
+
 export const WIDTHS = ['full', 'wide', 'half', 'narrow'];
 
-export const SECTIONS = {
+// [id, default width, hidden by default?]
+const BASE_SECTIONS = {
   home: [['about', 'full'], ['now', 'full'], ['timeline', 'full'], ['daily', 'full'], ['leaderboard', 'wide'], ['busiest', 'narrow'], ['commands', 'full']],
   player: [['addon', 'narrow'], ['combat', 'wide'], ['addonwide', 'full'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
   combat: [['score', 'full'], ['chart', 'full'], ['leaderboard', 'full']],
 };
-export const TILES = {
-  home: ['online', 'peak', 'played', 'seen'],
-  player: ['total', 'sessions', 'longest', 'chat'],
+// [id, hidden by default?]
+const BASE_TILES = {
+  home: [['online'], ['peak'], ['played'], ['seen']],
+  player: [['total'], ['sessions'], ['longest'], ['chat']],
 };
+
+// The site's pages with every extension's sections put in where it says (after one of the page's own), and every
+// extension's own pages.
+function withExtensions() {
+  const sections = Object.fromEntries(Object.entries(BASE_SECTIONS).map(([p, l]) => [p, [...l]]));
+  const tiles = Object.fromEntries(Object.entries(BASE_TILES).map(([p, l]) => [p, [...l]]));
+  for (const a of Object.values(ADDONS)) {
+    for (const [key, spec] of Object.entries(a.layout || {})) {
+      const page = spec.page || key; // an extension with two places on one page names the page
+      if (sections[page] && !spec.own) {
+        const at = sections[page].findIndex(([id]) => id === spec.after);
+        sections[page].splice(at < 0 ? sections[page].length : at + 1, 0, ...spec.sections);
+      } else if (spec.own) {
+        sections[page] = [...spec.sections];
+        if (spec.tiles) tiles[page] = [...spec.tiles];
+      }
+    }
+  }
+  return { sections, tiles };
+}
+const { sections: SECTIONS_ALL, tiles: TILES_ALL } = withExtensions();
+export const SECTIONS = SECTIONS_ALL;
+export const TILES = Object.fromEntries(Object.entries(TILES_ALL).map(([p, l]) => [p, l.map(([id]) => id)]));
 const MAX_TITLE = 40;
-const MAX_JSON = 6000;
+const MAX_JSON = 16000;
+
+const sectionRow = ([id, w, hide]) => ({ id, w, ...(hide && { hide: true }) });
+const tileRow = ([id, hide]) => ({ id, ...(hide && { hide: true }) });
 
 export function defaultLayout() {
   const out = {};
-  for (const [page, list] of Object.entries(SECTIONS)) out[page] = list.map(([id, w]) => ({ id, w }));
-  out.tiles = Object.fromEntries(Object.entries(TILES).map(([page, ids]) => [page, ids.map((id) => ({ id }))]));
+  for (const [page, list] of Object.entries(SECTIONS)) out[page] = list.map(sectionRow);
+  out.tiles = Object.fromEntries(Object.entries(TILES_ALL).map(([page, list]) => [page, list.map(tileRow)]));
   return out;
 }
 
@@ -60,17 +97,25 @@ export function cleanLayout(raw) {
     }
     // a section that's new since the layout was saved goes between the two it sits between by default, when
     // the layout has both in that order; otherwise at the end
-    list.forEach(([id, w], i) => {
+    // (the nearest ones it has on each side, so two new sections in a row both find their place)
+    const at = (id) => rows.findIndex((r) => r.id === id);
+    list.forEach((def, i) => {
+      const id = def[0];
       if (seen.has(id)) return;
-      const before = i ? rows.findIndex((r) => r.id === list[i - 1][0]) : -1;
-      const after = i + 1 < list.length ? rows.findIndex((r) => r.id === list[i + 1][0]) : -1;
-      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, { id, w });
+      let before = -1, after = -1;
+      for (let k = i - 1; k >= 0 && before < 0; k--) before = at(list[k][0]);
+      for (let k = i + 1; k < list.length && after < 0; k++) after = at(list[k][0]);
+      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, sectionRow(def));
       seen.add(id);
     });
     out[page] = rows;
   }
+  // the top bar's tabs, by id (the site's own and extensions' pages), when they've been put in an order
+  const tabs = (Array.isArray(v.tabs) ? v.tabs : []).filter((id, i, a) => typeof id === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(id) && a.indexOf(id) === i).slice(0, 16);
+  if (tabs.length) out.tabs = tabs;
   out.tiles = {};
-  for (const [page, ids] of Object.entries(TILES)) {
+  for (const [page, defs] of Object.entries(TILES_ALL)) {
+    const ids = defs.map(([id]) => id);
     const given = Array.isArray(v.tiles?.[page]) ? v.tiles[page] : [];
     const seen = new Set();
     const rows = [];
@@ -79,7 +124,7 @@ export function cleanLayout(raw) {
       seen.add(t.id);
       rows.push(t.hide === true ? { id: t.id, hide: true } : { id: t.id });
     }
-    for (const id of ids) if (!seen.has(id)) rows.push({ id });
+    for (const def of defs) if (!seen.has(def[0])) rows.push(tileRow(def));
     // a row of tiles with none in it would leave an empty frame: the first one stays
     if (rows.every((t) => t.hide)) delete rows[0].hide;
     out.tiles[page] = rows;

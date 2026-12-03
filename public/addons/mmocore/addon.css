@@ -222,6 +222,88 @@
 .rpg-recent-sub { font-size: 12px; color: var(--muted); }
 .rpg-recent time { flex: none; font-size: 12px; }
 
+/* ---------- money: a player's Money section, and the RPG tab's money boards ---------- */
+
+.rpg-money { display: flex; flex-direction: column; gap: 14px; height: 100%; }
+.rpg-money > .card-head { margin-bottom: -2px; }
+.rpg-money-top { display: grid; gap: 14px 24px; align-items: start; }
+.rpg-money-top.with-bank { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+/* each currency a number cell, joined by 1px lines like the tiles */
+.rpg-cashes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--edge); box-shadow: 0 0 0 1px var(--edge); }
+.rpg-cash { display: grid; gap: 2px; padding: 9px 12px 10px; background: var(--surface); min-width: 0; }
+.rpg-cash-k { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpg-cash-v { font: 400 30px/1.1 var(--px-30); color: var(--ink); white-space: nowrap; }
+.rpg-cash-total { grid-column: 1 / -1; background: color-mix(in srgb, var(--c) 7%, var(--surface)); }
+.rpg-cash-sub { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rpg-cash-rank { color: var(--ink-2); font-weight: 600; }
+.rpg-bank { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.rpg-bank > .rpg-col-h { margin-bottom: 0; }
+.rpg-bank-tier { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; font-size: 14px; }
+.rpg-bank-lv { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rpg-bank-cap { display: grid; gap: 5px; }
+.rpg-bank-cap .rpg-meter { height: 8px; }
+.rpg-bank-cap-text { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rpg-bank-facts { font-size: 12.5px; }
+.rpg-money-over { margin-top: auto; }
+.rpg-money-chart, .rpg-short .rpg-money-chart { min-height: 132px; }
+.rpg-line-money { stroke-linejoin: round; shape-rendering: auto; }
+
+/* the Richest table: a column per currency, the sorted one standing out (as Combat's leaderboard) */
+.rpg-money-table td.rpg-cash-td, .rpg-cash-td { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-2); }
+.rpg-money-table th.num { white-space: nowrap; }
+.rpg-sort {
+  padding: 4px 7px; margin: -4px -7px; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 550;
+  color: var(--muted); cursor: pointer;
+}
+.rpg-sort:hover { color: var(--ink); background: var(--hover); }
+.rpg-sort:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+.rpg-sort[aria-pressed="true"] { color: var(--ink); font-weight: 700; background: color-mix(in srgb, var(--series-1) 13%, transparent); }
+.rpg-money-table td.sorted { color: var(--ink); font-weight: 700; background: color-mix(in srgb, var(--series-1) 7%, transparent); }
+
+/* ---------- collections: a player's Collections section, by category ---------- */
+
+.rpg-colls { display: flex; flex-direction: column; gap: 12px; }
+.rpg-colls > .card-head { flex-wrap: wrap; row-gap: 8px; margin-bottom: 0; }
+.rpg-coll-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.rpg-coll-tabs .rpg-key { width: 6px; height: 6px; }
+.rpg-coll-n { font-size: 11.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rpg-coll-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.rpg-coll {
+  --pc: var(--surface-2);
+  display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 9px; padding: 7px 9px 8px;
+  background: var(--surface-2); box-shadow: var(--pixel); min-width: 0;
+}
+.rpg-coll.maxed { background: color-mix(in srgb, var(--c) 12%, var(--surface-2)); --pc: color-mix(in srgb, var(--c) 12%, var(--surface-2)); }
+.rpg-coll.none { opacity: 0.6; }
+.rpg-coll-ico { width: 24px; height: 24px; image-rendering: pixelated; }
+.rpg-coll-main { display: grid; gap: 3px; min-width: 0; grid-column: 2; }
+/* a collection of a custom item has no picture: its name takes the room */
+.rpg-coll:not(:has(.rpg-coll-ico)) .rpg-coll-main { grid-column: 1 / -1; }
+.rpg-coll-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.rpg-coll-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpg-coll-lv { font: 400 20px/1 var(--px-20); color: var(--ink); white-space: nowrap; }
+.rpg-coll.maxed .rpg-coll-lv { color: var(--c); }
+.rpg-coll .rpg-meter { height: 4px; }
+.rpg-coll-sub { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rpg-coll-more { align-self: center; }
+
+/* the Profiles page's total profession level: their best profession beside their name */
+.rpg-best { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.rpg-best .rpg-key { width: 6px; height: 6px; }
+
+/* the Guilds board: a row picks the guild for Top levels */
+.rpg-guild-row { cursor: pointer; }
+.rpg-guild-row:hover td { background: var(--hover); }
+.rpg-guild-row.picked td { background: var(--picked); }
+.rpg-guild-row.picked td:first-child { box-shadow: inset 3px 0 0 var(--series-1); }
+.rpg-guild-row:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.rpg-guild { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rpg-guild strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpg-guild-tag { flex: none; padding: 1px 5px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; color: #fff; background: color-mix(in srgb, var(--c) 82%, #000); }
+.rpg-guild-heads { display: inline-flex; gap: 2px; margin-left: auto; }
+.rpg-guild-heads img { image-rendering: pixelated; }
+.combat-bar + .tiles + .lay .card-title .tile-select + .tile-select { margin-left: 2px; }
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 1000px) {
@@ -235,6 +317,7 @@
   .rpg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
+  .rpg-money-top.with-bank { grid-template-columns: minmax(0, 1fr); }
   .rpg-cols, .rpg-col-stats .rpg-stat-groups { grid-template-columns: minmax(0, 1fr); }
   .rpg-slot { width: 32px; height: 32px; }
   .rpg-slot img, .rpg-slot .item-glint { width: 28px; height: 28px; }

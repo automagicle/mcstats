@@ -24,10 +24,44 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0
+## 2026-12-02 · mod 2.7.1, 2.7.2, 2.8.0, 2.9.0
 
 ### Website
 
+- **Money on RPG servers** (MMOCore extension; needs mod 2.9.0): a Money section on each player's page, beside the
+  Character card: their balance and Sky Banker bank (and any currency of the server's own), their net worth, where
+  they rank for each, their bank account's tier, limit, interest and next upgrade, and their money over time.
+- **Money leaderboards on the extension's tab**: Richest, with a column per currency and the total (click one to
+  sort by it), and a board for each currency, to put side by side.
+- **Collections** (needs mod 2.9.0, with a collections plugin such as Wystern Collections): each player's collections
+  by category on their page (level, how far to the next, what they've collected, the ones maxed), and a Collections
+  board on the extension's tab: the top 10 for any collection, or the most tiers.
+- **Total profession level**: each player's profession levels added up, on their RPG profile and as a board on the
+  extension's tab, with each player's best profession.
+- **Admin → Layout & UI** (was Layout): the accent color, tab style and the Activity page's header moved here from
+  Server, and extensions' tabs can be renamed here (the MMOCore extension's tab: "Profiles", say).
+- The MMOCore extension's tab is arranged on Layout & UI like the other pages: every board can be moved, sized,
+  renamed or hidden, so two can sit side by side. Its number tiles too, with two new ones (money in total, the
+  richest player). Each player's page gets Money and Collections sections there as well.
+- The extension's money settings (Admin → Extensions): leave money out, rename the balance and the bank, a currency
+  symbol, and amounts short (1.2M) or in full. And a setting to leave out collections.
+- **LuckPerms groups** (needs mod 2.9.0, on a server with LuckPerms): a new extension, switched on by itself the first
+  time players' groups come in (and never again once an admin switches it off). Each player's group shows on their page
+  in its colour. On a server with no teams yet, the groups become its teams.
+- **Teams can come from the game** (Admin → Teams → "Teams come from"): the roster as before, LuckPerms groups, or
+  MMOCore guilds. Then a team is made for each group or guild (named after it, coloured by the group's prefix),
+  everyone is on theirs, and the game keeps it that way: names in their team's colour everywhere, the by-team charts
+  and leaderboards by group or guild, and what a player did before a change still counts for the team they were on.
+  These teams start out of the Combat scoreboard and chart; show one there from the Teams card.
+- **Guilds around the site** (MMOCore extension): a player's guild tag after their name in the leaderboards, the online
+  list, player cards and the extension's boards (an extension setting turns the tags off); an "All guilds" filter on
+  Top levels; and the Guilds board shows each guild's members, total level and money, and picks it for Top levels.
+- **Reorder the top tabs** on Admin → Layout & UI (Tabs): Activity, Combat, Chat log, extensions' tabs and Liveview, in
+  any order (Admin stays last), with extensions' tabs renamed in the same place.
+- The IGN / Name switch only shows when someone has a real name to switch to.
+- The leaderboard says **"Data starts …"** when its range reaches back before mcstats started recording a server
+  that was already running, instead of naming the season. On by default; switch it off on Admin → Server → Seasons.
+  **Linking a server** (/new) asks whether it's a new server: ticked, its leaderboard names the season as before.
 - A server that has stopped shows as "Offline" at the top of its page and in the chat log, instead of "Paused".
 - **Liveview works with web chat turned off on the server** (needs mod 2.8.0). The Chat log's message box,
   the Admin page's connection card ("Connected, web chat off") and the Discord bot still say web chat is off, and
@@ -80,6 +114,11 @@ Nothing yet.
 
 - Footers, the header label, the help text and the buttons ("View on mcstats.live", "Link with mcstats.live") say
   mcstats.live, and so do the `/mcstats` and `/mcstats unlink` descriptions.
+
+### Mod 2.9.0
+
+Money (balance and Sky Banker's bank, plus currencies of your own) and collections, sent with players' RPG stats on
+Paper; and players' LuckPerms groups, on every edition. [Details](mod/CHANGELOG.md#290-2026-12-02)
 
 ### Mod 2.8.0
 

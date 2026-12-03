@@ -24,8 +24,12 @@
 // public/.assetsignore), given as `server`: its own API routes (answered only where it's on, src/api.js) and what it
 // keeps from each gear upload (src/gear.js). See public/addons/mmocore/server.js.
 //
+// An add-on marked `auto` is switched on by itself the first time the mod's uploads have what it's for (src/tenant.js
+// autoAddon), once: an admin who switches it off has it off.
+//
 // To add one: make the folder, list it here, and switch it on for the server.
 import * as mmocoreServer from '../public/addons/mmocore/server.js';
+import * as luckpermsServer from '../public/addons/luckperms/server.js';
 
 export const ADDONS = {
   eggsmp: {
@@ -48,12 +52,37 @@ export const ADDONS = {
       },
     },
   },
+  luckperms: {
+    name: 'LuckPerms groups',
+    about: 'Each player’s LuckPerms group on their page, in its colour, and the groups as the server’s teams if you like (Admin → Teams → “Teams come from”): names coloured by group everywhere, the by-team charts and leaderboards by group, and the Combat scoreboard by group only if you show it. Switched on by itself the first time the mod (2.9.0) reports players’ groups.',
+    scripts: ['/addons/luckperms/addon.js'],
+    styles: ['/addons/luckperms/addon.css'],
+    server: luckpermsServer,
+    // switched on by itself, once, by the first upload with players' groups (src/tenant.js autoAddon); on a server with
+    // no teams yet, its groups then become the teams
+    auto: { teams: 'groups' },
+  },
   mmocore: {
     name: 'MMOCore RPG',
-    about: 'For RPG servers built on MMOCore: each player’s level, class, professions, attributes, stats, skills and equipment on their page (custom items included), their level over time, and an RPG tab with the top levels, classes, professions, guilds and recent level-ups. Needs the Paper plugin and PlaceholderAPI.',
+    about: 'For RPG servers built on MMOCore: each player’s level, class, professions, attributes, stats, skills and equipment on their page (custom items included), their money (balance and Sky Banker bank), their level over time, and an RPG tab with the top levels, the richest players, classes, professions, guilds and recent level-ups. Needs the Paper plugin and PlaceholderAPI.',
     scripts: ['/addons/mmocore/addon.js'],
     styles: ['/addons/mmocore/addon.css'],
     server: mmocoreServer,
+    // its places in the layout (src/layout.js; public/addons/mmocore/addon.js has the same with their names): a Money
+    // section on player pages after the Character card, and its own Profiles page (#/rpg), every board on it a block
+    // that can be moved, sized, renamed or hidden (the one-currency boards start hidden: show two side by side).
+    layout: {
+      player: { after: 'addon', sections: [['money', 'wide']] },
+      // (a second place on the same page: after the RPG profile)
+      player2: { page: 'player', after: 'addonwide', sections: [['collections', 'full']] },
+      rpg: {
+        own: true,
+        sections: [['levels', 'wide'], ['classes', 'narrow'], ['richest', 'wide'], ['recent', 'narrow'], ['profs', 'half'], ['guilds', 'half'],
+          ['profsum', 'half'], ['collections', 'half'],
+          ['money1', 'half', true], ['money2', 'half', true], ['money3', 'half', true], ['money4', 'half', true]],
+        tiles: [['chars'], ['avg'], ['top'], ['gained'], ['wealth', true], ['richestp', true]],
+      },
+    },
     options: {
       notab: {
         section: 'RPG tab',
@@ -63,8 +92,10 @@ export const ADDONS = {
       tab: {
         section: 'RPG tab',
         type: 'text', max: 16, placeholder: 'RPG',
+        // also on Admin → Layout & UI, with the other tabs' names
+        tabName: 'rpg',
         name: 'Tab name',
-        about: 'What the tab in the top bar (and its page) is called, like “Classes” or your RPG’s own name.',
+        about: 'What the tab in the top bar (and its page) is called, like “Profiles”, “Classes” or your RPG’s own name.',
       },
       profile: {
         section: 'Player pages',
@@ -75,6 +106,8 @@ export const ADDONS = {
       noequip: { section: 'Player pages', name: 'Leave out equipment', about: 'No equipment slots on the Character card (the 3D model still wears it).' },
       noquest: { section: 'Player pages', name: 'Leave out quests', about: 'Don’t show the quest a player is on.' },
       noguilds: { section: 'Player pages', name: 'Leave out guilds and parties', about: 'Don’t show which guild or party anyone is in, on their page or on the RPG tab.' },
+      notags: { section: 'Player pages', name: 'No guild tags beside names', about: 'Players’ guild tags (like [DRG]) aren’t put after their names around the site, in leaderboards, the online list and player cards. Their guild still shows on their page.' },
+      nocollections: { section: 'Player pages', name: 'Leave out collections', about: 'No collections on players’ pages or the RPG tab, even when the plugin sends them (mod 2.9.0, with a collections plugin set up in its mcstats-rpg.properties).' },
       keystats: {
         section: 'Stats',
         type: 'text', list: true, max: 400, placeholder: 'attack_damage, max_health, max_mana, defense …',
@@ -86,6 +119,27 @@ export const ADDONS = {
         type: 'text', list: true, max: 400, placeholder: 'luck, pvp_damage …',
         name: 'Stats left out',
         about: 'Stats never shown, by id, even when the plugin sends them.',
+      },
+      nomoney: { section: 'Money', name: 'Leave out money', about: 'No money on players’ pages or the RPG tab, even when the plugin sends it.' },
+      balance: {
+        section: 'Money', type: 'text', max: 24, placeholder: 'Balance',
+        name: 'The balance is called',
+        about: 'What players’ money in hand (Vault’s balance) is called, like “Coins” or “Purse”.',
+      },
+      bank: {
+        section: 'Money', type: 'text', max: 24, placeholder: 'Bank',
+        name: 'The bank is called',
+        about: 'What money in Sky Banker’s bank is called.',
+      },
+      symbol: {
+        section: 'Money', type: 'text', max: 4, placeholder: '$',
+        name: 'Currency symbol',
+        about: 'Put before every amount, like $ or ⛃. Blank shows the number alone.',
+      },
+      format: {
+        section: 'Money', type: 'choice', choices: [['short', 'Short (1.2M)'], ['full', 'Full (1,234,567)']],
+        name: 'Amounts',
+        about: 'How amounts read in lists and tiles. A player’s Money card always has the exact amount too.',
       },
       stamina: {
         section: 'Names',

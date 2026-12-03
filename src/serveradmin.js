@@ -15,6 +15,11 @@
 //                                                                               public server's pages (src/seo.js)
 //                            and { addon_options: { addon: { key: value } } }  admins: the settings of the add-ons it
 //                                                                               has (src/addons.js)
+//                            and { team_source: '' | 'groups' | 'guilds' }      admins: where its teams come from
+//                                                                               (src/teamsync.js)
+//                            and { data_note: bool }                            admins: whether a leaderboard range
+//                                                                               reaching back before the data says where
+//                                                                               the data starts (on unless switched off)
 //                            and { addons: [ids] }                              owners (src/addons.js: an add-on
 //                                                                               marked superOnly only the site's
 //                                                                               operators switch)
@@ -39,6 +44,7 @@ import { MOD } from './modinfo.gen.js';
 import { iconFromDataUrl, layoutOf } from './layout.js';
 import { cleanCommandsOff, commandsOf } from './commands.js';
 import { tellCommands } from './link.js';
+import { syncTeams, TEAM_SOURCES, teamSourcesSeen } from './teamsync.js';
 
 // Why the address can't be changed, or null. The old shared mod token finds the first server by its address
 // (LEGACY_SLUG), so that server stays put until it has a key of its own and the shared token is gone.
@@ -46,9 +52,12 @@ const slugLock = (t) => (t.settings.LEGACY === '1' && (t.env.CHAT_INGEST_TOKEN |
   ? 'This server still takes the old shared mod token, which finds it by this address. Give it its own key on /new and delete the CHAT_INGEST_TOKEN secret first.'
   : null);
 
-function state(t, row, perms) {
+function state(t, row, perms, seen = { groups: false, guilds: false }) {
   const look = lookOf(t.settings);
   return {
+    // where its teams come from, and what there is to take them from (players' groups and guilds the mod has sent)
+    team_source: t.settings.TEAM_SOURCE || '',
+    team_sources: seen,
     name: row.name,
     slug: row.slug,
     public: t.settings.PUBLIC === '1',
@@ -67,6 +76,8 @@ function state(t, row, perms) {
     // whether the owner shows that header: '1', '0', or '' for as it comes (shown once there's an icon)
     banner: t.settings.BANNER || '',
     layout: layoutOf(t.settings),
+    // whether a leaderboard range reaching back before the data says "Data starts …" rather than the season
+    data_note: t.settings.DATA_NOTE !== '0',
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed
     commands: commandsOf(t.settings),
     addons: addonList(t.settings),
@@ -74,8 +85,8 @@ function state(t, row, perms) {
     // choices?, max?, placeholder?, list?, value }] (value: true|false, a choice, or text)
     addon_options: Object.entries(addonOptions(t.settings)).flatMap(([addon, opts]) =>
       Object.entries(opts).map(([key, value]) => {
-        const { name, about, section, type, choices, max, placeholder, list } = ADDONS[addon].options[key];
-        return { addon, key, name, about, ...(section && { section }), ...(type && { type }), ...(choices && { choices }), ...(max && { max }), ...(placeholder && { placeholder }), ...(list && { list }), value };
+        const { name, about, section, type, choices, max, placeholder, list, tabName } = ADDONS[addon].options[key];
+        return { addon, key, name, about, ...(section && { section }), ...(type && { type }), ...(choices && { choices }), ...(max && { max }), ...(placeholder && { placeholder }), ...(list && { list }), ...(tabName && { tab_name: tabName }), value };
       })),
     // what this sign-in may change: everyone here has the admin permission; owner (an owner or admin, src/roles.js
     // canManage) adds the address, password and visibility
@@ -97,7 +108,7 @@ export async function handleServerAdmin(t, request, url, who) {
   if (!who.email || !perms.admin) return json({ error: 'forbidden' }, 403);
   let row = await serverById(t.env, t.id);
   if (!row) return json({ error: 'not found' }, 404);
-  if (request.method === 'GET') return json(state(t, row, perms));
+  if (request.method === 'GET') return json(state(t, row, perms, await teamSourcesSeen(env.DB)));
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   const origin = request.headers.get('Origin');
   if (origin && origin !== url.origin) return json({ error: 'wrong origin' }, 403);
@@ -129,6 +140,11 @@ export async function handleServerAdmin(t, request, url, who) {
   }
   if (has('accent')) patch.ACCENT = String(b.accent);
   if (has('tab_style')) patch.TAB_STYLE = String(b.tab_style);
+  if (has('team_source')) {
+    if (!TEAM_SOURCES.includes(b.team_source)) return bad('Teams come from the roster, LuckPerms groups or MMOCore guilds.', 'team_source');
+    if (b.team_source !== (t.settings.TEAM_SOURCE || '')) patch.TEAM_SOURCE = b.team_source;
+  }
+  if (has('data_note')) patch.DATA_NOTE = b.data_note === false || b.data_note === '0' ? '0' : '';
   if (has('banner')) patch.BANNER = b.banner === true || b.banner === '1' ? '1' : '0';
   if (has('about')) patch.ABOUT = String(b.about);
   if (has('layout')) {
@@ -263,5 +279,7 @@ export async function handleServerAdmin(t, request, url, who) {
   }
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   for (const c of cookies) headers.append('Set-Cookie', c);
-  return new Response(JSON.stringify({ ...state(t, row, perms), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }) }), { headers });
+  // teams from groups or guilds: in step with them at once
+  if ('TEAM_SOURCE' in patch && patch.TEAM_SOURCE) await syncTeams(t.serverEnv()).catch((err) => console.error('teams:', err.message));
+  return new Response(JSON.stringify({ ...state(t, row, perms, await teamSourcesSeen(env.DB)), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }) }), { headers });
 }

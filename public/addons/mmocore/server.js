@@ -14,6 +14,8 @@
 //   rpg          each player's latest profile (one row per name)
 //   rpg_history  a row whenever their level, class or one of their profession levels changed: their level over
 //                time, and the RPG tab's recent level-ups
+//   rpg_money    their money at the end of each hour they were on (mod 2.9.0: Vault's balance, Sky Banker's bank,
+//                the owner's own currencies), for their money over time (schema v9)
 //
 //   GET /api/rpg/player?name=<name>   { rpg: { ts, …profile } | null, history: [[ts, level, class, { prof: level }]] }
 //   GET /api/rpg/summary              everyone's at once, for the RPG tab (not with the "No RPG tab" option)
@@ -21,6 +23,7 @@
 import { canonName, canonUuid, playerGroup } from '../../../src/aliases.js';
 import { notHidden } from '../../../src/hidden.js';
 import { json } from '../../../src/util.js';
+import { noteGuilds } from '../../../src/teamsync.js';
 
 const ID_RE = /^[A-Za-z0-9_.:+-]{1,48}$/;
 const ITEM_RE = /^[a-z0-9_.:/-]{1,64}$/;
@@ -96,8 +99,62 @@ function cleanRpg(r) {
   }
   const extra = list(r.extra, 16, (e) => e && text(e.label, 32) && text(e.value, 64) !== '' && { label: text(e.label, 32), value: text(e.value, 64) });
   if (extra.length) out.extra = extra;
+  const money = list(r.money, 10, cleanCurrency);
+  if (money.length) out.money = money;
+  const collections = cleanCollections(r.collections);
+  if (collections) out.collections = collections;
   return Object.keys(out).length > 1 ? out : null;
 }
+
+// One currency (mod 2.9.0): { id, name, v, t?, total?: false, bank? }. bank is Sky Banker's account: its name, level,
+// limit, the space left, how full it is (%), when interest is next paid, and the next upgrade's cost (or max: true).
+const CURRENCY_ID = /^[a-z0-9_]{1,16}$/;
+function cleanCurrency(c) {
+  if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !CURRENCY_ID.test(c.id) || num(c.v) === null) return null;
+  const out = { id: c.id, name: text(c.name, 32) || c.id, v: num(c.v) };
+  const shown = text(c.t, 32);
+  if (shown) out.t = shown;
+  if (c.total === false) out.total = false;
+  const b = c.bank;
+  if (b && typeof b === 'object') {
+    const bank = some({
+      account: text(b.account, 40), level: int(b.level, 1000), limit: num(b.limit), space: num(b.space),
+      progress: pct(b.progress), interest: text(b.interest, 24), upgrade: b.max === true ? null : num(b.upgrade),
+      max: b.max === true ? true : null,
+    });
+    if (bank) out.bank = bank;
+  }
+  return out;
+}
+// { currency id: amount }
+const moneyOf = (p) => Object.fromEntries((p.money || []).map((c) => [c.id, c.v]));
+
+// Collections (mod 2.9.0; Wystern Collections' placeholders): { cats: [{ id, items: [{ id, name?, l, a, n?, p?, m? }] }],
+// tiers?, started?, maxed?, total?, rank? }: each collection's level, amount, the next level's requirement, how far
+// to it (%), and the highest level.
+const COLL_ID = /^[a-z0-9_]{1,48}$/;
+function cleanCollections(c) {
+  if (!c || typeof c !== 'object' || !Array.isArray(c.cats)) return null;
+  let n = 0;
+  const cats = [];
+  for (const cat of c.cats.slice(0, 16)) {
+    if (!cat || typeof cat.id !== 'string' || !COLL_ID.test(cat.id) || !Array.isArray(cat.items)) continue;
+    const items = [];
+    for (const it of cat.items) {
+      if (++n > 200) break;
+      if (!it || typeof it.id !== 'string' || !COLL_ID.test(it.id)) continue;
+      const one = some({ id: it.id, name: text(it.name, 40) || null, l: int(it.l, 1e4), a: num(it.a), n: num(it.n), p: pct(it.p), m: int(it.m, 1e4) });
+      if (one && (one.l != null || one.a != null)) items.push(one);
+    }
+    if (items.length) cats.push({ id: cat.id, items });
+  }
+  if (!cats.length) return null;
+  const totals = some({ tiers: int(c.tiers, 1e6), started: int(c.started, 1e6), maxed: int(c.maxed, 1e6), total: int(c.total, 1e6), rank: int(c.rank, 1e7) });
+  return { cats, ...totals };
+}
+// { collection id: amount }, and the tiers (levels) unlocked across them
+const collAmounts = (c) => Object.fromEntries((c?.cats || []).flatMap((cat) => cat.items.filter((it) => Number.isFinite(it.a)).map((it) => [it.id, it.a])));
+const collTiers = (c) => (Number.isFinite(c?.tiers) ? c.tiers : (c?.cats || []).reduce((t, cat) => t + cat.items.reduce((u, it) => u + (it.l || 0), 0), 0));
 
 // What a history row remembers of a profile: its level, class and each profession's level.
 const profLevels = (p) => Object.fromEntries((p.profs || []).filter((x) => Number.isInteger(x.level)).map((x) => [x.id, x.level]));
@@ -112,7 +169,11 @@ async function storeRpg(db, reports) {
   const out = [];
   for (const { name, uuid, ts, rpg } of reports) {
     const old = had.get(name);
-    if (old && old.ts > ts) continue; // an older report arriving late
+    if (old && old.ts > ts) {
+      // an older report arriving late: its hour's money is still worth having, if that hour has none yet
+      if (rpg.money) out.push(db.prepare('INSERT OR IGNORE INTO rpg_money (name, hour, data) VALUES (?, ?, ?)').bind(name, Math.floor(ts / 3600) * 3600, JSON.stringify(moneyOf(rpg))));
+      continue;
+    }
     const cls = rpg.class?.id || rpg.class?.name || null;
     const profs = profLevels(rpg);
     let oldProfs = {};
@@ -124,6 +185,11 @@ async function storeRpg(db, reports) {
        ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, level = excluded.level, class = excluded.class, data = excluded.data`
     ).bind(name, uuid, ts, rpg.level ?? null, cls, JSON.stringify(rpg)));
     if (changed) out.push(db.prepare('INSERT INTO rpg_history (name, ts, level, class, profs) VALUES (?, ?, ?, ?, ?)').bind(name, ts, rpg.level ?? null, cls, JSON.stringify(profs)));
+    // their money this hour (the last report in the hour stands)
+    if (rpg.money) {
+      out.push(db.prepare('INSERT INTO rpg_money (name, hour, data) VALUES (?1, ?2, ?3) ON CONFLICT(name, hour) DO UPDATE SET data = excluded.data')
+        .bind(name, Math.floor(ts / 3600) * 3600, JSON.stringify(moneyOf(rpg))));
+    }
   }
   return out;
 }
@@ -137,21 +203,54 @@ async function rpgPlayer(env, url, { opts }) {
   if (!group) return json({ rpg: null, history: [] });
   if (await db.prepare('SELECT 1 FROM hidden_players WHERE name = ?').bind(group.name).first()) return json({ error: 'not found' }, 404);
   const marks = group.names.map(() => '?').join(', ');
-  const [latest, hist] = await db.batch([
+  const [latest, hist, cash] = await db.batch([
     db.prepare(`SELECT ts, data FROM rpg WHERE name IN (${marks}) ORDER BY ts DESC LIMIT 1`).bind(...group.names),
     db.prepare(`SELECT ts, level, class, profs FROM rpg_history WHERE name IN (${marks}) ORDER BY ts DESC LIMIT ${HISTORY_ROWS}`).bind(...group.names),
+    // their money over the last 90 days, by the hour (their accounts' hours together: the newest wins)
+    db.prepare(`SELECT hour, data FROM rpg_money WHERE name IN (${marks}) AND hour >= ? ORDER BY hour DESC LIMIT 2200`).bind(...group.names, Math.floor(Date.now() / 1000) - 90 * 86400),
   ]);
   let rpg = null;
   const row = latest.results[0];
   if (row) try { rpg = { ts: row.ts, ...JSON.parse(row.data) }; } catch { /* unreadable */ }
   if (rpg && opts.noguilds) { delete rpg.guild; delete rpg.party; }
   if (rpg && opts.noquest) delete rpg.quest;
+  if (rpg && opts.nomoney) delete rpg.money;
+  if (rpg && opts.nocollections) delete rpg.collections;
+  // [[hour, { currency id: amount }]], oldest first
+  const money = [];
+  if (!opts.nomoney) {
+    const hours = new Map();
+    for (const m of cash.results) {
+      if (hours.has(m.hour)) continue;
+      try { hours.set(m.hour, JSON.parse(m.data)); } catch { /* unreadable: skip that hour */ }
+    }
+    money.push(...[...hours].sort((a, b) => a[0] - b[0]));
+  }
   const history = hist.results.reverse().map((h) => {
     let profs = {};
     try { profs = JSON.parse(h.profs || '{}'); } catch { /* none */ }
     return [h.ts, h.level, h.class, profs];
   });
-  return json({ rpg, history });
+  // where they rank for each currency (and the total), among everyone with a profile: { id: [rank, of] }
+  let ranks = null;
+  if (rpg?.money?.length) {
+    const { results } = await db.prepare(`SELECT name, data FROM rpg WHERE ${notHidden('name')} LIMIT 5000`).all();
+    const mine = new Set(group.names.map((n) => n.toLowerCase()));
+    const totalOf = (list) => list.filter((c) => c.total !== false).reduce((t, c) => t + c.v, 0);
+    const others = [];
+    for (const r of results) {
+      if (mine.has(String(r.name).toLowerCase())) continue;
+      try { const m = JSON.parse(r.data).money; if (m?.length) others.push(m); } catch { /* unreadable: not counted */ }
+    }
+    ranks = {};
+    for (const c of rpg.money) {
+      const theirs = others.map((m) => m.find((x) => x.id === c.id)?.v).filter(Number.isFinite);
+      ranks[c.id] = [1 + theirs.filter((v) => v > c.v).length, theirs.length + 1];
+    }
+    const total = totalOf(rpg.money);
+    ranks.total = [1 + others.filter((m) => totalOf(m) > total).length, others.length + 1];
+  }
+  return json({ rpg, history, money, ...(ranks && { ranks }) });
 }
 
 // GET /api/rpg/summary: everyone's latest profile (a player's accounts as one, their newest), and the last level-ups.
@@ -159,12 +258,19 @@ async function rpgPlayer(env, url, { opts }) {
 //     levels_7d: levels gained by everyone in the last 7 days,
 //     classes: { id: { name, color, icon } }, profs: { id: name },
 //     recent: [{ name, uuid, ts, level?: [from, to], class?: [from, to], profs?: [[id, level]] }] (one per update),
+//     money: { id: { name, total } } the currencies anyone has (players' own are players[].money: { id: amount }),
+//     collections: [{ id, items: [{ id, name }] }] the collections anyone has, by category (players' own are
+//       players[].coll: { id: amount }, with players[].tiers), and each player's profsum: their profession levels added up,
 //     guilds: [{ name, tag, members, level }] (unless guilds are left out) }
 async function rpgSummary(env, url, { opts }) {
   if (opts.notab) return json({ error: 'not found' }, 404);
   const db = env.DB;
   const main = canonName('r.name');
   const noGuilds = !!opts.noguilds;
+  const noMoney = !!opts.nomoney;
+  const noColl = !!opts.nocollections;
+  const currencies = {};
+  const catalog = new Map(); // category -> Map(collection id -> name)
   const weekAgo = Math.floor(Date.now() / 1000) - 7 * 86400;
   const [latest, recentRows, week] = await db.batch([
     db.prepare(`SELECT ${main} AS main, ${canonUuid('r.name', 'r.uuid')} AS uuid, r.ts, r.data FROM rpg r WHERE ${notHidden(main)} ORDER BY r.ts DESC LIMIT 5000`),
@@ -195,6 +301,20 @@ async function rpgSummary(env, url, { opts }) {
     if (cls && !classes[cls]) classes[cls] = { name: p.class.name || cls, ...(p.class.color && { color: p.class.color }), ...(p.class.icon && { icon: p.class.icon }), ...(p.class.max && { max: p.class.max }) };
     for (const pr of p.profs || []) profNames[pr.id] ??= pr.name || pr.id;
     const one = { name: row.main, uuid: row.uuid || null, ts: row.ts, level: p.level ?? null, ...(p.pct != null && { pct: p.pct }), ...(cls && { class: cls }), profs: profLevels(p) };
+    const sum = (p.profs || []).reduce((t, x) => t + (Number.isInteger(x.level) ? x.level : 0), 0);
+    if (p.profs?.length) one.profsum = sum;
+    if (!noColl && p.collections) {
+      one.coll = collAmounts(p.collections);
+      one.tiers = collTiers(p.collections);
+      for (const cat of p.collections.cats) {
+        if (!catalog.has(cat.id)) catalog.set(cat.id, new Map());
+        for (const it of cat.items) if (!catalog.get(cat.id).get(it.id)) catalog.get(cat.id).set(it.id, it.name || null);
+      }
+    }
+    if (!noMoney && p.money?.length) {
+      one.money = moneyOf(p);
+      for (const c of p.money) currencies[c.id] ??= { name: c.name, ...(c.total === false && { total: false }) };
+    }
     if (!noGuilds && p.guild?.name) {
       one.guild = p.guild.name;
       const g = guilds.get(p.guild.name) || { name: p.guild.name, ...(p.guild.tag && { tag: p.guild.tag }), members: 0, levels: 0 };
@@ -228,18 +348,44 @@ async function rpgSummary(env, url, { opts }) {
     classes,
     profs: profNames,
     recent: recent.slice(0, 60),
+    ...(!noMoney && { money: currencies }),
+    ...(!noColl && catalog.size && { collections: [...catalog].map(([id, items]) => ({ id, items: [...items].map(([cid, name]) => ({ id: cid, ...(name && { name }) })) })) }),
     ...(!noGuilds && { guilds: [...guilds.values()].map((g) => ({ name: g.name, ...(g.tag && { tag: g.tag }), members: g.members, level: Math.round(g.levels / g.members) })).sort((a, b) => b.members - a.members || b.level - a.level).slice(0, 50) }),
   });
 }
 
 // Every gear upload: [{ name, uuid, ts (seconds), report (as the mod sent it) }] -> statements keeping the RPG
 // profiles in it.
-export function gear(db, reports) {
+// Their guilds go to player_groups too, for teams from guilds (src/teamsync.js; src/gear.js syncs after).
+export async function gear(db, reports) {
   const profiles = reports.map(({ name, uuid, ts, report }) => ({ name, uuid, ts, rpg: cleanRpg(report.rpg) })).filter((r) => r.rpg);
-  return storeRpg(db, profiles);
+  const out = await storeRpg(db, profiles);
+  if (profiles.some((p) => p.rpg.src === 'mmocore')) {
+    const { stmts } = await noteGuilds(db, profiles.filter((p) => p.rpg.src === 'mmocore').map((p) => ({ name: p.name, uuid: p.uuid, guild: p.rpg.guild || null })));
+    out.push(...stmts);
+  }
+  return out;
 }
 
-export const routes = { '/api/rpg/player': rpgPlayer, '/api/rpg/summary': rpgSummary };
+// GET /api/rpg/tags: { tags: { name: { tag, guild } } }, each player's guild tag (their guild's own, else its initials)
+// for the dashboard to put after their name (the extension's nameTag hook). Nothing with guilds left out.
+async function rpgTags(env, url, { opts }) {
+  if (opts.noguilds || opts.notags) return json({ tags: {} });
+  const main = canonName('r.name');
+  const { results } = await env.DB.prepare(`SELECT ${main} AS main, json_extract(r.data, '$.guild') AS guild FROM rpg r
+    WHERE json_extract(r.data, '$.guild.name') IS NOT NULL AND ${notHidden(main)} ORDER BY r.ts DESC LIMIT 5000`).all();
+  const tags = {};
+  for (const r of results) {
+    if (r.main in tags) continue; // newest first
+    let g;
+    try { g = JSON.parse(r.guild); } catch { continue; }
+    const tag = g.tag || g.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 4).toUpperCase();
+    tags[r.main] = { tag, guild: g.name };
+  }
+  return json({ tags });
+}
+
+export const routes = { '/api/rpg/player': rpgPlayer, '/api/rpg/summary': rpgSummary, '/api/rpg/tags': rpgTags };
 
 // (for the tests)
 export { cleanRpg };

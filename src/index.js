@@ -249,6 +249,10 @@ async function server(request, env, url, ctx, slug, rest) {
     layout: layoutOf(g.settings), about: g.settings.ABOUT || '',
     icon: g.settings.ICON_AT ? `/${row.slug}/api/icon?v=${g.settings.ICON_AT}` : null,
     banner: g.settings.BANNER || '',
+    // whether a leaderboard range reaching back before the data says where it starts, rather than the season
+    data_note: g.settings.DATA_NOTE !== '0',
+    // where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore guilds (src/teamsync.js)
+    team_source: g.settings.TEAM_SOURCE || '',
     // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/commands.js)
     commands: commandsOf(g.settings),
   };

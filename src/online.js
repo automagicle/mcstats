@@ -5,9 +5,23 @@
 import { json, UUID_RE, ingestDenied } from './util.js';
 import { tellPresence } from './presence.js';
 import { linkStatus } from './link.js';
+import { noteGroups, syncTeams } from './teamsync.js';
 
 const MAX_PLAYERS = 500;
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/; // Java names, and Bedrock ones through Floodgate's "." prefix
+const GROUP_RE = /^[A-Za-z0-9_.+-]{1,48}$/;
+// The server's LuckPerms groups as the mod sends them: [{ id, name?, weight?, color?, prefix? }], re-checked.
+function cleanCatalog(list) {
+  if (!Array.isArray(list)) return null;
+  const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]|§[0-9a-fk-orx]/gi, '').trim().slice(0, max) : '');
+  return list.slice(0, 64).filter((g) => g && typeof g.id === 'string' && GROUP_RE.test(g.id)).map((g) => ({
+    id: g.id.toLowerCase(),
+    ...(text(g.name, 32) && { name: text(g.name, 32) }),
+    ...(Number.isInteger(g.weight) && Math.abs(g.weight) < 1e6 && { weight: g.weight }),
+    ...(typeof g.color === 'string' && /^#[0-9a-f]{6}$/i.test(g.color) && { color: g.color.toLowerCase() }),
+    ...(text(g.prefix, 24) && { prefix: text(g.prefix, 24) }),
+  }));
+}
 // A report older than this isn't trusted (the mod sends one at least every 20 seconds while running).
 export const ONLINE_FRESH_SECONDS = 75;
 
@@ -37,14 +51,26 @@ export async function ingestOnline(request, env) {
     const uuid = p.uuid.toLowerCase();
     if (ids.has(uuid)) continue;
     ids.add(uuid);
-    players.push({ uuid, name: p.name });
+    // their LuckPerms group (mod 2.9.0), when it has one
+    const group = typeof p.group === 'string' && GROUP_RE.test(p.group) ? p.group.toLowerCase() : null;
+    players.push({ uuid, name: p.name, ...(group && { group }) });
   }
   const stopping = body.stopping === true;
   await env.DB.prepare(
     `INSERT INTO server_online (id, ts, players, stopping) VALUES (1, ?1, ?2, ?3)
      ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, players = excluded.players, stopping = excluded.stopping`
   ).bind(Math.floor(Date.now() / 1000), JSON.stringify(stopping ? [] : players), stopping ? 1 : 0).run();
-  await tellPresence(env, '/report', { players, stopping }); // the live badges (src/presence.js)
+  await tellPresence(env, '/report', { players: players.map(({ uuid, name }) => ({ uuid, name })), stopping }); // the live badges (src/presence.js)
+  // LuckPerms groups (mod 2.9.0, src/teamsync.js): players' groups and the server's, and teams from them when they're the
+  // source; the first ones switch the LuckPerms extension on
+  if (!stopping && (players.some((p) => p.group) || Array.isArray(body.groups))) {
+    const catalog = cleanCatalog(body.groups);
+    const { stmts, changed } = await noteGroups(env.DB, players, catalog);
+    if (stmts.length) await env.DB.batch(stmts);
+    const auto = players.some((p) => p.group) ? env.AUTO_ADDON?.('luckperms') : null;
+    if (auto) env.TEAM_SOURCE = auto.teamSource; // (the env was made before; this upload already counts)
+    if (changed || auto) await syncTeams(env).catch((err) => console.error('teams from groups:', err.message));
+  }
   // link: whether the dashboard holds the mod's web chat connection (mod 1.7.1 reconnects when it doesn't)
   const status = stopping ? null : await linkStatus(env);
   // what the connection has been through lately, where the logs show it (this object's own don't always)

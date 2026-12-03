@@ -206,17 +206,17 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | --- | --- | --- |
 | **Name** | admins | Shown at the top of its pages and in emails. |
 | **Icon** | admins | A square picture, dropped on the box or picked with the button, cropped to a 128px PNG. The game's own 64×64 `server-icon.png` stays sharp. It sits beside the name in the About header on Activity, and it becomes the browser tab's icon. |
-| **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout can switch it off altogether. |
+| **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout & UI can switch it off altogether. |
 | **Search engines** | owners and admins | Off by default. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, and it's listed in `/sitemap.xml` (src/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
 | **Address** (`/<address>`) | owners and admins | Moves the server: the old address stops existing (its join link too) and everyone joins again at the new one (cookies are per address). It can't be a name the site uses or may come to use (`RESERVED` in `src/directory.js`). Whoever moves it is let in at the new address straight away. The first server can't be moved while the old shared `CHAT_INGEST_TOKEN` is still set, because that token finds it by its address. At most 5 moves a day. |
 | **Private or public** | owners and admins | A public server can only be made private once it has a join password. |
 | **Join password** | owners and admins | 8 characters or more. A new one makes everyone who joined with the old one join again. |
 | **Join link** | admins | One address (`/<server>/join/<token>`) that lets in whoever opens it, with no name or password to type: made, copied, replaced and turned off here, at once (not with the Save bar). A new link stops the old one working; people it already let in stay in until the join password changes. Not offered while the server is public. |
-| **Accent color** | admins | Green (the default), blue, or any color (`#rrggbb`). |
-| **Tab style** | admins | Line (the default: the current tab is greyer with a line in the accent color under it) or Frame (set in, framed, no color). |
+| **Before the data** (Seasons card) | admins | On by default: a leaderboard range reaching back before mcstats started recording says "Data starts Nov 20" (red) instead of naming the season, for a server that was running before it was linked. Off names the season, as for a server whose stats began with it; /new's "This is a new server" switches it off from the start (`DATA_NOTE`). |
+| **Accent color**, **Tab style**, **Header** | admins | Moved to Admin → **Layout & UI**, below. |
 | **Extensions** | owners and admins (Egg SMP: the site's operators, `SUPER_ADMIN_EMAIL`) | Have their own section, Admin → **Extensions**; see Extensions below. |
 
-The look is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
+The look (on Layout & UI) is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
 on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/look.js`), so there's no flash of
 another color. DESIGN.md has the tokens.
 
@@ -256,6 +256,19 @@ field are still stored for every server (they're simply empty elsewhere), so swi
 
 **Advancements tab** (`public/addons/advancements/`): a page for all-advancements runs (see the add-on's file).
 
+**LuckPerms groups** (`public/addons/luckperms/`, `src/teamsync.js`): switched on by itself (`auto` in `src/addons.js`,
+`autoAddon` in `src/tenant.js`) the first time the mod (2.9.0, any edition) reports players' groups, and never again
+once an admin switches it off (`ADDONS_AUTO` remembers). Each player's group shows on their page in its colour (unless
+the groups are already the teams). On a server with no teams that season, switching on makes the groups its teams.
+
+**Teams from the game** (Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
+groups** or **MMOCore guilds**. With either of the last two, `src/teamsync.js` keeps the current season's roster and
+teams in step with what the mod last said (`player_groups`, `group_catalog`; schema v10): a team for each group or
+guild (named after it; a group's coloured by its prefix, heaviest first), everyone on theirs, a `team_history` row when
+someone moves (so what they did before stays with the old team), and no team for a player in no guild. New ones start
+out of the Combat scoreboard and chart (shown from the Teams card). Admins still set the teams' colours, names and
+where they show; who's on which follows the game, so the team picks on Players and the roster are greyed out.
+
 **MMOCore RPG** (`public/addons/mmocore/`: `addon.js` and `addon.css` for the page, `server.js` for the Worker): for RPG servers built on MMOCore (and MMOItems). It reads
 whatever the server's placeholders give, so any classes, professions, attributes and stats a server has made show up
 without setting anything here. It needs the Paper plugin (2.5.0 or newer) and PlaceholderAPI on the server; the
@@ -274,13 +287,32 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   their milestones. It opens short (the top professions, the key stats, the last few milestones); **Show more** opens
   all of it, with the stats grouped into offense, defense, resources and utility, and the browser remembers which.
   Each profession, attribute and kind of stat has a color of its own, the same on every page.
-- **The RPG tab**: characters, average and highest level, levels gained this week; the top levels (all or one
-  class); how many play each class; the best at each profession; the latest level-ups; guilds by members.
+- **Money** (needs mod 2.9.0: the balance through PlaceholderAPI's Vault expansion, Sky Banker's bank, and up to six
+  currencies of the owner's own): a **Money** section on each player's page beside the Character card, with each
+  currency and their net worth (exact and short), where they rank for each, Sky Banker's account (tier, level, limit
+  and how full it is, the next interest, the next tier's cost), and their money over time (`rpg_money`: one row per
+  player and hour, schema v9). Totals are added up here, since PlaceholderAPI Math can't read Sky Banker's numbers.
+- **Collections** (needs mod 2.9.0 and a collections plugin with Wystern Collections' placeholder names, listed in
+  the plugin's mcstats-rpg.properties): a **Collections** section on each player's page after the RPG profile, a tab
+  per category with each collection's roman level, its progress to the next level, what they've collected and the
+  ones maxed (the ones not started a click away), and the tiers, started, maxed and overall rank above.
+- **Guilds**: a player's guild tag after their name around the site (the `nameTag` hook: leaderboards, the online
+  list, player cards, the extension's boards; not the chat log, which has the game's own prefixes; `GET /api/rpg/tags`;
+  the *No guild tags* setting), an "All guilds" filter on Top levels, and the Guilds board's members, total level and
+  money (a row picks the guild for Top levels). Guilds can also be the server's teams (above).
+- **The RPG tab** (its name is the *Tab name* setting, also on Layout & UI): characters, average and highest level,
+  levels gained this week (and, to switch on, money in total and the richest player); the top levels (all or one
+  class); how many play each class; **Richest** (a column per currency and the total, sortable); a board per
+  currency; the best at each profession; **Total profession level** (everyone's profession levels added up, with
+  their best); **Collections** (the top 10 for any collection, or the most tiers); the latest level-ups; guilds by
+  members. Every board is a block on Layout & UI's page for it: moved, sized, renamed or hidden, so two can sit side
+  by side (the boards for one currency start hidden).
 - **Settings** (Admin → Extensions → MMOCore RPG): *RPG tab*: no tab at all, or its name ("Classes", the RPG's own
   name). *Player pages*: whether the RPG profile opens short or with everything (each visitor's own pick wins), and
   leaving out equipment, quests, or guilds and parties (quests and guilds are left out of what the Worker sends too).
-  *Stats*: the key stats a short profile shows, in order, and stats never shown, by id. *Names*: what stamina and
-  stellium are called (mana already takes each class's own name).
+  *Stats*: the key stats a short profile shows, in order, and stats never shown, by id. *Money*: leave it out, what
+  the balance and the bank are called, a currency symbol, and amounts short (1.2M) or in full. *Names*: what stamina
+  and stellium are called (mana already takes each class's own name). And leaving out collections.
 - **Tracking**: the latest profile is kept per player (`rpg`), and a row in `rpg_history` each time their level,
   class or a profession level changes, which is what the chart, milestones and recent level-ups read. Both are kept
   on every server whose plugin sends them, whether or not the add-on is on, so switching it on shows what was
@@ -290,7 +322,8 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
 - **Where it is**: all of it is in `public/addons/mmocore/`: `addon.js` and `addon.css` for the page, `server.js`
   for the Worker (bundled in through `src/addons.js`, never served: `public/.assetsignore`). What's outside is what
   any add-on or server can use: the page's hooks (`public/app.js`), add-ons' routes and gear hook (`src/api.js`,
-  `src/gear.js`), the tables (`src/tenant/schema.js` v8), and custom items (`src/pack.js`, `public/player3d.js`).
+  `src/gear.js`), the tables (`src/tenant/schema.js` v8, v9), extensions' places in the layout (`src/layout.js`,
+  `LAYOUT_PAGES` in `public/app.js`), and custom items (`src/pack.js`, `public/player3d.js`).
 
 ### Players
 
@@ -300,9 +333,20 @@ fields, the teams they were on earlier, which sign-in emails can send chat from 
 are hidden (and the note that goes with that), and which accounts merge into them. Typing a name the server has
 not seen yet offers to add that player. On a phone, picking a player hides the list; **All players** brings it back.
 
-### Layout
+### Layout & UI
 
-Admin → **Layout** arranges the Activity, Player and Combat pages. Each section is a block: drag it, or use its
+Admin → **Layout & UI** arranges the Activity, Player and Combat pages, and any page an extension brings (the
+MMOCore extension's tab). It also has the **Look** (the accent color, the tab style, and whether the Activity page's
+header shows) and **Tabs**: the top bar's tabs in any order (Admin stays last; `tabs` in the layout), with extensions'
+tabs renamed there too (an extension setting marked `tabName` in `src/addons.js`).
+
+Extensions can add sections to the site's pages (`layout` in `src/addons.js` for the Worker, the same with names on
+the extension's registration in its addon.js): a section put in after one of the page's own, which the extension
+fills (the `playerSection` hook), and a page of its own whose sections and tiles it builds with `data-sec` and
+`data-tile` and arranges with `arrangeLayout`. A section or tile can start hidden. A section new since a layout was
+saved goes between the nearest two it sits between by default.
+
+The layout itself: Each section is a block: drag it, or use its
 arrows, to reorder; set it to a third, a half, two thirds or full width; hide it; and, where the page allows,
 rename its heading. The number tiles (Online now, and the ones on a player page) reorder and hide the same way.
 Widths are a row of six columns, and the last block in a row stretches so a hidden section leaves no gap. On a

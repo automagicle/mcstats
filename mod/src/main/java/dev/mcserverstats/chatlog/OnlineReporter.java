@@ -40,6 +40,9 @@ final class OnlineReporter {
 			JsonObject o = new JsonObject();
 			o.addProperty("uuid", p.getUUID().toString());
 			o.addProperty("name", p.getScoreboardName());
+			// their LuckPerms group (2.9.0): the dashboard colours names by it and can use groups as teams
+			String group = Groups.primary(p.getUUID());
+			if (group != null) o.addProperty("group", group);
 			players.add(o);
 		}
 		String now = players.toString();
@@ -50,6 +53,9 @@ final class OnlineReporter {
 		lastAt = t;
 		JsonObject report = new JsonObject();
 		report.add("players", players);
+		// and the server's groups, each with its display name, weight and prefix colour
+		JsonArray groups = Groups.catalog();
+		if (groups != null && !groups.isEmpty()) report.add("groups", groups);
 		uploader.setOnline(report);
 		if (changed) uploader.flushSoon();
 	}

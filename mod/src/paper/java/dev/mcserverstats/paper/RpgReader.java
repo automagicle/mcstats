@@ -53,6 +53,19 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	private static final int MAX_SKILLS = 12;
 	private static final int MAX_PARTY = 8;
 	private static final int MAX_EXTRAS = 16;
+	private static final int MAX_MONEY = 6;
+	// Collections (2.9.0): a plugin's per-item collections (Wystern Collections' %wysterncollections_<id>_level% and
+	// the like), read at most once a minute for each player, since a server can have a hundred of them.
+	private static final long COLLECTIONS_MS = 60_000;
+	private static final int MAX_COLLECTION_CATEGORIES = 16;
+	private static final int MAX_COLLECTIONS = 200;
+	private static final Pattern COLLECTION_ID = Pattern.compile("[a-z0-9_]{1,48}");
+	private static final String[] COLLECTION_FIELDS = { "level", "amount", "next", "levelpercent", "maxlevel" };
+	private static final String[] COLLECTION_TOTALS = { "tiers", "started", "maxed", "total", "global_rank" };
+	// Sky Banker (modrinth.com/mod/sky-banker): its bank's placeholders. It answers only for players who are online,
+	// and writes numbers as "1,234,567" (whole, with the server's thousands separator).
+	private static final String SKY_BANKER = "Sky_Banker";
+	private static final String[] BANK_DETAILS = { "balance", "purse", "limit", "level", "account", "interest_timer", "next_upgrade_cost", "space_left", "progress" };
 	private static final List<String> DEFAULT_STATS = List.of("max_health", "max_mana", "max_stamina", "max_stellium",
 			"health_regeneration", "mana_regeneration", "stamina_regeneration", "stellium_regeneration", "attack_damage",
 			"attack_speed", "armor", "armor_toughness", "knockback_resistance", "movement_speed", "critical_strike_chance",
@@ -106,9 +119,35 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			# Up to 16 placeholders of your own, from any plugin PlaceholderAPI knows, each written as  Label|%placeholder%
 			# e.g. extra_1=Coins|%vault_eco_balance_formatted%
 			#      extra_2=Rank|%luckperms_primary_group_name%
+
+			# Money (2.9.0): each player's money on their page, and money leaderboards on the dashboard.
+			# auto: their balance (Vault's, through PlaceholderAPI's Vault expansion: /papi ecloud download Vault) and,
+			# with Sky Banker installed, their bank (its account, level, limit, interest and next upgrade too).
+			# off: no money at all.
+			money=auto
+
+			# Up to 6 more currencies of your own, each written as  Label|%placeholder%  (the placeholder should give a
+			# number; "1,234.5", "1.2k" or "$1,234" are all read). Add |nototal after it to leave it out of the total
+			# (for one that's already a sum, like a PlaceholderAPI Math expression).
+			# e.g. money_1=Gems|%playerpoints_points%
+			#      money_2=Net worth|%math_0_{vault_eco_balance}*2%|nototal
+
+			# Collections (2.9.0): each player's collections on their page, and a collections leaderboard. They're
+			# read from a collections plugin's placeholders, named <prefix>_<collection id>_<what>:
+			#   %<prefix>_<id>_level%, _amount%, _next%, _levelpercent%, _maxlevel%, _name%, and %<prefix>_tiers%,
+			#   _started%, _maxed%, _total%, _global_rank% for all of them (Wystern Collections' own names).
+			collections_prefix=wysterncollections
+			# Which collections there are, by category: collections_<category>=id,id,id (blank: none).
+			# e.g. collections_mining=cobblestone,coal,iron_ingot,gold_ingot,diamond
+			#      collections_farming=wheat,carrot,potato
 			""";
 
-	private record Settings(boolean enabled, String mmocoreFolder, List<String> stats, int skillSlots, List<String[]> extras) {
+	private record Settings(boolean enabled, String mmocoreFolder, List<String> stats, int skillSlots, List<String[]> extras,
+			boolean money, List<String[]> currencies, String collectionsPrefix, List<Map.Entry<String, List<String>>> collections) {
+	}
+
+	// A player's collections as last read, and when.
+	private record Collected(JsonObject report, long at) {
 	}
 
 	private record Attribute(String id, String name, Integer max) {
@@ -134,6 +173,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	private String idsFolder;
 	private long idsAt;
 	private final Set<String> said = new java.util.HashSet<>();
+	private final Map<java.util.UUID, Collected> collected = new HashMap<>();
+	// collections' display names, which don't change: read until each has one
+	private final Map<String, String> collectionNames = new HashMap<>();
 
 	RpgReader(Path dataFolder, Path pluginsFolder) {
 		this.settingsFile = dataFolder.resolve("mcstats-rpg.properties");
@@ -162,7 +204,10 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		Settings st = settings();
 		if (st == null || !st.enabled()) return null;
 		boolean mmocore = Bukkit.getPluginManager().isPluginEnabled("MMOCore");
-		if (!mmocore && st.extras().isEmpty()) return null;
+		boolean vault = st.money() && Bukkit.getPluginManager().isPluginEnabled("Vault");
+		boolean bank = st.money() && Bukkit.getPluginManager().isPluginEnabled(SKY_BANKER);
+		boolean collections = !st.collections().isEmpty();
+		if (!mmocore && st.extras().isEmpty() && !vault && !bank && st.currencies().isEmpty() && !collections) return null;
 		Player player = Bukkit.getPlayer(serverPlayer.getUUID());
 		if (player == null) return null;
 
@@ -199,6 +244,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			for (String s : stats) ask.add(mm("stat_" + s));
 		}
 		for (String[] e : st.extras()) ask.add(e[1]);
+		if (vault) ask.add("%vault_eco_balance%");
+		if (bank) for (String d : BANK_DETAILS) ask.add("%skybanker_" + d + "%");
+		for (String[] c : st.currencies()) ask.add(c[1]);
 		resolve(player, ask, got);
 
 		// A second go for what the first one decides: each bound skill's level, and MythicLib's value of a stat
@@ -233,7 +281,125 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			extra.add(x);
 		}
 		if (!extra.isEmpty()) o.add("extra", extra);
+
+		JsonArray money = money(got, vault, bank, st);
+		if (!money.isEmpty()) o.add("money", money);
+
+		if (collections) {
+			JsonObject c = collections(player, st);
+			if (c != null) o.add("collections", c);
+		}
 		return o.size() > 1 ? o : null;
+	}
+
+	// { cats: [{ id, items: [{ id, name?, l (level), a (amount), n (next level's requirement), p (% of the way), m (max
+	// level) }] }], tiers, started, maxed, total, rank }: the player's collections, read at most once a minute (kept in
+	// between, so the report only changes when they're read again). A collection none of whose placeholders give a
+	// number is left out.
+	private JsonObject collections(Player player, Settings st) throws Exception {
+		long now = System.currentTimeMillis();
+		Collected had = collected.get(player.getUniqueId());
+		if (had != null && now - had.at() < COLLECTIONS_MS) return had.report();
+		String pre = "%" + st.collectionsPrefix() + "_";
+		Set<String> ask = new LinkedHashSet<>();
+		for (Map.Entry<String, List<String>> cat : st.collections()) {
+			for (String id : cat.getValue()) {
+				for (String f : COLLECTION_FIELDS) ask.add(pre + id + "_" + f + "%");
+				if (!collectionNames.containsKey(id)) ask.add(pre + id + "_name%");
+			}
+		}
+		for (String t : COLLECTION_TOTALS) ask.add(pre + t + "%");
+		Map<String, String> got = new HashMap<>();
+		resolve(player, ask, got);
+		JsonArray cats = new JsonArray();
+		for (Map.Entry<String, List<String>> cat : st.collections()) {
+			JsonArray items = new JsonArray();
+			for (String id : cat.getValue()) {
+				Number level = number(got, pre + id + "_level%");
+				Number amount = number(got, pre + id + "_amount%");
+				if (level == null && amount == null) continue;
+				String name = value(got, pre + id + "_name%");
+				if (name != null) collectionNames.put(id, clip(name, 40));
+				JsonObject it = new JsonObject();
+				it.addProperty("id", id);
+				if (collectionNames.containsKey(id)) it.addProperty("name", collectionNames.get(id));
+				putNumber(it, "l", level);
+				putNumber(it, "a", amount);
+				putNumber(it, "n", number(got, pre + id + "_next%"));
+				putNumber(it, "p", number(got, pre + id + "_levelpercent%"));
+				putNumber(it, "m", number(got, pre + id + "_maxlevel%"));
+				items.add(it);
+			}
+			if (items.isEmpty()) continue;
+			JsonObject c = new JsonObject();
+			c.addProperty("id", cat.getKey());
+			c.add("items", items);
+			cats.add(c);
+		}
+		JsonObject out = null;
+		if (!cats.isEmpty()) {
+			out = new JsonObject();
+			out.add("cats", cats);
+			putNumber(out, "tiers", number(got, pre + "tiers%"));
+			putNumber(out, "started", number(got, pre + "started%"));
+			putNumber(out, "maxed", number(got, pre + "maxed%"));
+			putNumber(out, "total", number(got, pre + "total%"));
+			putNumber(out, "rank", number(got, pre + "global_rank%"));
+		}
+		collected.put(player.getUniqueId(), new Collected(out, now));
+		if (collected.size() > 500) collected.entrySet().removeIf((e) -> now - e.getValue().at() > COLLECTIONS_MS);
+		return out;
+	}
+
+	// [{ id, name, v (the number), t (as the game writes it), total?: false, bank?: { ... } }]: their balance, their
+	// Sky Banker bank, and the server owner's own currencies. A currency whose placeholder doesn't give a number is
+	// left out, so a server without the Vault expansion simply has no balance.
+	private JsonArray money(Map<String, String> got, boolean vault, boolean bank, Settings st) {
+		JsonArray out = new JsonArray();
+		Number balance = vault ? money(got, "%vault_eco_balance%") : null;
+		String balanceText = vault ? value(got, "%vault_eco_balance%") : null;
+		// Sky Banker's purse is the same Vault balance, read by the plugin itself: there even without the Vault expansion
+		if (balance == null && bank) {
+			balance = money(got, "%skybanker_purse%");
+			balanceText = value(got, "%skybanker_purse%");
+		}
+		if (balance != null) out.add(currency("balance", "Balance", balance, balanceText, true));
+		Number banked = bank ? money(got, "%skybanker_balance%") : null;
+		if (banked != null) {
+			JsonObject c = currency("bank", "Bank", banked, value(got, "%skybanker_balance%"), true);
+			JsonObject d = new JsonObject();
+			String account = value(got, "%skybanker_account%");
+			if (account != null) d.addProperty("account", clip(account, 40));
+			putNumber(d, "level", number(got, "%skybanker_level%"));
+			putNumber(d, "limit", money(got, "%skybanker_limit%"));
+			putNumber(d, "space", money(got, "%skybanker_space_left%"));
+			putNumber(d, "progress", number(got, "%skybanker_progress%"));
+			String timer = value(got, "%skybanker_interest_timer%");
+			if (timer != null) d.addProperty("interest", clip(timer, 24));
+			String upgrade = value(got, "%skybanker_next_upgrade_cost%");
+			if (upgrade != null && upgrade.equalsIgnoreCase("max")) d.addProperty("max", true);
+			else putNumber(d, "upgrade", money(got, "%skybanker_next_upgrade_cost%"));
+			if (d.size() > 0) c.add("bank", d);
+			out.add(c);
+		}
+		int n = 0;
+		for (String[] cur : st.currencies()) {
+			n++;
+			Number v = money(got, cur[1]);
+			if (v == null) continue;
+			out.add(currency("c" + n, cur[0], v, value(got, cur[1]), !"nototal".equals(cur[2])));
+		}
+		return out;
+	}
+
+	private static JsonObject currency(String id, String name, Number v, String text, boolean total) {
+		JsonObject c = new JsonObject();
+		c.addProperty("id", id);
+		c.addProperty("name", name);
+		c.addProperty("v", v);
+		if (text != null) c.addProperty("t", clip(text, 32));
+		if (!total) c.addProperty("total", false);
+		return c;
 	}
 
 	private void mmocore(JsonObject o, Map<String, String> got, Ids known, Settings st, List<String> stats, Map<Integer, String> skillIds) {
@@ -383,19 +549,44 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	// The first number in a placeholder's text: "1,234.5" and "1.234,5"-style decimal commas both read right (a comma
 	// followed by exactly three digits separates thousands; any other comma is a decimal point).
 	private static Number number(Map<String, String> got, String placeholder) {
+		return number(got, placeholder, false);
+	}
+
+	// Money also reads a short form's suffix ("1.2k", "3M"); other numbers don't, so "12m" of something stays 12.
+	private static Number money(Map<String, String> got, String placeholder) {
+		return number(got, placeholder, true);
+	}
+
+	private static Number number(Map<String, String> got, String placeholder, boolean suffixes) {
 		String text = value(got, placeholder);
 		if (text == null) return null;
 		Matcher m = NUMBER.matcher(text);
 		if (!m.find()) return null;
-		String s = THOUSANDS.matcher(m.group()).replaceAll("$1").replace(',', '.');
+		String raw = m.group();
+		// "1.000.000": dots between groups of three, and no comma, are thousands too (a German or Dutch server)
+		if (raw.indexOf(',') < 0 && raw.matches("-?\\d{1,3}(\\.\\d{3}){2,}")) raw = raw.replace(".", "");
+		String s = THOUSANDS.matcher(raw).replaceAll("$1").replace(',', '.');
 		int dot = s.indexOf('.');
 		if (dot >= 0) {
 			int second = s.indexOf('.', dot + 1);
 			if (second >= 0) s = s.substring(0, second);
 		}
 		while (s.endsWith(".")) s = s.substring(0, s.length() - 1);
+		// "1.2k", "3M", "4.5B": a short form's suffix right after the number (a letter on its own, so "12 minutes"
+		// or "5 mana" stay as they are)
+		double scale = 1;
+		int end = m.end();
+		if (suffixes && end < text.length() && (end + 1 >= text.length() || !Character.isLetter(text.charAt(end + 1)))) {
+			switch (Character.toLowerCase(text.charAt(end))) {
+				case 'k' -> scale = 1e3;
+				case 'm' -> scale = 1e6;
+				case 'b' -> scale = 1e9;
+				case 't' -> scale = 1e12;
+				default -> { }
+			}
+		}
 		try {
-			double d = Double.parseDouble(s);
+			double d = Double.parseDouble(s) * scale;
 			if (!Double.isFinite(d)) return null;
 			if (d == Math.rint(d) && Math.abs(d) < 1e15) return (long) d;
 			return d;
@@ -444,6 +635,8 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 				Files.createDirectories(settingsFile.getParent());
 				StringBuilder text = new StringBuilder(TEMPLATE);
 				for (int i = 1; i <= MAX_EXTRAS; i++) text.append("extra_").append(i).append("=\n");
+				text.append("\n");
+				for (int i = 1; i <= MAX_MONEY; i++) text.append("money_").append(i).append("=\n");
 				Files.writeString(settingsFile, text, StandardCharsets.UTF_8);
 				ChatLogMod.LOG.info("PlaceholderAPI is installed: players' RPG stats go to the dashboard. Created {} to choose what's shown",
 						settingsFile);
@@ -454,7 +647,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			settings = load(settingsFile);
 		} catch (IOException e) {
 			note("settings", "Couldn't read " + settingsFile + ": " + e.getMessage());
-			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of());
+			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of());
 		}
 		return settings;
 	}
@@ -485,8 +678,43 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			if (label.isEmpty() || placeholder.isEmpty() || placeholder.contains(SEP)) continue;
 			extras.add(new String[] { label, placeholder });
 		}
+		// money: on unless it says off (a file from before 2.9.0 has no such line, and gets the automatic money)
+		List<String[]> currencies = new ArrayList<>();
+		for (int i = 1; i <= MAX_MONEY; i++) {
+			String[] parts = p.getProperty("money_" + i, "").trim().split("\\|");
+			if (parts.length < 2) continue;
+			String label = clip(strip(parts[0]).trim(), 32);
+			String placeholder = parts[1].trim();
+			String flag = parts.length > 2 ? parts[2].trim().toLowerCase(Locale.ROOT) : "";
+			if (label.isEmpty() || placeholder.isEmpty() || placeholder.contains(SEP)) continue;
+			currencies.add(new String[] { label, placeholder, flag });
+		}
+		// collections: each collections_<category> line, in the order they're written (Properties forgets the order, so
+		// the file's own lines are read for it)
+		String prefix = p.getProperty("collections_prefix", "wysterncollections").trim().toLowerCase(Locale.ROOT);
+		if (!COLLECTION_ID.matcher(prefix).matches()) prefix = "wysterncollections";
+		List<Map.Entry<String, List<String>>> collections = new ArrayList<>();
+		int count = 0;
+		for (String line : text.split("\\R")) {
+			String t = line.trim();
+			if (!t.startsWith("collections_") || t.startsWith("collections_prefix")) continue;
+			int eq = t.indexOf('=');
+			if (eq < 0) continue;
+			String cat = t.substring("collections_".length(), eq).trim().toLowerCase(Locale.ROOT);
+			if (!COLLECTION_ID.matcher(cat).matches() || collections.size() >= MAX_COLLECTION_CATEGORIES) continue;
+			List<String> ids = new ArrayList<>();
+			for (String raw : p.getProperty("collections_" + cat, "").split(",")) {
+				String id = raw.trim().toLowerCase(Locale.ROOT);
+				if (COLLECTION_ID.matcher(id).matches() && !ids.contains(id) && count < MAX_COLLECTIONS) {
+					ids.add(id);
+					count++;
+				}
+			}
+			if (!ids.isEmpty() && collections.stream().noneMatch((e) -> e.getKey().equals(cat))) collections.add(Map.entry(cat, List.copyOf(ids)));
+		}
 		return new Settings(!p.getProperty("enabled", "true").trim().equalsIgnoreCase("false"),
-				p.getProperty("mmocore_folder", "").trim(), List.copyOf(stats), slots, List.copyOf(extras));
+				p.getProperty("mmocore_folder", "").trim(), List.copyOf(stats), slots, List.copyOf(extras),
+				!p.getProperty("money", "auto").trim().equalsIgnoreCase("off"), List.copyOf(currencies), prefix, List.copyOf(collections));
 	}
 
 	// Which attributes, professions and classes MMOCore has, from its files: attributes.yml's top-level keys,

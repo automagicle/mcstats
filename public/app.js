@@ -353,12 +353,17 @@ function teamName(node, ign) {
   if (r) node.classList.add('team', `team-${r.team}`);
   const other = otherName(ign);
   if (other) node.title = other;
+  // a tag an extension puts after the name (the MMOCore extension: their guild's), but not in the chat log, where
+  // the game's own prefixes show
+  const tag = node.classList.contains('msg-name') ? null : addons('nameTag', ign).find(Boolean);
+  if (tag && !node.querySelector('.name-tag')) node.append(el('span', { class: 'name-tag', text: tag.text, title: tag.title || null }));
   return node;
 }
 
 function syncNameToggle() {
   const t = $('#name-toggle');
-  t.hidden = !roster.size;
+  // only with real names to switch to (players put on teams by their LuckPerms group or guild have none)
+  t.hidden = ![...roster.values()].some((r) => r.name);
   for (const b of t.children) b.setAttribute('aria-pressed', String(b.dataset.v === nameMode));
 }
 $('#name-toggle').addEventListener('click', (e) => {
@@ -382,6 +387,13 @@ $('#name-toggle').addEventListener('click', (e) => {
 //   modelSpec(name, gear)  -> { offhand?, aura? }  what the model holds in its off hand, and its particles
 //   playerCard(name, gear) -> node|null  a card beside Combat on the player's page
 //   playerDetails(name, gear) -> node|null  a full-width section after it (Admin → Layout: "Extension details")
+//   playerSection(id, name, gear) -> node|null  one of the sections the extension adds to the player page (its
+//                             `layout.player`, below), or null to leave it hidden
+//   layout                 (not a hook: a property) the extension's places in the layout: { player: { after, sections },
+//                             <its page id>: { own: true, name, sections, tiles } } (see "layout" below; src/addons.js
+//                             has the same for the Worker)
+//   nameTag(name)          -> { text, title? }|null  a small tag after a player's name wherever it's drawn (not the
+//                             chat log): the MMOCore extension's guild tags. Call rerenderNames() once they've loaded
 //   weaponRank(item)       -> number|null  where an item ranks as the weapon their 3D model holds (lower first;
 //                             the game's own run from 0 up); null leaves it to the page
 //   rosterColumn()         -> { key, title, plural, none, options: [[value, label]], label(value) }
@@ -404,6 +416,10 @@ function addons(hook, ...args) {
       rosterLoad, activityTeams, activityTeam, archived,
       // items as the rest of the page shows them: name in its colors, the game's tooltip
       gearItemLook, itemTip, itemTipNode, mcRuns, dur, sv, nowSec,
+      // for an extension's own page: arrange its sections and tiles by Admin → Layout & UI
+      arrangeLayout,
+      // names drawn again (after an extension's name tags have loaded)
+      rerenderNames: () => rerenderNames(),
     });
   }
   const out = [];
@@ -431,6 +447,10 @@ function addonPages() {
     $('#view-chat').after(root);
     addonPageList.push({ ...p, root });
   }
+  // (in the saved order, or the one Layout & UI is trying; this can run before either is set up)
+  let order = null;
+  try { order = (srv.draft ? srv.draft.layout : layoutSaved)?.tabs; } catch { /* not yet */ }
+  applyTabOrder(order);
   return addonPageList;
 }
 const addonPageAt = (hash = location.hash) => addonPages().find((p) => hash === `#/${p.id}`) || null;
@@ -484,32 +504,84 @@ const LAYOUT_DEFAULT_W = {
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
 
+// Extensions' places in the layout (each one's `layout`, as src/addons.js has it for src/layout.js): sections they
+// add to the site's pages, put in after one of the page's own, and pages of their own (the MMOCore extension's
+// Profiles page). Sections: [id, name, glyph, renamable, note, width, hidden by default?]; tiles: [id, name, hidden?].
+// A section an extension adds to a page here gets an empty card in it, for the extension to fill (playerSection).
+const LAYOUT_DEFAULT_HIDE = {}; // page (or 'tiles:' + page) -> ids that start hidden
+for (const a of ADDONS) {
+  for (const [key, spec] of Object.entries(a.layout || {})) {
+    const page = spec.page || key; // an extension with two places on one page names the page
+    const rows = spec.sections || [];
+    if (spec.own) {
+      LAYOUT_PAGES[page] = {
+        name: (typeof spec.name === 'function' ? spec.name() : spec.name) || page, href: spec.href || `#/${page}`, ext: a.id,
+        sections: rows.map(([id, name, glyph, ren, note]) => [id, name, glyph, ren, note]),
+        tiles: spec.tiles ? spec.tiles.map(([id, name]) => [id, name]) : null,
+      };
+      LAYOUT_DEFAULT_W[page] = {};
+    } else if (LAYOUT_PAGES[page]) {
+      const list = LAYOUT_PAGES[page].sections;
+      const at = list.findIndex(([id]) => id === spec.after);
+      list.splice(at < 0 ? list.length : at + 1, 0, ...rows.map(([id, name, glyph, ren, note]) => [id, name, glyph, ren, note, a.id]));
+      const box = document.querySelector(`.lay[data-page="${page}"]`);
+      const after = box?.querySelector(`:scope > [data-sec="${spec.after}"]`);
+      for (const [id] of [...rows].reverse()) {
+        const node = el('section', { class: 'card addon-card addon-sec', id: `p-ext-${id}`, 'data-sec': id, hidden: '' }, el('div', { class: 'addon-sec-body' }));
+        if (after) after.after(node); else box?.append(node);
+      }
+    } else continue;
+    for (const [id, , , , , w, hide] of rows) {
+      LAYOUT_DEFAULT_W[page][id] = w;
+      if (hide) (LAYOUT_DEFAULT_HIDE[page] ??= new Set()).add(id);
+    }
+    for (const [id, , hide] of spec.tiles || []) if (hide) (LAYOUT_DEFAULT_HIDE[`tiles:${page}`] ??= new Set()).add(id);
+  }
+}
+const hiddenAtFirst = (page, id) => !!LAYOUT_DEFAULT_HIDE[page]?.has(id);
+
 // Every page and tile, in a layout's order, filled in where it says nothing (as src/layout.js cleanLayout).
 function fullLayout(l) {
-  const out = { tiles: {} };
+  const out = { tiles: {}, ...(Array.isArray(l?.tabs) && l.tabs.length && { tabs: [...l.tabs] }) };
   for (const [page, info] of Object.entries(LAYOUT_PAGES)) {
     const ids = info.sections.map(([id]) => id);
     const given = (Array.isArray(l?.[page]) ? l[page] : []).filter((s) => ids.includes(s?.id));
     const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }) }));
     // a section that's new since the layout was saved goes between the two it sits between by default, when
     // the layout has both in that order; otherwise at the end (as src/layout.js)
+    // (the nearest ones it has on each side, so two new sections in a row both find their place)
     ids.forEach((id, i) => {
       if (rows.some((r) => r.id === id)) return;
-      const before = i ? rows.findIndex((r) => r.id === ids[i - 1]) : -1;
-      const after = i + 1 < ids.length ? rows.findIndex((r) => r.id === ids[i + 1]) : -1;
-      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, { id, w: LAYOUT_DEFAULT_W[page][id] });
+      let before = -1, after = -1;
+      for (let k = i - 1; k >= 0 && before < 0; k--) before = rows.findIndex((r) => r.id === ids[k]);
+      for (let k = i + 1; k < ids.length && after < 0; k++) after = rows.findIndex((r) => r.id === ids[k]);
+      rows.splice(before >= 0 && after > before ? before + 1 : rows.length, 0, { id, w: LAYOUT_DEFAULT_W[page][id], ...(hiddenAtFirst(page, id) && { hide: true }) });
     });
     out[page] = rows;
     if (info.tiles) {
       const tids = info.tiles.map(([id]) => id);
       const t = (Array.isArray(l?.tiles?.[page]) ? l.tiles[page] : []).filter((x) => tids.includes(x?.id)).map((x) => ({ id: x.id, ...(x.hide && { hide: true }) }));
-      for (const id of tids) if (!t.some((x) => x.id === id)) t.push({ id });
+      for (const id of tids) if (!t.some((x) => x.id === id)) t.push({ id, ...(hiddenAtFirst(`tiles:${page}`, id) && { hide: true }) });
       out.tiles[page] = t;
     }
   }
   return out;
 }
 const defaultLayout = () => fullLayout({});
+
+// The top bar's tabs in the layout's order (Admin → Layout & UI): the site's own and extensions' pages; Admin stays
+// last. A tab the order doesn't name keeps its place after the ones it does.
+function applyTabOrder(order) {
+  const admin = document.getElementById('tab-admin');
+  if (!admin) return;
+  const ids = order?.length ? order : TAB_DEFAULT_ORDER();
+  for (const id of ids) {
+    const a = document.getElementById(`tab-${id}`);
+    if (a && a !== admin) admin.before(a, '\n        ');
+  }
+}
+// the tabs as they come: Activity, Combat, Chat log, extensions' pages, Liveview
+const TAB_DEFAULT_ORDER = () => ['activity', 'combat', 'chat', ...addonPages().map((p) => p.id), 'live'];
 let layoutSaved = fullLayout(MCS.layout); // as everyone sees it
 
 // A section's heading, where it can be renamed.
@@ -541,10 +613,30 @@ function packLayout(box) {
 
 // Puts a layout on the page: the saved one, or Admin → Layout's while it's being changed.
 function applyLayout(layout, { redraw = true } = {}) {
+  if (addonPageList) applyTabOrder(layout.tabs);
   for (const page of Object.keys(LAYOUT_PAGES)) {
     const box = document.querySelector(`.lay[data-page="${page}"]`);
-    if (!box) continue;
-    for (const s of layout[page]) {
+    if (box) placeSections(box, layout[page]);
+  }
+  for (const [page, tiles] of Object.entries(layout.tiles)) {
+    const box = document.querySelector(`[data-tiles="${page}"]`);
+    if (box) placeTiles(box, tiles);
+  }
+  if (redraw) redrawCharts();
+}
+// An extension's page (one of its own, drawn when it's opened): its sections and tiles arranged by the layout as
+// everyone sees it, or as Admin → Layout & UI has it while it's being changed. box: its .lay[data-page].
+function arrangeLayout(box) {
+  const page = box?.dataset.page;
+  if (!LAYOUT_PAGES[page]) return;
+  const layout = srv.draft ? fullLayout(srv.draft.layout) : layoutSaved;
+  placeSections(box, layout[page]);
+  const tiles = box.parentElement?.querySelector(`[data-tiles="${page}"]`);
+  if (tiles && layout.tiles[page]) placeTiles(tiles, layout.tiles[page]);
+}
+function placeSections(box, list) {
+  {
+    for (const s of list) {
       const node = box.querySelector(`:scope > [data-sec="${s.id}"]`);
       if (!node) continue;
       box.append(node);
@@ -558,9 +650,9 @@ function applyLayout(layout, { redraw = true } = {}) {
     }
     packLayout(box);
   }
-  for (const [page, tiles] of Object.entries(layout.tiles)) {
-    const box = document.querySelector(`[data-tiles="${page}"]`);
-    if (!box) continue;
+}
+function placeTiles(box, tiles) {
+  {
     for (const t of tiles) {
       const node = box.querySelector(`:scope > [data-tile="${t.id}"]`);
       if (node) { box.append(node); node.classList.toggle('lay-off', !!t.hide); }
@@ -570,7 +662,6 @@ function applyLayout(layout, { redraw = true } = {}) {
     // in a row of two, an odd one out takes the whole row
     for (const n of box.children) n.classList.toggle('tile-wide', shown.length % 2 === 1 && n === shown.at(-1));
   }
-  if (redraw) redrawCharts();
 }
 // a section that shows or hides itself (no add-on card, no advancements yet) is packed again
 for (const box of document.querySelectorAll('.lay')) {
@@ -2937,7 +3028,9 @@ function moveRows(root, oldTops) {
   return moved;
 }
 
-// The season beside the heading; red when a range other than All reaches back before its data began.
+// The season beside the heading; red when a range reaches back before its data began. On a server that wasn't new
+// when it was linked (the default: Admin → Server → Seasons, and /new's "This is a new server"), that range says
+// "Data starts …" instead, since there was play before mcstats saw it.
 function renderLeaderboardNote() {
   const note = $('#lb-note');
   if (!state.dataStart) {
@@ -2948,9 +3041,15 @@ function renderLeaderboardNote() {
   const r = resolveWindow(w);
   const fit = fittingLeaderboardRange();
   // Red when the range is wider than the smallest preset that covers all the data and reaches back before it.
-  const warn = w.unit !== 'all' && fit.unit !== 'all' && r.from < state.dataStart && r.to - r.from > fit.count;
-  const start = el('span', { class: `data-note${warn ? ' warn' : ''}`, text: `Season ${SEASON}` });
-  if (warn) start.title = `This range reaches back before the season’s data began (${fmt(state.dataStart, { month: 'short', day: 'numeric' })}), so totals cover less time than it suggests.`;
+  const dataNote = MCS.data_note !== false;
+  const warn = w.unit === 'all'
+    ? dataNote && fit.unit !== 'all'
+    : fit.unit !== 'all' && r.from < state.dataStart && r.to - r.from > fit.count;
+  const since = fmt(state.dataStart, { month: 'short', day: 'numeric' });
+  const start = el('span', { class: `data-note${warn ? ' warn' : ''}`, text: warn && dataNote ? `Data starts ${since}` : `Season ${SEASON}` });
+  if (warn) start.title = dataNote
+    ? `mcstats started recording this server on ${since}, so this range covers less time than it says: nothing from before then is counted.`
+    : `This range reaches back before the season’s data began (${since}), so totals cover less time than it suggests.`;
   note.replaceChildren(`${windowLabel(w, r, LB_PRESETS)} · `, start);
 }
 
@@ -3240,6 +3339,7 @@ function showPlayerLoading(uuid) {
   $('#pcb-sub').textContent = '';
   $('#p-addon-card').hidden = true;
   $('#p-addonwide-card').hidden = true;
+  for (const n of document.querySelectorAll('#view-player .addon-sec')) n.hidden = true;
   $('#p-badges').replaceChildren();
   $('#p-badges').hidden = true;
   $('#p-adv-card').hidden = true;
@@ -3605,6 +3705,15 @@ function renderPlayerAddons(name, gear) {
   const badges = addons('playerBadges', name, gear).flat();
   $('#p-badges').hidden = !badges.length;
   $('#p-badges').replaceChildren(...badges);
+  // the sections extensions add to the player page (the MMOCore extension: Money)
+  for (const [id, , , , , ext] of LAYOUT_PAGES.player.sections) {
+    if (!ext) continue;
+    const node = ADDONS.find((a) => a.id === ext)?.playerSection?.(id, name, gear) || null;
+    const card = $(`#p-ext-${id}`);
+    if (!card) continue;
+    card.hidden = !node;
+    card.querySelector('.addon-sec-body').replaceChildren(...(node ? [node] : []));
+  }
 }
 
 // The player in 3D, wearing their armor, with their best weapon (public/player3d.js). An add-on may put
@@ -6942,7 +7051,7 @@ window.addEventListener('beforeunload', (e) => {
 
 // The admin page's sections, and the box each draws in (Players, Teams and the two at-once ones share #admin).
 const ADMIN_SECTIONS = {
-  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout'], server: ['server-admin', 'Server'], addons: ['addons-admin', 'Extensions'],
+  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout & UI'], server: ['server-admin', 'Server'], addons: ['addons-admin', 'Extensions'],
   roles: ['roles', 'Roles'], moderation: ['admin', 'Chat and deaths'], mod: ['admin', 'Mod and commands'], data: ['admin', 'Connection and data'], analytics: ['analytics', 'Analytics'],
   discord: ['discord-admin', 'Discord'],
 };
@@ -7000,9 +7109,9 @@ function renderAdminBar() {
   const counts = {
     players: admin.draft ? changedPlayers().size : 0,
     teams: a ? a.teams.length : 0,
-    layout: lay.length,
+    layout: lay.length + (srv.draft ? srvLookChanges().length : 0),
     addons: srv.draft ? srvAddonChanges().length : 0,
-    server: s.length - lay.length - (srv.draft ? srvAddonChanges().length : 0),
+    server: s.length - lay.length - (srv.draft ? srvLookChanges().length + srvAddonChanges().length : 0),
   };
   for (const [t, n] of Object.entries(counts)) {
     const badge = $(`#adm-tab-${t} .adm-rail-n`);
@@ -7118,7 +7227,7 @@ const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, addons: [...d.addons],
-  tz: d.tz || 'UTC',
+  tz: d.tz || 'UTC', data_note: d.data_note !== false,
   addon_opts: Object.fromEntries((d.addon_options || []).map((o) => [`${o.addon}.${o.key}`, o.value])),
   about: d.about || '', banner: d.banner || '', icon: undefined, layout: fullLayout(d.layout) });
 // The add-ons' settings (src/addons.js) that are set differently from what's saved, on add-ons the server keeps.
@@ -7133,12 +7242,25 @@ function srvAddonChanges() {
   for (const a of d.known_addons || []) {
     if (f.addons.includes(a.id) !== d.addons.includes(a.id)) out.push(`${f.addons.includes(a.id) ? 'Switch on' : 'Switch off'} the extension ${a.name}`);
   }
-  const addonName = (id) => d.known_addons?.find((a) => a.id === id)?.name || id;
-  for (const o of srvOptChanges()) {
-    const v = optDraft(o);
-    const shown = !o.type ? (v ? 'on' : 'off') : o.type === 'choice' ? o.choices.find(([c]) => c === v)?.[1] : v ? `“${v}”` : (o.placeholder ? `as it comes (${o.placeholder})` : 'empty');
-    out.push(`${addonName(o.addon)}, ${o.name}: ${shown}`);
-  }
+  for (const o of srvOptChanges()) if (!o.tab_name) out.push(optLine(o));
+  return out;
+}
+const optLine = (o) => {
+  const v = optDraft(o);
+  const shown = !o.type ? (v ? 'on' : 'off') : o.type === 'choice' ? o.choices.find(([c]) => c === v)?.[1] : v ? `“${v}”` : (o.placeholder ? `as it comes (${o.placeholder})` : 'empty');
+  return `${srv.data.known_addons?.find((a) => a.id === o.addon)?.name || o.addon}, ${o.name}: ${shown}`;
+};
+// Admin → Layout & UI's share besides the layout itself: the accent, the tab style, the Activity page's header, and
+// the names of extensions' tabs.
+function srvLookChanges() {
+  const d = srv.data, f = srv.draft;
+  if (!d || !f) return [];
+  const out = [];
+  const accentName = (a) => (HEX6.test(a) ? a : a[0].toUpperCase() + a.slice(1));
+  if (f.accent !== d.accent) out.push(`Accent: ${accentName(d.accent)} → ${accentName(f.accent)}`);
+  if (f.tab_style !== d.tab_style) out.push(`Tab style: ${f.tab_style === 'line' ? 'Line' : 'Frame'}`);
+  if (f.banner !== (d.banner || '')) out.push(f.banner === '1' ? 'Show the header on the Activity page' : 'Hide the header on the Activity page');
+  for (const o of srvOptChanges()) if (o.tab_name) out.push(optDraft(o) ? `The ${o.placeholder || o.tab_name} tab called “${optDraft(o)}”` : `The ${o.placeholder || o.tab_name} tab named back`);
   return out;
 }
 // What Save would change, one line each.
@@ -7146,19 +7268,17 @@ function srvChanges() {
   const d = srv.data, f = srv.draft;
   if (!d || !f) return [];
   const out = [];
-  const accentName = (a) => (HEX6.test(a) ? a : a[0].toUpperCase() + a.slice(1));
   if (f.name.trim() !== d.name) out.push(`Name: ${d.name} → ${f.name.trim() || '(empty)'}`);
   if (f.slug.trim().toLowerCase() !== d.slug) out.push(`Address: /${d.slug} → /${f.slug.trim().toLowerCase()} (old links stop working, the join link included, and everyone joins again)`);
   if (f.public !== d.public) out.push(f.public ? 'Public: anyone with the address can look' : 'Private: looking needs the join password');
   if (f.indexable !== !!d.indexable) out.push(f.indexable ? 'Search engines: may list its pages in search results' : 'Search engines: asked not to list its pages');
   if (f.password) out.push(d.has_password ? 'A new join password (everyone who joined with the old one joins again)' : 'A join password');
   if (f.tz !== (d.tz || 'UTC')) out.push(`Time zone: ${tzLabel(d.tz || 'UTC')} → ${tzLabel(f.tz)} (how times read; nothing recorded changes)`);
-  if (f.accent !== d.accent) out.push(`Accent: ${accentName(d.accent)} → ${accentName(f.accent)}`);
-  if (f.tab_style !== d.tab_style) out.push(`Tab style: ${f.tab_style === 'line' ? 'Line' : 'Frame'}`);
+  if (f.data_note !== (d.data_note !== false)) out.push(f.data_note ? 'Leaderboard: says where the data starts when a range reaches back before it' : 'Leaderboard: names the season, as for a new server');
   if (f.about.trim() !== (d.about || '')) out.push(f.about.trim() ? (d.about ? 'A new description' : 'A description') : 'No description');
   if (f.icon !== undefined) out.push(f.icon ? (d.icon ? 'A new icon' : 'An icon') : 'Remove the icon');
-  if (f.banner !== (d.banner || '')) out.push(f.banner === '1' ? 'Show the header on the Activity page' : 'Hide the header on the Activity page');
   out.push(...layoutChanges(d.layout, f.layout));
+  out.push(...srvLookChanges());
   out.push(...srvAddonChanges());
   return out;
 }
@@ -7203,6 +7323,7 @@ async function srvSave() {
   if (f.indexable !== !!d.indexable) body.indexable = f.indexable;
   if (f.password) Object.assign(body, { password: f.password, confirm: f.confirm });
   if (f.tz !== (d.tz || 'UTC')) body.tz = f.tz;
+  if (f.data_note !== (d.data_note !== false)) body.data_note = f.data_note;
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
   if (d.known_addons && f.addons.join() !== d.addons.join()) body.addons = f.addons;
@@ -7224,7 +7345,8 @@ async function srvSave() {
     const r = await res.json().catch(() => null);
     if (!res.ok) {
       srv.errors = { [r?.field || 'form']: r?.error || `The server answered ${res.status}.` };
-      toast(r?.field ? `That wasn’t saved. See the note by the field, under ${r.field === 'addon_options' ? 'Extensions' : 'Server'}.` : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
+      const where = r?.field === 'addon_options' ? 'Extensions' : ['accent', 'tab_style', 'banner', 'layout'].includes(r?.field) ? 'Layout & UI' : 'Server';
+      toast(r?.field ? `That wasn’t saved. See the note by the field, under ${where}.` : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
       return;
     }
     // what every page shows from here on
@@ -7528,7 +7650,6 @@ function renderServerAdmin(focusKey) {
   const root = $('#server-admin');
   const owner = d.can.owner;
   const redraw = (fk) => renderServerAdmin(fk);
-  applyLook(f.accent, f.tab_style);
 
   const error = (key) => (srv.errors[key] ? el('span', { class: 'site-err', role: 'alert', text: srv.errors[key] }) : null);
   const field = (label, control, hint, key) => el('div', { class: 'site-field srv-field' },
@@ -7604,17 +7725,10 @@ function renderServerAdmin(focusKey) {
   aboutBox.value = f.about;
   const aboutCount = el('span', { class: 'srv-count', text: `${f.about.length} / 280` });
   aboutBox.addEventListener('input', () => { f.about = aboutBox.value; aboutCount.textContent = `${f.about.length} / 280`; renderAdminBar(); });
-  // whether the header (icon, name, description) shows at the top of the Activity page: the owner's choice
-  const bannerBox = el('input', { type: 'checkbox', 'data-fk': 'srv:banner', disabled: owner ? null : '' });
-  bannerBox.checked = bannerOn(f.banner, iconNow);
-  bannerBox.addEventListener('change', () => { f.banner = bannerBox.checked ? '1' : '0'; redraw('srv:banner'); });
-  const bannerField = field('Header', el('label', { class: 'srv-check' }, bannerBox, el('span', { text: 'Show the icon, name and description at the top of the Activity page' })),
-    ownerOnly || 'On by default once there’s an icon. It needs an icon or a description to show.', 'banner');
   const details = card('Server', null,
     field('Name', text('name', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': 'Name' }), 'Shown at the top of its pages and in emails.', 'name'),
     iconField,
-    field('Description', el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), 'Shown under the name at the top of the Activity page. Plain text; a line break starts a new line.', 'about'),
-    bannerField,
+    field('Description', el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), 'Shown under the name at the top of the Activity page (whether that header shows is on Layout & UI). Plain text; a line break starts a new line.', 'about'),
     tzField,
     field('Address', el('div', { class: 'wiz-url srv-url' }, el('span', { class: 'wiz-url-host', text: `${location.host}/` }), slugBox),
       d.slug_locked || ownerOnly || '3 to 32 lowercase letters, digits and dashes. Changing it moves the server: old links stop working, and everyone joins again at the new address.', 'slug'));
@@ -7639,51 +7753,17 @@ function renderServerAdmin(focusKey) {
     searchField(f, owner, ownerOnly, field, redraw),
     joinLinkField(d, field));
 
-  /* ---- how its pages look ---- */
-  const custom = HEX6.test(f.accent);
-  const swatch = (value, label, color) => {
-    const on = value === 'custom' ? custom : f.accent === value;
-    const b = el('button', { type: 'button', class: 'srv-swatch', 'aria-pressed': String(on), 'data-fk': `srv:accent:${value}` },
-      el('i', { style: `background:${color}` }), label);
-    b.addEventListener('click', () => { f.accent = value === 'custom' ? srv.custom : value; redraw(`srv:accent:${value}`); });
-    return b;
-  };
-  const picker = el('input', { type: 'color', class: 'srv-color', 'aria-label': 'Custom accent color', 'data-fk': 'srv:color' });
-  picker.value = srv.custom;
-  const hex = el('input', { type: 'text', class: 'adm-input srv-hex', maxlength: '7', spellcheck: 'false', 'aria-label': 'Custom accent color as a hex code', 'data-fk': 'srv:hex' });
-  hex.value = srv.custom;
-  const setCustom = (v, from) => {
-    srv.custom = f.accent = v;
-    applyLook(f.accent, f.tab_style);
-    if (from !== picker) picker.value = v;
-    if (from !== hex) hex.value = v;
-    renderAdminBar();
-  };
-  picker.addEventListener('input', () => setCustom(picker.value.toLowerCase(), picker));
-  hex.addEventListener('input', () => {
-    const v = (hex.value.trim().startsWith('#') ? hex.value.trim() : `#${hex.value.trim()}`).toLowerCase();
-    if (HEX6.test(v)) setCustom(v, hex);
-  });
-  const tabs = (value, title, about) => {
-    const radio = el('input', { type: 'radio', name: 'srv-tabs', class: 'wiz-vis-radio', 'data-fk': `srv:tabs:${value}` });
-    radio.checked = f.tab_style === value;
-    radio.addEventListener('change', () => { f.tab_style = value; redraw(`srv:tabs:${value}`); });
-    return el('label', { class: 'wiz-vis-opt srv-tabs-opt' }, radio,
-      el('span', { class: `srv-demo srv-demo-${value}`, 'aria-hidden': 'true' }, el('span', { class: 'on', text: 'Activity' }), el('span', { text: 'Combat' }), el('span', { text: 'Chat log' })),
-      el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
-  };
-  const look = card('Look', 'tried on this page as you pick; everyone sees it once it’s saved',
-    field('Accent color', el('div', { class: 'srv-swatches' },
-      swatch('green', 'Green', 'var(--accent-green)'), swatch('blue', 'Blue', 'var(--accent-blue)'), swatch('custom', 'Custom', srv.custom),
-      custom ? el('span', { class: 'srv-custom' }, picker, hex) : null),
-    'Charts, links, the main buttons and the line under whatever’s picked. A custom color is lightened a little in dark mode.', 'accent'),
-    field('Tab style', el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': 'Tab style' },
-      tabs('line', 'Line', 'The current tab is a shade greyer, with a line in the accent color under it.'),
-      tabs('frame', 'Frame', 'The current tab is set in, with a frame around it and no color.')), null, 'tab_style'));
-
   const seasonsCard = srv.seasons ? renderSeasons(card, redraw) : null;
+  // whether this server's stats began with it (a new server) or partway through its life: the leaderboard then
+  // names the season, or says where the data starts when a range reaches back before it
+  const noteBox = el('input', { type: 'checkbox', 'data-fk': 'srv:data_note' });
+  noteBox.checked = f.data_note;
+  noteBox.addEventListener('change', () => { f.data_note = noteBox.checked; redraw('srv:data_note'); });
+  const noteField = field('Before the data', el('label', { class: 'srv-check' }, noteBox, el('span', { text: 'Say “Data starts …” when a leaderboard range reaches back before mcstats started recording' })),
+    'For a server that was running before it was linked. Off, the leaderboard names the season instead, as for a server whose stats began with it.', 'data_note');
+  (seasonsCard?.querySelector('.srv-fields') || details.querySelector('.srv-fields')).append(noteField);
   const formErr = srv.errors.form ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.form }) : null;
-  root.replaceChildren(...(formErr ? [formErr] : []), details, access, look, ...(seasonsCard ? [seasonsCard] : []));
+  root.replaceChildren(...(formErr ? [formErr] : []), details, access, ...(seasonsCard ? [seasonsCard] : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
 }
@@ -7853,6 +7933,7 @@ function layoutChanges(baseRaw, draftRaw) {
     }
     if (what.length) out.push(`${info.name} page layout: ${[...new Set(what)].join(', ')}`);
   }
+  if ((base.tabs || []).join() !== (draft.tabs || []).join()) out.push('The top bar’s tabs in a new order');
   return out;
 }
 
@@ -7899,6 +7980,108 @@ function layoutGlyph(kind) {
   return s;
 }
 
+// Admin → Layout & UI's other cards: how every page looks (the accent, the tab style, the Activity page's header),
+// and what extensions' tabs are called. Tried on the page as they're picked; nobody else sees them until Save.
+function lookCards(redraw) {
+  const d = srv.data, f = srv.draft;
+  const owner = d.can.owner;
+  const ownerOnly = owner ? null : 'Only the server’s owners and admins can change this.';
+  const error = (key) => (srv.errors[key] ? el('span', { class: 'site-err', role: 'alert', text: srv.errors[key] }) : null);
+  const field = (label, control, hint, key) => el('div', { class: 'site-field srv-field' },
+    el('span', { class: 'site-label', text: label }), control, key ? error(key) : null, hint ? el('span', { class: 'site-hint', text: hint }) : null);
+  const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
+    el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null),
+    el('div', { class: 'srv-fields' }, ...kids));
+  const iconNow = f.icon !== undefined ? f.icon || null : d.icon ? `${BASE}${d.icon}` : null;
+  /* ---- how its pages look ---- */
+  const custom = HEX6.test(f.accent);
+  const swatch = (value, label, color) => {
+    const on = value === 'custom' ? custom : f.accent === value;
+    const b = el('button', { type: 'button', class: 'srv-swatch', 'aria-pressed': String(on), 'data-fk': `srv:accent:${value}` },
+      el('i', { style: `background:${color}` }), label);
+    b.addEventListener('click', () => { f.accent = value === 'custom' ? srv.custom : value; redraw(`srv:accent:${value}`); });
+    return b;
+  };
+  const picker = el('input', { type: 'color', class: 'srv-color', 'aria-label': 'Custom accent color', 'data-fk': 'srv:color' });
+  picker.value = srv.custom;
+  const hex = el('input', { type: 'text', class: 'adm-input srv-hex', maxlength: '7', spellcheck: 'false', 'aria-label': 'Custom accent color as a hex code', 'data-fk': 'srv:hex' });
+  hex.value = srv.custom;
+  const setCustom = (v, from) => {
+    srv.custom = f.accent = v;
+    applyLook(f.accent, f.tab_style);
+    if (from !== picker) picker.value = v;
+    if (from !== hex) hex.value = v;
+    renderAdminBar();
+  };
+  picker.addEventListener('input', () => setCustom(picker.value.toLowerCase(), picker));
+  hex.addEventListener('input', () => {
+    const v = (hex.value.trim().startsWith('#') ? hex.value.trim() : `#${hex.value.trim()}`).toLowerCase();
+    if (HEX6.test(v)) setCustom(v, hex);
+  });
+  const tabs = (value, title, about) => {
+    const radio = el('input', { type: 'radio', name: 'srv-tabs', class: 'wiz-vis-radio', 'data-fk': `srv:tabs:${value}` });
+    radio.checked = f.tab_style === value;
+    radio.addEventListener('change', () => { f.tab_style = value; redraw(`srv:tabs:${value}`); });
+    return el('label', { class: 'wiz-vis-opt srv-tabs-opt' }, radio,
+      el('span', { class: `srv-demo srv-demo-${value}`, 'aria-hidden': 'true' }, el('span', { class: 'on', text: 'Activity' }), el('span', { text: 'Combat' }), el('span', { text: 'Chat log' })),
+      el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
+  };
+  // whether the header (icon, name, description) shows at the top of the Activity page: the owner's choice
+  const bannerBox = el('input', { type: 'checkbox', 'data-fk': 'srv:banner', disabled: owner ? null : '' });
+  bannerBox.checked = bannerOn(f.banner, iconNow);
+  bannerBox.addEventListener('change', () => { f.banner = bannerBox.checked ? '1' : '0'; renderAbout(); redraw('srv:banner'); });
+  const bannerField = field('Header', el('label', { class: 'srv-check' }, bannerBox, el('span', { text: 'Show the icon, name and description at the top of the Activity page' })),
+    ownerOnly || 'On by default once there’s an icon. It needs an icon or a description to show (both are on Server).', 'banner');
+  const look = card('Look', 'tried on this page as you pick; everyone sees it once it’s saved',
+    field('Accent color', el('div', { class: 'srv-swatches' },
+      swatch('green', 'Green', 'var(--accent-green)'), swatch('blue', 'Blue', 'var(--accent-blue)'), swatch('custom', 'Custom', srv.custom),
+      custom ? el('span', { class: 'srv-custom' }, picker, hex) : null),
+    'Charts, links, the main buttons and the line under whatever’s picked. A custom color is lightened a little in dark mode.', 'accent'),
+    field('Tab style', el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': 'Tab style' },
+      tabs('line', 'Line', 'The current tab is a shade greyer, with a line in the accent color under it.'),
+      tabs('frame', 'Frame', 'The current tab is set in, with a frame around it and no color.')), null, 'tab_style'),
+    bannerField);
+
+  // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/addons.js tabName)
+  f.layout = fullLayout(f.layout);
+  const known = TAB_DEFAULT_ORDER().filter((id) => document.getElementById(`tab-${id}`));
+  const order = [...(f.layout.tabs || []).filter((id) => known.includes(id)), ...known.filter((id) => !(f.layout.tabs || []).includes(id))];
+  const named = (d.addon_options || []).filter((o) => o.tab_name && f.addons.includes(o.addon) && d.addons.includes(o.addon));
+  const tabLabel = (id) => document.getElementById(`tab-${id}`)?.firstChild?.textContent?.trim() || id;
+  const tabsCard = card('Tabs', 'the top bar’s tabs, in order; Admin stays last',
+    el('ol', { class: 'lay-tabs', 'aria-label': 'Tabs, in order' }, ...order.map((id, i) => {
+      const move = (by, label, d2) => {
+        const b = el('button', { type: 'button', class: 'btn btn-quiet lay-mv', 'data-fk': `tabs:${id}:${by}`, 'aria-label': `Move ${tabLabel(id)} ${label}` }, icon([d2], 12));
+        b.disabled = i + by < 0 || i + by >= order.length;
+        b.addEventListener('click', () => {
+          const next = [...order];
+          next.splice(i + by, 0, ...next.splice(i, 1));
+          f.layout.tabs = next;
+          applyTabOrder(next);
+          redraw(`tabs:${id}:${by}`);
+        });
+        return b;
+      };
+      const opt = named.find((o) => o.tab_name === id);
+      let rename = null;
+      if (opt) {
+        const fk = `${opt.addon}.${opt.key}`;
+        rename = el('input', { class: 'adm-input lay-tab-name', 'data-fk': `srv:opt:${fk}`, maxlength: String(opt.max || 16), placeholder: opt.placeholder || '', 'aria-label': `Name of the ${opt.placeholder || id} tab` });
+        rename.value = f.addon_opts[fk] ?? '';
+        rename.addEventListener('input', () => { f.addon_opts[fk] = rename.value; renderAdminBar(); });
+      }
+      return el('li', { class: 'lay-tab' },
+        el('span', { class: 'lay-tab-n', text: String(i + 1) }),
+        rename ? el('span', { class: 'lay-tab-label' }, rename, el('span', { class: 'site-hint', text: 'an extension’s tab: type its name' })) : el('span', { class: 'lay-tab-label', text: tabLabel(id) }),
+        el('span', { class: 'lay-spacer' }),
+        move(-1, 'earlier', 'M3.5 10 8 5.5 12.5 10'), move(1, 'later', 'M3.5 6 8 10.5 12.5 6'));
+    })),
+    el('span', { class: 'site-hint', text: 'The order shows in the top bar as you change it, for you only, until it’s saved. A renamed tab shows its new name once it’s saved.' }));
+  return [look, tabsCard].filter(Boolean);
+}
+
+
+
 const layoutUi = { page: 'home', rename: null, drag: null };
 
 async function showLayoutAdmin() {
@@ -7918,6 +8101,7 @@ async function showLayoutAdmin() {
     srv.data = await api('/api/admin/server');
   }
   srv.draft ??= srvDraftFrom(srv.data);
+  if (HEX6.test(srv.draft.accent)) srv.custom = srv.draft.accent;
   renderLayoutAdmin();
 }
 
@@ -7925,6 +8109,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
   const root = $('#layout-admin');
   const f = srv.draft;
   if (!f || !root) return;
+  applyLook(f.accent, f.tab_style);
   f.layout = fullLayout(f.layout);
   const page = layoutUi.page;
   const info = LAYOUT_PAGES[page];
@@ -8086,7 +8271,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
         el('span', { class: 'lay-spacer' }),
         mv(-1, 'earlier', 'M10 3.5 5.5 8l4.5 4.5'), mv(1, 'later', 'M6 3.5 10.5 8 6 12.5')));
     });
-    tilesCard = el('div', { class: 'lay-tiles-box' }, el('h3', { text: page === 'home' ? 'Number tiles in Right now' : 'Number tiles beside their model' }), row);
+    tilesCard = el('div', { class: 'lay-tiles-box' }, el('h3', { text: page === 'home' ? 'Number tiles in Right now' : page === 'player' ? 'Number tiles beside their model' : 'Number tiles at the top' }), row);
   }
 
   const isDefault = JSON.stringify(f.layout[page]) === JSON.stringify(defaultLayout()[page])
@@ -8102,8 +8287,8 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
   root.replaceChildren(el('section', { class: 'card adm-card lay-card' },
     el('div', { class: 'card-head' }, el('h2', { text: 'Layout' }), el('span', { class: 'card-sub', text: 'what each page shows, in what order, and how wide; for everyone who looks' })),
     el('div', { class: 'lay-bar' }, pages, el('span', { class: 'lay-spacer' }), reset, look),
-    el('p', { class: 'site-hint lay-how', text: 'Drag a block to move it, or use its arrows. Blocks fill each row left to right; the last one in a row stretches to the end. On phones every section is full width. Changes show on the pages as you make them, for you only, until they’re saved.' }),
-    plan, tray, tilesCard));
+    el('p', { class: 'site-hint lay-how', text: 'Drag a block to move it, or use its arrows. Blocks fill each row left to right; the last one in a row stretches to the end, so two half-width blocks sit side by side. On phones every section is full width. Changes show on the pages as you make them, for you only, until they’re saved.' }),
+    plan, tray, tilesCard), ...(srv.data.can ? lookCards((fk) => renderLayoutAdmin(fk)) : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
 }
@@ -8581,6 +8766,8 @@ async function commandsSave(body, fk, done, game = false) {
   }
 }
 
+// What there is to take teams from, for Admin → Teams (loaded once from Admin → Server's answer).
+const teamSources = { data: null, load: null };
 function renderAdmin() {
   const d = admin.data;
   if (!d) return;
@@ -8607,7 +8794,15 @@ function renderAdmin() {
     s.value = value ?? '';
     return s;
   };
-  const teamSelect = (v, fk) => select(teamIds.map((t) => [t, teamName(t)]), v, 'Team', fk);
+  // (a player's current team: set by the game when the teams come from LuckPerms groups or MMOCore guilds)
+  const teamSelect = (v, fk) => {
+    const s = select(teamIds.map((t) => [t, teamName(t)]), v, 'Team', fk);
+    if (MCS.team_source) {
+      s.disabled = true;
+      s.title = `Teams come from ${MCS.team_source === 'groups' ? 'LuckPerms groups' : 'MMOCore guilds'} (Teams → Teams come from): the game sets who’s on which.`;
+    }
+    return s;
+  };
   const colSelect = (c, v, fk) => select([['', c.none], ...c.options], v, c.title, fk);
   const button = (text, onClick, cls = '', fk = null) => {
     const b = el('button', { type: 'button', class: `btn ${cls}`, text, 'data-fk': fk });
@@ -8699,6 +8894,41 @@ function renderAdmin() {
       el('tbody', {}, ...teamRows))) : empty('No teams yet. Add one to put players on it.'),
     el('div', { class: 'adm-form adm-team-add' }, newTeamColor, newTeamName, button('Add team', addTeam, 'btn-primary')),
     el('p', { class: 'muted adm-note', text: 'Combat scoreboard: with two teams shown it’s the tug-of-war bar; with one, or three or more, each gets a block. A team “in the middle” sits between the two sides of the bar. Activity charts: “Group with” leaves the team out of the by-team charts and counts its players’ time as the other team’s. A team left out of a chart still has its players, in their color, everywhere else.' }));
+
+  // Where the teams come from (src/teamsync.js): the roster kept here, or the game's LuckPerms groups or MMOCore guilds
+  // (mod 2.9.0), which then decide who's on which team. Changed at once, after asking, since it moves players.
+  const sourceCard = () => {
+    const now = MCS.team_source || '';
+    const seen = teamSources.data?.team_sources;
+    if (!teamSources.data && !teamSources.load) teamSources.load = api('/api/admin/server').then((x) => { teamSources.data = x; if (admin.tab === 'teams') renderAdmin(); }).catch(() => {});
+    const choices = [
+      ['', 'The roster', 'Kept here (Players and below): you put each player on a team.'],
+      ['groups', 'LuckPerms groups', seen?.groups === false ? 'Needs mod 2.9.0 on a server with LuckPerms: no groups have come in yet.' : 'Each player’s primary group, as LuckPerms ranks them; colours from their prefixes.'],
+      ['guilds', 'MMOCore guilds', seen?.guilds === false ? 'Needs mod 2.9.0 on Paper with MMOCore and PlaceholderAPI: no guilds have come in yet.' : 'Each player’s guild; a player in none has no team.'],
+    ];
+    const pick = async (v) => {
+      if (v === now) return;
+      const what = v === 'groups' ? 'LuckPerms groups' : v === 'guilds' ? 'MMOCore guilds' : 'the roster';
+      const ok = confirm(v
+        ? `Take this season’s teams from ${what}?\n\nEveryone the mod has reported goes on the team for their ${v === 'groups' ? 'group' : 'guild'}, and a team is made for each one (out of the Combat scoreboard until you show it). From then on, who’s on which team follows the game; colours, names and where each team shows stay yours to set here. What players did before still counts for the team they were on then.`
+        : 'Go back to the roster kept here?\n\nThe teams stay as they are now; from then on you put players on teams yourself.');
+      if (!ok) return;
+      try {
+        const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team_source: v }) });
+        const r = await res.json().catch(() => null);
+        if (!res.ok) { toast(`Not changed: ${r?.error || res.status}`, { error: true }); return; }
+        location.reload();
+      } catch { toast('Couldn’t reach the server. Nothing changed.', { error: true }); }
+    };
+    return card('Teams come from', now ? 'the game decides who’s on which team' : 'you decide who’s on which team',
+      el('div', { class: 'wiz-vis adm-source', role: 'radiogroup', 'aria-label': 'Teams come from' }, ...choices.map(([v, title, about]) => {
+        const radio = el('input', { type: 'radio', name: 'adm-team-source', class: 'wiz-vis-radio', 'data-fk': `teams:source:${v}` });
+        radio.checked = v === now;
+        radio.disabled = !!v && seen?.[v] === false && v !== now;
+        radio.addEventListener('change', () => { pick(v); radio.checked = v === now; });
+        return el('label', { class: `wiz-vis-opt${radio.disabled ? ' off' : ''}` }, radio, el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
+      })));
+  };
 
   /* ---- a player's team, and their teams over time ---- */
   const now = nowSec();
@@ -9288,7 +9518,7 @@ function renderAdmin() {
 
   const views = {
     players: playersView,
-    teams: () => [teamsCard(), rosterCard()],
+    teams: () => [sourceCard(), teamsCard(), rosterCard()],
     moderation: () => [rulesCard(), deletedCard(), uncountedCard()],
     mod: () => [updateCard(), downloadCard(), commandsCard(), liveviewCard()],
     data: () => [linkCard(), gapsCard()],
@@ -9757,7 +9987,7 @@ async function route() {
   showError('');
   // Extensions were called add-ons, at #/admin/addons; bookmarks of that still land there
   if (location.hash === '#/admin/addons') history.replaceState(null, '', '#/admin/extensions');
-  if (location.hash !== '#/admin/server') srvLeave(); // a look tried on Admin → Server but not saved
+  if (location.hash !== '#/admin/layout') srvLeave(); // a look tried on Admin → Layout & UI but not saved
   const m = location.hash.match(/^#\/player\/([0-9a-fA-F-]{36})$/);
   // Admin's sections: #/admin (Players), #/admin/players/<name>, #/admin/teams, …
   const adm = location.hash.match(/^#\/admin(?:\/(players|teams|moderation|mod|data)(?:\/([^/]{1,40}))?)?$/);

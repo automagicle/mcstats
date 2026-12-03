@@ -917,6 +917,12 @@
     };
     syncVis(visibility);
 
+    // a brand-new Minecraft server starts its stats with its first season; one that's been running for a while has a
+    // past mcstats never saw, so its leaderboard says where the data starts when a range reaches back before it
+    const fresh = h('input', { type: 'checkbox' });
+    const freshBox = h('label', { class: 'site-field site-check wiz-fresh' }, fresh,
+      h('span', {}, h('strong', { text: 'This is a new server' }),
+        h('span', { class: 'site-hint', text: ' Nobody has played on it yet, so its stats start with its first season. Leave this off for a server that’s been running: then a leaderboard reaching back before mcstats was added says “Data starts …” instead. You can change this later on its Admin page, under Server → Seasons.' })));
     const go = h('button', { type: 'submit', class: 'btn btn-primary site-go', text: 'Make the server' });
     const fields = { name, slug, password: pass, confirm };
     const form = h('form', { class: 'site-form' },
@@ -925,6 +931,7 @@
         h('span', { class: 'wiz-url' }, h('span', { class: 'wiz-url-host', text: `${location.host}/` }), slug), status),
       h('fieldset', { class: 'site-field wiz-fieldset' }, h('legend', { class: 'site-label', text: 'Who can see the stats' }), visibilityChoice(visibility, syncVis)),
       passBox, publicNote,
+      freshBox,
       go, err);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -933,7 +940,7 @@
       if (visibility === 'private' && pass.value !== confirm.value) { say(err, 'The two passwords aren’t the same.'); confirm.focus(); return; }
       busy(go, async () => {
         try {
-          const body = { name: name.value, slug: slug.value, visibility };
+          const body = { name: name.value, slug: slug.value, visibility, ...(fresh.checked && { fresh: true }) };
           // the server's times are shown in the zone of whoever makes it (changed on its Admin → Server page)
           try { body.tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* the Worker falls back */ }
           if (visibility === 'private') Object.assign(body, { password: pass.value, confirm: confirm.value });

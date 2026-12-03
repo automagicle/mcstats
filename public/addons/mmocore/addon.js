@@ -22,6 +22,7 @@
 // No other server's page loads any of this.
 (() => {
   // the dashboard's own helpers, handed over by setup()
+  let arrangeLayout, rerenderNames;
   let el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
     setItemIcon, itemGlint, gearItemLook, itemTip, mcRuns, sv, nowSec;
 
@@ -85,6 +86,27 @@
   // a class's own color (the game's, from its name) for its bars; gold for a class without one. Mixed a quarter of
   // the way to the text color, so a pale one (the game's aqua) still shows by day and a dark one by night.
   const classColor = (c) => (c?.color && /^#[0-9a-f]{6}$/i.test(c.color) ? `color-mix(in srgb, ${c.color} 75%, var(--ink))` : 'var(--rpg-amber)');
+
+  /* ---------- money (mod 2.9.0: Vault's balance, Sky Banker's bank, the server owner's own currencies) ---------- */
+
+  // Each currency keeps one color: the balance gold, the bank teal, the total green, any other from the palette.
+  const MONEY_COLORS = { balance: 'var(--rpg-amber)', bank: 'var(--rpg-teal)', total: 'var(--rpg-green)' };
+  const moneyColor = (id) => MONEY_COLORS[id] || colorOf('money', id);
+  // what a currency is called: the admins' own name for the balance and the bank (Admin → Extensions), else the plugin's
+  const moneyName = (id, given) => (id === 'balance' ? opts().balance || given || 'Balance'
+    : id === 'bank' ? opts().bank || given || 'Bank' : id === 'total' ? 'Net worth' : given || words(id));
+  const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+  const exactNum = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  // An amount as the admins chose (Admin → Extensions): their symbol before it, short (1.2M, exact below 10,000) or
+  // in full. full: true always in full.
+  function money(v, { full } = {}) {
+    if (!Number.isFinite(v)) return '–';
+    const a = Math.abs(v);
+    const n = (full ?? opts().format === 'full') || a < 10_000 ? exactNum(a) : compact.format(a);
+    return `${v < 0 ? '−' : ''}${opts().symbol || ''}${n}`;
+  }
+  // the currencies a total adds up (one the plugin marks nototal, like a sum of its own, isn't)
+  const inTotal = (c) => c.total !== false;
 
   const num = (v, max = 2) => (v == null ? '–' : Number(v).toLocaleString(undefined, { maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : max }));
   const statText = (v, unit) => `${num(v, 2)}${unit}`;
@@ -268,6 +290,197 @@
     return box;
   }
 
+  /* ---------- their money: its own section on the player page (Admin → Layout & UI: "Money") ---------- */
+
+  // Sky Banker's account: its tier, how full it is, when interest is next paid, what the next tier costs.
+  function bankDetails(c) {
+    const b = c.bank;
+    const rows = [];
+    if (b.account || b.level != null) {
+      rows.push(el('div', { class: 'rpg-bank-tier' },
+        b.account ? el('strong', { text: b.account }) : null,
+        b.level != null ? el('span', { class: 'rpg-bank-lv', text: `Level ${num(b.level, 0)}${b.max ? ' · the highest' : ''}` }) : null));
+    }
+    if (b.limit) {
+      const full = Math.max(0, Math.min(1, c.v / b.limit));
+      rows.push(el('div', { class: 'rpg-bank-cap' },
+        meter(full, `${Math.round(full * 100)}% full`, moneyColor(c.id)),
+        el('div', { class: 'rpg-bank-cap-text' },
+          el('span', {}, money(c.v, { full: true }), el('span', { class: 'muted', text: ` of ${money(b.limit, { full: true })}` })),
+          el('span', { class: 'muted', text: b.space != null ? `${money(b.space)} of room left` : `${Math.round(full * 100)}% full` }))));
+    }
+    const facts = [];
+    if (b.interest) facts.push(['Interest', /ready/i.test(b.interest) ? 'ready to collect' : `in ${b.interest}`]);
+    if (b.max) facts.push(['Next tier', 'none: it’s the highest']);
+    else if (b.upgrade != null) facts.push(['Next tier', `costs ${money(b.upgrade)}`]);
+    if (facts.length) rows.push(el('dl', { class: 'rpg-facts rpg-bank-facts' }, ...facts.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])));
+    return el('div', { class: 'rpg-bank', style: `--c:${moneyColor(c.id)}` },
+      el('div', { class: 'rpg-col-h' }, `${moneyName(c.id, c.name)} account`), ...rows);
+  }
+
+  // Their money over time, by the hour: a line (money goes up and down, not in steps), hover for the moment.
+  function moneyChart(box, pts, color, label) {
+    if (pts.length < 2) {
+      box.replaceChildren(el('div', { class: 'empty rpg-chart-empty', text: 'Their money over time shows here once they’ve been on for a couple of hours.' }));
+      return;
+    }
+    const W = Math.max(260, Math.floor(box.clientWidth || 520)), H = 132;
+    const L = 52, R = 10, T = 10, B = 22;
+    const t0 = pts[0][0], t1 = Math.max(pts.at(-1)[0], t0 + 3600);
+    let lo = Math.min(0, ...pts.map(([, v]) => v)), hi = Math.max(...pts.map(([, v]) => v));
+    if (hi === lo) hi = lo + 1;
+    const x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const svg = sv('svg', { class: 'rpg-chart', style: `--c:${color}`, width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${label} over time, from ${money(pts[0][1])} to ${money(pts.at(-1)[1])}` });
+    for (const v of [lo, (lo + hi) / 2, hi]) {
+      svg.append(sv('line', { class: 'rpg-grid', x1: L, x2: W - R, y1: y(v), y2: y(v) }));
+      const t = sv('text', { class: 'rpg-axis', x: L - 6, y: y(v) + 4, 'text-anchor': 'end' });
+      t.textContent = money(v, { full: false });
+      svg.append(t);
+    }
+    [t0, t1].forEach((t, i) => {
+      const lab = sv('text', { class: 'rpg-axis', x: x(t), y: H - 5, 'text-anchor': i ? 'end' : 'start' });
+      lab.textContent = fmt(t, { month: 'short', day: 'numeric' });
+      svg.append(lab);
+    });
+    svg.append(sv('path', { class: 'rpg-line rpg-line-money', d: pts.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join('') }));
+    const guide = sv('line', { class: 'rpg-guide', y1: T, y2: H - B, visibility: 'hidden' });
+    svg.append(guide);
+    svg.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect();
+      const t = t0 + ((e.clientX - r.left - L) / (W - L - R)) * (t1 - t0);
+      let k = 0;
+      for (let i = 0; i < pts.length; i++) if (Math.abs(pts[i][0] - t) < Math.abs(pts[k][0] - t)) k = i;
+      guide.setAttribute('x1', x(pts[k][0]));
+      guide.setAttribute('x2', x(pts[k][0]));
+      guide.setAttribute('visibility', 'visible');
+      showTip(e.clientX, e.clientY, [{ value: money(pts[k][1], { full: true }), label }, { label: fmt(pts[k][0], { month: 'short', day: 'numeric', hour: 'numeric' }) }]);
+    });
+    svg.addEventListener('pointerleave', () => { guide.setAttribute('visibility', 'hidden'); hideTip(); });
+    box.replaceChildren(svg);
+  }
+
+  let moneySeries = 'total';
+  function moneySection(name) {
+    const box = el('div', { class: 'rpg-money' });
+    let redraw = null;
+    withProfile(box, name, (data) => {
+      const p = data?.rpg;
+      const list = p?.money;
+      if (!list?.length || opts().nomoney) return false;
+      const counted = list.filter(inTotal);
+      const total = counted.reduce((t, c) => t + c.v, 0);
+      const ranks = data.ranks || {};
+      const rank = (id) => (ranks[id] ? el('span', { class: 'rpg-cash-rank', title: `${ranks[id][0]} of ${ranks[id][1]} players with ${id === 'total' ? 'money' : 'some'}`, text: `#${num(ranks[id][0], 0)} of ${num(ranks[id][1], 0)}` }) : null);
+      const block = (id, label, v, shown) => el('div', { class: `rpg-cash${id === 'total' ? ' rpg-cash-total' : ''}`, style: `--c:${moneyColor(id)}` },
+        el('div', { class: 'rpg-cash-k' }, el('i', { class: 'rpg-key' }), label),
+        el('div', { class: 'rpg-cash-v', title: shown ? `In game: ${shown}` : null, text: money(v) }),
+        el('div', { class: 'rpg-cash-sub' }, el('span', { text: money(v, { full: true }) }), rank(id)));
+      const blocks = [];
+      if (counted.length > 1) blocks.push(block('total', moneyName('total'), total));
+      for (const c of list) blocks.push(block(c.id, moneyName(c.id, c.name), c.v, c.t));
+      const bank = list.find((c) => c.bank);
+
+      // over time: the total, or any one currency
+      const series = [...(counted.length > 1 ? [['total', moneyName('total')]] : []), ...list.map((c) => [c.id, moneyName(c.id, c.name)])];
+      if (!series.some(([id]) => id === moneySeries)) moneySeries = series[0][0];
+      const pick = el('select', { class: 'tile-select', 'aria-label': 'What the chart follows' },
+        ...series.map(([id, label]) => { const o = el('option', { value: id, text: label }); o.selected = id === moneySeries; return o; }));
+      const chartBox = el('div', { class: 'rpg-chart-box rpg-money-chart' });
+      const draw = () => {
+        const ids = new Set(counted.map((c) => c.id));
+        const pts = (data.money || []).map(([h, m]) => [h, moneySeries === 'total'
+          ? Object.entries(m).reduce((t, [k, v]) => t + (ids.has(k) ? v : 0), 0) : m[moneySeries]]).filter(([, v]) => Number.isFinite(v));
+        moneyChart(chartBox, pts, moneyColor(moneySeries), series.find(([id]) => id === moneySeries)[1]);
+      };
+      pick.addEventListener('change', () => { moneySeries = pick.value; remember('rpgMoneySeries', moneySeries); draw(); });
+      box.replaceChildren(
+        el('div', { class: 'card-head' },
+          el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Money' }),
+            el('span', { class: 'card-sub', text: `as of ${p.ts ? ago(p.ts) : 'their last time on'}` }))),
+        el('div', { class: `rpg-money-top${bank ? ' with-bank' : ''}` },
+          el('div', { class: 'rpg-cashes' }, ...blocks),
+          bank ? bankDetails(bank) : null),
+        el('div', { class: 'rpg-money-over' },
+          el('div', { class: 'rpg-col-h rpg-chart-h' }, pick, el('span', { text: 'over time' })),
+          chartBox));
+      requestAnimationFrame(draw);
+      redraw = draw;
+      return true;
+    });
+    let t = null;
+    const onResize = () => {
+      if (!box.isConnected) { removeEventListener('resize', onResize); return; }
+      clearTimeout(t);
+      t = setTimeout(() => redraw?.(), 150);
+    };
+    addEventListener('resize', onResize);
+    return box;
+  }
+
+  /* ---------- collections (mod 2.9.0, from a collections plugin's placeholders): their own section ---------- */
+
+  // The game's item for a collection, where its id isn't already one (Wystern Collections' ids); a collection of a
+  // custom item has no picture, only its name.
+  const COLL_ITEMS = { raw_fish: 'cod', raw_salmon: 'salmon', clownfish: 'tropical_fish', pork: 'porkchop', seeds: 'wheat_seeds',
+    mushroom: 'red_mushroom', raw_chicken: 'chicken', raw_mutton: 'mutton', raw_rabbit: 'rabbit', melon: 'melon_slice' };
+  const CAT_COLORS = { farming: 'var(--rpg-amber)', mining: 'var(--rpg-blue)', combat: 'var(--rpg-red)', foraging: 'var(--rpg-green)', fishing: 'var(--rpg-teal)' };
+  const catColor = (id) => CAT_COLORS[id] || colorOf('cat', id);
+  const ROMAN = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  const roman = (n) => { if (!Number.isInteger(n) || n <= 0) return '0'; let out = ''; for (const [v, r] of ROMAN) while (n >= v) { out += r; n -= v; } return out; };
+  const collName = (it) => it.name || words(it.id);
+
+  let collCat = null, collAll = false;
+  function collectionCard(it, color) {
+    const maxed = Number.isFinite(it.m) && it.l >= it.m;
+    const img = el('img', { class: 'rpg-coll-ico', alt: '', width: 24, height: 24 });
+    setItemIcon(img, { id: COLL_ITEMS[it.id] || it.id });
+    const frac = maxed ? 1 : (it.p ?? (it.n ? (it.a / it.n) * 100 : 0)) / 100;
+    return el('li', { class: `rpg-coll${maxed ? ' maxed' : ''}${!it.a ? ' none' : ''}`, style: `--c:${color}`,
+      title: [`${collName(it)} ${roman(it.l)}`, maxed ? 'the highest level' : it.n ? `${num(it.a, 0)} of ${num(it.n, 0)} for level ${roman((it.l || 0) + 1)}` : null].filter(Boolean).join(': ') },
+      img,
+      el('div', { class: 'rpg-coll-main' },
+        el('div', { class: 'rpg-coll-top' }, el('span', { class: 'rpg-coll-name', text: collName(it) }), el('span', { class: 'rpg-coll-lv', text: maxed ? 'MAX' : roman(it.l) })),
+        meter(frac, maxed ? 'Highest level' : `${Math.round(frac * 100)}% to the next level`, color),
+        el('div', { class: 'rpg-coll-sub' }, maxed ? `${num(it.a, 0)} collected` : it.n ? `${num(it.a, 0)} / ${num(it.n, 0)}` : `${num(it.a, 0)} collected`)));
+  }
+  function collectionsSection(name) {
+    const box = el('div', { class: 'rpg-colls' });
+    const render = (data) => {
+      const c = data?.rpg?.collections;
+      if (!c?.cats?.length || opts().nocollections) return false;
+      if (!c.cats.some((cat) => cat.id === collCat)) collCat = c.cats[0].id;
+      const cat = c.cats.find((x) => x.id === collCat);
+      const color = catColor(cat.id);
+      const started = (x) => x.a > 0 || x.l > 0;
+      // started ones first, as the plugin lists them; the ones not started are a click away
+      const begun = cat.items.filter(started), rest = cat.items.filter((x) => !started(x));
+      const shown = collAll ? [...begun, ...rest] : begun;
+      const tabs = el('div', { class: 'seg rpg-coll-tabs', role: 'group', 'aria-label': 'Category' }, ...c.cats.map((x) => {
+        const b = el('button', { type: 'button', 'aria-pressed': String(x.id === collCat), style: `--c:${catColor(x.id)}` },
+          el('i', { class: 'rpg-key' }), words(x.id), el('span', { class: 'rpg-coll-n', text: `${x.items.filter(started).length}/${x.items.length}` }));
+        b.addEventListener('click', () => { collCat = x.id; collAll = false; remember('rpgCollCat', x.id); render(data); });
+        return b;
+      }));
+      const tiers = Number.isFinite(c.tiers) ? c.tiers : c.cats.reduce((t, x) => t + x.items.reduce((u, it) => u + (it.l || 0), 0), 0);
+      const all = c.cats.reduce((t, x) => t + x.items.length, 0);
+      const sub = [`${num(tiers, 0)} tiers`, `${num(c.started ?? c.cats.reduce((t, x) => t + x.items.filter(started).length, 0), 0)} of ${num(c.total ?? all, 0)} started`,
+        Number.isFinite(c.maxed) ? `${num(c.maxed, 0)} maxed` : null, Number.isFinite(c.rank) ? `#${num(c.rank, 0)} overall` : null].filter(Boolean).join(' · ');
+      const more = rest.length ? el('button', { type: 'button', class: 'rpg-more rpg-coll-more' }, collAll ? 'Hide the ones not started' : `Show the ${rest.length} not started`) : null;
+      more?.addEventListener('click', () => { collAll = !collAll; render(data); });
+      box.replaceChildren(
+        el('div', { class: 'card-head' },
+          el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Collections' }), el('span', { class: 'card-sub', text: sub })),
+          tabs),
+        shown.length ? el('ul', { class: 'rpg-coll-grid' }, ...shown.map((it) => collectionCard(it, color)))
+          : el('div', { class: 'empty', text: `Nothing collected in ${words(cat.id)} yet.` }),
+        ...(more ? [more] : []));
+      return true;
+    };
+    withProfile(box, name, render);
+    return box;
+  }
+
   /* ---------- after it: professions, attributes, stats, skills, and level over time ---------- */
 
   // Shown short at first (the top professions, the key stats, the last few milestones, a lower chart); "Show
@@ -283,7 +496,8 @@
     const list = [...p.profs].sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || (b.pct ?? 0) - (a.pct ?? 0));
     const shown = expanded ? list : list.slice(0, TOP_PROFS);
     return el('div', { class: 'rpg-col' },
-      el('div', { class: 'rpg-col-h' }, 'Professions', list.length > shown.length ? el('span', { class: 'rpg-col-n', text: `top ${shown.length} of ${list.length}` }) : null),
+      el('div', { class: 'rpg-col-h' }, 'Professions',
+        el('span', { class: 'rpg-col-n', text: [`total ${num(list.reduce((t, x) => t + (x.level || 0), 0), 0)}`, list.length > shown.length ? `top ${shown.length} of ${list.length}` : null].filter(Boolean).join(' · ') })),
       el('ul', { class: 'rpg-rows' }, ...shown.map((x) => {
         const c = colorOf('prof', x.id);
         const next = `${num(x.pct ?? 0, 1)}% to level ${num((x.level ?? 0) + 1, 0)}`;
@@ -500,12 +714,12 @@
 
   /* ---------- the RPG tab ---------- */
 
-  const st = { data: null, key: '', cls: 'all', prof: null, more: false, q: '' };
+  const st = { data: null, key: '', cls: 'all', guild: 'all', prof: null, more: false, q: '', sort: null, moneyMore: false, coll: 'tiers' };
   const TOP = 25;
 
   const who = (n, uuid, size = 22) => el('span', { class: 'rpg-who' }, headImg(n, size, { width: size, height: size }),
     teamName(playerLink(el('a', { text: shownName(n) }), uuid, n), n));
-  const tile = (label, value, sub) => el('div', { class: 'tile' },
+  const tile = (label, value, sub, id) => el('div', { class: 'tile', 'data-tile': id },
     el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }), el('div', { class: 'tile-sub' }, sub || ''));
   const classTag = (id, size = 16) => {
     const c = st.data.classes[id];
@@ -536,11 +750,20 @@
     const bar = el('div', { class: 'combat-bar' }, el('div', { class: 'card-title' },
       el('h1', { class: 'page-title', text: opts().tab || 'RPG' }),
       el('span', { class: 'card-sub', text: latest ? `updated ${ago(latest)}` : 'nothing reported yet' })));
-    const tiles = el('div', { class: 'tiles rpg-tiles', 'data-n': '4' },
-      tile('Characters', num(d.players.length, 0), 'players with a profile'),
-      tile('Average level', avg == null ? '–' : num(avg, 1), players.length ? `across ${num(players.length, 0)}` : ''),
-      tile('Highest level', top ? num(top.level, 0) : '–', top ? who(top.name, top.uuid, 16) : ''),
-      tile('Levels gained', num(d.levels_7d || 0, 0), 'in the last 7 days'));
+    // money: each player's total of the currencies that count towards one
+    const curIds = Object.keys(d.money || {});
+    const counted = curIds.filter((id) => d.money[id].total !== false);
+    const totalOf = (x) => counted.reduce((t, id) => t + (Number.isFinite(x.money?.[id]) ? x.money[id] : 0), 0);
+    const moneyed = d.players.filter((x) => x.money && Object.keys(x.money).length);
+    const wealth = moneyed.reduce((t, x) => t + totalOf(x), 0);
+    const richest = [...moneyed].sort((a, b) => totalOf(b) - totalOf(a))[0];
+    const tiles = el('div', { class: 'tiles rpg-tiles', 'data-tiles': 'rpg' },
+      tile('Characters', num(d.players.length, 0), 'players with a profile', 'chars'),
+      tile('Average level', avg == null ? '–' : num(avg, 1), players.length ? `across ${num(players.length, 0)}` : '', 'avg'),
+      tile('Highest level', top ? num(top.level, 0) : '–', top ? who(top.name, top.uuid, 16) : '', 'top'),
+      tile('Levels gained', num(d.levels_7d || 0, 0), 'in the last 7 days', 'gained'),
+      tile('Money in total', moneyed.length ? money(wealth) : '–', moneyed.length ? `across ${num(moneyed.length, 0)} players` : 'no money reported yet', 'wealth'),
+      tile('Richest', richest ? money(totalOf(richest)) : '–', richest ? who(richest.name, richest.uuid, 16) : '', 'richestp'));
 
     if (!d.players.length) {
       root.replaceChildren(bar, el('section', { class: 'card' }, el('div', { class: 'empty rpg-none' },
@@ -554,7 +777,10 @@
     /* the top levels, everyone or one class */
     const classIds = Object.keys(d.classes).sort((a, b) => players.filter((x) => x.class === b).length - players.filter((x) => x.class === a).length);
     if (st.cls !== 'all' && !classIds.includes(st.cls)) st.cls = 'all';
-    const listed = byLevel.filter((x) => st.cls === 'all' || x.class === st.cls);
+    // and one guild (picked here, or by clicking it on the Guilds board)
+    const guildNames = [...new Set(d.players.map((x) => x.guild).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (st.guild !== 'all' && !guildNames.includes(st.guild)) st.guild = 'all';
+    const listed = byLevel.filter((x) => (st.cls === 'all' || x.class === st.cls) && (st.guild === 'all' || x.guild === st.guild));
     const shown = listed; // all of them, the ones past TOP hidden until Show all or a search (filterLevels)
     const best = listed[0]?.level || 1;
     const tbody = el('tbody');
@@ -569,12 +795,16 @@
       el('option', { value: 'all', text: 'All classes' }),
       ...classIds.map((id) => { const o = el('option', { value: id, text: d.classes[id].name || words(id) }); o.selected = id === st.cls; return o; })) : null;
     clsPick?.addEventListener('change', rerender(() => { st.cls = clsPick.value; st.more = false; remember('rpgClass', st.cls); }));
-    const levels = el('section', { class: 'card', style: '--span:4' },
-      el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Top levels' }), clsPick)),
+    const guildPick = guildNames.length ? el('select', { class: 'tile-select', 'aria-label': 'Which guild' },
+      el('option', { value: 'all', text: 'All guilds' }),
+      ...guildNames.map((g) => { const o = el('option', { value: g, text: g }); o.selected = g === st.guild; return o; })) : null;
+    guildPick?.addEventListener('change', rerender(() => { st.guild = guildPick.value; st.more = false; }));
+    const levels = el('section', { class: 'card', 'data-sec': 'levels' },
+      el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Top levels' }), clsPick, guildPick)),
       listed.length
         ? el('table', { class: 'rpg-table' }, el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: 'Player' }), el('th', { class: 'hide-sm', text: 'Class' }),
           el('th', { class: 'num', text: 'Level' }), el('th', { class: 'num hide-sm', text: 'Next' }))), tbody)
-        : el('div', { class: 'empty', text: 'Nobody plays this class yet.' }));
+        : el('div', { class: 'empty', text: st.guild !== 'all' ? 'Nobody in this guild plays this class yet.' : 'Nobody plays this class yet.' }));
     // the search: names that match, from the whole list (not only the first TOP), keeping their ranks
     const find = el('input', { class: 'lb-search rpg-search', type: 'search', placeholder: 'Find a player', 'aria-label': 'Find a player in the top levels', autocomplete: 'off', spellcheck: 'false' });
     find.value = st.q;
@@ -603,7 +833,7 @@
 
     /* how many play each class (clicking one shows its top levels) */
     const total = players.filter((x) => x.class).length || 1;
-    const classCard = classIds.length ? el('section', { class: 'card', style: '--span:2' },
+    const classCard = classIds.length ? el('section', { class: 'card', 'data-sec': 'classes' },
       el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Classes' }),
         el('span', { class: 'card-sub', text: 'pick one to see its top levels' }))),
       el('div', { class: 'rpg-hbars' }, ...classIds.map((id) => {
@@ -626,7 +856,7 @@
         ...profIds.map((id) => { const o = el('option', { value: id, text: d.profs[id] || words(id) }); o.selected = id === st.prof; return o; }));
       pick.addEventListener('change', rerender(() => { st.prof = pick.value; remember('rpgProf', st.prof); }));
       const topP = ranked[0]?.profs[st.prof] || 1;
-      profCard = el('section', { class: 'card', style: '--span:3' },
+      profCard = el('section', { class: 'card', 'data-sec': 'profs' },
         el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Best at' }), pick)),
         ranked.length ? el('table', { class: 'rpg-table' }, el('tbody', {}, ...ranked.map((x, i) => rowLink(el('tr', {},
           el('td', { class: 'rank', text: String(i + 1) }),
@@ -644,7 +874,7 @@
       if (main.length) return { text: main.join(', '), sub: ups.join(' · '), main: true, color: classColor(d.classes[r.class?.[1]] || d.classes[d.players.find((x) => x.name === r.name)?.class]) };
       return { text: `reached ${ups.slice(0, 2).join(', ')}${ups.length > 2 ? ` +${ups.length - 2}` : ''}`, sub: ups.length > 2 ? ups.join(' · ') : '', color: colorOf('prof', r.profs[0][0]) };
     };
-    const recent = el('section', { class: 'card', style: '--span:3' },
+    const recent = el('section', { class: 'card', 'data-sec': 'recent' },
       el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Recent' }), el('span', { class: 'card-sub', text: 'levels, classes and professions' }))),
       d.recent.length
         ? el('ul', { class: 'rpg-recent' }, ...d.recent.slice(0, 12).map((r) => {
@@ -657,16 +887,127 @@
         : el('div', { class: 'empty', text: 'Level-ups show here as they happen.' }));
 
     /* guilds */
-    const guilds = d.guilds?.length ? el('section', { class: 'card', style: '--span:6' },
-      el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Guilds' }), el('span', { class: 'card-sub', text: `${d.guilds.length}` }))),
-      el('table', { class: 'rpg-table' },
-        el('thead', {}, el('tr', {}, el('th', { text: 'Guild' }), el('th', { class: 'num', text: 'Members' }), el('th', { class: 'num', text: 'Average level' }))),
-        el('tbody', {}, ...d.guilds.map((g) => el('tr', {},
-          el('td', {}, g.tag ? el('span', { class: 'muted', text: `[${g.tag}] ` }) : null, el('strong', { text: g.name })),
-          el('td', { class: 'num', text: num(g.members, 0) }),
-          el('td', { class: 'num', text: num(g.level, 0) })))))) : null;
+    // each guild: its members (their heads), average and total level, and its money; a row shows its players in Top levels
+    const guildMoney = (g) => d.players.filter((x) => x.guild === g.name).reduce((t, x) => t + (x.money ? Object.entries(x.money).reduce((u, [id, v]) => u + (d.money?.[id]?.total === false ? 0 : v), 0) : 0), 0);
+    const anyMoney = d.guilds?.some((g) => guildMoney(g) > 0);
+    const guilds = d.guilds?.length ? el('section', { class: 'card', 'data-sec': 'guilds' },
+      el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Guilds' }),
+        el('span', { class: 'card-sub', text: `${d.guilds.length} · pick one to see its members in Top levels` }))),
+      el('table', { class: 'rpg-table rpg-guilds' },
+        el('thead', {}, el('tr', {}, el('th', { text: 'Guild' }), el('th', { class: 'num', text: 'Members' }), el('th', { class: 'num hide-sm', text: 'Average level' }),
+          el('th', { class: 'num hide-sm', text: 'Total level' }), anyMoney ? el('th', { class: 'num', text: moneyName('total') }) : null)),
+        el('tbody', {}, ...d.guilds.map((g) => {
+          const members = d.players.filter((x) => x.guild === g.name);
+          const tr = el('tr', { class: `rpg-guild-row${st.guild === g.name ? ' picked' : ''}`, tabindex: '0', title: `Show ${g.name}’s members in Top levels` },
+            el('td', {}, el('div', { class: 'rpg-guild' },
+              g.tag ? el('span', { class: 'rpg-guild-tag', style: `--c:${colorOf('guild', g.name)}`, text: g.tag }) : el('i', { class: 'rpg-key', style: `--c:${colorOf('guild', g.name)}` }),
+              el('strong', { text: g.name }),
+              el('span', { class: 'rpg-guild-heads' }, ...members.slice(0, 6).map((x) => headImg(x.name, 14, { width: 14, height: 14, title: shownName(x.name) }))))),
+            el('td', { class: 'num', text: num(g.members, 0) }),
+            el('td', { class: 'num hide-sm', text: num(g.level, 0) }),
+            el('td', { class: 'num hide-sm', text: num(members.reduce((t, x) => t + (x.level || 0), 0), 0) }),
+            anyMoney ? el('td', { class: 'num rpg-cash-td', text: money(guildMoney(g)) }) : null);
+          const go = rerender(() => { st.guild = st.guild === g.name ? 'all' : g.name; st.more = false; });
+          tr.addEventListener('click', go);
+          tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+          return tr;
+        })))) : null;
 
-    root.replaceChildren(bar, tiles, el('div', { class: 'lay rpg-lay' }, ...[levels, classCard, profCard, recent, guilds].filter(Boolean)));
+    /* money: the richest, by any currency or all of them together, and a board for each currency on its own */
+    const moneyBoards = [];
+    if (curIds.length) {
+      const cols = [...curIds, ...(counted.length > 1 ? ['total'] : [])];
+      if (!cols.includes(st.sort)) st.sort = counted.length > 1 ? 'total' : cols[0];
+      const val = (x, id) => (id === 'total' ? totalOf(x) : x.money?.[id]);
+      const ranked = moneyed.filter((x) => Number.isFinite(val(x, st.sort))).sort((a, b) => val(b, st.sort) - val(a, st.sort) || a.name.localeCompare(b.name));
+      const topV = Math.max(1, val(ranked[0] || {}, st.sort) || 1);
+      const head = (id) => {
+        const label = id === 'total' ? moneyName('total') : moneyName(id, d.money[id].name);
+        const b = el('button', { type: 'button', class: 'rpg-sort', 'aria-pressed': String(id === st.sort), title: `Sort by ${label}` }, label);
+        b.addEventListener('click', rerender(() => { st.sort = id; st.moneyMore = false; remember('rpgMoneySort', id); }));
+        return el('th', { class: `num${id === st.sort ? ' sorted' : ''}` }, b);
+      };
+      const rows = ranked.map((x, i) => rowLink(el('tr', { hidden: !st.moneyMore && i >= TOP ? '' : null },
+        el('td', { class: 'rank', text: String(i + 1) }),
+        el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
+          el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (val(x, st.sort) / topV) * 100)}%;--c:${moneyColor(st.sort)}` })),
+        ...cols.map((id) => el('td', { class: `num rpg-cash-td${id === st.sort ? ' sorted' : ''}`, title: Number.isFinite(val(x, id)) ? money(val(x, id), { full: true }) : null, text: Number.isFinite(val(x, id)) ? money(val(x, id)) : '–' }))), x.uuid));
+      const richCard = el('section', { class: 'card', 'data-sec': 'richest' },
+        el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Richest' }),
+          el('span', { class: 'card-sub', text: 'click a column to sort by it' }))),
+        ranked.length ? el('table', { class: 'rpg-table rpg-money-table' },
+          el('thead', {}, el('tr', {}, el('th', {}), el('th', { text: 'Player' }), ...cols.map(head))), el('tbody', {}, ...rows))
+          : el('div', { class: 'empty', text: 'Nobody’s money has been reported yet.' }));
+      if (ranked.length > TOP && !st.moneyMore) {
+        const more = el('button', { type: 'button', class: 'rpg-all', text: `Show all ${ranked.length}` });
+        more.addEventListener('click', rerender(() => { st.moneyMore = true; }));
+        richCard.append(more);
+      }
+      moneyBoards.push(richCard);
+      // one currency each, in the order the plugin sends them (money1 is the balance, money2 the bank…): to put side by side
+      curIds.slice(0, 4).forEach((id, n) => {
+        const one = moneyed.filter((x) => Number.isFinite(x.money?.[id])).sort((a, b) => b.money[id] - a.money[id] || a.name.localeCompare(b.name)).slice(0, 10);
+        const best = Math.max(1, one[0]?.money[id] || 1);
+        moneyBoards.push(el('section', { class: 'card', 'data-sec': `money${n + 1}` },
+          el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: moneyName(id, d.money[id].name) }),
+            el('span', { class: 'card-sub', text: 'the top 10' }))),
+          one.length ? el('table', { class: 'rpg-table' }, el('tbody', {}, ...one.map((x, i) => rowLink(el('tr', {},
+            el('td', { class: 'rank', text: String(i + 1) }),
+            el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
+              el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.money[id] / best) * 100)}%;--c:${moneyColor(id)}` })),
+            el('td', { class: 'num rpg-cash-td', title: money(x.money[id], { full: true }), text: money(x.money[id]) })), x.uuid))))
+            : el('div', { class: 'empty', text: 'Nobody has any yet.' })));
+      });
+    }
+
+    /* everyone's profession levels added up */
+    const summed = d.players.filter((x) => Number.isFinite(x.profsum)).sort((a, b) => b.profsum - a.profsum || a.name.localeCompare(b.name)).slice(0, 10);
+    const topSum = summed[0]?.profsum || 1;
+    const profsumCard = summed.length ? el('section', { class: 'card', 'data-sec': 'profsum' },
+      el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Total profession level' }),
+        el('span', { class: 'card-sub', text: `every profession’s level added up${profIds.length ? `, across ${profIds.length}` : ''}` }))),
+      el('table', { class: 'rpg-table' }, el('tbody', {}, ...summed.map((x, i) => {
+        // their best profession, in its color, under the bar
+        const best = Object.entries(x.profs || {}).sort((a, b) => b[1] - a[1])[0];
+        return rowLink(el('tr', {},
+          el('td', { class: 'rank', text: String(i + 1) }),
+          el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name),
+            best ? el('span', { class: 'rpg-best', style: `--c:${colorOf('prof', best[0])}` }, el('i', { class: 'rpg-key' }), `${d.profs[best[0]] || words(best[0])} ${num(best[1], 0)}`) : null),
+          el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.profsum / topSum) * 100)}%;--c:var(--rpg-purple)` })),
+          el('td', { class: 'num rpg-lv', text: num(x.profsum, 0) })), x.uuid);
+      })))) : null;
+
+    /* collections: who has the most of one collection, or the most tiers across all of them */
+    let collCard = null;
+    if (d.collections?.length) {
+      const allColl = d.collections.flatMap((cat) => cat.items.map((it) => ({ ...it, cat: cat.id })));
+      if (st.coll !== 'tiers' && !allColl.some((it) => it.id === st.coll)) st.coll = 'tiers';
+      const pick = el('select', { class: 'tile-select', 'aria-label': 'Which collection' },
+        (() => { const o = el('option', { value: 'tiers', text: 'Most tiers' }); o.selected = st.coll === 'tiers'; return o; })(),
+        ...d.collections.map((cat) => el('optgroup', { label: words(cat.id) }, ...cat.items.map((it) => {
+          const o = el('option', { value: it.id, text: it.name || words(it.id) });
+          o.selected = it.id === st.coll;
+          return o;
+        }))));
+      pick.addEventListener('change', rerender(() => { st.coll = pick.value; remember('rpgColl', st.coll); }));
+      const val = (x) => (st.coll === 'tiers' ? x.tiers : x.coll?.[st.coll]);
+      const ranked = d.players.filter((x) => Number.isFinite(val(x)) && val(x) > 0).sort((a, b) => val(b) - val(a) || a.name.localeCompare(b.name)).slice(0, 10);
+      const color = st.coll === 'tiers' ? 'var(--rpg-amber)' : catColor(allColl.find((it) => it.id === st.coll)?.cat);
+      const topC = val(ranked[0] || {}) || 1;
+      collCard = el('section', { class: 'card', 'data-sec': 'collections' },
+        el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: 'Collections' }), pick)),
+        ranked.length ? el('table', { class: 'rpg-table' }, el('tbody', {}, ...ranked.map((x, i) => rowLink(el('tr', {},
+          el('td', { class: 'rank', text: String(i + 1) }),
+          el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
+            el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (val(x) / topC) * 100)}%;--c:${color}` })),
+          el('td', { class: 'num rpg-lv', text: num(val(x), 0) })), x.uuid))))
+          : el('div', { class: 'empty', text: 'Nobody has collected any yet.' }));
+    }
+
+    // every board is a block of Admin → Layout & UI's Profiles page: moved, sized, renamed or hidden there
+    const lay = el('div', { class: 'lay rpg-lay', 'data-page': 'rpg' }, ...[levels, classCard, ...moneyBoards, profCard, recent, guilds, profsumCard, collCard].filter(Boolean));
+    root.replaceChildren(bar, tiles, lay);
+    arrangeLayout(lay);
   }
 
   async function show(root, { refresh = false } = {}) {
@@ -681,9 +1022,27 @@
     st.data = {
       players: Array.isArray(data.players) ? data.players : [],
       classes: data.classes || {}, profs: data.profs || {}, recent: data.recent || [],
-      guilds: data.guilds || null, levels_7d: data.levels_7d || 0,
+      guilds: data.guilds || null, levels_7d: data.levels_7d || 0, money: data.money || null, collections: data.collections || null,
     };
     render(root);
+  }
+
+  /* ---------- guild tags after players' names, wherever the dashboard draws them ---------- */
+
+  // { lower-case name: { text, title } }, loaded once (and again each 10 minutes); the names are drawn again then
+  let tags = null, tagsAt = 0, tagsLoad = null;
+  function nameTag(ign) {
+    if (opts().noguilds || opts().notags) return null;
+    if ((!tags || Date.now() - tagsAt > 600_000) && !tagsLoad) {
+      tagsLoad = api('/api/rpg/tags').then((d) => {
+        const had = JSON.stringify(tags);
+        tags = Object.fromEntries(Object.entries(d?.tags || {}).map(([n, t]) => [n.toLowerCase(), t]));
+        tagsAt = Date.now();
+        if (JSON.stringify(tags) !== had && Object.keys(tags).length) rerenderNames();
+      }).catch(() => { tagsAt = Date.now(); tags ??= {}; }).finally(() => { tagsLoad = null; });
+    }
+    const t = tags?.[String(ign).toLowerCase()];
+    return t ? { text: t.tag, title: t.guild } : null;
   }
 
   /* ---------- which weapon the 3D model holds ---------- */
@@ -697,9 +1056,13 @@
     id: 'mmocore',
     setup(h) {
       ({ el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
-        setItemIcon, itemGlint, gearItemLook, itemTip, mcRuns, sv, nowSec } = h);
+        setItemIcon, itemGlint, gearItemLook, itemTip, mcRuns, sv, nowSec, arrangeLayout, rerenderNames } = h);
       st.cls = recall('rpgClass') || 'all';
       st.prof = recall('rpgProf') || null;
+      st.sort = recall('rpgMoneySort') || null;
+      st.coll = recall('rpgColl') || 'tiers';
+      collCat = recall('rpgCollCat') || null;
+      moneySeries = recall('rpgMoneySeries') || 'total';
       chartSeries = recall('rpgSeries') || 'level';
       // a visitor's own pick, else how the admins set it to open
       const mine = recall('rpgMore');
@@ -708,7 +1071,33 @@
     playerBadges: (name) => playerBadges(name),
     playerCard: (name, gear) => characterCard(name, gear),
     playerDetails: (name) => detailsSection(name),
+    playerSection: (id, name) => (id === 'money' ? moneySection(name) : id === 'collections' ? collectionsSection(name) : null),
+    // its places in Admin → Layout & UI (src/addons.js has the same for the Worker): [id, name, glyph, renamable, note,
+    // width, hidden at first]; tiles [id, name, hidden at first]
+    layout: {
+      player: { after: 'addon', sections: [['money', 'Money', 'tiles', false, 'Their balance, bank and other money, where they rank, and their money over time. Shows once the plugin sends money (mod 2.9.0).', 'wide']] },
+      player2: { page: 'player', after: 'addonwide', sections: [['collections', 'Collections', 'grid', false, 'Their collections by category: each one’s level, how far to the next, and what they’ve collected. Shows once the plugin sends collections (mod 2.9.0).', 'full']] },
+      rpg: {
+        own: true, href: '#/rpg', name: () => opts().tab || 'RPG',
+        sections: [
+          ['levels', 'Top levels', 'rows', true, null, 'wide'],
+          ['classes', 'Classes', 'bars', true, null, 'narrow'],
+          ['richest', 'Richest', 'rows', true, 'Everyone’s money, a column per currency and the total; click a column to sort by it.', 'wide'],
+          ['recent', 'Recent', 'rows', true, null, 'narrow'],
+          ['profs', 'Best at', 'rows', true, null, 'half'],
+          ['guilds', 'Guilds', 'rows', true, null, 'half'],
+          ['profsum', 'Total profession level', 'rows', true, 'Everyone’s profession levels added up, with their best profession.', 'half'],
+          ['collections', 'Collections', 'rows', true, 'The top 10 for any one collection, or the most tiers across them all (mod 2.9.0, with a collections plugin).', 'half'],
+          ['money1', `${moneyName('balance')} board`, 'rows', true, 'The top 10 by the first currency the plugin sends (the balance, or the bank on a server without Vault’s placeholders). Show two at half width to put them side by side.', 'half', true],
+          ['money2', `${moneyName('bank')} board`, 'rows', true, 'The top 10 by the second currency (the bank, with Sky Banker).', 'half', true],
+          ['money3', 'Third currency board', 'rows', true, 'The top 10 by the third currency, one of the server’s own (money_1 in the plugin’s mcstats-rpg.properties).', 'half', true],
+          ['money4', 'Fourth currency board', 'rows', true, 'The top 10 by the fourth currency, if there is one.', 'half', true],
+        ],
+        tiles: [['chars', 'Characters'], ['avg', 'Average level'], ['top', 'Highest level'], ['gained', 'Levels gained'], ['wealth', 'Money in total', true], ['richestp', 'Richest player', true]],
+      },
+    },
     weaponRank,
+    nameTag,
     page: () => (opts().notab ? null : { id: 'rpg', title: opts().tab || 'RPG', show, names: render }),
   });
 })();

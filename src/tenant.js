@@ -33,7 +33,7 @@ const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
 
 // Settings anyone with access may see (the page and /new show them). The rest stay inside.
-const PUBLIC_SETTINGS = ['TZ_NAME', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE'];
+const PUBLIC_SETTINGS = ['TZ_NAME', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE'];
 
 export class Tenant extends DurableObject {
   constructor(ctx, env) {
@@ -335,6 +335,13 @@ export class Tenant extends DurableObject {
         const tz = v ? cleanTz(v) : '';
         if (tz == null) return { error: 'That isn’t a time zone (e.g. Europe/London).' };
         clean[k] = tz;
+      } else if (k === 'DATA_NOTE') {
+        // '0': the leaderboard names the season; '' (as it comes): it says where the data starts
+        clean[k] = v === '0' ? '0' : '';
+      } else if (k === 'TEAM_SOURCE') {
+        // where the teams come from (src/teamsync.js): '' the roster, 'groups', 'guilds'
+        if (!['', 'groups', 'guilds'].includes(v)) return { error: 'Teams come from the roster, LuckPerms groups or MMOCore guilds.' };
+        clean[k] = v;
       } else if (k === 'CURRENT_SEASON') {
         const n = Number(v || 1);
         if (!Number.isInteger(n) || n < 1 || n > 99) return { error: 'The season is a number from 1 to 99.' };
@@ -379,6 +386,25 @@ export class Tenant extends DurableObject {
     this.put('ADDONS', [...new Set(ids)].filter((id) => ADDONS[id]).join(',') || '-');
     this.load();
     return addonList(this.settings);
+  }
+
+  // An extension the mod's uploads found a use for (the LuckPerms extension, once players' groups arrive) is switched
+  // on the first time, and never again by itself: an admin who switches it off has it off (ADDONS_AUTO remembers).
+  // Switched on for a server with no teams this season, its groups become the teams (TEAM_SOURCE). Returns
+  // { teamSource } when it switched it on (the setting as it now is), else null.
+  autoAddon(id) {
+    if (!ADDONS[id]?.auto) return null;
+    const done = (this.settings.ADDONS_AUTO || '').split(',').filter(Boolean);
+    if (done.includes(id)) return null;
+    this.put('ADDONS_AUTO', [...done, id].join(','));
+    const on = addonList(this.settings);
+    if (!on.includes(id)) this.put('ADDONS', [...on, id].join(','));
+    const season = Number(this.settings.CURRENT_SEASON) || 1;
+    const teams = this.ctx.storage.sql.exec('SELECT COUNT(*) AS n FROM teams WHERE season = ?', season).one().n;
+    if (ADDONS[id].auto.teams && !teams && !this.settings.TEAM_SOURCE) this.put('TEAM_SOURCE', ADDONS[id].auto.teams);
+    this.load();
+    console.log(`extensions: switched on ${id} for ${this.settings.SLUG} (its first upload with what it's for)`);
+    return { teamSource: this.settings.TEAM_SOURCE || '' };
   }
 
   // The server's icon (src/layout.js iconFromDataUrl made sure it's a square PNG), or null to remove it.
@@ -602,7 +628,8 @@ export class Tenant extends DurableObject {
       this.noteWebChat(request.headers.get('X-MCS-Web-Chat'));
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)
       if (paused) return json({ error: 'paused' }, 503);
-      return handleApi(request, this.serverEnv({ INGEST_OK: true }), url, this.ctx);
+      // AUTO_ADDON: an upload that finds what an extension is for switches it on, once (src/addons.js `auto`)
+      return handleApi(request, this.serverEnv({ INGEST_OK: true, AUTO_ADDON: (id) => this.autoAddon(id) }), url, this.ctx);
     }
     let proof = null;
     try {
