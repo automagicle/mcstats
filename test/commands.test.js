@@ -201,6 +201,16 @@ describe('which edition the server runs', () => {
     expect((await (await call(`/${a.slug}/api/me`, { cookie: viewer })).json().catch(() => ({}))).mod_update ?? null).toBeNull();
   });
 
+  it('learns the edition from a 2.9.4 mod\'s uploads alone, for a server whose mod never connects', async () => {
+    const a = await makeServer('ed-upload');
+    const owner = await accountCookie(a.owner);
+    const key = await newKey(a);
+    await call('/api/ingest/online', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'mcstats-chat/2.3.0 (Minecraft 1.20.1) Forge' }, body: { players: [] } });
+    await new Promise((r) => setTimeout(r, 50));
+    const me = await (await call(`/${a.slug}/api/me`, { cookie: owner })).json();
+    expect(me.mod_update).toMatchObject({ edition: 'forge', from: 'mod', jar: expect.stringMatching(/^mcstats-forge-.*mc1\.20\.1/) });
+  });
+
   it('takes a mod that says nothing more for the Fabric mod', async () => {
     const a = await makeServer('ed-fabric');
     const owner = await accountCookie(a.owner);

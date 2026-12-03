@@ -82,10 +82,13 @@ final class Uploader {
 	private int dropped;
 	private boolean connected;
 
-	Uploader(Path configFile, Path pendingFile, String version) {
+	// userAgent: the same as the web chat connection's ("mcstats-chat/2.9.4 (Minecraft 26.2) Paper", 2.9.4), so the
+	// dashboard knows the game and the edition from the uploads too and offers the jar that will load. Before 2.9.4
+	// it was just "mcstats-chat/<version>", which a server with web chat and Liveview off never said more than.
+	Uploader(Path configFile, Path pendingFile, String userAgent) {
 		this.configFile = configFile;
 		this.pendingFile = pendingFile;
-		this.userAgent = "mcstats-chat/" + version;
+		this.userAgent = userAgent;
 		reloadConfig();
 	}
 

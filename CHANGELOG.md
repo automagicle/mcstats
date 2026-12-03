@@ -24,7 +24,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-03
+## 2026-12-03 · mod 2.9.4
+
+### Mod 2.9.4
+
+The mod's uploads say which edition and Minecraft version it is, so update notices offer the right jar even on a
+server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03)
 
 ### Website
 

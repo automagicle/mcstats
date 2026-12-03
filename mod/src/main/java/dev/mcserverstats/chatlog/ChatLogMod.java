@@ -79,7 +79,7 @@ public final class ChatLogMod {
 		this.dir = dir;
 		String agent = "mcstats-chat/" + version + " (Minecraft " + minecraft + ")"
 				+ (Platform.name().equals("Fabric") ? "" : " " + Platform.name());
-		uploader = new Uploader(dir.resolve("mcstats-chat.properties"), dir.resolve("mcstats-chat-pending.json"), version);
+		uploader = new Uploader(dir.resolve("mcstats-chat.properties"), dir.resolve("mcstats-chat-pending.json"), agent);
 		link = new WebChatLink(uploader::config, uploader::linkDownFor, agent, new WebChatLink.Handler() {
 			@Override
 			public CompletableFuture<String> say(String name, String text, java.util.function.BooleanSupplier claim) {

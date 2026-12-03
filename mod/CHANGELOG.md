@@ -21,6 +21,15 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.9.4 (2026-12-03)
+
+### Fixed
+
+- **The dashboard knows which edition the server runs from its uploads too.** Uploads now say the Minecraft version
+  and whether it's the Fabric mod, the Paper plugin or the Forge mod, as the web chat connection already did. A server
+  with web chat and Liveview both off never connects, so until now its update notices could only guess, and could
+  offer the wrong jar (which doesn't load on that server).
+
 ## 2.9.3 (2026-12-02)
 
 ### Changed
