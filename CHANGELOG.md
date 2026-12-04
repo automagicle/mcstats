@@ -22,10 +22,19 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-03 · mod 2.9.4, 2.10.0
+
 ### Mod 2.10.0
 
 The Paper plugin sends WysternKills' bounties, kill streaks and PvP kills, deaths and K/D (with PlaceholderAPI), for
 the new WysternCraft Combat extension. [Details](mod/CHANGELOG.md#2100-2026-12-03)
+
+### Mod 2.9.4
+
+The mod's uploads say which edition and Minecraft version it is, so update notices offer the right jar even on a
+server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03)
 
 ### Website
 
@@ -38,16 +47,6 @@ the new WysternCraft Combat extension. [Details](mod/CHANGELOG.md#2100-2026-12-0
   board, their bounty over time, their streak, K/D and the bounties they've claimed. It switches itself on with the
   first bounties the mod reports; Admin → Extensions has its currency symbol, short or full amounts, and a switch to
   leave out the feed and the hunters.
-
-## 2026-12-03 · mod 2.9.4
-
-### Mod 2.9.4
-
-The mod's uploads say which edition and Minecraft version it is, so update notices offer the right jar even on a
-server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03)
-
-### Website
-
 - **Mod updates offer the jar for the server's software.** Paper and Forge servers were sometimes offered the Fabric
   jar, which doesn't load on them, so the server stopped being tracked. The update notice now goes by what the mod says
   when it connects, or what the server itself reports (like "Paper 1.21.4"); when neither says, it asks which software
