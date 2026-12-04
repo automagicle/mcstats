@@ -24,6 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-04
+
+### Website
+
+- **Custom enchantments show by name in item tooltips.** One the server has no name for (a datapack's or plugin's,
+  like Lifesteal) showed as "enchantment.minecraft.lifesteal V"; it now shows as "Lifesteal V", and a level past X
+  as its number.
+
 ## 2026-12-03 · mod 2.9.4, 2.10.0, 2.11.0
 
 ### Mod 2.11.0

@@ -4237,7 +4237,15 @@ function itemSpan(run) {
   if (lines) itemTip(node, lines);
   return node;
 }
-const mcRuns = (run) => run.map((p) => (p.c ? el('span', { class: 'mc', style: mcStyle(p.c), text: p.t }) : p.t));
+const mcRuns = (run) => run.map((p) => (p.c ? el('span', { class: 'mc', style: mcStyle(p.c), text: unkey(p.t) }) : unkey(p.t)));
+// The server writes a name it has no translation for as its key: a datapack's or plugin's own enchantment comes
+// through as "enchantment.minecraft.lifesteal". Shown the way the game would name it ("Lifesteal") instead, its
+// last part in words; a level past the game's own (X) comes as "enchantment.level.12" and is shown as the number.
+const KEY_RE = /\b(?:enchantment|effect|item|block|entity|attribute\.name|biome|trim_material|trim_pattern|instrument|painting|jukebox_song)\.[a-z0-9_-]+(?:\.[a-z0-9_-]+)*/g;
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const unkey = (t) => (typeof t === 'string' && t.includes('.') ? t.replace(/\benchantment\.level\.(\d+)\b/g, (_, n) => ROMAN[n] || n)
+  .replace(KEY_RE, (k) => k.split('.').pop().split(/[_-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')) : t);
+const unkeyLines = (lines) => lines.map((l) => l.map((p) => (p.t && p.t.includes('.') ? { ...p, t: unkey(p.t) } : p)));
 // The game's own font (public/mcfont.js), fetched the first time an item's tooltip may show. Until it's in, or if
 // it can't be had, tooltips are text in the game's colors instead.
 let mcFont = null;
@@ -4249,6 +4257,7 @@ function wantMcFont() {
 // picture of it in the game's font and box, with its words beside it for screen readers.
 function itemTipNode(lines, note) {
   wantMcFont();
+  lines = unkeyLines(lines);
   const pic = mcFont?.tooltipPicture(lines);
   if (!pic) return itemTipText(lines, note);
   return el('div', { class: 'item-tip mc-drawn' },
