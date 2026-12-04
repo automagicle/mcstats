@@ -24,7 +24,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-03 · mod 2.9.4, 2.10.0
+## 2026-12-03 · mod 2.9.4, 2.10.0, 2.11.0
+
+### Mod 2.11.0
+
+The Paper plugin sends WysternFishing's catches, unique catches and sea creatures with players' ranks and the server's
+top fishers (with PlaceholderAPI), for the new WysternCraft Fishing extension. [Details](mod/CHANGELOG.md#2110-2026-12-03)
 
 ### Mod 2.10.0
 
@@ -38,6 +43,11 @@ server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03
 
 ### Website
 
+- **WysternCraft Fishing extension** for servers with the WysternFishing plugin (needs mod 2.11.0): each player's page
+  gets a Fishing card after Combat with their catches, unique catches and sea creatures, where they rank on the server
+  and how far behind #1 they are, that count over time, and the server's top fishers with them highlighted (their own
+  place pinned underneath when they're further down; the list scrolls past about eight rows). Click a count to switch what the chart and the list show. It
+  switches itself on with the first catches the mod reports.
 - **WysternCraft Combat extension** for servers with the WysternKills plugin (needs mod 2.10.0): the Combat page gets a
   bounty board with the most wanted at the top, tiles for what's on everyone's heads and the hottest streak, kill
   streaks now and the best seen, a feed of bounties raised and claimed and streaks reached and ended, and the best

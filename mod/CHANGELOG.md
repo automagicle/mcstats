@@ -21,6 +21,18 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.11.0 (2026-12-03)
+
+### Added
+
+- **WysternFishing catches (Paper).** With PlaceholderAPI and WysternFishing installed, each player's catches, unique
+  catches and sea creatures go with their stats to the dashboard, with where they rank on the server
+  (`%wysternfishing_catches%`, `_unique%`, `_creatures%` and `_rank_catches%`, `_rank_unique%`, `_rank_creatures%`),
+  and so does the plugin's own top ten of each (`%wysternfishing_top_<kind>_<n>_name%` and `_value%`), read once a
+  minute and sent once rather than with every player. The dashboard's WysternCraft Fishing extension switches itself
+  on and shows a Fishing card on each player's page. Nothing to set up: it's on while WysternFishing's placeholders are
+  there, unless you put `wysternfishing=off` in `plugins/mcstats/mcstats-rpg.properties`.
+
 ## 2.10.0 (2026-12-03)
 
 ### Added

@@ -70,6 +70,13 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	// dashboard's WysternCraft Combat extension. Asked only while PlaceholderAPI has its expansion.
 	private static final String WYSTERN_KILLS = "wysternkills";
 	private static final String[] PVP_FIELDS = { "bounty", "bounty_formatted", "bounty_short", "rank", "streak", "kills", "deaths", "kdr" };
+	// WysternFishing (2.11.0): each player's catches, unique catches and sea creatures with where they rank, for the
+	// dashboard's WysternCraft Fishing extension; and the plugin's own top ten of each, which are the same for everyone,
+	// so they're read at most once a minute and go with one online player's report only (see fishing()).
+	private static final String WYSTERN_FISHING = "wysternfishing";
+	private static final String[] FISHING_KINDS = { "catches", "unique", "creatures" };
+	private static final int FISHING_TOP = 10;
+	private static final long FISHING_TOP_MS = 60_000;
 	private static final List<String> DEFAULT_STATS = List.of("max_health", "max_mana", "max_stamina", "max_stellium",
 			"health_regeneration", "mana_regeneration", "stamina_regeneration", "stellium_regeneration", "attack_damage",
 			"attack_speed", "armor", "armor_toughness", "knockback_resistance", "movement_speed", "critical_strike_chance",
@@ -149,11 +156,16 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			# deaths and K/D, for the dashboard's Combat page (the WysternCraft Combat extension).
 			# auto: sent whenever WysternKills' placeholders are there. off: never.
 			wysternkills=auto
+
+			# WysternFishing (2.11.0): each player's catches, unique catches and sea creatures, where they rank, and the
+			# server's top fishers, for players' pages on the dashboard (the WysternCraft Fishing extension).
+			# auto: sent whenever WysternFishing's placeholders are there. off: never.
+			wysternfishing=auto
 			""";
 
 	private record Settings(boolean enabled, String mmocoreFolder, List<String> stats, int skillSlots, List<String[]> extras,
 			boolean money, List<String[]> currencies, String collectionsPrefix, List<Map.Entry<String, List<String>>> collections,
-			boolean wysternKills) {
+			boolean wysternKills, boolean wysternFishing) {
 	}
 
 	// A player's collections as last read, and when.
@@ -176,6 +188,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	private final Path pluginsFolder;
 	private Plugin papi;
 	private Method setPlaceholders;
+	// WysternFishing's top lists as last read, and when
+	private JsonObject fishingTop;
+	private long fishingTopAt;
 	// PlaceholderAPI.isRegistered(identifier), where this PlaceholderAPI has it (null: assume every expansion is there)
 	private Method isRegistered;
 	private Settings settings;
@@ -225,7 +240,8 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		boolean bank = st.money() && Bukkit.getPluginManager().isPluginEnabled(SKY_BANKER);
 		boolean collections = !st.collections().isEmpty();
 		boolean pvp = st.wysternKills() && expansion(WYSTERN_KILLS);
-		if (!mmocore && st.extras().isEmpty() && !vault && !bank && st.currencies().isEmpty() && !collections && !pvp) return null;
+		boolean fishing = st.wysternFishing() && expansion(WYSTERN_FISHING);
+		if (!mmocore && st.extras().isEmpty() && !vault && !bank && st.currencies().isEmpty() && !collections && !pvp && !fishing) return null;
 		Player player = Bukkit.getPlayer(serverPlayer.getUUID());
 		if (player == null) return null;
 
@@ -266,6 +282,12 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		if (bank) for (String d : BANK_DETAILS) ask.add("%skybanker_" + d + "%");
 		for (String[] c : st.currencies()) ask.add(c[1]);
 		if (pvp) for (String f : PVP_FIELDS) ask.add(wk(f));
+		if (fishing) {
+			for (String k : FISHING_KINDS) {
+				ask.add(wf(k));
+				ask.add(wf("rank_" + k));
+			}
+		}
 		resolve(player, ask, got);
 
 		// A second go for what the first one decides: each bound skill's level, and MythicLib's value of a stat
@@ -313,7 +335,74 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			JsonObject k = pvp(got);
 			if (k != null) o.add("pvp", k);
 		}
+
+		if (fishing) {
+			JsonObject f = fishing(player, got);
+			if (f != null) o.add("fishing", f);
+		}
 		return o.size() > 1 ? o : null;
+	}
+
+	// { catches, unique, creatures, rank: { catches?, unique?, creatures? }, top?: { catches: [[name, value]], … } }:
+	// WysternFishing's numbers for the player, a rank left out where they're unranked (the plugin says "-"). top is the
+	// plugin's own top ten of each, read at most once a minute; it goes only with the report of the online player whose
+	// UUID sorts first, so it's sent once rather than with everyone's, and only when it changes (or that player leaves
+	// and the next one carries it). Null when none of the player's placeholders gave a number.
+	private JsonObject fishing(Player player, Map<String, String> got) throws Exception {
+		JsonObject f = new JsonObject();
+		JsonObject rank = new JsonObject();
+		for (String k : FISHING_KINDS) {
+			putNumber(f, k, number(got, wf(k)));
+			String r = value(got, wf("rank_" + k));
+			if (r != null && !r.equals("-")) putNumber(rank, k, number(got, wf("rank_" + k)));
+		}
+		if (f.size() == 0) return null;
+		if (rank.size() != 0) f.add("rank", rank);
+		java.util.UUID first = null;
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			if (first == null || p.getUniqueId().compareTo(first) < 0) first = p.getUniqueId();
+		}
+		if (player.getUniqueId().equals(first)) {
+			JsonObject top = fishingTop(player);
+			if (top != null) f.add("top", top);
+		}
+		return f;
+	}
+
+	private JsonObject fishingTop(Player player) throws Exception {
+		long now = System.currentTimeMillis();
+		if (fishingTopAt != 0 && now - fishingTopAt < FISHING_TOP_MS) return fishingTop;
+		fishingTopAt = now;
+		Set<String> ask = new LinkedHashSet<>();
+		for (String k : FISHING_KINDS) {
+			for (int n = 1; n <= FISHING_TOP; n++) {
+				ask.add(wf("top_" + k + "_" + n + "_name"));
+				ask.add(wf("top_" + k + "_" + n + "_value"));
+			}
+		}
+		Map<String, String> got = new HashMap<>();
+		resolve(player, ask, got);
+		JsonObject top = new JsonObject();
+		for (String k : FISHING_KINDS) {
+			JsonArray list = new JsonArray();
+			for (int n = 1; n <= FISHING_TOP; n++) {
+				String name = value(got, wf("top_" + k + "_" + n + "_name"));
+				Number v = number(got, wf("top_" + k + "_" + n + "_value"));
+				// the list ends at the first place nobody has (the plugin gives "-" or nothing)
+				if (name == null || v == null || name.equals("-")) break;
+				JsonArray row = new JsonArray();
+				row.add(clip(name, 20));
+				row.add(v);
+				list.add(row);
+			}
+			if (!list.isEmpty()) top.add(k, list);
+		}
+		fishingTop = top.size() == 0 ? null : top;
+		return fishingTop;
+	}
+
+	private static String wf(String identifier) {
+		return "%" + WYSTERN_FISHING + "_" + identifier + "%";
 	}
 
 	// { bounty, bounty_text?, bounty_short?, rank?, streak, kills, deaths, kdr }: WysternKills' numbers for the
@@ -710,7 +799,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			settings = load(settingsFile);
 		} catch (IOException e) {
 			note("settings", "Couldn't read " + settingsFile + ": " + e.getMessage());
-			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of(), true);
+			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of(), true, true);
 		}
 		return settings;
 	}
@@ -779,7 +868,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 				p.getProperty("mmocore_folder", "").trim(), List.copyOf(stats), slots, List.copyOf(extras),
 				!p.getProperty("money", "auto").trim().equalsIgnoreCase("off"), List.copyOf(currencies), prefix, List.copyOf(collections),
 				// wysternkills: on unless it says off (a file from before 2.10.0 has no such line)
-				!p.getProperty("wysternkills", "auto").trim().equalsIgnoreCase("off"));
+				!p.getProperty("wysternkills", "auto").trim().equalsIgnoreCase("off"),
+				// wysternfishing: the same (from 2.11.0)
+				!p.getProperty("wysternfishing", "auto").trim().equalsIgnoreCase("off"));
 	}
 
 	// Which attributes, professions and classes MMOCore has, from its files: attributes.yml's top-level keys,

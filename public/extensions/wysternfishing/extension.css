@@ -1,0 +1,78 @@
+/* The WysternCraft Fishing extension (extension.js here): the Fishing card on player pages. Fishing is sea blue-green
+   (--wf-sea, its own token, light and dark), so it reads apart from the accent, teams and the Combat extension's gold;
+   everything else is the site's own tokens and shapes (DESIGN.md). */
+
+:root { --wf-sea: #1d8aa0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --wf-sea: #4cc0d6; } }
+:root[data-theme="dark"] { --wf-sea: #4cc0d6; }
+
+.wf-card { container-type: inline-size; }
+.wf-card .card-title { gap: 8px; }
+.wf-ico { image-rendering: pixelated; flex: none; }
+
+/* their counts on the left, the top fishers on the right; one above the other when the card is narrow */
+.wf-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px 22px; }
+@container (max-width: 640px) { .wf-body { grid-template-columns: minmax(0, 1fr); } }
+
+/* the three counts, each a button picking what the chart and the list follow */
+.wf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--edge); box-shadow: var(--frame); }
+/* on a phone the three stay side by side, smaller */
+@container (max-width: 420px) {
+  .wf-stat { padding: 7px 8px 8px; }
+  .wf-stat-k { white-space: normal; align-items: flex-start; font-size: 12px; line-height: 1.2; min-height: 29px; }
+  .wf-stat-v { font: 400 28px/1.1 var(--px-30); }
+  .wf-stat-rank, .wf-stat-sub { font-size: 11px; }
+  .wf-long { display: none; }
+}
+.wf-stat {
+  display: grid; gap: 1px; align-content: start; min-width: 0; padding: 8px 12px 10px;
+  background: var(--surface); border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.wf-stat:hover { background: color-mix(in srgb, var(--surface) 92%, var(--ink) 8%); }
+.wf-stat:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.wf-stat.on { background: var(--picked); box-shadow: inset 0 -2px 0 var(--wf-sea); }
+.wf-stat-k { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wf-stat-v { font: 400 36px/1.1 var(--px-40); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-stat.on .wf-stat-v { color: var(--wf-sea); }
+.wf-stat-rank { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wf-stat-sub { min-height: 16px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* how far they are from #1 */
+.wf-meter { display: block; height: 4px; margin: 5px 0 3px; background: var(--grid); }
+.wf-meter i { display: block; height: 100%; background: var(--wf-sea); min-width: 2px; }
+
+.wf-h3 { margin: 14px 0 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.wf-top > .wf-h3:first-child { margin-top: 0; }
+
+/* their count over time */
+.wf-chart-box { min-height: 132px; }
+.wf-chart { display: block; width: 100%; height: 132px; }
+.wf-chart-line { fill: none; stroke: var(--wf-sea); stroke-width: 2; }
+.wf-chart-fill { fill: color-mix(in srgb, var(--wf-sea) 14%, transparent); stroke: none; }
+.wf-guide { stroke: var(--axis); stroke-width: 1; }
+.wf-axis { font-size: 10.5px; fill: var(--muted); }
+.wf-chart-empty { padding: 18px 0; font-size: 13px; color: var(--muted); }
+
+/* the top fishers */
+.wf-list { list-style: none; margin: 0; padding: 0; }
+.wf-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px 4px; border-top: 1px solid var(--grid); }
+.wf-list > .wf-row:first-child { border-top: 0; }
+.wf-row.me { background: color-mix(in srgb, var(--wf-sea) 12%, transparent); box-shadow: inset 2px 0 0 var(--wf-sea); }
+.wf-row.me .wf-who a { font-weight: 700; }
+.wf-rank { font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.wf-row-main { display: grid; gap: 3px; min-width: 0; }
+.wf-who { min-width: 0; }
+.wf-who img { width: 18px; height: 18px; }
+.wf-bar { display: block; height: 3px; background: color-mix(in srgb, var(--wf-sea) 70%, transparent); min-width: 2px; }
+.wf-val { font: 400 20px/1 var(--px-20); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wf-row.me .wf-val { color: var(--wf-sea); }
+/* the list scrolls in place past about eight and a half rows (extension.js rowsBox, the shared .lb-scroll styles);
+   their own row, when they're further down, sits under it */
+.wf-rows { position: relative; }
+.wf-own { margin-top: 2px; border-top: 1px dashed var(--axis); }
+.wf-own > .wf-row { border-top: 0; }
+.wf-empty { padding: 6px 0; font-size: 13.5px; }
+.wf-note { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .wf-meter i, .wf-bar { transition: width 0.3s; }
+}

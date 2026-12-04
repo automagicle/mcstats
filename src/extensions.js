@@ -33,6 +33,7 @@
 import * as mmocoreServer from '../public/extensions/mmocore/server.js';
 import * as luckpermsServer from '../public/extensions/luckperms/server.js';
 import * as wysterncombatServer from '../public/extensions/wysterncombat/server.js';
+import * as wysternfishingServer from '../public/extensions/wysternfishing/server.js';
 
 export const EXTENSIONS = {
   eggsmp: {
@@ -99,6 +100,20 @@ export const EXTENSIONS = {
         about: 'How bounties read on the board and in tiles. Hovering one always shows the exact amount.',
       },
       nofeed: { section: 'Bounties', name: 'No bounty activity', about: 'Leave out the feed of bounties raised and claimed and streaks reached, and the bounty hunters.' },
+    },
+  },
+  wysternfishing: {
+    name: 'WysternCraft Fishing',
+    about: 'For servers with the WysternFishing plugin: a Fishing card on each player’s page with their catches, unique catches and sea creatures, where they rank on the server, how far they are from the top, their catches over time, and the server’s top fishers. Needs the Paper plugin (mod 2.11.0) and PlaceholderAPI; switched on by itself the first time it reports fishing.',
+    scripts: ['/extensions/wysternfishing/extension.js'],
+    styles: ['/extensions/wysternfishing/extension.css'],
+    server: wysternfishingServer,
+    // switched on by itself, once, by the first upload with WysternFishing's numbers (src/gear.js, server.wants)
+    auto: true,
+    // its place in the layout (src/layout.js; extension.js has the same with its name): a Fishing card on player pages,
+    // after Combat (and the WysternCraft Combat extension's Bounty card), before Activity
+    layout: {
+      player: { after: 'wanted', sections: [['fishing', 'full']] },
     },
   },
   mmocore: {

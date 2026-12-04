@@ -428,6 +428,37 @@ export const MIGRATIONS = [
       sql.exec('CREATE INDEX IF NOT EXISTS pvp_history_ts ON pvp_history (ts)');
     },
   },
+  {
+    // Fishing (the WysternCraft Fishing extension, public/extensions/wysternfishing/server.js; mod 2.11.0, Paper with
+    // WysternFishing): each player's latest catches, unique catches and sea creatures (with their ranks), a row whenever
+    // one of the counts changed, for their catches over time, and the plugin's own top ten of each (one row per kind,
+    // as the mod last sent it). Kept for every server, whether or not it has the extension.
+    v: 13,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS fishing_stats (
+        name       TEXT PRIMARY KEY,
+        uuid       TEXT,
+        ts         INTEGER NOT NULL,
+        catches    INTEGER,
+        uniq       INTEGER,
+        creatures  INTEGER,
+        data       TEXT NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS fishing_history (
+        name       TEXT NOT NULL,
+        ts         INTEGER NOT NULL,
+        catches    INTEGER,
+        uniq       INTEGER,
+        creatures  INTEGER
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS fishing_history_name ON fishing_history (name, ts)');
+      sql.exec(`CREATE TABLE IF NOT EXISTS fishing_top (
+        kind  TEXT PRIMARY KEY,
+        ts    INTEGER NOT NULL,
+        data  TEXT NOT NULL
+      )`);
+    },
+  },
 ];
 
 // The table behind /mcstats connect (src/connect.js). Only adds what is missing.

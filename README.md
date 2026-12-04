@@ -291,6 +291,18 @@ with the first upload that has it (`auto`, through the extension's `wants` hook 
 - `GET /api/pvp/summary` (everyone, the currency, the feed, the hunters) and `GET /api/pvp/player?name=` (one player,
   their history, place and claims), only where it's on; hidden players are left out.
 
+**WysternCraft Fishing** (`public/extensions/wysternfishing/`): for servers with the WysternFishing plugin. The Paper
+plugin (2.11.0, with PlaceholderAPI) sends each online player's catches, unique catches and sea creatures with their
+ranks (`rpg.fishing`), and one player's report carries the plugin's top ten of each ([mod/README.md](mod/README.md)).
+It's kept for every server (`fishing_stats`, `fishing_history` a row whenever a count changed, `fishing_top`; schema
+v13), and the extension switches itself on with the first upload that has it. With it on, a player's page gets a
+**Fishing** card after Combat (and the Bounty card): their three counts, each with their place on the server, a bar to
+#1 and how many behind; a click on one picks what the rest follows: that count over 90 days, and the top fishers (the
+plugin's own list, which counts players the site hasn't seen; until the mod has sent it, one worked out from the
+players reported, said underneath), with them highlighted and their own row added when they're further down. A rank
+the plugin didn't give is worked out the same way. `GET /api/fishing/player?name=`, only where it's on; hidden players
+are left out.
+
 **Teams from the game** (Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
 groups**, **MMOCore guilds** or **MMOCore classes** (named and coloured as MMOCore has them, read from the `rpg`
 table). With any of the last three, `src/teamsync.js` keeps the current season's roster and

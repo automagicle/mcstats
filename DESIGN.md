@@ -337,6 +337,8 @@ in-game tooltip), it follows the in-game tooltip exception above.
 WysternCraft Combat (`.wk-…`) gives bounties gold (`--series-3`) and kill streaks orange (`--series-2`, with a small
 flame), so they read apart from the accent and from teams; the most wanted gets a gold-tinted panel at the top of the
 bounty board, and its Bounties now tiles fill their section edge to edge like the Activity page's.
+WysternCraft Fishing (`.wf-…`) is sea blue-green (`--wf-sea`, a token of its own with light and dark values); its three
+counts are buttons in a joined strip like the player page's tiles, the picked one with a sea-coloured line under it.
 
 Admin → Extensions is a section of its own (`.adm-extension-…`): the extensions' switches in one card, then a card per extension
 headed by its name (15px/700 with a muted "settings"), its settings in a 640px column under 12px/700 uppercase

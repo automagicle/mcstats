@@ -131,7 +131,7 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 
 ## Extensions
 
-Optional per-server features (eggsmp, advancements, mmocore, wysterncombat), called **extensions** everywhere: Admin →
+Optional per-server features (eggsmp, advancements, mmocore, wysterncombat, wysternfishing), called **extensions** everywhere: Admin →
 Extensions (`#/admin/extensions`), the code, the stored settings (`EXTENSIONS`, `EXTENSION_OPTS`, `EXTENSIONS_AUTO`),
 API fields and `/extensions/` paths. They used to be called add-ons; the old names still work (README → Extensions
 lists how: a Tenant migration, layout ids, a redirect from `/addons/`, API aliases, `window.MCS_ADDONS`). Don't add

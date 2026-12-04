@@ -338,6 +338,7 @@ PlaceholderAPI is found; saved changes are picked up within a few seconds:
 | `collections_prefix` | The collections plugin's placeholder prefix (2.9.0; default `wysterncollections`) |
 | `collections_<category>` | Its collections in that category, by id, separated by commas (2.9.0), e.g. `collections_mining=cobblestone,coal,diamond` |
 | `wysternkills` | `auto` (the default, and what a file from before 2.10.0 gets): WysternKills' bounties and PvP stats whenever its placeholders are there; `off`: never |
+| `wysternfishing` | `auto` (the default, and what a file from before 2.11.0 gets): WysternFishing's catches whenever its placeholders are there; `off`: never |
 
 **Whatever you set there is shown to everyone who can see the dashboard.** Never add `%player_ip%` or anything else
 private.
@@ -370,6 +371,13 @@ the ids from its collections.yml under their categories.
 deaths, kdr }`, from `%wysternkills_bounty%`, `_bounty_formatted%`, `_bounty_short%`, `_rank%` (left out when it's `-`,
 no bounty), `_streak%`, `_kills%`, `_deaths%` and `_kdr%`. It's asked for only while PlaceholderAPI has the
 `wysternkills` expansion registered. The dashboard's WysternCraft Combat extension shows it.
+
+**WysternFishing** (2.11.0) goes with the RPG stats as `fishing: { catches, unique, creatures, rank: { catches?, unique?,
+creatures? }, top? }`, from `%wysternfishing_catches%`, `_unique%`, `_creatures%` and `_rank_<kind>%` (left out when
+it's `-`, unranked). `top` is the plugin's top ten of each kind, `{ kind: [[name, value]] }` from
+`%wysternfishing_top_<kind>_<n>_name%` and `_value%`, read at most once a minute; since it's the same for everyone, it
+goes only with the report of the online player whose UUID sorts first. It's asked for only while PlaceholderAPI has the
+`wysternfishing` expansion registered. The dashboard's WysternCraft Fishing extension shows it.
 
 ## Troubleshooting
 
@@ -426,9 +434,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.10.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.10.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.10.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.11.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.11.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.11.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version
