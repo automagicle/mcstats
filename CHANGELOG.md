@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- **Combat page: click a row on the Bounty board, Kill streaks or Bounty hunters** (or the Most wanted box) to open
+  that player's page at their Combat stats. Rows light up on hover, as on the Activity leaderboard; the name itself
+  still opens their card.
 - **Custom enchantments show by name in item tooltips.** One the server has no name for (a datapack's or plugin's,
   like Lifesteal) showed as "enchantment.minecraft.lifesteal V"; it now shows as "Lifesteal V", and a level past X
   as its number.

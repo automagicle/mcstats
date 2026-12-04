@@ -436,6 +436,8 @@ function extensions(hook, ...args) {
       rosterLoad, activityTeams, activityTeam, archived,
       // items as the rest of the page shows them: name in its colors, the game's tooltip
       gearItemLook, itemTip, itemTipNode, mcRuns, dur, sv, nowSec,
+      // a player's page opened at one of its cards ('combat'), and its data fetched ahead on hover
+      playerAt, prefetchPlayer,
       // for an extension's own page: arrange its sections and tiles by Admin → Layout & UI
       arrangeLayout,
       // names drawn again (after an extension's name tags have loaded)
@@ -3350,6 +3352,24 @@ function fetchPlayer(uuid, fresh = false) {
   return promise;
 }
 const prefetchPlayer = (uuid) => fetchPlayer(uuid).catch(() => {});
+// Opens a player's page at one of its cards (data-sec, e.g. 'combat'), as a row on the Combat page's smaller boards
+// does: the address stays #/player/<uuid>, and the page scrolls to the card once it's drawn (playerJumpDone).
+let playerJump = null;
+function playerAt(uuid, sec) {
+  if (!uuid) return;
+  playerJump = { uuid: uuid.toLowerCase(), sec, at: Date.now() };
+  location.hash = `#/player/${uuid}`;
+}
+function playerJumpDone(uuid) {
+  const j = playerJump;
+  if (!j || j.uuid !== String(uuid).toLowerCase()) return;
+  playerJump = null;
+  if (Date.now() - j.at > 15000) return; // the page took too long: they've likely scrolled themselves by now
+  const card = $(`#view-player [data-sec="${j.sec}"]`);
+  if (!card || card.hidden || !card.offsetParent) return;
+  const bar = $('.top')?.getBoundingClientRect().height || 0;
+  window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - bar - 12, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
 
 function setHead(img, name) {
   if (img.dataset.name === name) return;
@@ -3458,7 +3478,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   renderPlayerName();
   renderPlayerModel(player.name, r.gear);
   renderPlayerExtensions(player.name, r.gear);
-  renderPlayerCombat(player.name).catch((e) => console.error('combat card:', e));
+  renderPlayerCombat(player.name).catch((e) => console.error('combat card:', e)).finally(() => playerJumpDone(player.uuid));
   renderPlayerAdvancements(player.name).catch((e) => console.error('advancements card:', e));
   setCounter($('#p-total'), dur(total), total, animate);
   $('#p-total-sub').textContent = `${dur(week)} in the ${archived() ? 'final' : 'last'} 7 days`;

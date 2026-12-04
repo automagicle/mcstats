@@ -25,7 +25,7 @@
 //   extension.css   its styles
 //   server.js       its part in the Worker: keeps what the mod sends, and answers its routes
 (() => {
-  let el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived;
+  let el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived, playerAt, prefetchPlayer;
 
   // How the server's admins set it up (Admin → Extensions): what the leaderboard opens on, the currency symbol, how
   // amounts read, and whether the feed shows.
@@ -74,6 +74,19 @@
   // a list that scrolls in place past about ten rows
   const scroller = (...kids) => el('div', { class: 'wk-scroll', tabindex: '0' }, ...kids);
 
+  // A whole row (or the most wanted box) opens the player's page at its Combat card, like the Activity leaderboard's
+  // rows open theirs; the name itself still opens their card. Enter does the same for the keyboard.
+  const goes = (node, uuid) => {
+    if (!uuid || !playerAt) return node;
+    node.classList.add('wk-go');
+    node.tabIndex = 0;
+    node.title = node.title ? `${node.title}\nOpen their combat stats` : 'Open their combat stats';
+    node.addEventListener('click', (e) => { if (!e.target.closest('a, button, select, input')) playerAt(uuid, 'combat'); });
+    node.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === node) playerAt(uuid, 'combat'); });
+    node.addEventListener('pointerenter', () => prefetchPlayer?.(uuid));
+    return node;
+  };
+
   const wanted = (d = data) => (d?.players || []).filter((p) => p.bounty > 0).sort((a, b) => b.bounty - a.bounty || a.name.localeCompare(b.name));
 
   /* ---------- the Combat page ---------- */
@@ -105,20 +118,20 @@
     const sub = list.length ? `${plural(list.length, 'player')} with a bounty` : 'from WysternKills';
     if (!list.length) return el('div', {}, head('Bounty board', sub), none('Nobody has a bounty right now. They show up here as soon as one is placed.'));
     const [top, ...rest] = list;
-    const most = el('div', { class: 'wk-top' },
+    const most = goes(el('div', { class: 'wk-top' },
       headImg(top.name, 48, { class: 'wk-top-head' }),
       el('div', { class: 'wk-top-main' },
         el('div', { class: 'wk-top-tag' }, icon(COIN, 12), 'Most wanted'),
         el('div', { class: 'wk-top-name' }, teamName(playerLink(el('a', { text: shownName(top.name) }), top.uuid, top.name), top.name), streakTag(top.streak)),
         el('div', { class: 'wk-top-sub' }, [Number.isFinite(top.kills) ? plural(top.kills, 'kill') : null, `${kd(top)} K/D`, asOf(top)].filter(Boolean).join(' · '))),
-      el('div', { class: 'wk-top-bounty', title: top.bounty_text ? `In game: ${top.bounty_text}` : money(top.bounty, { full: true }), text: money(top.bounty) }));
+      el('div', { class: 'wk-top-bounty', title: top.bounty_text ? `In game: ${top.bounty_text}` : money(top.bounty, { full: true }), text: money(top.bounty) })), top.uuid);
     const max = top.bounty;
-    const rows = rest.map((p, i) => el('li', { class: 'wk-row', title: asOf(p) },
+    const rows = rest.map((p, i) => goes(el('li', { class: 'wk-row', title: asOf(p) },
       el('span', { class: 'wk-rank', text: String(i + 2) }),
       el('div', { class: 'wk-row-main' },
         el('div', { class: 'wk-row-top' }, who(p.name, p.uuid, 20), streakTag(p.streak)),
         el('div', { class: 'bar wk-bar', style: `width:${Math.max(2, (p.bounty / max) * 100)}%` })),
-      el('span', { class: 'wk-amount', title: p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty, { full: true }), text: money(p.bounty) })));
+      el('span', { class: 'wk-amount', title: p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty, { full: true }), text: money(p.bounty) })), p.uuid));
     return el('div', {}, head('Bounty board', sub), most, rows.length ? scroller(el('ol', { class: 'wk-list' }, ...rows)) : null);
   }
 
@@ -129,11 +142,11 @@
       .sort((a, b) => (b.streak || 0) - (a.streak || 0) || (b.best || 0) - (a.best || 0) || a.name.localeCompare(b.name));
     if (!list.length) return el('div', {}, head('Kill streaks'), none('No kill streaks yet.'));
     const on = list.filter((p) => p.streak > 0).length;
-    const row = (p, i) => el('li', { class: `wk-row wk-row-tight${p.streak > 0 ? '' : ' wk-past'}` },
+    const row = (p, i) => goes(el('li', { class: `wk-row wk-row-tight${p.streak > 0 ? '' : ' wk-past'}` },
       el('span', { class: 'wk-rank', text: String(i + 1) }), who(p.name, p.uuid, 18),
       p.streak > 0
         ? el('span', { class: `wk-streak big${p.streak >= 10 ? ' hot' : ''}`, title: `On a ${p.streak}-kill streak now${p.best > p.streak ? ` (best ${int(p.best)})` : ''}` }, icon(FLAME, 13), int(p.streak))
-        : el('span', { class: 'wk-best', title: 'The longest streak seen from them', text: `best ${int(p.best)}` }));
+        : el('span', { class: 'wk-best', title: 'The longest streak seen from them', text: `best ${int(p.best)}` })), p.uuid);
     return el('div', {},
       head('Kill streaks', on ? `${plural(on, 'player')} on one` : 'nobody on one right now'),
       scroller(el('ol', { class: 'wk-list' }, ...list.map(row))));
@@ -179,12 +192,12 @@
     if (!list.length) return el('div', {}, head('Bounty hunters'), none('Nobody has claimed a bounty yet.'));
     const max = list[0].amount || 1;
     return el('div', {}, head('Bounty hunters', 'most bounty claimed'),
-      scroller(el('ol', { class: 'wk-list' }, ...list.map((h, i) => el('li', { class: 'wk-row' },
+      scroller(el('ol', { class: 'wk-list' }, ...list.map((h, i) => goes(el('li', { class: 'wk-row' },
         el('span', { class: 'wk-rank', text: String(i + 1) }),
         el('div', { class: 'wk-row-main' },
           el('div', { class: 'wk-row-top' }, who(h.name, uuidOf(h.name), 20), el('span', { class: 'muted wk-count', text: `×${int(h.count)}` })),
           el('div', { class: 'bar wk-bar', style: `width:${Math.max(2, (h.amount / max) * 100)}%` })),
-        el('span', { class: 'wk-amount', title: money(h.amount, { full: true }), text: money(h.amount) }))))));
+        el('span', { class: 'wk-amount', title: money(h.amount, { full: true }), text: money(h.amount) })), uuidOf(h.name))))));
   }
 
   // nothing at all reported yet: every section stays hidden (the extension is on, but no server mod has sent any)
@@ -307,7 +320,7 @@
   (window.MCS_EXTENSIONS ||= []).push({
     id: 'wysterncombat',
     setup(h) {
-      ({ el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived } = h);
+      ({ el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived, playerAt, prefetchPlayer } = h);
     },
     combatLoad({ refresh } = {}) { return data && !refresh ? data : load(); },
     combatSection,

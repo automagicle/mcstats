@@ -27,6 +27,14 @@
 .wk-scroll { max-height: 372px; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: thin; }
 .wk-scroll:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
 
+/* rows and the most wanted box that open the player's page (extension.js goes), lit on hover like the Activity
+   leaderboard's rows */
+.wk-go { cursor: pointer; transition: background-color 0.12s; }
+.wk-row.wk-go:hover, .wk-row.wk-go:focus-visible { background: var(--hover); }
+.wk-top.wk-go:hover, .wk-top.wk-go:focus-visible { background: color-mix(in srgb, var(--wk-gold) 16%, var(--surface)); }
+.wk-go:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .wk-go { transition: none; } }
+
 /* the most wanted, at the top of the board */
 .wk-top {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px;
