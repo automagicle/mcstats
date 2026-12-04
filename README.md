@@ -273,12 +273,16 @@ player, and `pvp_history`, a row whenever one of the numbers changed; schema v12
 with the first upload that has it (`auto`, through the extension's `wants` hook in `src/gear.js`). With it on:
 
 - **The Combat page** gets five sections between Teams and the chart (each one Admin → Layout & UI can move, size or
-  hide): **Bounties now** (tiles: the total on everyone's heads, the most wanted, the hottest streak, bounties claimed),
+  hide): **Bounties now** (tiles: the total on everyone's heads, the hottest streak, the most kills, PvP kills in all),
   the **Bounty board** (the most wanted large at the top, then everyone with a bounty, largest first), **Kill streaks**
-  (now, and the best seen in the history), **Bounty activity** (raised, claimed, taken off, streak milestones and ended
-  streaks, worked out by comparing each history row with the one before it) and **Bounty hunters** (who claimed the
-  most). A bounty that went down while its owner's PvP deaths went up was claimed; who claimed it is the killer the
+  (one list: who's on one now, longest first, then the best seen in the history, each row saying its best),
+  **Bounty activity** (raised, claimed, taken off, streak milestones and ended streaks, worked out by comparing each
+  history row with the one before it) and **Bounty hunters** (who claimed the most); those last two only once they
+  have something in them. In the **Kills and deaths over time** chart, kills that claimed a bounty are a gold part of
+  each bar (app.js's `combatSeries` hook; the summary's `claims` are those deaths' ids). A bounty that went down while its owner's PvP deaths went up was claimed; who claimed it is the killer the
   death log has for them between the two uploads (the mod sends at most once a minute).
+- Without teams in the chart, every kill by a player is its own part of the chart's bars, in the accent, on every
+  server; and in the death log a kill's sword and the line beside it are red, whatever the killer's team.
 - **The Combat leaderboard** gets a switch: *This range* (the death log, as before) or *WysternKills* (the plugin's
   all-time kills, deaths, K/D, streak and bounty, each sortable). Admins pick which it opens on; a visitor's pick is
   remembered. This is app.js's `combatBoard` hook; `combatLoad` and `combatSection` are the Combat page's others.

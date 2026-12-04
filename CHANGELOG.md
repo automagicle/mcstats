@@ -43,6 +43,12 @@ server with web chat and Liveview off. [Details](mod/CHANGELOG.md#294-2026-12-03
 
 ### Website
 
+- **Combat page:** in the kills and deaths chart, kills by players are their own part of each bar in the accent colour
+  (where no teams are shown in it), and with the WysternCraft Combat extension, kills that claimed a bounty are a gold
+  part. In the death log, a kill's sword and the line beside it are red, whatever team the killer is on.
+- **WysternCraft Combat:** the tiles are what's on everyone's heads, the hottest streak, the most kills and PvP kills
+  (the most wanted is already the board's headline); kill streaks are one list (who's on one now, then the best seen,
+  each with their best); Bounty activity and Bounty hunters only show once they have something in them.
 - **WysternCraft Fishing extension** for servers with the WysternFishing plugin (needs mod 2.11.0): each player's page
   gets a Fishing card after Combat with their catches, unique catches and sea creatures, where they rank on the server
   and how far behind #1 they are, that count over time, and the server's top fishers with them highlighted (their own

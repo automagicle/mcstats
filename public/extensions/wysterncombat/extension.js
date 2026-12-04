@@ -3,11 +3,12 @@
 //
 // With it switched on for a server (src/extensions.js; it switches itself on the first time the mod reports bounties),
 //   - the Combat page gets, between Teams and the chart:
-//       Bounties now      tiles: what's on everyone's heads, the most wanted, the hottest streak, bounties claimed
+//       Bounties now      tiles: what's on everyone's heads, the hottest streak, the most kills, PvP kills in all
 //       Bounty board      everyone with a bounty, the most wanted first and largest
-//       Kill streaks      who's on one now, and the best streaks seen
-//       Bounty activity   bounties raised and claimed, streaks reached and ended, newest first
-//       Bounty hunters    who has claimed the most
+//       Kill streaks      who's on one now, then the best streaks seen (one list)
+//       Bounty activity   bounties raised and claimed, streaks reached and ended, newest first (once there are any)
+//       Bounty hunters    who has claimed the most (once anyone has)
+//     and its chart's bars show the kills that claimed a bounty in gold (combatSeries)
 //     (each a section Admin → Layout & UI can move, size, rename or hide)
 //   - the Combat leaderboard can count WysternKills' kills, deaths, K/D, streaks and bounties (all time) instead of
 //     the death log's for the range picked; the admins choose which it opens on, visitors can switch
@@ -83,24 +84,20 @@
   }
 
   function nowTiles() {
+    // (the most wanted is the board's own headline, so it isn't a tile too)
     const list = wanted();
     const total = list.reduce((t, p) => t + p.bounty, 0);
-    const top = list[0];
     const hot = [...data.players].sort((a, b) => (b.streak || 0) - (a.streak || 0))[0];
     const best = [...data.players].sort((a, b) => (b.best || 0) - (a.best || 0))[0];
-    const claims = data.events.filter((e) => e.kind === 'claimed');
-    const claimed = data.hunters.reduce((t, h) => t + h.amount, 0);
-    const claimCount = data.hunters.reduce((t, h) => t + h.count, 0) || claims.length;
+    const killer = [...data.players].sort((a, b) => (b.kills || 0) - (a.kills || 0) || (b.kdr || 0) - (a.kdr || 0))[0];
     const kills = data.players.reduce((t, p) => t + (p.kills || 0), 0);
     return el('div', { class: 'wk-tiles' },
       tile('On heads now', list.length ? money(total) : '–', list.length ? `on ${plural(list.length, 'player')}` : 'no bounties right now', 'gold', money(total, { full: true })),
-      tile('Most wanted', top ? money(top.bounty) : '–', top ? who(top.name, top.uuid, 16) : 'nobody yet', 'gold', top ? money(top.bounty, { full: true }) : null),
       hot?.streak > 0
         ? tile('Hottest streak', int(hot.streak), who(hot.name, hot.uuid, 16), 'flame')
         : tile('Best streak', best?.best ? int(best.best) : '–', best?.best ? who(best.name, best.uuid, 16) : 'no streaks yet', 'flame'),
-      !opts().nofeed && claimCount
-        ? tile('Bounties claimed', money(claimed), plural(claimCount, 'bounty', 'bounties'), '', money(claimed, { full: true }))
-        : tile('PvP kills', int(kills), `by ${plural(data.players.filter((p) => p.kills > 0).length, 'player')}`));
+      tile('Most kills', killer?.kills ? int(killer.kills) : '–', killer?.kills ? who(killer.name, killer.uuid, 16) : 'no kills yet', 'kills'),
+      tile('PvP kills', int(kills), `by ${plural(data.players.filter((p) => p.kills > 0).length, 'player')}`));
   }
 
   function board() {
@@ -126,17 +123,20 @@
   }
 
   function streaks() {
-    const on = data.players.filter((p) => p.streak > 0).sort((a, b) => b.streak - a.streak);
-    const best = data.players.filter((p) => p.best > 0).sort((a, b) => b.best - a.best).slice(0, 5);
-    if (!on.length && !best.length) return el('div', {}, head('Kill streaks'), none('No kill streaks yet.'));
-    const row = (p, n, i) => el('li', { class: 'wk-row wk-row-tight' },
+    // one list: whoever's on a streak now, longest first, then the best ones seen from players not on one now (their
+    // best in grey; for a streak now, its best is in the hover text, to keep names readable in a narrow column)
+    const list = data.players.filter((p) => p.streak > 0 || p.best > 0)
+      .sort((a, b) => (b.streak || 0) - (a.streak || 0) || (b.best || 0) - (a.best || 0) || a.name.localeCompare(b.name));
+    if (!list.length) return el('div', {}, head('Kill streaks'), none('No kill streaks yet.'));
+    const on = list.filter((p) => p.streak > 0).length;
+    const row = (p, i) => el('li', { class: `wk-row wk-row-tight${p.streak > 0 ? '' : ' wk-past'}` },
       el('span', { class: 'wk-rank', text: String(i + 1) }), who(p.name, p.uuid, 18),
-      el('span', { class: `wk-streak big${n >= 10 ? ' hot' : ''}` }, icon(FLAME, 13), int(n)));
+      p.streak > 0
+        ? el('span', { class: `wk-streak big${p.streak >= 10 ? ' hot' : ''}`, title: `On a ${p.streak}-kill streak now${p.best > p.streak ? ` (best ${int(p.best)})` : ''}` }, icon(FLAME, 13), int(p.streak))
+        : el('span', { class: 'wk-best', title: 'The longest streak seen from them', text: `best ${int(p.best)}` }));
     return el('div', {},
-      head('Kill streaks', on.length ? `${plural(on.length, 'player')} on one` : 'nobody on one right now'),
-      on.length ? scroller(el('ol', { class: 'wk-list' }, ...on.map((p, i) => row(p, p.streak, i)))) : null,
-      best.length ? el('h3', { class: 'wk-h3', text: 'Best streaks' }) : null,
-      best.length ? el('ol', { class: 'wk-list' }, ...best.map((p, i) => row(p, p.best, i))) : null);
+      head('Kill streaks', on ? `${plural(on, 'player')} on one` : 'nobody on one right now'),
+      scroller(el('ol', { class: 'wk-list' }, ...list.map(row))));
   }
 
   // One feed line: an icon, what happened (names linked), and when.
@@ -194,9 +194,18 @@
     if (id === 'pvpnow') return nowTiles();
     if (id === 'bounties') return board();
     if (id === 'streaks') return streaks();
-    if (id === 'bountyfeed') return opts().nofeed ? null : feed();
-    if (id === 'hunters') return opts().nofeed ? null : hunters();
+    // (the feed and the hunters only once there's something in them)
+    if (id === 'bountyfeed') return opts().nofeed || !data.events.length ? null : feed();
+    if (id === 'hunters') return opts().nofeed || !data.hunters.length ? null : hunters();
     return null;
+  }
+
+  // A part of their own in the Combat chart's bars: kills that claimed a bounty (the deaths the server found claims
+  // for), in gold. Kills of either kind count here first, so they aren't counted again as PvP kills.
+  function combatSeries() {
+    if (!ready() || !data.claims?.length) return null;
+    const claimed = new Set(data.claims);
+    return [{ key: 'bounty', label: 'Bounty kills', color: 'var(--series-3)', is: (d) => claimed.has(d.id) }];
   }
 
   // The Combat leaderboard's other count: WysternKills' own, all time.
@@ -303,6 +312,7 @@
     combatLoad({ refresh } = {}) { return data && !refresh ? data : load(); },
     combatSection,
     combatBoard,
+    combatSeries,
     playerSection,
     // the sections it adds, with their names, for Admin → Layout & UI (src/extensions.js has the same for the Worker)
     //   [id, name, glyph, renamable, note, width, hidden at first?]
@@ -310,7 +320,7 @@
       combat: {
         after: 'score',
         sections: [
-          ['pvpnow', 'Bounties now', 'tiles', false, 'What’s on everyone’s heads, the most wanted, the hottest streak and bounties claimed (WysternKills).', 'full'],
+          ['pvpnow', 'Bounties now', 'tiles', false, 'What’s on everyone’s heads, the hottest streak, the most kills and every PvP kill (WysternKills).', 'full'],
           ['bounties', 'Bounty board', 'rows', false, 'Everyone with a bounty, the most wanted first.', 'wide'],
           ['streaks', 'Kill streaks', 'rows', false, 'Who’s on a streak now, and the best seen.', 'narrow'],
           ['bountyfeed', 'Bounty activity', 'rows', false, 'Bounties raised and claimed, streaks reached and ended. Not with “No bounty activity”.', 'half'],

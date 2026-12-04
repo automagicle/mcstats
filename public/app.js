@@ -281,7 +281,7 @@ function writeTeamStyles() {
     return `.team-${id}{color:${c}}.team-dot.team-${id},.bar.team-${id},.fb-kills.fb-${id},.fb-key.fb-kills.fb-${id}{background:${c}}`
       + `.dbar.team-${id}{fill:${c}}.line-${id}{fill:none;stroke:${c};stroke-width:1.25;stroke-linejoin:round;stroke-linecap:round}`
       + `.area-${id}{fill:${c};opacity:.3}.fb-own.fb-${id},.fb-other.fb-${id},.fb-all.fb-${id}{--c:${c}}.fb-count.fb-${id} strong,.fb-end.fb-${id} strong{color:${c}}`
-      + `.dl-row.by-${id}{border-left-color:${c}}.dl-row.by-${id} .dl-icon,.adm-team-${id} .adm-ign{color:${c}}`
+      + `.adm-team-${id} .adm-ign{color:${c}}`
       + `.heat-${id}{--lv1:color-mix(in oklab,${c} 30%,var(--lv0));--lv2:color-mix(in oklab,${c} 55%,var(--lv0));--lv3:color-mix(in oklab,${c} 78%,var(--lv0));--lv4:${c}}`;
   }).join('\n');
   sheet.textContent = `:root{${vars((t) => t.color)}}\n`
@@ -402,6 +402,8 @@ $('#name-toggle').addEventListener('click', (e) => {
 //                             (and again each minute while it's open, with refresh: true)
 //   combatSection(id, view) -> node|null  one of the sections the extension adds to the Combat page (`layout.combat`);
 //                             view is what the page shows ({ from, to, rows, all })
+//   combatSeries()         -> [{ key, label, color, is(death) }]  parts of their own in the Combat chart's bars, ahead
+//                             of the site's (a death counts in the first part it fits)
 //   combatBoard()          -> { label, note, title?, players: [{ name, kills, deaths, kd, active?, …more }], cols: [{ key,
 //                             label, hint, first (1 or -1), text(p), title?(p), bar? }], first?: true } | null
 //                             a count of its own the Combat leaderboard can show instead of the death log's (a switch
@@ -6061,21 +6063,19 @@ function renderFactionBar() {
 
 /* kills and deaths over time */
 
-// What a death can be, for the chart: a kill by one of the teams, or anything else.
-// Without factions (an earlier season) it's kills by players and everything else.
+// What a death can be, for the chart: a kill by one of the teams, or anything else. Without teams shown in the chart
+// (none this season, or none the admin page gives a series), every kill by a player is one part, in the accent.
+// Extensions' parts come first (the WysternCraft Combat extension: kills that claimed a bounty), so a death counts in
+// the first part it fits.
 function combatSeries() {
-  if (!roster.size) {
-    return [
-      { key: 'pvp', label: 'Killed by a player', color: 'var(--series-1)', is: (d) => !!d.killer },
-      { key: 'other', label: 'Other deaths', color: 'var(--muted)', is: () => true },
-    ];
-  }
+  const extra = extensions('combatSeries').flat().filter((s) => s && s.key && typeof s.is === 'function');
+  const pvp = { key: 'pvp', label: 'Killed by a player', color: 'var(--series-1)', is: (d) => !!d.killer };
+  const other = { key: 'other', label: 'Other deaths', color: 'var(--muted)', is: () => true };
+  const shown = roster.size ? teams.filter((t) => t.chart) : [];
+  if (!shown.length) return [...extra, pvp, other];
   // a kill by each team the admin page gives a series of its own, and everything else
   const by = (team) => (d) => d.killer && teamAt(d.killer, d.ts) === team && teamAt(d.victim, d.ts) !== team;
-  return [
-    ...teams.filter((t) => t.chart).map((t) => ({ key: t.id, label: `${t.short} kills`, color: teamVar(t.id), is: by(t.id) })),
-    { key: 'other', label: 'Other deaths', color: 'var(--muted)', is: () => true },
-  ];
+  return [...extra, ...shown.map((t) => ({ key: t.id, label: `${t.short} kills`, color: teamVar(t.id), is: by(t.id) })), other];
 }
 
 function renderCombatChart() {

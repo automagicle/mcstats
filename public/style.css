@@ -1806,12 +1806,11 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
   color: var(--ink-2);
 }
 .dl-row:hover { background: var(--hover); }
-.dl-row.by-red { border-left-color: var(--team-red); }
-.dl-row.by-blue { border-left-color: var(--team-blue); }
 .dl-icon { display: flex; padding-top: 2px; color: var(--muted); }
-.dl-row.pvp .dl-icon { color: var(--ink); }
-.dl-row.by-red .dl-icon { color: var(--team-red); }
-.dl-row.by-blue .dl-icon { color: var(--team-blue); }
+/* a kill by a player: its sword and the line beside it in red, whatever team the killer is on (a team's own colour,
+   often grey, said little here) */
+.dl-row.pvp { border-left-color: var(--critical); }
+.dl-row.pvp .dl-icon { color: var(--critical); }
 .dl-text { min-width: 0; overflow-wrap: anywhere; }
 .dl-text .msg-name { font-weight: 600; text-decoration: none; }
 .dl-text a.msg-name:hover { text-decoration: underline; }

@@ -104,6 +104,7 @@ function currencyOf(texts) {
 //     streak   { streak }                 they reached a kill streak milestone (3, 5, 10, …)
 //     ended    { streak, by? }            a streak of 3 or more ended with their death
 //   hunters: { killer name: { amount, count } }
+//   claims: the ids of the deaths (src/combat.js) that claimed a bounty, for the Combat chart's bounty kills
 async function feed(db, hiddenSet) {
   const { results } = await db.prepare(
     `SELECT h.name, ${canonName('h.name')} AS main, h.ts, h.bounty, h.streak, h.deaths,
@@ -113,18 +114,21 @@ async function feed(db, hiddenSet) {
   const oldest = results.length ? results.at(-1).ts : Math.floor(Date.now() / 1000);
   // PvP deaths since then, to say who claimed each bounty and ended each streak
   const { results: kills } = await db.prepare(
-    `SELECT ts_ms, victim, killer FROM deaths WHERE killer IS NOT NULL AND uncounted = 0 AND ts_ms >= ? ORDER BY ts_ms`
+    `SELECT id, ts_ms, victim, killer FROM deaths WHERE killer IS NOT NULL AND uncounted = 0 AND ts_ms >= ? ORDER BY ts_ms`
   ).bind((oldest - 86400) * 1000).all();
-  const killerOf = (victim, fromMs, toMs) => {
-    let by = null;
+  // the death that did it: the last PvP death of theirs in that time (null when the death log has none, or the killer
+  // is hidden)
+  const deathOf = (victim, fromMs, toMs) => {
+    let found = null;
     for (const d of kills) {
       if (d.ts_ms > toMs) break;
-      if (d.ts_ms >= fromMs && d.victim.toLowerCase() === victim.toLowerCase()) by = d.killer;
+      if (d.ts_ms >= fromMs && d.victim.toLowerCase() === victim.toLowerCase()) found = d;
     }
-    return by && !hiddenSet.has(by.toLowerCase()) ? by : null;
+    return found && !hiddenSet.has(found.killer.toLowerCase()) ? found : null;
   };
   const events = [];
   const hunters = {};
+  const claims = [];
   for (const h of results) {
     if (!h.prev || hiddenSet.has(String(h.main).toLowerCase())) continue; // the first row is where they started
     let prev;
@@ -132,14 +136,16 @@ async function feed(db, hiddenSet) {
     const [pTs, pBounty, pStreak, pDeaths] = prev;
     const died = h.deaths != null && pDeaths != null && h.deaths > pDeaths;
     const base = { name: h.main, ts: h.ts };
-    let by;
-    const who = () => (by === undefined ? (by = died ? killerOf(h.name, pTs * 1000 - 5000, h.ts * 1000 + CLAIM_LAG_MS) : null) : by);
+    let death;
+    const killing = () => (death === undefined ? (death = died ? deathOf(h.name, pTs * 1000 - 5000, h.ts * 1000 + CLAIM_LAG_MS) : null) : death);
+    const who = () => killing()?.killer || null;
     if (h.bounty != null && pBounty != null && h.bounty !== pBounty) {
       if (h.bounty > pBounty) events.push({ ...base, kind: 'raised', from: pBounty, to: h.bounty });
       else if (died) {
         const amount = Math.round((pBounty - h.bounty) * 100) / 100;
         events.push({ ...base, kind: 'claimed', amount, from: pBounty, to: h.bounty, ...(who() && { by: who() }) });
         if (who()) {
+          claims.push(killing().id);
           const k = (hunters[who()] ??= { amount: 0, count: 0 });
           k.amount += amount;
           k.count++;
@@ -152,7 +158,7 @@ async function feed(db, hiddenSet) {
       if (h.streak < pStreak && pStreak >= 3 && died) events.push({ ...base, kind: 'ended', streak: pStreak, ...(who() && { by: who() }) });
     }
   }
-  return { events, hunters };
+  return { events, hunters, claims };
 }
 
 const hiddenNames = async (db) => new Set((await db.prepare('SELECT name FROM hidden_players').all()).results.map((r) => String(r.name).toLowerCase()));
@@ -180,17 +186,20 @@ async function everyone(db) {
 
 // GET /api/pvp/summary
 //   { players: [{ name, uuid, ts, bounty?, bounty_text?, bounty_short?, rank?, streak?, best, kills?, deaths?, kdr? }],
-//     currency: { pre, suf }, events: [...] (see feed), hunters: [{ name, amount, count }] most claimed first }
+//     currency: { pre, suf }, events: [...] (see feed), hunters: [{ name, amount, count }] most claimed first,
+//     claims: [death id] the deaths that claimed a bounty }
 async function summary(env, url, { opts } = {}) {
   const db = env.DB;
   const [players, hidden] = await Promise.all([everyone(db), hiddenNames(db)]);
   // (with "No bounty activity", no feed and no hunters)
-  const { events, hunters } = opts?.nofeed ? { events: [], hunters: {} } : await feed(db, hidden);
+  // (the claims are worked out either way: the chart shows bounty kills even with "No bounty activity")
+  const { events, hunters, claims } = await feed(db, hidden);
   return json({
+    claims,
     players,
     currency: currencyOf(players.map((p) => p.bounty_text)),
-    events: events.slice(0, FEED),
-    hunters: Object.entries(hunters).map(([name, h]) => ({ name, ...h })).sort((a, b) => b.amount - a.amount || b.count - a.count).slice(0, 25),
+    events: opts?.nofeed ? [] : events.slice(0, FEED),
+    hunters: opts?.nofeed ? [] : Object.entries(hunters).map(([name, h]) => ({ name, ...h })).sort((a, b) => b.amount - a.amount || b.count - a.count).slice(0, 25),
   });
 }
 

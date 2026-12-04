@@ -48,6 +48,8 @@ describe('WysternCraft Combat', () => {
     ]);
     expect(sum.events[0].amount).toBe(5000);
     expect(sum.hunters).toEqual([{ name: 'Bob', amount: 5000, count: 1 }]);
+    // the death that claimed it, for the chart's bounty kills
+    expect(sum.claims).toEqual([900001]);
 
     // a player's own: their bounty over time, and the bounty they claimed
     const bob = await (await call(`/${s.slug}/api/pvp/player?name=Bob`, { cookie: viewer })).json();
@@ -63,6 +65,7 @@ describe('WysternCraft Combat', () => {
     expect((await admin(s, { extension_options: { wysterncombat: { nofeed: true } } })).status).toBe(200);
     const quiet = await (await call(`/${s.slug}/api/pvp/summary`, { cookie: viewer })).json();
     expect([quiet.events, quiet.hunters]).toEqual([[], []]);
+    expect(quiet.claims).toEqual([900001]); // the chart still shows bounty kills
 
     // switched off by an admin: it stays off, and its routes are gone
     expect((await (await admin(s, { extensions: [] })).json()).extensions).toEqual([]);
