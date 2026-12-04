@@ -66,6 +66,10 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	// and writes numbers as "1,234,567" (whole, with the server's thousands separator).
 	private static final String SKY_BANKER = "Sky_Banker";
 	private static final String[] BANK_DETAILS = { "balance", "purse", "limit", "level", "account", "interest_timer", "next_upgrade_cost", "space_left", "progress" };
+	// WysternKills (2.10.0): bounties, kill streaks and PvP kills, deaths and K/D from its placeholders, for the
+	// dashboard's WysternCraft Combat extension. Asked only while PlaceholderAPI has its expansion.
+	private static final String WYSTERN_KILLS = "wysternkills";
+	private static final String[] PVP_FIELDS = { "bounty", "bounty_formatted", "bounty_short", "rank", "streak", "kills", "deaths", "kdr" };
 	private static final List<String> DEFAULT_STATS = List.of("max_health", "max_mana", "max_stamina", "max_stellium",
 			"health_regeneration", "mana_regeneration", "stamina_regeneration", "stellium_regeneration", "attack_damage",
 			"attack_speed", "armor", "armor_toughness", "knockback_resistance", "movement_speed", "critical_strike_chance",
@@ -140,10 +144,16 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			# Which collections there are, by category: collections_<category>=id,id,id (blank: none).
 			# e.g. collections_mining=cobblestone,coal,iron_ingot,gold_ingot,diamond
 			#      collections_farming=wheat,carrot,potato
+
+			# WysternKills (2.10.0): each player's bounty, where it ranks, their kill streak and their PvP kills,
+			# deaths and K/D, for the dashboard's Combat page (the WysternCraft Combat extension).
+			# auto: sent whenever WysternKills' placeholders are there. off: never.
+			wysternkills=auto
 			""";
 
 	private record Settings(boolean enabled, String mmocoreFolder, List<String> stats, int skillSlots, List<String[]> extras,
-			boolean money, List<String[]> currencies, String collectionsPrefix, List<Map.Entry<String, List<String>>> collections) {
+			boolean money, List<String[]> currencies, String collectionsPrefix, List<Map.Entry<String, List<String>>> collections,
+			boolean wysternKills) {
 	}
 
 	// A player's collections as last read, and when.
@@ -166,6 +176,8 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	private final Path pluginsFolder;
 	private Plugin papi;
 	private Method setPlaceholders;
+	// PlaceholderAPI.isRegistered(identifier), where this PlaceholderAPI has it (null: assume every expansion is there)
+	private Method isRegistered;
 	private Settings settings;
 	private long settingsModified = Long.MIN_VALUE;
 	private long settingsCheckedAt;
@@ -199,6 +211,11 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		if (placeholders != papi) {
 			Class<?> api = Class.forName("me.clip.placeholderapi.PlaceholderAPI", true, placeholders.getClass().getClassLoader());
 			setPlaceholders = api.getMethod("setPlaceholders", OfflinePlayer.class, String.class);
+			try {
+				isRegistered = api.getMethod("isRegistered", String.class);
+			} catch (NoSuchMethodException e) {
+				isRegistered = null;
+			}
 			papi = placeholders;
 		}
 		Settings st = settings();
@@ -207,7 +224,8 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		boolean vault = st.money() && Bukkit.getPluginManager().isPluginEnabled("Vault");
 		boolean bank = st.money() && Bukkit.getPluginManager().isPluginEnabled(SKY_BANKER);
 		boolean collections = !st.collections().isEmpty();
-		if (!mmocore && st.extras().isEmpty() && !vault && !bank && st.currencies().isEmpty() && !collections) return null;
+		boolean pvp = st.wysternKills() && expansion(WYSTERN_KILLS);
+		if (!mmocore && st.extras().isEmpty() && !vault && !bank && st.currencies().isEmpty() && !collections && !pvp) return null;
 		Player player = Bukkit.getPlayer(serverPlayer.getUUID());
 		if (player == null) return null;
 
@@ -247,6 +265,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		if (vault) ask.add("%vault_eco_balance%");
 		if (bank) for (String d : BANK_DETAILS) ask.add("%skybanker_" + d + "%");
 		for (String[] c : st.currencies()) ask.add(c[1]);
+		if (pvp) for (String f : PVP_FIELDS) ask.add(wk(f));
 		resolve(player, ask, got);
 
 		// A second go for what the first one decides: each bound skill's level, and MythicLib's value of a stat
@@ -289,7 +308,51 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			JsonObject c = collections(player, st);
 			if (c != null) o.add("collections", c);
 		}
+
+		if (pvp) {
+			JsonObject k = pvp(got);
+			if (k != null) o.add("pvp", k);
+		}
 		return o.size() > 1 ? o : null;
+	}
+
+	// { bounty, bounty_text?, bounty_short?, rank?, streak, kills, deaths, kdr }: WysternKills' numbers for the
+	// player. bounty_text and bounty_short are the bounty as the plugin writes it ("$5,000", "5K"), so the dashboard
+	// shows the server's own currency. rank is left out when they have no bounty (the plugin says "-"). Null when
+	// none of the placeholders gave a number (the expansion is there but doesn't know them).
+	private static JsonObject pvp(Map<String, String> got) {
+		Number bounty = money(got, wk("bounty"));
+		Number kills = number(got, wk("kills"));
+		Number deaths = number(got, wk("deaths"));
+		if (bounty == null && kills == null && deaths == null) return null;
+		JsonObject k = new JsonObject();
+		putNumber(k, "bounty", bounty);
+		String text = value(got, wk("bounty_formatted"));
+		if (text != null) k.addProperty("bounty_text", clip(text, 32));
+		String shortText = value(got, wk("bounty_short"));
+		if (shortText != null) k.addProperty("bounty_short", clip(shortText, 16));
+		String rank = value(got, wk("rank"));
+		if (rank != null && !rank.equals("-")) putNumber(k, "rank", number(got, wk("rank")));
+		putNumber(k, "streak", number(got, wk("streak")));
+		putNumber(k, "kills", kills);
+		putNumber(k, "deaths", deaths);
+		putNumber(k, "kdr", number(got, wk("kdr")));
+		return k;
+	}
+
+	private static String wk(String identifier) {
+		return "%" + WYSTERN_KILLS + "_" + identifier + "%";
+	}
+
+	// Whether PlaceholderAPI has this expansion (its plugin is installed and registered it). Without isRegistered,
+	// the placeholders are simply asked for, and come back unresolved when it isn't there.
+	private boolean expansion(String identifier) {
+		if (isRegistered == null) return true;
+		try {
+			return Boolean.TRUE.equals(isRegistered.invoke(null, identifier));
+		} catch (ReflectiveOperationException e) {
+			return true;
+		}
 	}
 
 	// { cats: [{ id, items: [{ id, name?, l (level), a (amount), n (next level's requirement), p (% of the way), m (max
@@ -647,7 +710,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			settings = load(settingsFile);
 		} catch (IOException e) {
 			note("settings", "Couldn't read " + settingsFile + ": " + e.getMessage());
-			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of());
+			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of(), true);
 		}
 		return settings;
 	}
@@ -714,7 +777,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		}
 		return new Settings(!p.getProperty("enabled", "true").trim().equalsIgnoreCase("false"),
 				p.getProperty("mmocore_folder", "").trim(), List.copyOf(stats), slots, List.copyOf(extras),
-				!p.getProperty("money", "auto").trim().equalsIgnoreCase("off"), List.copyOf(currencies), prefix, List.copyOf(collections));
+				!p.getProperty("money", "auto").trim().equalsIgnoreCase("off"), List.copyOf(currencies), prefix, List.copyOf(collections),
+				// wysternkills: on unless it says off (a file from before 2.10.0 has no such line)
+				!p.getProperty("wysternkills", "auto").trim().equalsIgnoreCase("off"));
 	}
 
 	// Which attributes, professions and classes MMOCore has, from its files: attributes.yml's top-level keys,

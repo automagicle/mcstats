@@ -5,7 +5,7 @@ import { combatData, combatLog } from './combat.js';
 import { chatSeason, clampRange, currentSeason, seasonFor } from './seasons.js';
 import { gearFor, gearStyles, ingestGear } from './gear.js';
 import { advancementsFor, advancementsSummary, ingestAdvancements } from './advancements.js';
-import { ADDONS, addonOptions, hasAddon } from './addons.js';
+import { EXTENSIONS, extensionOptions, hasExtension } from './extensions.js';
 import { ingestPack, servePack, serveSkull } from './pack.js';
 import { ingestOnline } from './online.js';
 import { serveFont, serveItem, serveSkin, serveTexture } from './mcassets.js';
@@ -290,12 +290,12 @@ export async function handleApi(request, env, url, ctx) {
   if (path === '/api/chat/players') return chatPlayers(env, chat);
   if (path === '/api/chat/player') return playerChat(env, url, chat);
   if (path === '/api/advancements') return advancementsFor(env, url, season);
-  // the Advancements add-on's page (src/addons.js): only on a server that has it
-  if (path === '/api/advancements/summary') return hasAddon(env, 'advancements') ? advancementsSummary(env, season) : json({ error: 'not found' }, 404);
-  // add-ons' own routes (src/addons.js `server`): only on a server that has the add-on
-  for (const [id, a] of Object.entries(ADDONS)) {
+  // the Advancements extension's page (src/extensions.js): only on a server that has it
+  if (path === '/api/advancements/summary') return hasExtension(env, 'advancements') ? advancementsSummary(env, season) : json({ error: 'not found' }, 404);
+  // extensions' own routes (src/extensions.js `server`): only on a server that has the extension
+  for (const [id, a] of Object.entries(EXTENSIONS)) {
     const route = a.server?.routes?.[path];
-    if (route) return hasAddon(env, id) ? route(env, url, { season, opts: addonOptions(env)[id] || {} }) : json({ error: 'not found' }, 404);
+    if (route) return hasExtension(env, id) ? route(env, url, { season, opts: extensionOptions(env)[id] || {} }) : json({ error: 'not found' }, 404);
   }
   if (path === '/api/combat') return combatData(env, url, season);
   if (path === '/api/combat/log') return combatLog(env, url, season);

@@ -1,4 +1,4 @@
-// Admin → Server (src/serveradmin.js): a server's name, address, password, look and add-ons, changed
+// Admin → Server (src/serveradmin.js): a server's name, address, password, look and extensions, changed
 // from its own dashboard, by the right people only.
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
@@ -25,15 +25,15 @@ describe('who can change what', () => {
     expect((await settings(a, null)).status).toBe(401);
   });
 
-  it('an admin sets the name and the look, and the password and visibility too, and switches add-ons (not Egg SMP’s)', async () => {
+  it('an admin sets the name and the look, and the password and visibility too, and switches extensions (not Egg SMP’s)', async () => {
     const a = await makeServer('sa-admin');
     const admin = await invite(a, 'helper@example.org', 'admin');
     const got = await (await settings(a, admin)).json();
-    expect(got).toMatchObject({ slug: a.slug, accent: 'green', tab_style: 'line', public: false, has_password: true, addons: [] });
+    expect(got).toMatchObject({ slug: a.slug, accent: 'green', tab_style: 'line', public: false, has_password: true, extensions: [] });
     expect(got.can).toEqual({ owner: true, super: false });
-    // the add-ons it could have, without the one only the site's operators switch
-    expect(got.known_addons.map((x) => x.id)).toContain('mmocore');
-    expect(got.known_addons.map((x) => x.id)).not.toContain('eggsmp');
+    // the extensions it could have, without the one only the site's operators switch
+    expect(got.known_extensions.map((x) => x.id)).toContain('mmocore');
+    expect(got.known_extensions.map((x) => x.id)).not.toContain('eggsmp');
 
     const ok = await settings(a, admin, { name: 'Renamed', accent: 'blue', tab_style: 'frame' });
     expect(ok.status).toBe(200);
@@ -43,9 +43,9 @@ describe('who can change what', () => {
       expect(r.status, await r.clone().text()).toBe(200);
     }
     expect((await settings(a, admin, { public: false })).status).toBe(200);
-    expect((await settings(a, admin, { addons: ['eggsmp'] })).status).toBe(403);
-    expect((await (await settings(a, admin, { addons: ['mmocore'] })).json()).addons).toEqual(['mmocore']);
-    expect((await (await settings(a, admin, { addons: [] })).json()).addons).toEqual([]);
+    expect((await settings(a, admin, { extensions: ['eggsmp'] })).status).toBe(403);
+    expect((await (await settings(a, admin, { extensions: ['mmocore'] })).json()).extensions).toEqual(['mmocore']);
+    expect((await (await settings(a, admin, { extensions: [] })).json()).extensions).toEqual([]);
     // the banner at the top of Activity (icon, description, and whether Layout shows it) is an admin's too
     const png = new Uint8Array(40);
     png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
@@ -105,42 +105,42 @@ describe('who can change what', () => {
     expect((await settings(a, await invite(a, 'tz-member@example.org', 'member'), { tz: 'Europe/London' })).status).toBe(403);
   });
 
-  it('owners switch add-ons on, only the operators switch Egg SMP, and only that server’s page then loads them', async () => {
-    const a = await makeServer('sa-addon-a');
-    const b = await makeServer('sa-addon-b');
+  it('owners switch extensions on, only the operators switch Egg SMP, and only that server’s page then loads them', async () => {
+    const a = await makeServer('sa-extension-a');
+    const b = await makeServer('sa-extension-b');
     const owner = await idCookie(a, a.owner);
-    expect((await settings(a, owner, { addons: ['eggsmp'] })).status).toBe(403);
-    expect(await page(a.slug, owner)).not.toContain('"/addons/');
+    expect((await settings(a, owner, { extensions: ['eggsmp'] })).status).toBe(403);
+    expect(await page(a.slug, owner)).not.toContain('"/extensions/');
     // a member can't switch any
-    expect((await settings(a, await invite(a, 'addon-member@example.org', 'member'), { addons: ['mmocore'] })).status).toBe(403);
-    expect((await (await settings(a, owner, { addons: ['mmocore'] })).json()).addons).toEqual(['mmocore']);
-    expect(await page(a.slug, owner)).toContain('<script src="/addons/mmocore/addon.js" defer></script>');
+    expect((await settings(a, await invite(a, 'extension-member@example.org', 'member'), { extensions: ['mmocore'] })).status).toBe(403);
+    expect((await (await settings(a, owner, { extensions: ['mmocore'] })).json()).extensions).toEqual(['mmocore']);
+    expect(await page(a.slug, owner)).toContain('<script src="/extensions/mmocore/extension.js" defer></script>');
 
     const operator = await idCookie(a, 'operator@example.org');
     const state = await (await settings(a, operator)).json();
-    expect(state.known_addons.map((x) => x.id)).toContain('eggsmp');
-    expect(state.known_addons.find((x) => x.id === 'eggsmp').locked).toBeUndefined();
-    const unknown = await settings(a, operator, { addons: ['nope'] });
+    expect(state.known_extensions.map((x) => x.id)).toContain('eggsmp');
+    expect(state.known_extensions.find((x) => x.id === 'eggsmp').locked).toBeUndefined();
+    const unknown = await settings(a, operator, { extensions: ['nope'] });
     expect(unknown.status).toBe(400);
     expect((await unknown.json()).error).toMatch(/extension/);
-    expect((await (await settings(a, operator, { addons: ['mmocore', 'eggsmp'] })).json()).addons).toEqual(['eggsmp', 'mmocore']);
+    expect((await (await settings(a, operator, { extensions: ['mmocore', 'eggsmp'] })).json()).extensions).toEqual(['eggsmp', 'mmocore']);
 
     // now it's on, the owner sees it, locked, and can still switch the others around it but not it
     const mine = await (await settings(a, owner)).json();
-    expect(mine.known_addons.find((x) => x.id === 'eggsmp')).toMatchObject({ locked: true });
-    const locked = await settings(a, owner, { addons: ['mmocore'] });
+    expect(mine.known_extensions.find((x) => x.id === 'eggsmp')).toMatchObject({ locked: true });
+    const locked = await settings(a, owner, { extensions: ['mmocore'] });
     expect(locked.status).toBe(403);
     expect((await locked.json()).error).toBe('Only the site’s operators can switch that extension on or off.');
-    expect((await (await settings(a, owner, { addons: ['eggsmp'] })).json()).addons).toEqual(['eggsmp']);
+    expect((await (await settings(a, owner, { extensions: ['eggsmp'] })).json()).extensions).toEqual(['eggsmp']);
 
     const html = await page(a.slug, owner);
     // the section is called Extensions, at its new address (the dashboard still opens the old #/admin/addons)
-    expect(html).toContain('<a href="#/admin/extensions" id="adm-tab-addons">Extensions');
+    expect(html).toContain('<a href="#/admin/extensions" id="adm-tab-extensions">Extensions');
     expect(html).not.toMatch(/>Add-ons</);
-    expect(html).toContain('<script src="/addons/eggsmp/addon.js" defer></script>');
-    expect(html).toContain('<link rel="stylesheet" href="/addons/eggsmp/addon.css">');
-    expect(html.indexOf('/addons/eggsmp/addon.js')).toBeLessThan(html.indexOf('src="/app.js"'));
-    expect(await page(b.slug, await idCookie(b, b.owner))).not.toContain('"/addons/');
+    expect(html).toContain('<script src="/extensions/eggsmp/extension.js" defer></script>');
+    expect(html).toContain('<link rel="stylesheet" href="/extensions/eggsmp/extension.css">');
+    expect(html.indexOf('/extensions/eggsmp/extension.js')).toBeLessThan(html.indexOf('src="/app.js"'));
+    expect(await page(b.slug, await idCookie(b, b.owner))).not.toContain('"/extensions/');
   });
 
   it('the first server, copied in from before, keeps its eggs', async () => {
@@ -151,7 +151,7 @@ describe('who can change what', () => {
     expect(res.status).toBe(200);
     const first = { slug: env.LEGACY_SLUG, password: 'first-server-pw', id: (await res.json()).id };
     const owner = await idCookie(first, 'owner@example.org');
-    expect(await page(first.slug, owner)).toContain('/addons/eggsmp/addon.js');
+    expect(await page(first.slug, owner)).toContain('/extensions/eggsmp/extension.js');
     // the old shared mod token finds it by its address, so the address stays while that token is in use
     const moved = await settings(first, owner, { slug: 'eggsmp-moved' });
     expect(moved.status).toBe(400);

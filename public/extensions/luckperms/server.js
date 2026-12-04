@@ -1,7 +1,7 @@
-// The LuckPerms extension's part in the Worker (the rest is addon.js and addon.css here): players' groups for their
+// The LuckPerms extension's part in the Worker (the rest is extension.js and extension.css here): players' groups for their
 // pages. What the mod sends (mod 2.9.0: each online player's primary group, and the server's groups) is kept for
 // every server by src/online.js and src/teamsync.js, which also make the groups the server's teams when an admin
-// chooses that (Admin → Teams → "Teams come from"). Bundled into the Worker through src/addons.js, never served
+// chooses that (Admin → Teams → "Teams come from"). Bundled into the Worker through src/extensions.js, never served
 // (public/.assetsignore).
 //
 //   GET /api/groups   { groups: [{ id, name?, weight?, color?, prefix? }], players: { name: group id } }

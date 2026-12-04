@@ -1,4 +1,4 @@
-/* The LuckPerms extension's styles (see addon.js here): a player's group under their name, in its own colour. */
+/* The LuckPerms extension's styles (see extension.js here): a player's group under their name, in its own colour. */
 .lp-groups { display: contents; }
 .lp-groups[hidden] { display: none; }
 .lp-group {

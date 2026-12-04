@@ -1,0 +1,103 @@
+/* The WysternCraft Combat extension (extension.js here): the bounty board and its company on the Combat page, the
+   WysternKills columns in its leaderboard, and the Bounty card on player pages. Bounties are gold (--series-3), kill
+   streaks orange (--series-2); everything else is the site's own tokens and shapes (DESIGN.md). */
+
+:root { --wk-gold: var(--series-3); --wk-flame: var(--series-2); }
+
+/* Bounties now: four tiles filling their section, like the Activity page's */
+#p-ext-pvpnow { padding: 0; background: var(--edge); }
+.wk-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; }
+.wk-tile { background: var(--surface); padding: 10px 16px 11px; min-width: 0; }
+.wk-tile .tile-sub { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wk-tile.gold .tile-value { color: var(--wk-gold); }
+.wk-tile.flame .tile-value { color: var(--wk-flame); }
+.wk-tile .wk-who img { width: 16px; height: 16px; }
+.wk-tile .wk-who a { font-weight: 550; }
+
+/* names with their heads in these lists */
+.wk-who { min-width: 0; }
+.wk-who img { width: 20px; height: 20px; }
+
+.wk-empty { padding: 6px 0 2px; font-size: 13.5px; }
+.wk-gold { color: var(--wk-gold); font-weight: 700; }
+.wk-h3 { margin: 12px 0 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+/* a list that scrolls in place past about ten rows */
+.wk-scroll { max-height: 372px; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: thin; }
+.wk-scroll:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+/* the most wanted, at the top of the board */
+.wk-top {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px;
+  padding: 10px 12px; margin: 0 0 8px;
+  background: color-mix(in srgb, var(--wk-gold) 10%, var(--surface));
+  box-shadow: var(--pixel), inset 0 0 0 1px color-mix(in srgb, var(--wk-gold) 35%, transparent);
+}
+.wk-top-head { width: 48px; height: 48px; image-rendering: pixelated; }
+.wk-top-main { min-width: 0; }
+.wk-top-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--wk-gold); }
+.wk-top-name { display: flex; align-items: center; gap: 8px; min-width: 0; font: 400 26px/1.1 var(--px-30); }
+.wk-top-name a { text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-top-sub { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-top-bounty { font: 400 40px/1 var(--px-40); color: var(--wk-gold); white-space: nowrap; }
+
+/* rows: rank, name over a bar, the amount */
+.wk-list { list-style: none; margin: 0; padding: 0; }
+.wk-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 2px; border-top: 1px solid var(--grid); }
+.wk-list > .wk-row:first-child { border-top: 0; }
+.wk-row-tight { grid-template-columns: 22px minmax(0, 1fr) auto; padding: 4px 2px; }
+.wk-rank { font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.wk-row-main { min-width: 0; }
+.wk-row-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wk-amount { font: 400 22px/1 var(--px-20); color: var(--wk-gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wk-count { font-size: 12px; }
+.bar.wk-bar { background: var(--wk-gold); }
+.bar.wk-bar-flame { background: var(--wk-flame); }
+
+/* a kill streak: a flame and its count */
+.wk-streak { display: inline-flex; align-items: center; gap: 2px; flex: none; font-size: 12px; font-weight: 700; color: var(--wk-flame); font-variant-numeric: tabular-nums; }
+.wk-streak.big { font: 400 22px/1 var(--px-20); gap: 3px; }
+.wk-streak.hot svg { fill: currentColor; }
+.wk-top-name .wk-streak { font: 600 13px/1 var(--font); }
+
+/* the feed: an icon, what happened, when */
+.wk-feed { list-style: none; margin: 0; padding: 0; }
+.wk-ev { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 5px 2px; border-top: 1px solid var(--grid); font-size: 13.5px; }
+.wk-feed > .wk-ev:first-child { border-top: 0; }
+.wk-ev-icon { display: inline-flex; align-self: center; color: var(--muted); }
+.wk-ev-claimed .wk-ev-icon { color: var(--critical); }
+.wk-ev-raised .wk-ev-icon { color: var(--wk-gold); }
+.wk-ev-streak .wk-ev-icon, .wk-ev-ended .wk-ev-icon { color: var(--wk-flame); }
+.wk-ev-text { min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); }
+.wk-ev-text .wk-name { font-weight: 600; text-decoration: none; color: var(--ink); }
+.wk-ev-text .wk-name:hover { text-decoration: underline; }
+.wk-ev-time { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* a player's Bounty card */
+.wk-mine { margin: 0 0 6px; }
+.wk-mine-v { font: 400 44px/1 var(--px-50); color: var(--muted); }
+.wk-mine.on .wk-mine-v { color: var(--wk-gold); }
+.wk-mine-sub { font-size: 12.5px; color: var(--muted); }
+.wk-chart-box { margin: 4px 0 10px; }
+.wk-chart-box[hidden] { display: none; }
+.wk-chart { display: block; width: 100%; height: 64px; }
+.wk-chart-line { fill: none; stroke: var(--wk-gold); stroke-width: 2; }
+.wk-chart-fill { fill: color-mix(in srgb, var(--wk-gold) 14%, transparent); stroke: none; }
+.wk-chart-guide { stroke: var(--axis); stroke-width: 1; }
+.wk-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wk-stats .pcb-value { font: 400 30px/1.15 var(--px-30); }
+.wk-stats .flame .pcb-value { color: var(--wk-flame); }
+.wk-stats .gold .pcb-value { color: var(--wk-gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-feed-mine { margin-top: 10px; }
+.wk-feed-mine .wk-ev { font-size: 12.5px; }
+
+@media (max-width: 720px) {
+  .wk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wk-top { grid-template-columns: auto minmax(0, 1fr); }
+  .wk-top-bounty { grid-column: 1 / -1; font: 400 32px/1 var(--px-30); }
+  .wk-top-head { width: 40px; height: 40px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wk-list .bar { transition: width 0.3s; }
+}

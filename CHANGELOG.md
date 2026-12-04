@@ -22,7 +22,22 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Mod 2.10.0
+
+The Paper plugin sends WysternKills' bounties, kill streaks and PvP kills, deaths and K/D (with PlaceholderAPI), for
+the new WysternCraft Combat extension. [Details](mod/CHANGELOG.md#2100-2026-12-03)
+
+### Website
+
+- **WysternCraft Combat extension** for servers with the WysternKills plugin (needs mod 2.10.0): the Combat page gets a
+  bounty board with the most wanted at the top, tiles for what's on everyone's heads and the hottest streak, kill
+  streaks now and the best seen, a feed of bounties raised and claimed and streaks reached and ended, and the best
+  bounty hunters (who claimed a bounty comes from the death log). The Combat leaderboard can count WysternKills'
+  own kills, deaths, K/D, streaks and bounties (all time) instead of the death log's for the range picked; admins pick
+  which it opens on, and visitors can switch. Each player's page gets a Bounty card: their bounty and place on the
+  board, their bounty over time, their streak, K/D and the bounties they've claimed. It switches itself on with the
+  first bounties the mod reports; Admin → Extensions has its currency symbol, short or full amounts, and a switch to
+  leave out the feed and the hunters.
 
 ## 2026-12-03 · mod 2.9.4
 

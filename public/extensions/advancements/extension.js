@@ -1,8 +1,8 @@
-// The Advancements add-on: a page of its own for the whole server's advancements.
+// The Advancements extension: a page of its own for the whole server's advancements.
 //
 // Made for all-advancements runs, where a server (or each of its teams) is trying to earn every
 // advancement in the game between them: an advancement counts as earned once anyone has it. With this
-// add-on switched on for a server (src/addons.js, Admin → Server), its dashboard gets an Advancements tab:
+// extension switched on for a server (src/extensions.js, Admin → Server), its dashboard gets an Advancements tab:
 //   - how far along the run is: earned out of all of them, how many are left, the latest one
 //   - the game's advancements screen for everyone at once: an advancement lights up once anyone has it,
 //     with a bar under it for how many of the players do
@@ -14,15 +14,15 @@
 // Everything is counted for the whole server unless a team is picked.
 //
 // On some servers everyone gets an advancement the moment anyone earns it, so who earned it means nothing.
-// Their admins say so on Admin → Server ("Advancements are shared", this add-on's option), and the page
+// Their admins say so on Admin → Server ("Advancements are shared", this extension's option), and the page
 // then leaves players out: no names, no first-to-earn, no bars for how many have it, no Players list.
 //
 // The data is what the server mod already reports for the tree on each player's page
 // (GET /api/advancements/summary, src/advancements.js); the counting is done here.
 //
 // Files here:
-//   addon.js     this: registers the page with the dashboard (public/app.js, "add-ons")
-//   addon.css    the page's styles
+//   extension.js     this: registers the page with the dashboard (public/app.js, "extensions")
+//   extension.css    the page's styles
 //
 // No other server's page loads any of this.
 (() => {
@@ -455,7 +455,7 @@
     render(root);
   }
 
-  (window.MCS_ADDONS ||= []).push({
+  (window.MCS_EXTENSIONS ||= []).push({
     id: 'advancements',
     setup(h) {
       ({ el, recall, remember, ago, rosterOf, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,

@@ -196,7 +196,7 @@ let dummy = null;
 function dummyApi() {
   dummy ??= new Promise((resolve, reject) => {
     const script = el('script', { src: '/dummy.js' });
-    script.onload = () => rosterLoad.then((players) => resolve(window.createDummyApi({ roster: players, tz: TZ, ...Object.assign({}, ...addons('sampleData')) })));
+    script.onload = () => rosterLoad.then((players) => resolve(window.createDummyApi({ roster: players, tz: TZ, ...Object.assign({}, ...extensions('sampleData')) })));
     script.onerror = () => reject(new Error('couldn’t load the sample data'));
     document.head.append(script);
   });
@@ -364,7 +364,7 @@ function teamName(node, ign) {
   if (other) node.title = other;
   // a tag an extension puts after the name (the MMOCore extension: their guild's), but not in the chat log, where
   // the game's own prefixes show
-  const tag = node.classList.contains('msg-name') ? null : addons('nameTag', ign).find(Boolean);
+  const tag = node.classList.contains('msg-name') ? null : extensions('nameTag', ign).find(Boolean);
   if (tag && !node.querySelector('.name-tag')) node.append(el('span', { class: 'name-tag', text: tag.text, title: tag.title || null }));
   return node;
 }
@@ -384,11 +384,11 @@ $('#name-toggle').addEventListener('click', (e) => {
   rerenderNames();
 });
 
-/* ---------- add-ons ---------- */
+/* ---------- extensions ---------- */
 
-// Features only some servers have live apart from this file, in public/addons/<id>/ (src/addons.js): the
-// Worker puts a server's add-ons on its page ahead of this script, and each adds itself to
-// window.MCS_ADDONS as { id, setup(api), …hooks }. setup gets the helpers below once. The hooks, all
+// Features only some servers have live apart from this file, in public/extensions/<id>/ (src/extensions.js): the
+// Worker puts a server's extensions on its page ahead of this script, and each adds itself to
+// window.MCS_EXTENSIONS as { id, setup(api), …hooks }. setup gets the helpers below once. The hooks, all
 // optional, are asked at the places they name:
 //   playerTags(name, gear) -> [nodes]    after the team on a player's page
 //   playerBadges(name, gear) -> [nodes]  a line under the player's name (and team), whether or not they're on the roster
@@ -398,8 +398,16 @@ $('#name-toggle').addEventListener('click', (e) => {
 //   playerDetails(name, gear) -> node|null  a full-width section after it (Admin → Layout: "Extension details")
 //   playerSection(id, name, gear) -> node|null  one of the sections the extension adds to the player page (its
 //                             `layout.player`, below), or null to leave it hidden
+//   combatLoad({ refresh })  -> promise  what the Combat page needs from the extension, fetched before it's drawn
+//                             (and again each minute while it's open, with refresh: true)
+//   combatSection(id, view) -> node|null  one of the sections the extension adds to the Combat page (`layout.combat`);
+//                             view is what the page shows ({ from, to, rows, all })
+//   combatBoard()          -> { label, note, title?, players: [{ name, kills, deaths, kd, active?, …more }], cols: [{ key,
+//                             label, hint, first (1 or -1), text(p), title?(p), bar? }], first?: true } | null
+//                             a count of its own the Combat leaderboard can show instead of the death log's (a switch
+//                             in its heading; first: it opens on this one unless the visitor picked otherwise)
 //   layout                 (not a hook: a property) the extension's places in the layout: { player: { after, sections },
-//                             <its page id>: { own: true, name, sections, tiles } } (see "layout" below; src/addons.js
+//                             <its page id>: { own: true, name, sections, tiles } } (see "layout" below; src/extensions.js
 //                             has the same for the Worker)
 //   nameTag(name)          -> { text, title? }|null  a small tag after a player's name wherever it's drawn (not the
 //                             chat log): the MMOCore extension's guild tags. Call rerenderNames() once they've loaded
@@ -412,15 +420,16 @@ $('#name-toggle').addEventListener('click', (e) => {
 //                             #/<id>, with a tab after Chat log. show draws it into root (a promise; called
 //                             again with refresh: true each minute while it's open), names redraws it when
 //                             the IGN / Name switch is used
-// With no add-ons, every one of those places is simply empty.
-const ADDONS = Array.isArray(window.MCS_ADDONS) ? window.MCS_ADDONS : [];
-let addonsSetUp = false;
-function addons(hook, ...args) {
-  if (!addonsSetUp) {
-    addonsSetUp = true;
-    for (const a of ADDONS) a.setup?.({
+// With no extensions, every one of those places is simply empty.
+// (window.MCS_ADDONS: where an extension's script went when they were called add-ons)
+const EXTENSIONS = [window.MCS_EXTENSIONS, window.MCS_ADDONS].flatMap((list) => (Array.isArray(list) ? list : []));
+let extensionsSetUp = false;
+function extensions(hook, ...args) {
+  if (!extensionsSetUp) {
+    extensionsSetUp = true;
+    for (const a of EXTENSIONS) a.setup?.({
       el, $, icon, recall, remember, ago, rosterOf, BASE,
-      // for an add-on's page: the server's data, players as the rest of the site shows them, teams, tooltips
+      // for an extension's page: the server's data, players as the rest of the site shows them, teams, tooltips
       api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, setItemIcon, itemGlint, advTexture,
       rosterLoad, activityTeams, activityTeam, archived,
       // items as the rest of the page shows them: name in its colors, the game's tooltip
@@ -432,38 +441,38 @@ function addons(hook, ...args) {
     });
   }
   const out = [];
-  for (const a of ADDONS) {
+  for (const a of EXTENSIONS) {
     try {
       const r = a[hook]?.(...args);
       if (r != null) out.push(r);
     } catch (err) {
-      console.error(`add-on ${a.id}, ${hook}:`, err);
+      console.error(`extension ${a.id}, ${hook}:`, err);
     }
   }
   return out;
 }
 
-// The add-ons' own pages: [{ id, title, show, names?, root }]. The first time this is asked, each gets its
+// The extensions' own pages: [{ id, title, show, names?, root }]. The first time this is asked, each gets its
 // tab (after Chat log) and an empty view to draw in.
-let addonPageList = null;
-function addonPages() {
-  if (addonPageList) return addonPageList;
-  addonPageList = [];
-  for (const p of addons('page')) {
+let extensionPageList = null;
+function extensionPages() {
+  if (extensionPageList) return extensionPageList;
+  extensionPageList = [];
+  for (const p of extensions('page')) {
     if (!p || !/^[a-z][a-z0-9-]{0,23}$/.test(p.id || '') || typeof p.show !== 'function' || document.getElementById(`view-${p.id}`)) continue;
     $('#tab-live').before(el('a', { href: `#/${p.id}`, id: `tab-${p.id}`, text: p.title || p.id }), '\n        ');
-    const root = el('section', { id: `view-${p.id}`, class: 'addon-view', hidden: '' });
+    const root = el('section', { id: `view-${p.id}`, class: 'extension-view', hidden: '' });
     $('#view-chat').after(root);
-    addonPageList.push({ ...p, root });
+    extensionPageList.push({ ...p, root });
   }
   // (in the saved order, or the one Layout & UI is trying; this can run before either is set up)
   let order = null;
   try { order = (srv.draft ? srv.draft.layout : layoutSaved)?.tabs; } catch { /* not yet */ }
   applyTabOrder(order);
-  return addonPageList;
+  return extensionPageList;
 }
-const addonPageAt = (hash = location.hash) => addonPages().find((p) => hash === `#/${p.id}`) || null;
-async function showAddonPage(page, opts = {}) {
+const extensionPageAt = (hash = location.hash) => extensionPages().find((p) => hash === `#/${p.id}`) || null;
+async function showExtensionPage(page, opts = {}) {
   showView(page.id);
   document.title = `${page.title} · ${SITE}`;
   await page.show(page.root, opts);
@@ -490,9 +499,9 @@ const LAYOUT_PAGES = {
   player: {
     name: 'Player', href: null,
     sections: [
-      ['addon', 'Extension card', 'card', false, 'What the server’s extensions show beside Combat. Only there with an extension.'],
+      ['extension', 'Extension card', 'card', false, 'What the server’s extensions show beside Combat. Only there with an extension.'],
       ['combat', 'Combat', 'score', true],
-      ['addonwide', 'Extension details', 'card', false, 'More from the server’s extensions (the MMOCore extension: professions, attributes, stats and level over time). Only there with an extension that has some.'],
+      ['extensionwide', 'Extension details', 'card', false, 'More from the server’s extensions (the MMOCore extension: professions, attributes, stats and level over time). Only there with an extension that has some.'],
       ['activity', 'Activity', 'bars', true],
       ['when', 'When they play', 'grid', true],
       ['recent', 'Recent sessions', 'rows', true],
@@ -508,17 +517,17 @@ const LAYOUT_PAGES = {
 };
 const LAYOUT_DEFAULT_W = {
   home: { about: 'full', now: 'full', timeline: 'full', daily: 'full', leaderboard: 'wide', busiest: 'narrow', commands: 'full' },
-  player: { addon: 'narrow', combat: 'wide', addonwide: 'full', activity: 'full', when: 'narrow', recent: 'wide', advancements: 'full' },
+  player: { extension: 'narrow', combat: 'wide', extensionwide: 'full', activity: 'full', when: 'narrow', recent: 'wide', advancements: 'full' },
   combat: { score: 'full', chart: 'full', leaderboard: 'full' },
 };
 const LAYOUT_SPAN = { full: 6, wide: 4, half: 3, narrow: 2 };
 
-// Extensions' places in the layout (each one's `layout`, as src/addons.js has it for src/layout.js): sections they
+// Extensions' places in the layout (each one's `layout`, as src/extensions.js has it for src/layout.js): sections they
 // add to the site's pages, put in after one of the page's own, and pages of their own (the MMOCore extension's
 // Profiles page). Sections: [id, name, glyph, renamable, note, width, hidden by default?]; tiles: [id, name, hidden?].
 // A section an extension adds to a page here gets an empty card in it, for the extension to fill (playerSection).
 const LAYOUT_DEFAULT_HIDE = {}; // page (or 'tiles:' + page) -> ids that start hidden
-for (const a of ADDONS) {
+for (const a of EXTENSIONS) {
   for (const [key, spec] of Object.entries(a.layout || {})) {
     const page = spec.page || key; // an extension with two places on one page names the page
     const rows = spec.sections || [];
@@ -536,7 +545,7 @@ for (const a of ADDONS) {
       const box = document.querySelector(`.lay[data-page="${page}"]`);
       const after = box?.querySelector(`:scope > [data-sec="${spec.after}"]`);
       for (const [id] of [...rows].reverse()) {
-        const node = el('section', { class: 'card addon-card addon-sec', id: `p-ext-${id}`, 'data-sec': id, hidden: '' }, el('div', { class: 'addon-sec-body' }));
+        const node = el('section', { class: 'card extension-card extension-sec', id: `p-ext-${id}`, 'data-sec': id, hidden: '' }, el('div', { class: 'extension-sec-body' }));
         if (after) after.after(node); else box?.append(node);
       }
     } else continue;
@@ -590,7 +599,7 @@ function applyTabOrder(order) {
   }
 }
 // the tabs as they come: Activity, Combat, Chat log, extensions' pages, Liveview
-const TAB_DEFAULT_ORDER = () => ['activity', 'combat', 'chat', ...addonPages().map((p) => p.id), 'live'];
+const TAB_DEFAULT_ORDER = () => ['activity', 'combat', 'chat', ...extensionPages().map((p) => p.id), 'live'];
 let layoutSaved = fullLayout(MCS.layout); // as everyone sees it
 
 // A section's heading, where it can be renamed.
@@ -622,7 +631,7 @@ function packLayout(box) {
 
 // Puts a layout on the page: the saved one, or Admin → Layout's while it's being changed.
 function applyLayout(layout, { redraw = true } = {}) {
-  if (addonPageList) applyTabOrder(layout.tabs);
+  if (extensionPageList) applyTabOrder(layout.tabs);
   for (const page of Object.keys(LAYOUT_PAGES)) {
     const box = document.querySelector(`.lay[data-page="${page}"]`);
     if (box) placeSections(box, layout[page]);
@@ -672,7 +681,7 @@ function placeTiles(box, tiles) {
     for (const n of box.children) n.classList.toggle('tile-wide', shown.length % 2 === 1 && n === shown.at(-1));
   }
 }
-// a section that shows or hides itself (no add-on card, no advancements yet) is packed again
+// a section that shows or hides itself (no extension card, no advancements yet) is packed again
 for (const box of document.querySelectorAll('.lay')) {
   const mo = new MutationObserver(() => packLayout(box));
   for (const n of box.children) mo.observe(n, { attributes: true, attributeFilter: ['hidden'] });
@@ -778,11 +787,11 @@ function renderCommands() {
 // The best weapon they carry: mace, then trident, sword, spear, axe, pickaxe, shovel; better material first.
 const WEAPON_KINDS = ['mace', 'trident', 'sword', 'spear', 'axe', 'pickaxe', 'shovel'];
 const TOOL_MATERIALS = ['netherite', 'diamond', 'iron', 'copper', 'stone', 'golden', 'wooden'];
-// Bows, crossbows and hoes count after the rest. An add-on can rank an item itself (the MMOCore add-on puts an
+// Bows, crossbows and hoes count after the rest. An extension can rank an item itself (the MMOCore extension puts an
 // MMOItems weapon first, whatever it's made from).
 function weaponRank(it) {
   if (!it || it.egg) return null; // an item the server mod marks as an egg (Egg SMP) is never the weapon
-  const own = addons('weaponRank', it).filter(Number.isFinite);
+  const own = extensions('weaponRank', it).filter(Number.isFinite);
   if (own.length) return Math.min(...own);
   const kind = [...WEAPON_KINDS, 'bow', 'crossbow', 'hoe'].indexOf(it.id === 'mace' || it.id === 'trident' ? it.id : it.id.split('_').pop());
   if (kind < 0) return null;
@@ -3293,9 +3302,9 @@ async function loadSnapshots(from) {
   return state.snaps.rows.filter((r) => r[0] >= from);
 }
 
-// Shows one of the views ('home', 'player', 'chat', 'combat', 'admin', 'live', or an add-on's page) and marks its tab.
+// Shows one of the views ('home', 'player', 'chat', 'combat', 'admin', 'live', or an extension's page) and marks its tab.
 function showView(name) {
-  const extra = addonPages().map((p) => p.id);
+  const extra = extensionPages().map((p) => p.id);
   for (const v of ['home', 'player', 'chat', 'combat', 'admin', 'live', ...extra]) $(`#view-${v}`).hidden = v !== name;
   if (name !== 'player') clearPlayerModel();
   if (name !== 'live') liveMod?.hide(); // Liveview stops drawing, and lets go of its connection after a while
@@ -3380,9 +3389,9 @@ function showPlayerLoading(uuid) {
   $('#p-usual-sub').textContent = '';
   $('#p-combat').replaceChildren(el('div', { class: 'empty', text: 'Loading…' }));
   $('#pcb-sub').textContent = '';
-  $('#p-addon-card').hidden = true;
-  $('#p-addonwide-card').hidden = true;
-  for (const n of document.querySelectorAll('#view-player .addon-sec')) n.hidden = true;
+  $('#p-extension-card').hidden = true;
+  $('#p-extensionwide-card').hidden = true;
+  for (const n of document.querySelectorAll('#view-player .extension-sec')) n.hidden = true;
   $('#p-badges').replaceChildren();
   $('#p-badges').hidden = true;
   $('#p-adv-card').hidden = true;
@@ -3446,7 +3455,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   state.playerData = { name: player.name, sessions, liveSession: isOnline ? sessions.at(-1) : null, chat: chatInfo, gear: r.gear };
   renderPlayerName();
   renderPlayerModel(player.name, r.gear);
-  renderPlayerAddons(player.name, r.gear);
+  renderPlayerExtensions(player.name, r.gear);
   renderPlayerCombat(player.name).catch((e) => console.error('combat card:', e));
   renderPlayerAdvancements(player.name).catch((e) => console.error('advancements card:', e));
   setCounter($('#p-total'), dur(total), total, animate);
@@ -3513,7 +3522,7 @@ function renderPlayerName() {
     team.replaceChildren(el('span', { class: `team-dot team-${r.team}` }),
       el('span', { class: `team-${r.team}`, text: teamLabel(r.team) }),
       el('span', { class: 'muted', text: `· ${nameMode === 'real' ? r.ign : r.name}` }),
-      ...addons('playerTags', d.name, d.gear).flat());
+      ...extensions('playerTags', d.name, d.gear).flat());
   }
 }
 
@@ -3736,30 +3745,30 @@ function drawAdvancements() {
   });
 }
 
-// What a server's add-ons put on a player's page: beside Combat (the Egg SMP add-on: their egg), in the section
-// after it, and on the line under their name (the MMOCore add-on: their level and class).
-function renderPlayerAddons(name, gear) {
-  const parts = addons('playerCard', name, gear);
-  $('#p-addon-card').hidden = !parts.length;
-  $('#p-addon-body').replaceChildren(...parts);
-  const wide = addons('playerDetails', name, gear);
-  $('#p-addonwide-card').hidden = !wide.length;
-  $('#p-addonwide-body').replaceChildren(...wide);
-  const badges = addons('playerBadges', name, gear).flat();
+// What a server's extensions put on a player's page: beside Combat (the Egg SMP extension: their egg), in the section
+// after it, and on the line under their name (the MMOCore extension: their level and class).
+function renderPlayerExtensions(name, gear) {
+  const parts = extensions('playerCard', name, gear);
+  $('#p-extension-card').hidden = !parts.length;
+  $('#p-extension-body').replaceChildren(...parts);
+  const wide = extensions('playerDetails', name, gear);
+  $('#p-extensionwide-card').hidden = !wide.length;
+  $('#p-extensionwide-body').replaceChildren(...wide);
+  const badges = extensions('playerBadges', name, gear).flat();
   $('#p-badges').hidden = !badges.length;
   $('#p-badges').replaceChildren(...badges);
   // the sections extensions add to the player page (the MMOCore extension: Money)
   for (const [id, , , , , ext] of LAYOUT_PAGES.player.sections) {
     if (!ext) continue;
-    const node = ADDONS.find((a) => a.id === ext)?.playerSection?.(id, name, gear) || null;
+    const node = EXTENSIONS.find((a) => a.id === ext)?.playerSection?.(id, name, gear) || null;
     const card = $(`#p-ext-${id}`);
     if (!card) continue;
     card.hidden = !node;
-    card.querySelector('.addon-sec-body').replaceChildren(...(node ? [node] : []));
+    card.querySelector('.extension-sec-body').replaceChildren(...(node ? [node] : []));
   }
 }
 
-// The player in 3D, wearing their armor, with their best weapon (public/player3d.js). An add-on may put
+// The player in 3D, wearing their armor, with their best weapon (public/player3d.js). An extension may put
 // something in the off hand, with particles around them.
 let playerModel = null; // { key, abort, handle }
 function clearPlayerModel() {
@@ -3802,15 +3811,15 @@ const PARTICLE_AURAS = {
 };
 function renderPlayerModel(name, gear) {
   const card = $('#p-model-card');
-  const extra = Object.assign({}, ...addons('modelSpec', name, gear));
+  const extra = Object.assign({}, ...extensions('modelSpec', name, gear));
   const spec = {
     name,
     uuid: gear?.uuid ? gear.uuid.replace(/-/g, '') : null,
     armor: gear?.armor || {},
-    // what they chose in game (/mcstats, mod 2.2.0) comes before an add-on's
+    // what they chose in game (/mcstats, mod 2.2.0) comes before an extension's
     offhand: gear?.display?.offhand ?? extra.offhand ?? null,
     aura: PARTICLE_AURAS[gear?.display?.particle] ?? extra.aura ?? null, // particles around them: [r, g, b, r2, g2, b2, accent particle] (player3d.js)
-    // a particle effect they picked plays whatever they hold; an add-on's only while the off hand holds something
+    // a particle effect they picked plays whatever they hold; an extension's only while the off hand holds something
     auraAlways: !!PARTICLE_AURAS[gear?.display?.particle],
   };
   // the held item changes in place (setMainhand), so it isn't part of what rebuilds the model
@@ -3846,7 +3855,7 @@ function renderPlayerModel(name, gear) {
 }
 
 // Under the model: the weapon in their hand as the game styles it (hover for its tooltip), with a
-// list of everything else they carry next to it; any add-on's line below; when it was reported.
+// list of everything else they carry next to it; any extension's line below; when it was reported.
 function renderModelNote(name, gear, mainhand) {
   const note = $('#p-model-note');
   closeGearMenu();
@@ -3869,7 +3878,7 @@ function renderModelNote(name, gear, mainhand) {
     }
     rows.push(line);
   }
-  rows.push(...addons('modelLines', name, gear).flat());
+  rows.push(...extensions('modelLines', name, gear).flat());
   const when = gear?.ts ? `Gear updated ${ago(gear.ts)}` : 'No gear reported yet';
   note.replaceChildren(...rows, el('div', { class: 'muted p-model-when', text: when }));
 }
@@ -5843,9 +5852,12 @@ const combat = {
   pending: null,
   sort: (() => {
     const [key, dir] = (recall('combatSort') || '').split(':');
-    return ['name', 'kills', 'deaths', 'kd'].includes(key) ? { key, dir: dir === '1' ? 1 : -1 } : { key: 'kills', dir: -1 };
+    return /^[a-z_]{1,16}$/.test(key || '') ? { key, dir: dir === '1' ? 1 : -1 } : { key: 'kills', dir: -1 };
   })(),
   chartMode: recall('combatChart') === 'total' ? 'total' : 'each',
+  // what the leaderboard counts: 'log' (the death log, for the range picked), or 'ext' (an extension's own count,
+  // combatBoard); null until the visitor picks, when the extension says which it opens on
+  source: ['log', 'ext'].includes(recall('combatSource')) ? recall('combatSource') : null,
   view: null, // what the page last drew: { from, to, rows, buckets, hourly }
 };
 
@@ -6428,15 +6440,18 @@ const COMBAT_COLS = [
   { key: 'kd', label: 'K/D', first: -1, hint: 'Kills for every death' },
 ];
 
+// someone with something to show: a kill or a death (or, in an extension's count, whatever it says: a bounty)
+const combatActive = (p) => !!(p.kills || p.deaths || p.active);
+
 function sortCombat(players) {
   const { key, dir } = combat.sort;
   const byName = (a, b) => shownName(a.name).localeCompare(shownName(b.name), undefined, { sensitivity: 'base' });
   return players.sort((a, b) => {
     if (key === 'name') return dir * byName(a, b);
     // players with no kills or deaths go last whichever way it's sorted
-    const quietA = a.kills + a.deaths === 0, quietB = b.kills + b.deaths === 0;
+    const quietA = !combatActive(a), quietB = !combatActive(b);
     if (quietA !== quietB) return quietA ? 1 : -1;
-    return dir * (a[key] - b[key]) || b.kills - a.kills || a.deaths - b.deaths || byName(a, b);
+    return dir * ((a[key] ?? -1) - (b[key] ?? -1)) || b.kills - a.kills || a.deaths - b.deaths || byName(a, b);
   });
 }
 
@@ -6446,27 +6461,56 @@ function sortArrow(dir) {
   return s;
 }
 
+// The switch in the leaderboard's heading between the death log's count and an extension's (combatBoard), when one
+// offers its own.
+function combatSourceSwitch(board) {
+  const head = $('#cb-leaderboard').closest('.card').querySelector('.card-head');
+  let seg = head.querySelector('#cb-source');
+  if (!board) { seg?.remove(); return 'log'; }
+  const src = archived() ? 'log' : combat.source || (board.first ? 'ext' : 'log');
+  if (!seg) {
+    seg = el('div', { class: 'seg', id: 'cb-source', role: 'group', 'aria-label': 'Leaderboard counts' });
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.getAttribute('aria-pressed') === 'true') return;
+      combat.source = b.dataset.v;
+      remember('combatSource', combat.source);
+      renderCombatLeaderboard();
+    });
+    head.append(seg);
+  }
+  const btn = (v, text, title) => el('button', { type: 'button', 'data-v': v, title, 'aria-pressed': String(src === v), text });
+  seg.replaceChildren(btn('log', 'This range', 'Kills and deaths from the death log, in the range picked at the top'), btn('ext', board.label, board.title || board.note));
+  seg.hidden = archived();
+  return src;
+}
+
 function renderCombatLeaderboard() {
   const v = combat.view;
   if (!v) return;
   const root = $('#cb-leaderboard');
-  const players = sortCombat(combatPlayers(v.rows));
+  const board = archived() ? null : extensions('combatBoard')[0] || null;
+  const ext = combatSourceSwitch(board) === 'ext';
+  const cols = ext ? [COMBAT_COLS[0], ...board.cols] : COMBAT_COLS;
+  if (!cols.some((c) => c.key === combat.sort.key)) combat.sort = { key: cols[1].key, dir: -1 };
+  const players = sortCombat(ext ? board.players.map((p) => ({ ...p, key: p.name.toLowerCase() })) : combatPlayers(v.rows));
   const { key, dir } = combat.sort;
-  const active = players.filter((p) => p.kills + p.deaths > 0).length;
-  $('#cb-lb-note').textContent = players.length
-    ? `${active} of ${players.length} ${players.length === 1 ? 'player has' : 'players have'} a kill or death · sorted by ${key === 'kd' ? 'K/D' : COMBAT_COLS.find((c) => c.key === key).label.toLowerCase()}`
-    : '';
+  const active = players.filter(combatActive).length;
+  const sortedBy = (cols.find((c) => c.key === key) || cols[1]).label;
+  $('#cb-lb-note').textContent = !players.length ? ''
+    : ext ? `${board.note} · ${players.length} ${players.length === 1 ? 'player' : 'players'} · sorted by ${key === 'kd' ? 'K/D' : sortedBy.toLowerCase()}`
+      : `${active} of ${players.length} ${players.length === 1 ? 'player has' : 'players have'} a kill or death · sorted by ${key === 'kd' ? 'K/D' : sortedBy.toLowerCase()}`;
   if (!players.length) {
-    root.replaceChildren(el('div', { class: 'empty', text: 'No kills or deaths in this range yet.' }));
+    root.replaceChildren(el('div', { class: 'empty', text: ext ? `Nothing from ${board.label} yet.` : 'No kills or deaths in this range yet.' }));
     return;
   }
   const oldTops = rowTops(root);
   // the bar under each name is the column it's sorted by
   const barKey = key === 'name' ? 'kills' : key;
-  const top = Math.max(...players.map((p) => p[barKey]), 0) || 1;
+  const top = Math.max(...players.map((p) => p[barKey] || 0), 0) || 1;
 
   const head = el('tr', {}, el('th', {}));
-  for (const c of COMBAT_COLS) {
+  for (const c of cols) {
     const on = c.key === key;
     const btn = el('button', { type: 'button', title: on ? `${c.hint} (click to reverse)` : c.hint }, el('span', { text: c.label }), sortArrow(on ? dir : 0));
     btn.addEventListener('click', () => {
@@ -6481,18 +6525,22 @@ function renderCombatLeaderboard() {
   players.forEach((p, i) => {
     const uuid = combatUuid(p.name);
     const team = teamOf(p.name);
-    const quiet = p.kills + p.deaths === 0;
+    const quiet = !combatActive(p);
     const link = teamName(playerLink(el('a', { text: shownName(p.name) }), uuid, p.name), p.name);
     delete link.dataset.card; // a click goes straight to their page, like the activity leaderboard
-    const cell = (k, text, title) => el('td', { class: `num${k === key ? ' sorted' : ''}${quiet || text === '0' ? ' zero' : ''}`, text, ...(title && { title }) });
+    const cell = (k, text, title) => el('td', { class: `num${k === key ? ' sorted' : ''}${quiet || text === '0' || text === '–' ? ' zero' : ''}`, text, ...(title && { title }) });
+    const barCls = cols.find((c) => c.key === barKey)?.bar || (barKey === 'deaths' ? 'bar-deaths' : team ? `team-${team}` : '');
+    const cells = ext
+      ? board.cols.map((c) => cell(c.key, c.text(p), c.title?.(p) || null))
+      : [cell('kills', p.kills.toLocaleString()),
+        cell('deaths', p.deaths.toLocaleString(), p.deaths ? `${p.pvpDeaths} by players · ${p.deaths - p.pvpDeaths} other` : null),
+        cell('kd', fmtKd(p), quiet ? null : `${p.kills} ${p.kills === 1 ? 'kill' : 'kills'} ÷ ${p.deaths} ${p.deaths === 1 ? 'death' : 'deaths'}`)];
     const tr = el('tr', { class: `${uuid ? 'link' : ''}${quiet ? ' quiet' : ''}`, 'data-uuid': p.key },
       el('td', { class: 'rank', text: String(i + 1) }),
       el('td', { class: key === 'name' ? 'sorted' : '' },
         el('div', { class: 'pname' }, headImg(p.name, 22), link),
-        el('div', { class: `bar${barKey === 'deaths' ? ' bar-deaths' : team ? ` team-${team}` : ''}`, style: `width:${quiet ? 0 : Math.max(1, (p[barKey] / top) * 100)}%` })),
-      cell('kills', p.kills.toLocaleString()),
-      cell('deaths', p.deaths.toLocaleString(), p.deaths ? `${p.pvpDeaths} by players · ${p.deaths - p.pvpDeaths} other` : null),
-      cell('kd', fmtKd(p), quiet ? null : `${p.kills} ${p.kills === 1 ? 'kill' : 'kills'} ÷ ${p.deaths} ${p.deaths === 1 ? 'death' : 'deaths'}`));
+        el('div', { class: `bar${barCls ? ` ${barCls}` : ''}`, style: `width:${quiet ? 0 : Math.max(1, ((p[barKey] || 0) / top) * 100)}%` })),
+      ...cells);
     if (uuid) {
       tr.addEventListener('click', (e) => { if (e.target !== link) location.hash = `#/player/${uuid}`; });
       tr.addEventListener('pointerenter', () => prefetchPlayer(uuid));
@@ -6686,8 +6734,23 @@ function renderCombat() {
   cbCtl.sync();
   $('#cb-label').textContent = w.unit === 'all' ? (archived() ? 'The whole season' : 'All time') : windowLabel(w, combat.view, COMBAT_PRESETS);
   renderFactionBar();
+  renderCombatExtensions();
   renderCombatChart();
   renderCombatLeaderboard();
+}
+
+// The sections extensions add to the Combat page (the WysternCraft Combat extension: the bounty board and its
+// company), each filled by its extension's combatSection, or hidden when it has nothing for it.
+function renderCombatExtensions() {
+  for (const [id, , , , , ext] of LAYOUT_PAGES.combat.sections) {
+    if (!ext) continue;
+    const card = $(`#p-ext-${id}`);
+    if (!card) continue;
+    let node = null;
+    try { node = EXTENSIONS.find((a) => a.id === ext)?.combatSection?.(id, combat.view) || null; } catch (err) { console.error(`extension ${ext}, combatSection:`, err); }
+    card.hidden = !node;
+    card.querySelector('.extension-sec-body').replaceChildren(...(node ? [node] : []));
+  }
 }
 
 async function showCombat({ refresh = false } = {}) {
@@ -6698,7 +6761,8 @@ async function showCombat({ refresh = false } = {}) {
   const first = !deathLog.loaded;
   if (first) renderDeathLog();
   await Promise.all([
-    loadCombat().then(renderCombat),
+    // (what the extensions need for the page, alongside the deaths; one that fails just leaves its sections out)
+    Promise.all([loadCombat(), ...extensions('combatLoad', { refresh }).map((p) => Promise.resolve(p).catch(() => null))]).then(renderCombat),
     (first ? loadDeathLog() : refresh ? refreshDeathLog() : null),
   ]);
   fitDeathLog();
@@ -6830,8 +6894,8 @@ function rerenderNames() {
     renderComposer();
     renderChatOnline();
   } else {
-    const page = addonPages().find((p) => !p.root.hidden);
-    try { page?.names?.(page.root); } catch (err) { console.error(`add-on page ${page.id}:`, err); }
+    const page = extensionPages().find((p) => !p.root.hidden);
+    try { page?.names?.(page.root); } catch (err) { console.error(`extension page ${page.id}:`, err); }
   }
 }
 
@@ -7068,7 +7132,7 @@ function adminChanges() {
     if (!was) { out.roster.push(`Add ${r.ign} (${tName(r.team)})${r.name ? `, real name ${r.name}` : ''}`); continue; }
     if (was.team !== r.team) out.roster.push(`${r.ign}: ${tName(was.team)} → ${tName(r.team)}`);
     if ((was.name || '') !== (r.name || '')) out.roster.push(`${r.ign}: real name → ${r.name || 'none'}`);
-    for (const c of addons('rosterColumn')) {
+    for (const c of extensions('rosterColumn')) {
       if ((was[c.key] || null) !== (r[c.key] || null)) out.roster.push(`${r.ign}: ${c.title.toLowerCase()} → ${r[c.key] ? c.label(r[c.key]) : 'none'}`);
     }
   }
@@ -7119,7 +7183,7 @@ function playerState(src, key) {
   const lower = (v) => v.toLowerCase();
   const r = src.roster.find((x) => lower(x.ign) === key);
   return JSON.stringify([
-    r ? [r.team, r.name || '', ...addons('rosterColumn').map((c) => r[c.key] || null)] : null,
+    r ? [r.team, r.name || '', ...extensions('rosterColumn').map((c) => r[c.key] || null)] : null,
     (src.history || []).filter((h) => lower(h.ign) === key).map((h) => `${h.until}:${h.team}`).sort(),
     src.hidden.filter((h) => lower(h.name) === key).map((h) => h.note || ''),
     src.aliases.filter((a) => lower(a.alias) === key || lower(a.name) === key).map((a) => `${lower(a.alias)}>${lower(a.name)}`).sort(),
@@ -7146,7 +7210,7 @@ window.addEventListener('beforeunload', (e) => {
 
 // The admin page's sections, and the box each draws in (Players, Teams and the two at-once ones share #admin).
 const ADMIN_SECTIONS = {
-  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout & UI'], server: ['server-admin', 'Server'], addons: ['addons-admin', 'Extensions'],
+  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout & UI'], server: ['server-admin', 'Server'], extensions: ['extensions-admin', 'Extensions'],
   roles: ['roles', 'Roles'], moderation: ['admin', 'Chat and deaths'], mod: ['admin', 'Mod and commands'], data: ['admin', 'Connection and data'], analytics: ['analytics', 'Analytics'],
   discord: ['discord-admin', 'Discord'],
 };
@@ -7205,8 +7269,8 @@ function renderAdminBar() {
     players: admin.draft ? changedPlayers().size : 0,
     teams: a ? a.teams.length : 0,
     layout: lay.length + (srv.draft ? srvLookChanges().length : 0),
-    addons: srv.draft ? srvAddonChanges().length : 0,
-    server: s.length - lay.length - (srv.draft ? srvLookChanges().length + srvAddonChanges().length : 0),
+    extensions: srv.draft ? srvExtensionChanges().length : 0,
+    server: s.length - lay.length - (srv.draft ? srvLookChanges().length + srvExtensionChanges().length : 0),
   };
   for (const [t, n] of Object.entries(counts)) {
     const badge = $(`#adm-tab-${t} .adm-rail-n`);
@@ -7255,7 +7319,7 @@ function adminResetAll() {
     applyLayout(layoutSaved);
     renderAbout();
     if (admin.tab === 'server') renderServerAdmin();
-    if (admin.tab === 'addons') renderAddonsAdmin();
+    if (admin.tab === 'extensions') renderExtensionsAdmin();
     if (admin.tab === 'layout') renderLayoutAdmin();
   }
   renderAdminBar();
@@ -7321,21 +7385,21 @@ function tzNow(tz) {
 const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
 
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
-const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, addons: [...d.addons],
+const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, extensions: [...d.extensions],
   tz: d.tz || 'UTC', data_note: d.data_note !== false,
-  addon_opts: Object.fromEntries((d.addon_options || []).map((o) => [`${o.addon}.${o.key}`, o.value])),
+  extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
   about: d.about || '', banner: d.banner || '', icon: undefined, layout: fullLayout(d.layout) });
-// The add-ons' settings (src/addons.js) that are set differently from what's saved, on add-ons the server keeps.
+// The extensions' settings (src/extensions.js) that are set differently from what's saved, on extensions the server keeps.
 // (Text is compared as it will be saved: spaces at the ends don't count.)
-const optDraft = (o) => { const v = srv.draft.addon_opts[`${o.addon}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
-const srvOptChanges = () => (srv.data.addon_options || []).filter((o) => srv.draft.addons.includes(o.addon) && optDraft(o) !== o.value);
-// Admin → Extensions' share of what Save would change: add-ons switched on or off, and their settings.
-function srvAddonChanges() {
+const optDraft = (o) => { const v = srv.draft.extension_opts[`${o.extension}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
+const srvOptChanges = () => (srv.data.extension_options || []).filter((o) => srv.draft.extensions.includes(o.extension) && optDraft(o) !== o.value);
+// Admin → Extensions' share of what Save would change: extensions switched on or off, and their settings.
+function srvExtensionChanges() {
   const d = srv.data, f = srv.draft;
   if (!d || !f) return [];
   const out = [];
-  for (const a of d.known_addons || []) {
-    if (f.addons.includes(a.id) !== d.addons.includes(a.id)) out.push(`${f.addons.includes(a.id) ? 'Switch on' : 'Switch off'} the extension ${a.name}`);
+  for (const a of d.known_extensions || []) {
+    if (f.extensions.includes(a.id) !== d.extensions.includes(a.id)) out.push(`${f.extensions.includes(a.id) ? 'Switch on' : 'Switch off'} the extension ${a.name}`);
   }
   for (const o of srvOptChanges()) if (!o.tab_name) out.push(optLine(o));
   return out;
@@ -7343,7 +7407,7 @@ function srvAddonChanges() {
 const optLine = (o) => {
   const v = optDraft(o);
   const shown = !o.type ? (v ? 'on' : 'off') : o.type === 'choice' ? o.choices.find(([c]) => c === v)?.[1] : v ? `“${v}”` : (o.placeholder ? `as it comes (${o.placeholder})` : 'empty');
-  return `${srv.data.known_addons?.find((a) => a.id === o.addon)?.name || o.addon}, ${o.name}: ${shown}`;
+  return `${srv.data.known_extensions?.find((a) => a.id === o.extension)?.name || o.extension}, ${o.name}: ${shown}`;
 };
 // Admin → Layout & UI's share besides the layout itself: the accent, the tab style, the Activity page's header, and
 // the names of extensions' tabs.
@@ -7374,7 +7438,7 @@ function srvChanges() {
   if (f.icon !== undefined) out.push(f.icon ? (d.icon ? 'A new icon' : 'An icon') : 'Remove the icon');
   out.push(...layoutChanges(d.layout, f.layout));
   out.push(...srvLookChanges());
-  out.push(...srvAddonChanges());
+  out.push(...srvExtensionChanges());
   return out;
 }
 // Leaving the tab with a look that wasn't saved: the page goes back to the saved one.
@@ -7385,7 +7449,7 @@ function srvLeave() {
 // Admin → Server and Admin → Extensions: both change the server's settings, from one draft and one Save bar.
 async function showServerAdmin(tab = 'server') {
   showView('admin');
-  const root = $(tab === 'addons' ? '#addons-admin' : '#server-admin');
+  const root = $(tab === 'extensions' ? '#extensions-admin' : '#server-admin');
   if (!site.perms) {
     const r = DUMMY ? null : await api('/api/me').catch(() => null);
     if (r) setMe(r);
@@ -7405,7 +7469,7 @@ async function showServerAdmin(tab = 'server') {
     srv.errors = {};
   }
   if (HEX6.test(srv.draft.accent)) srv.custom = srv.draft.accent;
-  if (tab === 'addons') renderAddonsAdmin(); else renderServerAdmin();
+  if (tab === 'extensions') renderExtensionsAdmin(); else renderServerAdmin();
 }
 
 async function srvSave() {
@@ -7421,8 +7485,8 @@ async function srvSave() {
   if (f.data_note !== (d.data_note !== false)) body.data_note = f.data_note;
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
-  if (d.known_addons && f.addons.join() !== d.addons.join()) body.addons = f.addons;
-  for (const o of srvOptChanges()) ((body.addon_options ??= {})[o.addon] ??= {})[o.key] = optDraft(o);
+  if (d.known_extensions && f.extensions.join() !== d.extensions.join()) body.extensions = f.extensions;
+  for (const o of srvOptChanges()) ((body.extension_options ??= {})[o.extension] ??= {})[o.key] = optDraft(o);
   if (f.about.trim() !== (d.about || '')) body.about = f.about.trim();
   if (f.icon !== undefined) body.icon = f.icon;
   if (f.banner !== (d.banner || '')) body.banner = f.banner === '1';
@@ -7440,7 +7504,7 @@ async function srvSave() {
     const r = await res.json().catch(() => null);
     if (!res.ok) {
       srv.errors = { [r?.field || 'form']: r?.error || `The server answered ${res.status}.` };
-      const where = r?.field === 'addon_options' ? 'Extensions' : ['accent', 'tab_style', 'banner', 'layout'].includes(r?.field) ? 'Layout & UI' : 'Server';
+      const where = r?.field === 'extension_options' ? 'Extensions' : ['accent', 'tab_style', 'banner', 'layout'].includes(r?.field) ? 'Layout & UI' : 'Server';
       toast(r?.field ? `That wasn’t saved. See the note by the field, under ${where}.` : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
       return;
     }
@@ -7451,8 +7515,8 @@ async function srvSave() {
     layoutSaved = fullLayout(r.layout);
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
     if (r.moved) { srv.draft = null; location.href = `${r.moved}#/admin/server`; return; }
-    // add-ons and their settings change what the page itself draws (a tab, its name): the same
-    if (body.name || body.addons || body.tz || body.addon_options) { srv.draft = null; location.reload(); return; }
+    // extensions and their settings change what the page itself draws (a tab, its name): the same
+    if (body.name || body.extensions || body.tz || body.extension_options) { srv.draft = null; location.reload(); return; }
     srv.data = r;
     srv.draft = srvDraftFrom(r);
     toast('Saved');
@@ -7465,91 +7529,91 @@ async function srvSave() {
       applyLayout(fullLayout(srv.draft.layout));
       renderAbout();
       if (admin.tab === 'server') renderServerAdmin();
-      if (admin.tab === 'addons') renderAddonsAdmin();
+      if (admin.tab === 'extensions') renderExtensionsAdmin();
       if (admin.tab === 'layout') renderLayoutAdmin();
     }
     renderAdminBar();
   }
 }
 
-/* ---------- Admin → Extensions: which add-ons the server has, and each one's settings ---------- */
+/* ---------- Admin → Extensions: which extensions the server has, and each one's settings ---------- */
 
-// The add-ons (src/addons.js), switched on and off with the Save bar like the rest of the server's settings; then,
+// The extensions (src/extensions.js), switched on and off with the Save bar like the rest of the server's settings; then,
 // for each one the server has (or is about to), a card of its own with its settings, under small headings where
-// the add-on sorts them. Owners and admins switch them; one only the site's operators can is shown locked.
-function renderAddonsAdmin(focusKey = document.activeElement?.dataset?.fk) {
+// the extension sorts them. Owners and admins switch them; one only the site's operators can is shown locked.
+function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   const d = srv.data, f = srv.draft;
-  const root = $('#addons-admin');
+  const root = $('#extensions-admin');
   if (!d || !f || !root) return;
-  const redraw = (fk) => { renderAddonsAdmin(fk); renderAdminBar(); };
+  const redraw = (fk) => { renderExtensionsAdmin(fk); renderAdminBar(); };
   const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
     el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null)), ...kids);
 
-  const switches = d.known_addons?.length ? card('Extensions', 'features only some servers have, switched on here for this server',
-    el('div', { class: 'adm-addon-list' }, ...d.known_addons.map((a) => {
-      const box = el('input', { type: 'checkbox', 'data-fk': `srv:addon:${a.id}`, ...(a.locked && { disabled: '' }) });
-      box.checked = f.addons.includes(a.id);
+  const switches = d.known_extensions?.length ? card('Extensions', 'features only some servers have, switched on here for this server',
+    el('div', { class: 'adm-extension-list' }, ...d.known_extensions.map((a) => {
+      const box = el('input', { type: 'checkbox', 'data-fk': `srv:extension:${a.id}`, ...(a.locked && { disabled: '' }) });
+      box.checked = f.extensions.includes(a.id);
       box.addEventListener('change', () => {
-        f.addons = d.known_addons.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.addons.includes(id)));
-        redraw(`srv:addon:${a.id}`);
+        f.extensions = d.known_extensions.map((x) => x.id).filter((id) => (id === a.id ? box.checked : f.extensions.includes(id)));
+        redraw(`srv:extension:${a.id}`);
       });
-      return el('label', { class: `srv-addon${a.locked ? ' srv-addon-locked' : ''}` }, box, el('span', {},
+      return el('label', { class: `srv-extension${a.locked ? ' srv-extension-locked' : ''}` }, box, el('span', {},
         el('strong', { text: a.name }),
         el('span', { class: 'site-hint', text: a.about }),
-        ...(a.locked ? [el('span', { class: 'srv-addon-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), 'Only the site’s operators can switch this one on or off.')] : [])));
+        ...(a.locked ? [el('span', { class: 'srv-extension-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), 'Only the site’s operators can switch this one on or off.')] : [])));
     }))) : card('Extensions', null, el('div', { class: 'empty', text: 'Only the server’s owners and admins can switch extensions on or off.' }));
 
   // one setting: a tick, a line of text, or a pick of a few
   const setting = (o) => {
-    const fk = `${o.addon}.${o.key}`;
+    const fk = `${o.extension}.${o.key}`;
     if (!o.type) {
       const box = el('input', { type: 'checkbox', 'data-fk': `srv:opt:${fk}` });
-      box.checked = !!f.addon_opts[fk];
-      box.addEventListener('change', () => { f.addon_opts[fk] = box.checked; redraw(`srv:opt:${fk}`); });
-      return el('label', { class: 'srv-addon' }, box, el('span', {}, el('strong', { text: o.name }), o.about ? el('span', { class: 'site-hint', text: o.about }) : null));
+      box.checked = !!f.extension_opts[fk];
+      box.addEventListener('change', () => { f.extension_opts[fk] = box.checked; redraw(`srv:opt:${fk}`); });
+      return el('label', { class: 'srv-extension' }, box, el('span', {}, el('strong', { text: o.name }), o.about ? el('span', { class: 'site-hint', text: o.about }) : null));
     }
     let control;
     if (o.type === 'choice') {
       control = el('div', { class: 'seg', role: 'group', 'aria-label': o.name }, ...o.choices.map(([v, label]) => {
-        const b = el('button', { type: 'button', text: label, 'aria-pressed': String(f.addon_opts[fk] === v), 'data-fk': `srv:opt:${fk}:${v}` });
-        b.addEventListener('click', () => { f.addon_opts[fk] = v; redraw(`srv:opt:${fk}:${v}`); });
+        const b = el('button', { type: 'button', text: label, 'aria-pressed': String(f.extension_opts[fk] === v), 'data-fk': `srv:opt:${fk}:${v}` });
+        b.addEventListener('click', () => { f.extension_opts[fk] = v; redraw(`srv:opt:${fk}:${v}`); });
         return b;
       }));
     } else {
-      control = el('input', { class: `adm-input srv-input${o.list ? ' adm-addon-list-input' : ''}`, 'data-fk': `srv:opt:${fk}`, maxlength: String(o.max || 60), placeholder: o.placeholder || '', spellcheck: o.list ? 'false' : null });
-      control.value = f.addon_opts[fk] ?? '';
+      control = el('input', { class: `adm-input srv-input${o.list ? ' adm-extension-list-input' : ''}`, 'data-fk': `srv:opt:${fk}`, maxlength: String(o.max || 60), placeholder: o.placeholder || '', spellcheck: o.list ? 'false' : null });
+      control.value = f.extension_opts[fk] ?? '';
       // only the Save bar is drawn again while typing, so the box keeps its place
-      control.addEventListener('input', () => { f.addon_opts[fk] = control.value; renderAdminBar(); });
+      control.addEventListener('input', () => { f.extension_opts[fk] = control.value; renderAdminBar(); });
     }
-    return el('div', { class: 'site-field srv-field adm-addon-field' },
+    return el('div', { class: 'site-field srv-field adm-extension-field' },
       el('span', { class: 'site-label', text: o.name }), control, o.about ? el('span', { class: 'site-hint', text: o.about }) : null);
   };
 
-  // each add-on the server has (or is being given) with settings: a card headed by its name
-  const byAddon = new Map();
-  for (const o of d.addon_options || []) if (f.addons.includes(o.addon)) (byAddon.get(o.addon) || byAddon.set(o.addon, []).get(o.addon)).push(o);
-  const settingCards = [...byAddon].map(([id, list]) => {
-    const name = d.known_addons?.find((a) => a.id === id)?.name || id;
+  // each extension the server has (or is being given) with settings: a card headed by its name
+  const byExtension = new Map();
+  for (const o of d.extension_options || []) if (f.extensions.includes(o.extension)) (byExtension.get(o.extension) || byExtension.set(o.extension, []).get(o.extension)).push(o);
+  const settingCards = [...byExtension].map(([id, list]) => {
+    const name = d.known_extensions?.find((a) => a.id === id)?.name || id;
     const sections = [];
     for (const o of list) {
       const sec = o.section || '';
       if (!sections.length || sections.at(-1)[0] !== sec) sections.push([sec, []]);
       sections.at(-1)[1].push(o);
     }
-    return card(name, 'settings', ...sections.map(([sec, opts]) => el('div', { class: 'adm-addon-sec' },
-      sec ? el('h3', { class: 'adm-addon-sec-h', text: sec }) : null,
-      el('div', { class: 'adm-addon-opts' }, ...opts.map(setting)))));
+    return card(name, 'settings', ...sections.map(([sec, opts]) => el('div', { class: 'adm-extension-sec' },
+      sec ? el('h3', { class: 'adm-extension-sec-h', text: sec }) : null,
+      el('div', { class: 'adm-extension-opts' }, ...opts.map(setting)))));
   });
-  // an add-on switched on here but not saved yet: its settings come once it's saved
-  const pending = f.addons.filter((id) => !d.addons.includes(id) && ADDON_HAS_SETTINGS(id));
-  const later = pending.length ? el('div', { class: 'notice', text: `Save to set up ${pending.map((id) => d.known_addons.find((a) => a.id === id)?.name || id).join(' and ')}: its settings show here once it’s on.` }) : null;
+  // an extension switched on here but not saved yet: its settings come once it's saved
+  const pending = f.extensions.filter((id) => !d.extensions.includes(id) && EXTENSION_HAS_SETTINGS(id));
+  const later = pending.length ? el('div', { class: 'notice', text: `Save to set up ${pending.map((id) => d.known_extensions.find((a) => a.id === id)?.name || id).join(' and ')}: its settings show here once it’s on.` }) : null;
 
-  const formErr = srv.errors.addon_options || (admin.tab === 'addons' && srv.errors.form) ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.addon_options || srv.errors.form }) : null;
+  const formErr = srv.errors.extension_options || (admin.tab === 'extensions' && srv.errors.form) ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.extension_options || srv.errors.form }) : null;
   root.replaceChildren(...[formErr, switches, later, ...settingCards].filter(Boolean));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
-// whether an add-on has settings, before the server has it (only the ones it has are listed with theirs)
-const ADDON_HAS_SETTINGS = (id) => srv.data?.known_addons?.find((a) => a.id === id)?.settings === true;
+// whether an extension has settings, before the server has it (only the ones it has are listed with theirs)
+const EXTENSION_HAS_SETTINGS = (id) => srv.data?.known_extensions?.find((a) => a.id === id)?.settings === true;
 
 /* ---------- Admin → Server: seasons (src/seasonadmin.js) ---------- */
 
@@ -8137,11 +8201,11 @@ function lookCards(redraw) {
       tabs('frame', 'Frame', 'The current tab is set in, with a frame around it and no color.')), null, 'tab_style'),
     bannerField);
 
-  // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/addons.js tabName)
+  // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/extensions.js tabName)
   f.layout = fullLayout(f.layout);
   const known = TAB_DEFAULT_ORDER().filter((id) => document.getElementById(`tab-${id}`));
   const order = [...(f.layout.tabs || []).filter((id) => known.includes(id)), ...known.filter((id) => !(f.layout.tabs || []).includes(id))];
-  const named = (d.addon_options || []).filter((o) => o.tab_name && f.addons.includes(o.addon) && d.addons.includes(o.addon));
+  const named = (d.extension_options || []).filter((o) => o.tab_name && f.extensions.includes(o.extension) && d.extensions.includes(o.extension));
   const tabLabel = (id) => document.getElementById(`tab-${id}`)?.firstChild?.textContent?.trim() || id;
   const tabsCard = card('Tabs', 'the top bar’s tabs, in order; Admin stays last',
     el('ol', { class: 'lay-tabs', 'aria-label': 'Tabs, in order' }, ...order.map((id, i) => {
@@ -8160,10 +8224,10 @@ function lookCards(redraw) {
       const opt = named.find((o) => o.tab_name === id);
       let rename = null;
       if (opt) {
-        const fk = `${opt.addon}.${opt.key}`;
+        const fk = `${opt.extension}.${opt.key}`;
         rename = el('input', { class: 'adm-input lay-tab-name', 'data-fk': `srv:opt:${fk}`, maxlength: String(opt.max || 16), placeholder: opt.placeholder || '', 'aria-label': `Name of the ${opt.placeholder || id} tab` });
-        rename.value = f.addon_opts[fk] ?? '';
-        rename.addEventListener('input', () => { f.addon_opts[fk] = rename.value; renderAdminBar(); });
+        rename.value = f.extension_opts[fk] ?? '';
+        rename.addEventListener('input', () => { f.extension_opts[fk] = rename.value; renderAdminBar(); });
       }
       return el('li', { class: 'lay-tab' },
         el('span', { class: 'lay-tab-n', text: String(i + 1) }),
@@ -8397,7 +8461,7 @@ const analyticsPage = () => {
   if (m) return `player:${m[1].toLowerCase()}`;
   if (onLive()) return 'live';
   if (location.hash.startsWith('#/admin')) return 'admin';
-  return { '#/chat': 'chat', '#/combat': 'combat' }[location.hash] || addonPageAt()?.id || 'home';
+  return { '#/chat': 'chat', '#/combat': 'combat' }[location.hash] || extensionPageAt()?.id || 'home';
 };
 const onPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 function sendHit(beat) {
@@ -8880,8 +8944,8 @@ function renderAdmin() {
   const teamList = draft.teams;
   const teamIds = [...new Set([...teamList.map((t) => t.id), ...draft.roster.map((r) => r.team)])];
   const teamName = (id) => teamList.find((x) => x.id === id)?.name || (id ? id[0].toUpperCase() + id.slice(1) : 'No team');
-  // columns the server's add-ons put on the roster (the Egg SMP add-on: Egg)
-  const rosterCols = addons('rosterColumn');
+  // columns the server's extensions put on the roster (the Egg SMP extension: Egg)
+  const rosterCols = extensions('rosterColumn');
   const players = el('datalist', { id: 'adm-players' }, ...d.players.map((n) => el('option', { value: n })));
   const select = (options, value, label, fk) => {
     const s = el('select', { class: 'adm-input', 'aria-label': label, 'data-fk': fk });
@@ -10180,12 +10244,12 @@ async function route() {
     else if (adm) await showAdmin(adm[1] || 'players', adm[2] ? decodeURIComponent(adm[2]) : null);
     else if (location.hash === '#/admin/layout') await showLayoutAdmin();
     else if (location.hash === '#/admin/server') await showServerAdmin();
-    else if (location.hash === '#/admin/extensions') await showServerAdmin('addons');
+    else if (location.hash === '#/admin/extensions') await showServerAdmin('extensions');
     else if (location.hash === '#/admin/analytics') await showAnalytics();
     else if (location.hash === '#/admin/roles') await showRoles();
     else if (location.hash === '#/admin/discord') await showDiscordAdmin();
     else if (onLive()) await showLive();
-    else if (addonPageAt()) await showAddonPage(addonPageAt());
+    else if (extensionPageAt()) await showExtensionPage(extensionPageAt());
     else await showHome();
     renderUnread();
     countView();
@@ -10529,7 +10593,7 @@ async function refresh() {
     else if (location.hash === '#/admin/analytics') await showAnalytics({ refresh: true });
     else if (location.hash.startsWith('#/admin')) { /* the admin page reloads only on a change */ }
     else if (onLive()) { /* Liveview keeps itself up to date over its own connection */ }
-    else if (addonPageAt()) await showAddonPage(addonPageAt(), { refresh: true });
+    else if (extensionPageAt()) await showExtensionPage(extensionPageAt(), { refresh: true });
     else await showHome();
     renderUnread();
     showError('');

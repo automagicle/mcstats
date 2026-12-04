@@ -244,9 +244,9 @@
       </div>
 
       <div class="lay" data-page="player">
-        <!-- a server's add-ons' card (public/addons/); without any, the cards beside it take its room -->
-        <section class="card addon-card" id="p-addon-card" data-sec="addon" hidden>
-          <div id="p-addon-body"></div>
+        <!-- a server's extensions' card (public/extensions/); without any, the cards beside it take its room -->
+        <section class="card extension-card" id="p-extension-card" data-sec="extension" hidden>
+          <div id="p-extension-body"></div>
         </section>
         <section class="card pcombat-card" id="p-combat-card" data-sec="combat">
           <div class="card-head">
@@ -255,9 +255,9 @@
           </div>
           <div id="p-combat"></div>
         </section>
-        <!-- more from a server's add-ons, full width (the MMOCore add-on: professions, attributes, stats) -->
-        <section class="card addon-card addon-wide-card" id="p-addonwide-card" data-sec="addonwide" hidden>
-          <div id="p-addonwide-body"></div>
+        <!-- more from a server's extensions, full width (the MMOCore extension: professions, attributes, stats) -->
+        <section class="card extension-card extension-wide-card" id="p-extensionwide-card" data-sec="extensionwide" hidden>
+          <div id="p-extensionwide-body"></div>
         </section>
 
       <section class="card" data-sec="activity">
@@ -369,7 +369,7 @@
             <span class="adm-rail-rule" aria-hidden="true"></span>
             <a href="#/admin/layout" id="adm-tab-layout">Layout &amp; UI<i class="adm-rail-n" hidden></i></a>
             <a href="#/admin/server" id="adm-tab-server">Server<i class="adm-rail-n" hidden></i></a>
-            <a href="#/admin/extensions" id="adm-tab-addons">Extensions<i class="adm-rail-n" hidden></i></a>
+            <a href="#/admin/extensions" id="adm-tab-extensions">Extensions<i class="adm-rail-n" hidden></i></a>
             <a href="#/admin/discord" id="adm-tab-discord">Discord</a>
             <!-- owners and super admins only (app.js shows it once /api/me says so) -->
             <a href="#/admin/roles" id="adm-tab-roles" hidden>Roles</a>
@@ -384,7 +384,7 @@
           <div id="admin"></div>
           <div id="layout-admin" hidden></div>
           <div id="server-admin" hidden></div>
-          <div id="addons-admin" hidden></div>
+          <div id="extensions-admin" hidden></div>
           <div id="analytics" hidden></div>
           <div id="roles" hidden></div>
           <div id="discord-admin" hidden></div>

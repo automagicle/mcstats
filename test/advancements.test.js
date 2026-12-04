@@ -1,4 +1,4 @@
-// The Advancements add-on (src/addons.js, public/addons/advancements/): its page's data, everyone's
+// The Advancements extension (src/extensions.js, public/extensions/advancements/): its page's data, everyone's
 // advancements at once, on a server that has it switched on.
 import { describe, expect, it } from 'vitest';
 import { call, idCookie, makeServer, newKey, upload } from './helpers.js';
@@ -14,7 +14,7 @@ const TREE = [
 const player = (n, name, done, part = {}, ts = Date.now()) => ({ uuid: `00000000-0000-4000-8000-00000000000${n}`, name, ts, done, part });
 const sec = Math.floor(Date.now() / 1000);
 
-describe('the Advancements add-on', () => {
+describe('the Advancements extension', () => {
   it('answers only on a server that has it, with what each player has earned in the tree', async () => {
     const a = await makeServer('adv-a');
     const b = await makeServer('adv-b');
@@ -33,13 +33,13 @@ describe('the Advancements add-on', () => {
     });
     expect(await sent.json()).toEqual({ stored: 2, tree: true });
 
-    // without the add-on there's no such page, and no such route
+    // without the extension there's no such page, and no such route
     expect((await summary(a, owner)).status).toBe(404);
-    expect(await (await call(`/${a.slug}`, { cookie: owner })).text()).not.toContain('/addons/advancements/');
+    expect(await (await call(`/${a.slug}`, { cookie: owner })).text()).not.toContain('/extensions/advancements/');
 
-    // the server's owner switches it on (src/addons.js: only Egg SMP is the site's operators' alone)
-    expect((await (await settings(a, owner, { addons: ['advancements'] })).json()).addons).toEqual(['advancements']);
-    expect(await (await call(`/${a.slug}`, { cookie: owner })).text()).toContain('<script src="/addons/advancements/addon.js" defer></script>');
+    // the server's owner switches it on (src/extensions.js: only Egg SMP is the site's operators' alone)
+    expect((await (await settings(a, owner, { extensions: ['advancements'] })).json()).extensions).toEqual(['advancements']);
+    expect(await (await call(`/${a.slug}`, { cookie: owner })).text()).toContain('<script src="/extensions/advancements/extension.js" defer></script>');
 
     const res = await summary(a, owner);
     expect(res.status).toBe(200);
@@ -57,13 +57,13 @@ describe('the Advancements add-on', () => {
     expect((await summary(b, await idCookie(b, b.owner))).status).toBe(404);
 
     // switched off again, it's gone
-    expect((await (await settings(a, owner, { addons: [] })).json()).addons).toEqual([]);
+    expect((await (await settings(a, owner, { extensions: [] })).json()).extensions).toEqual([]);
     expect((await summary(a, owner)).status).toBe(404);
   });
 
   it('is empty, not an error, before the mod has sent anything', async () => {
     const a = await makeServer('adv-empty');
-    await settings(a, await idCookie(a, 'operator@example.org'), { addons: ['advancements'] });
+    await settings(a, await idCookie(a, 'operator@example.org'), { extensions: ['advancements'] });
     const res = await summary(a, await idCookie(a, a.owner));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ tree: [], ts: null, players: [], shared: false });
@@ -72,29 +72,29 @@ describe('the Advancements add-on', () => {
   it('its admins say advancements are shared, and the page is told', async () => {
     const a = await makeServer('adv-shared');
     const owner = await idCookie(a, a.owner);
-    // no add-on, no option: it isn't offered, and can't be set
-    expect((await (await settings(a, owner)).json()).addon_options).toEqual([]);
-    expect((await settings(a, owner, { addon_options: { advancements: { shared: true } } })).status).toBe(400);
-    await settings(a, await idCookie(a, 'operator@example.org'), { addons: ['advancements'] });
+    // no extension, no option: it isn't offered, and can't be set
+    expect((await (await settings(a, owner)).json()).extension_options).toEqual([]);
+    expect((await settings(a, owner, { extension_options: { advancements: { shared: true } } })).status).toBe(400);
+    await settings(a, await idCookie(a, 'operator@example.org'), { extensions: ['advancements'] });
 
     const state = await (await settings(a, owner)).json();
-    expect(state.addon_options).toMatchObject([{ addon: 'advancements', key: 'shared', value: false, name: expect.any(String), about: expect.any(String) }]);
+    expect(state.extension_options).toMatchObject([{ extension: 'advancements', key: 'shared', value: false, name: expect.any(String), about: expect.any(String) }]);
     expect((await (await summary(a, owner)).json()).shared).toBe(false);
     for (const bad of [{ advancements: { nope: true } }, { advancements: { shared: 'yes' } }, { eggsmp: { shared: true } }, []]) {
-      expect((await settings(a, owner, { addon_options: bad })).status).toBe(400);
+      expect((await settings(a, owner, { extension_options: bad })).status).toBe(400);
     }
-    // the server's own admin sets it, as they switch the add-on on
-    const set = await (await settings(a, owner, { addon_options: { advancements: { shared: true } } })).json();
-    expect(set.addon_options[0].value).toBe(true);
+    // the server's own admin sets it, as they switch the extension on
+    const set = await (await settings(a, owner, { extension_options: { advancements: { shared: true } } })).json();
+    expect(set.extension_options[0].value).toBe(true);
     expect((await (await summary(a, owner)).json()).shared).toBe(true);
-    expect((await (await settings(a, owner, { addon_options: { advancements: { shared: false } } })).json()).addon_options[0].value).toBe(false);
+    expect((await (await settings(a, owner, { extension_options: { advancements: { shared: false } } })).json()).extension_options[0].value).toBe(false);
     expect((await (await summary(a, owner)).json()).shared).toBe(false);
   });
 
   it('counts a player’s accounts together, and leaves hidden players out', async () => {
     const a = await makeServer('adv-merge');
     const owner = await idCookie(a, a.owner);
-    await settings(a, await idCookie(a, 'operator@example.org'), { addons: ['advancements'] });
+    await settings(a, await idCookie(a, 'operator@example.org'), { extensions: ['advancements'] });
     const key = await newKey(a);
     await upload(key, null, {
       path: '/api/ingest/advancements',

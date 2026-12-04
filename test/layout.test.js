@@ -25,8 +25,8 @@ describe('layouts', () => {
     expect(l.tiles.home.map((t) => t.id)).toEqual(['seen', 'online', 'peak', 'played']);
     expect(l.player).toEqual(defaultLayout().player);
     // a section added since a layout was saved goes where it is by default, between the two it sits between
-    const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'addon'].map((id) => ({ id, w: 'full' })).reverse() });
-    expect(saved.player.map((x) => x.id)).toEqual(['addon', 'money', 'combat', 'addonwide', 'collections', 'activity', 'when', 'recent', 'advancements']);
+    const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'extension'].map((id) => ({ id, w: 'full' })).reverse() });
+    expect(saved.player.map((x) => x.id)).toEqual(['extension', 'money', 'combat', 'wanted', 'extensionwide', 'collections', 'activity', 'when', 'recent', 'advancements']);
     // an extension's own page (the MMOCore extension's Profiles), with blocks and tiles that start hidden
     const rpg = defaultLayout();
     expect(rpg.rpg.find((x) => x.id === 'money1')).toEqual({ id: 'money1', w: 'half', hide: true });
@@ -49,7 +49,8 @@ describe('layouts', () => {
     const layout = { ...defaultLayout(), combat: [{ id: 'leaderboard', w: 'half' }, { id: 'chart', w: 'half' }, { id: 'score', w: 'full', hide: true }] };
     const res = await settings(a, owner, { layout });
     expect(res.status).toBe(200);
-    expect((await res.json()).layout.combat).toEqual(layout.combat);
+    // (with the WysternCraft Combat extension's sections after, since the layout didn't place them)
+    expect((await res.json()).layout.combat).toEqual([...layout.combat, ...['pvpnow', 'bounties', 'streaks', 'bountyfeed', 'hunters'].map((id) => expect.objectContaining({ id }))]);
     const html = await (await call(`/${a.slug}`, { cookie: owner })).text();
     expect(html).toContain('"combat":[{"id":"leaderboard","w":"half"}');
     expect((await settings(a, owner, { layout: [1, 2] })).status).toBe(400);

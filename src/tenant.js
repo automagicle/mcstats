@@ -23,7 +23,7 @@ import { cleanTz, json } from './util.js';
 import { parseStart } from './seasons.js';
 import { cleanAccent, TAB_STYLES } from './look.js';
 import { cleanAbout, cleanLayout, layoutSetting, MAX_ABOUT } from './layout.js';
-import { ADDONS, addonList, addonOptions, cleanOption } from './addons.js';
+import { EXTENSIONS, extensionList, extensionOptions, cleanOption } from './extensions.js';
 import { handleServerAdmin } from './serveradmin.js';
 import { handleSeasons } from './seasonadmin.js';
 import { modOnline } from './online.js';
@@ -203,8 +203,8 @@ export class Tenant extends DurableObject {
       this.put('NAME', name);
       if (legacy) {
         this.put('LEGACY', '1');
-        // the server from before servers had their own is Egg SMP: it keeps its eggs (src/addons.js)
-        if (this.settings.ADDONS == null) this.put('ADDONS', 'eggsmp');
+        // the server from before servers had their own is Egg SMP: it keeps its eggs (src/extensions.js)
+        if (this.settings.EXTENSIONS == null) this.put('EXTENSIONS', 'eggsmp');
       }
       if (paused) this.put('PAUSED', '1');
       for (const [k, v] of Object.entries(settings)) if (SETTING_RE.test(k)) this.put(k, v);
@@ -320,7 +320,7 @@ export class Tenant extends DurableObject {
       if (k === 'NAME') {
         if (!v || v.length > 60) return { error: 'The name is 1 to 60 characters.' };
         clean.NAME = v;
-      } else if (!SETTING_RE.test(k) || k === 'ADDONS' || k === 'ADDON_OPTS') { // add-ons have their own ways in (setAddons, setAddonOptions)
+      } else if (!SETTING_RE.test(k) || k === 'EXTENSIONS' || k === 'EXTENSION_OPTS') { // extensions have their own ways in (setExtensions, setExtensionOptions)
         return { error: `unknown setting ${k}` };
       } else if (k === 'MC_SERVER') {
         if (v && !ADDRESS_RE.test(v)) return { error: 'The server address is a host name or IP, with :port if it isn’t 25565.' };
@@ -408,28 +408,28 @@ export class Tenant extends DurableObject {
     return !!have && typeof token === 'string' && (await sameString(token, have));
   }
 
-  // Which add-ons this server has (src/addons.js). Only the site's operators set this.
-  async setAddons(ids) {
+  // Which extensions this server has (src/extensions.js). Only the site's operators set this.
+  async setExtensions(ids) {
     // '-' for none at all, so "switched off" is remembered apart from "never set"
-    this.put('ADDONS', [...new Set(ids)].filter((id) => ADDONS[id]).join(',') || '-');
+    this.put('EXTENSIONS', [...new Set(ids)].filter((id) => EXTENSIONS[id]).join(',') || '-');
     this.load();
-    return addonList(this.settings);
+    return extensionList(this.settings);
   }
 
   // An extension the mod's uploads found a use for (the LuckPerms extension, once players' groups arrive) is switched
-  // on the first time, and never again by itself: an admin who switches it off has it off (ADDONS_AUTO remembers).
+  // on the first time, and never again by itself: an admin who switches it off has it off (EXTENSIONS_AUTO remembers).
   // Switched on for a server with no teams this season, its groups become the teams (TEAM_SOURCE). Returns
   // { teamSource } when it switched it on (the setting as it now is), else null.
-  autoAddon(id) {
-    if (!ADDONS[id]?.auto) return null;
-    const done = (this.settings.ADDONS_AUTO || '').split(',').filter(Boolean);
+  autoExtension(id) {
+    if (!EXTENSIONS[id]?.auto) return null;
+    const done = (this.settings.EXTENSIONS_AUTO || '').split(',').filter(Boolean);
     if (done.includes(id)) return null;
-    this.put('ADDONS_AUTO', [...done, id].join(','));
-    const on = addonList(this.settings);
-    if (!on.includes(id)) this.put('ADDONS', [...on, id].join(','));
+    this.put('EXTENSIONS_AUTO', [...done, id].join(','));
+    const on = extensionList(this.settings);
+    if (!on.includes(id)) this.put('EXTENSIONS', [...on, id].join(','));
     const season = Number(this.settings.CURRENT_SEASON) || 1;
     const teams = this.ctx.storage.sql.exec('SELECT COUNT(*) AS n FROM teams WHERE season = ?', season).one().n;
-    if (ADDONS[id].auto.teams && !teams && !this.settings.TEAM_SOURCE) this.put('TEAM_SOURCE', ADDONS[id].auto.teams);
+    if (EXTENSIONS[id].auto.teams && !teams && !this.settings.TEAM_SOURCE) this.put('TEAM_SOURCE', EXTENSIONS[id].auto.teams);
     this.load();
     console.log(`extensions: switched on ${id} for ${this.settings.SLUG} (its first upload with what it's for)`);
     return { teamSource: this.settings.TEAM_SOURCE || '' };
@@ -437,22 +437,22 @@ export class Tenant extends DurableObject {
 
   // The server's icon (src/layout.js iconFromDataUrl made sure it's a square PNG), or null to remove it.
   // ICON_AT is when it last changed: the page asks for /api/icon?v=<ICON_AT>, so a new one is fetched at once.
-  // The settings of its add-ons (src/addons.js), as { addonId: { key: value } }: only the ones named change.
+  // The settings of its extensions (src/extensions.js), as { extensionId: { key: value } }: only the ones named change.
   // Its admins set these. Returns them all as they are now.
-  async setAddonOptions(changes) {
+  async setExtensionOptions(changes) {
     let saved = {};
-    try { saved = JSON.parse(this.settings.ADDON_OPTS || '{}') || {}; } catch { /* start again */ }
+    try { saved = JSON.parse(this.settings.EXTENSION_OPTS || '{}') || {}; } catch { /* start again */ }
     for (const [id, opts] of Object.entries(changes || {})) {
       for (const [key, v] of Object.entries(opts || {})) {
-        const spec = ADDONS[id]?.options?.[key];
+        const spec = EXTENSIONS[id]?.options?.[key];
         const value = spec && cleanOption(spec, v);
         if (value === undefined) continue;
         saved[id] = { ...saved[id], [key]: value };
       }
     }
-    this.put('ADDON_OPTS', JSON.stringify(saved));
+    this.put('EXTENSION_OPTS', JSON.stringify(saved));
     this.load();
-    return addonOptions(this.settings);
+    return extensionOptions(this.settings);
   }
 
   async setIcon(bytes) {
@@ -570,15 +570,15 @@ export class Tenant extends DurableObject {
     const since = (days) => now - days * 86400;
     const online = await this.onlineNow().catch(() => null);
     const discord = sql.exec('SELECT guild_id FROM discord_link WHERE id = 1').toArray()[0];
-    let addons = [];
-    try { addons = addonList(this.settings); } catch { /* none */ }
+    let extensions = [];
+    try { extensions = extensionList(this.settings); } catch { /* none */ }
     return {
       created_at: Number(this.settings.CREATED_AT) || null,
       public: this.settings.PUBLIC === '1',
       paused: this.settings.PAUSED === '1',
       address: ADDRESS_RE.test(this.settings.MC_SERVER || ''),
       season: Number(this.settings.CURRENT_SEASON) || 1,
-      addons,
+      extensions,
       first_upload_at: Number(this.settings.FIRST_UPLOAD_AT) || null,
       last_upload_at: Number(this.settings.LAST_UPLOAD_AT) || null,
       members,
@@ -657,8 +657,8 @@ export class Tenant extends DurableObject {
       this.noteAgent(request.headers.get('User-Agent'));
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)
       if (paused) return json({ error: 'paused' }, 503);
-      // AUTO_ADDON: an upload that finds what an extension is for switches it on, once (src/addons.js `auto`)
-      return handleApi(request, this.serverEnv({ INGEST_OK: true, AUTO_ADDON: (id) => this.autoAddon(id) }), url, this.ctx);
+      // AUTO_EXTENSION: an upload that finds what an extension is for switches it on, once (src/extensions.js `auto`)
+      return handleApi(request, this.serverEnv({ INGEST_OK: true, AUTO_EXTENSION: (id) => this.autoExtension(id) }), url, this.ctx);
     }
     let proof = null;
     try {

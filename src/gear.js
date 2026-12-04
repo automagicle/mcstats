@@ -4,7 +4,7 @@
 import { cleanTooltip } from './chat.js';
 import { json, UUID_RE, ingestDenied } from './util.js';
 import { cleanLook, cleanSkull, lookRefs, missingAssets } from './pack.js';
-import { ADDONS } from './addons.js';
+import { EXTENSIONS } from './extensions.js';
 import { syncTeams } from './teamsync.js';
 
 const MAX_BODY = 4 * 1024 * 1024; // weapons, tools, armor and named items carry their tooltips (mod 1.9.0, 2.5.0)
@@ -109,7 +109,7 @@ export async function ingestGear(request, env) {
      ON CONFLICT(name) DO UPDATE SET uuid = excluded.uuid, ts = excluded.ts, data = excluded.data WHERE excluded.ts >= gear.ts`
   );
   const rows = [];
-  const kept = []; // what the add-ons keep from it (src/addons.js `server`)
+  const kept = []; // what the extensions keep from it (src/extensions.js `server`)
   const looks = [];
   for (const p of players) {
     if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !NAME_RE.test(p.name)) continue;
@@ -121,8 +121,10 @@ export async function ingestGear(request, env) {
     for (const it of [...Object.values(report.armor), report.mainhand, report.offhand, ...report.items, report.display?.mainhand, report.display?.offhand]) if (it?.look) looks.push(it.look);
   }
   const stored = rows.length;
-  // the add-ons' own parts of it (the MMOCore add-on: RPG profiles), kept whether or not they're switched on
-  for (const a of Object.values(ADDONS)) if (a.server?.gear) rows.push(...await a.server.gear(env.DB, kept));
+  // the extensions' own parts of it (the MMOCore extension: RPG profiles), kept whether or not they're switched on
+  for (const a of Object.values(EXTENSIONS)) if (a.server?.gear) rows.push(...await a.server.gear(env.DB, kept));
+  // an extension that switches itself on (src/extensions.js `auto`) does so with the first upload that has what it's for
+  for (const [id, a] of Object.entries(EXTENSIONS)) if (a.auto && a.server?.wants && kept.some((k) => a.server.wants(k.report))) env.AUTO_EXTENSION?.(id);
   if (rows.length) await env.DB.batch(rows);
   // teams from MMOCore guilds or classes (src/teamsync.js): kept in step with what these reports said
   if ((env.TEAM_SOURCE === 'guilds' || env.TEAM_SOURCE === 'classes') && kept.some((k) => k.report?.rpg)) await syncTeams(env).catch((err) => console.error('teams from guilds:', err.message));

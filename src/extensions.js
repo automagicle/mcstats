@@ -1,50 +1,53 @@
-// Add-ons: features only some servers have, kept apart from the dashboard every server gets. People using the
-// site know them as "extensions" (Admin → Extensions, #/admin/extensions); the code, the ADDONS and ADDON_OPTS
-// settings, the API's fields and the /addons/ files keep the old name, so nothing stored or linked had to move.
+// Extensions: features only some servers have, kept apart from the dashboard every server gets (Admin → Extensions,
+// #/admin/extensions). They used to be called add-ons; what was stored or linked under that name still works (the
+// Tenant's schema v11 renames the ADDONS, ADDON_OPTS and ADDONS_AUTO settings, src/layout.js reads the old section
+// ids, src/index.js redirects /addons/, src/serveradmin.js takes the old field names, public/app.js reads
+// window.MCS_ADDONS).
 //
-// An add-on is a folder, public/addons/<id>/, with a script that registers itself with the dashboard
-// (window.MCS_ADDONS, read by public/app.js: see "add-ons" there for the hooks) and usually a stylesheet.
-// A server has the add-ons named in its ADDONS setting (comma separated); the Worker puts only those on
+// An extension is a folder, public/extensions/<id>/, with a script that registers itself with the dashboard
+// (window.MCS_EXTENSIONS, read by public/app.js: see "extensions" there for the hooks) and usually a stylesheet.
+// A server has the extensions named in its EXTENSIONS setting (comma separated); the Worker puts only those on
 // its page (src/index.js), so no other server loads or shows any of it. A server's owners and admins switch
-// them on and off on Admin → Server, except an add-on marked `superOnly`, which only the site's operators
+// them on and off on Admin → Server, except an extension marked `superOnly`, which only the site's operators
 // (SUPER_ADMIN_EMAIL) can switch, and which its owners and admins see only while it's on.
 //
-// An add-on can have a page of its own, with a tab in the top bar (the `page` hook in public/app.js), and
-// routes of its own in the Worker, which answer only where it's switched on (hasAddon, below).
+// An extension can have a page of its own, with a tab in the top bar (the `page` hook in public/app.js), and
+// routes of its own in the Worker, which answer only where it's switched on (hasExtension, below).
 //
-// An add-on can also have settings, which a server's admins set on Admin → Extensions once it has the add-on, kept in
-// the server's ADDON_OPTS setting: `options: { key: { name, about, type?, … } }`, each one of
+// An extension can also have settings, which a server's admins set on Admin → Extensions once it has the extension, kept in
+// the server's EXTENSION_OPTS setting: `options: { key: { name, about, type?, … } }`, each one of
 //   (no type)        on or off (false until switched on)
 //   type: 'text'     a line of text: `max` characters at most, `placeholder` (shown when it's empty, which is its
 //                    default), `list: true` for ids separated by commas (each checked against ID_LIST_RE)
 //   type: 'choice'   one of `choices: [[value, label]]`, the first by default
 // `section` groups them under a small heading on Admin → Extensions.
 //
-// An add-on can also have a part in the Worker, server.js in its folder (bundled in here, never served as a file:
+// An extension can also have a part in the Worker, server.js in its folder (bundled in here, never served as a file:
 // public/.assetsignore), given as `server`: its own API routes (answered only where it's on, src/api.js) and what it
-// keeps from each gear upload (src/gear.js). See public/addons/mmocore/server.js.
+// keeps from each gear upload (src/gear.js). See public/extensions/mmocore/server.js.
 //
-// An add-on marked `auto` is switched on by itself the first time the mod's uploads have what it's for (src/tenant.js
-// autoAddon), once: an admin who switches it off has it off.
+// An extension marked `auto` is switched on by itself the first time the mod's uploads have what it's for (src/tenant.js
+// autoExtension), once: an admin who switches it off has it off.
 //
 // To add one: make the folder, list it here, and switch it on for the server.
-import * as mmocoreServer from '../public/addons/mmocore/server.js';
-import * as luckpermsServer from '../public/addons/luckperms/server.js';
+import * as mmocoreServer from '../public/extensions/mmocore/server.js';
+import * as luckpermsServer from '../public/extensions/luckperms/server.js';
+import * as wysterncombatServer from '../public/extensions/wysterncombat/server.js';
 
-export const ADDONS = {
+export const EXTENSIONS = {
   eggsmp: {
     name: 'Egg SMP eggs',
     about: 'Each player’s egg on their page (abilities, level, energy), in their 3D model’s off hand with its particles, and an Egg field on Admin → Players.',
-    scripts: ['/addons/eggsmp/addon.js'],
-    styles: ['/addons/eggsmp/addon.css'],
+    scripts: ['/extensions/eggsmp/extension.js'],
+    styles: ['/extensions/eggsmp/extension.css'],
     // made for one server's own datapack, so it isn't offered to everyone
     superOnly: true,
   },
   advancements: {
     name: 'Advancements tab',
     about: 'An Advancements page, made for all-advancements runs: how far the whole server is, what’s left and who’s closest, who earned what first, and the same for each team. Needs the server mod.',
-    scripts: ['/addons/advancements/addon.js'],
-    styles: ['/addons/advancements/addon.css'],
+    scripts: ['/extensions/advancements/extension.js'],
+    styles: ['/extensions/advancements/extension.css'],
     options: {
       shared: {
         name: 'Advancements are shared',
@@ -55,26 +58,62 @@ export const ADDONS = {
   luckperms: {
     name: 'LuckPerms groups',
     about: 'Each player’s LuckPerms group on their page, in its colour, and the groups as the server’s teams if you like (Admin → Teams → “Teams come from”): names coloured by group everywhere, the by-team charts and leaderboards by group, and the Combat scoreboard by group only if you show it. Switched on by itself the first time the mod (2.9.0) reports players’ groups.',
-    scripts: ['/addons/luckperms/addon.js'],
-    styles: ['/addons/luckperms/addon.css'],
+    scripts: ['/extensions/luckperms/extension.js'],
+    styles: ['/extensions/luckperms/extension.css'],
     server: luckpermsServer,
-    // switched on by itself, once, by the first upload with players' groups (src/tenant.js autoAddon); on a server with
+    // switched on by itself, once, by the first upload with players' groups (src/tenant.js autoExtension); on a server with
     // no teams yet, its groups then become the teams
     auto: { teams: 'groups' },
+  },
+  wysterncombat: {
+    name: 'WysternCraft Combat',
+    about: 'For servers with the WysternKills plugin: a bounty board on the Combat page (the most wanted, how much is on everyone’s heads, bounties raised and claimed, the best bounty hunters), kill streaks, and the plugin’s own PvP kills, deaths and K/D in the leaderboard and on each player’s page with their bounty over time. Needs the Paper plugin (mod 2.10.0) and PlaceholderAPI; switched on by itself the first time it reports bounties.',
+    scripts: ['/extensions/wysterncombat/extension.js'],
+    styles: ['/extensions/wysterncombat/extension.css'],
+    server: wysterncombatServer,
+    // switched on by itself, once, by the first upload with WysternKills' numbers (src/gear.js, server.wants)
+    auto: true,
+    // its places in the layout (src/layout.js; extension.js has the same with their names): the bounty board and its
+    // company on the Combat page, between Teams and the chart, and a Bounty card beside Combat on player pages
+    layout: {
+      combat: { after: 'score', sections: [['pvpnow', 'full'], ['bounties', 'wide'], ['streaks', 'narrow'], ['bountyfeed', 'half'], ['hunters', 'half']] },
+      player: { after: 'combat', sections: [['wanted', 'narrow']] },
+    },
+    options: {
+      board: {
+        section: 'Combat page',
+        type: 'choice', choices: [['plugin', 'WysternKills (all time)'], ['log', 'Deaths in the range picked']],
+        name: 'Leaderboard counts',
+        about: 'What the Combat leaderboard opens on: the plugin’s own PvP kills, deaths, K/D, streaks and bounties, or kills and deaths from the death log for the range picked at the top. Visitors can switch, and their pick is remembered.',
+      },
+      symbol: {
+        section: 'Bounties',
+        type: 'text', max: 4, placeholder: 'the plugin’s',
+        name: 'Currency symbol',
+        about: 'Put before every bounty, like $ or ⛃. Blank uses the one the plugin writes (%wysternkills_bounty_formatted%).',
+      },
+      format: {
+        section: 'Bounties',
+        type: 'choice', choices: [['short', 'Short (5K)'], ['full', 'Full (5,000)']],
+        name: 'Amounts',
+        about: 'How bounties read on the board and in tiles. Hovering one always shows the exact amount.',
+      },
+      nofeed: { section: 'Bounties', name: 'No bounty activity', about: 'Leave out the feed of bounties raised and claimed and streaks reached, and the bounty hunters.' },
+    },
   },
   mmocore: {
     name: 'MMOCore RPG',
     about: 'For RPG servers built on MMOCore: each player’s level, class, professions, attributes, stats, skills and equipment on their page (custom items included), their money (balance and Sky Banker bank), their level over time, and an RPG tab with the top levels, the richest players, classes, professions, guilds and recent level-ups. Needs the Paper plugin and PlaceholderAPI.',
-    scripts: ['/addons/mmocore/addon.js'],
-    styles: ['/addons/mmocore/addon.css'],
+    scripts: ['/extensions/mmocore/extension.js'],
+    styles: ['/extensions/mmocore/extension.css'],
     server: mmocoreServer,
-    // its places in the layout (src/layout.js; public/addons/mmocore/addon.js has the same with their names): a Money
+    // its places in the layout (src/layout.js; public/extensions/mmocore/extension.js has the same with their names): a Money
     // section on player pages after the Character card, and its own Profiles page (#/rpg), every board on it a block
     // that can be moved, sized, renamed or hidden (the one-currency boards start hidden: show two side by side).
     layout: {
-      player: { after: 'addon', sections: [['money', 'wide']] },
+      player: { after: 'extension', sections: [['money', 'wide']] },
       // (a second place on the same page: after the RPG profile)
-      player2: { page: 'player', after: 'addonwide', sections: [['collections', 'full']] },
+      player2: { page: 'player', after: 'extensionwide', sections: [['collections', 'full']] },
       rpg: {
         own: true,
         sections: [['levels', 'wide'], ['classes', 'narrow'], ['richest', 'wide'], ['recent', 'narrow'], ['profs', 'half'], ['guilds', 'half'],
@@ -152,18 +191,18 @@ export const ADDONS = {
   },
 };
 
-// The add-ons a server's settings switch on, in the order above; names this site doesn't have are dropped.
-export const addonList = (settings) => {
-  const on = new Set(String(settings?.ADDONS || '').split(',').map((s) => s.trim()));
-  return Object.keys(ADDONS).filter((id) => on.has(id));
+// The extensions a server's settings switch on, in the order above; names this site doesn't have are dropped.
+export const extensionList = (settings) => {
+  const on = new Set(String(settings?.EXTENSIONS || '').split(',').map((s) => s.trim()));
+  return Object.keys(EXTENSIONS).filter((id) => on.has(id));
 };
 
-// Whether a server (its settings, or the env made from them: src/tenantenv.js) has an add-on switched on.
-export const hasAddon = (settings, id) => addonList(settings).includes(id);
+// Whether a server (its settings, or the env made from them: src/tenantenv.js) has an extension switched on.
+export const hasExtension = (settings, id) => extensionList(settings).includes(id);
 
-// Whether this sign-in may switch an add-on on or off here: owners and admins (src/roles.js canManage), and only
+// Whether this sign-in may switch an extension on or off here: owners and admins (src/roles.js canManage), and only
 // the site's operators for one marked superOnly.
-export const canSwitchAddon = (id, perms, canManage) => !!ADDONS[id] && (perms.super || (canManage && !ADDONS[id].superOnly));
+export const canSwitchExtension = (id, perms, canManage) => !!EXTENSIONS[id] && (perms.super || (canManage && !EXTENSIONS[id].superOnly));
 
 // A list setting's ids: letters, digits, _ . - : (stat ids, item ids).
 const ID_LIST_RE = /^[A-Za-z0-9_.:-]{1,48}$/;
@@ -185,19 +224,19 @@ export function cleanOption(spec, v) {
 // What a setting is until it's set: off, the first choice, or empty text.
 const optionDefault = (spec) => (!spec.type ? false : spec.type === 'choice' ? spec.choices[0][0] : '');
 
-// The settings of the add-ons a server has, as they're set: { addonId: { key: value } } (true|false, a choice, or
-// text). Settings of add-ons it doesn't have, and ones this site doesn't know, aren't there.
-export function addonOptions(settings) {
+// The settings of the extensions a server has, as they're set: { extensionId: { key: value } } (true|false, a choice, or
+// text). Settings of extensions it doesn't have, and ones this site doesn't know, aren't there.
+export function extensionOptions(settings) {
   let saved = {};
-  try { saved = JSON.parse(settings?.ADDON_OPTS || '{}') || {}; } catch { /* unreadable: all as they come */ }
+  try { saved = JSON.parse(settings?.EXTENSION_OPTS || '{}') || {}; } catch { /* unreadable: all as they come */ }
   const out = {};
-  for (const id of addonList(settings)) {
-    if (!ADDONS[id].options) continue;
-    out[id] = Object.fromEntries(Object.entries(ADDONS[id].options).map(([key, spec]) => {
+  for (const id of extensionList(settings)) {
+    if (!EXTENSIONS[id].options) continue;
+    out[id] = Object.fromEntries(Object.entries(EXTENSIONS[id].options).map(([key, spec]) => {
       const v = cleanOption(spec, saved?.[id]?.[key]);
       return [key, v === undefined ? optionDefault(spec) : v];
     }));
   }
   return out;
 }
-export const addonOption = (settings, id, key) => addonOptions(settings)[id]?.[key] === true;
+export const extensionOption = (settings, id, key) => extensionOptions(settings)[id]?.[key] === true;

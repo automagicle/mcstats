@@ -376,6 +376,58 @@ export const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Add-ons became extensions in the code too (src/extensions.js): the settings that kept them move to their new names
+    // (a server that somehow has both keeps the new one), and a saved layout's player sections "addon" and "addonwide"
+    // become "extension" and "extensionwide" (src/layout.js also reads the old ids, for a layout sent by an old page).
+    v: 11,
+    up(sql) {
+      for (const [from, to] of [['ADDONS', 'EXTENSIONS'], ['ADDON_OPTS', 'EXTENSION_OPTS'], ['ADDONS_AUTO', 'EXTENSIONS_AUTO']]) {
+        sql.exec('INSERT OR IGNORE INTO settings (key, value) SELECT ?, value FROM settings WHERE key = ?', to, from);
+        sql.exec('DELETE FROM settings WHERE key = ?', from);
+      }
+      const row = sql.exec("SELECT value FROM settings WHERE key = 'LAYOUT'").toArray()[0];
+      if (row?.value) {
+        try {
+          const layout = JSON.parse(row.value);
+          const ids = { addon: 'extension', addonwide: 'extensionwide' };
+          if (Array.isArray(layout?.player)) {
+            for (const s of layout.player) if (s && ids[s.id]) s.id = ids[s.id];
+            sql.exec("UPDATE settings SET value = ? WHERE key = 'LAYOUT'", JSON.stringify(layout));
+          }
+        } catch { /* unreadable: src/layout.js treats it as the default anyway */ }
+      }
+    },
+  },
+  {
+    // Bounties and PvP (the WysternCraft Combat extension, public/extensions/wysterncombat/server.js; mod 2.10.0, Paper with
+    // WysternKills): each player's latest bounty, kill streak and PvP kills, deaths and K/D, and a row whenever one of
+    // them changed, for bounties over time, the bounty feed, claimed bounties and best streaks. Kept for every server,
+    // whether or not it has the extension, as the RPG profiles are.
+    v: 12,
+    up(sql) {
+      sql.exec(`CREATE TABLE IF NOT EXISTS pvp_stats (
+        name    TEXT PRIMARY KEY,
+        uuid    TEXT,
+        ts      INTEGER NOT NULL,
+        bounty  REAL,
+        streak  INTEGER,
+        kills   INTEGER,
+        deaths  INTEGER,
+        data    TEXT NOT NULL
+      )`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS pvp_history (
+        name    TEXT NOT NULL,
+        ts      INTEGER NOT NULL,
+        bounty  REAL,
+        streak  INTEGER,
+        kills   INTEGER,
+        deaths  INTEGER
+      )`);
+      sql.exec('CREATE INDEX IF NOT EXISTS pvp_history_name ON pvp_history (name, ts)');
+      sql.exec('CREATE INDEX IF NOT EXISTS pvp_history_ts ON pvp_history (ts)');
+    },
+  },
 ];
 
 // The table behind /mcstats connect (src/connect.js). Only adds what is missing.

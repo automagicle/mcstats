@@ -1,11 +1,11 @@
-// The MMOCore add-on's part in the Worker (the rest of the add-on is addon.js and addon.css here): each player's
+// The MMOCore extension's part in the Worker (the rest of the extension is extension.js and extension.css here): each player's
 // level, class, professions, attributes, stats and skills, kept and read back for the dashboard.
 //
-// It's bundled into the Worker through src/addons.js (`server`), and kept out of the site's public files by
+// It's bundled into the Worker through src/extensions.js (`server`), and kept out of the site's public files by
 // public/.assetsignore. The Worker asks it at two places:
-//   gear(db, reports)  every gear upload from the server mod, whether or not the add-on is on (so switching it on
+//   gear(db, reports)  every gear upload from the server mod, whether or not the extension is on (so switching it on
 //                      shows what was already reported): statements to keep the RPG profiles in it
-//   routes             its own API, answered only where the add-on is switched on (src/api.js)
+//   routes             its own API, answered only where the extension is switched on (src/api.js)
 //
 // The server mod (2.5.0, the Paper plugin with PlaceholderAPI) sends an `rpg` profile with each player's gear
 // report, read from MMOCore's placeholders (%mmocore_level%, %mmocore_class%, %mmocore_profession_<id>% …) and

@@ -222,44 +222,74 @@ another color. DESIGN.md has the tokens.
 
 ### Extensions
 
-Features only some servers have are kept out of the dashboard every server gets. The site calls them
-**extensions**; they used to be called add-ons, and the code still does (`src/addons.js`, `public/addons/`, the
-`ADDONS` and `ADDON_OPTS` settings, `addons`/`addon_options` in the API, `window.MCS_ADDONS`), so nothing stored, no
-page's files and no server mod had to change with the name. The old `#/admin/addons` still opens the section.
+Features only some servers have are kept out of the dashboard every server gets. They're called **extensions**,
+in the code too (`src/extensions.js`, `public/extensions/`, the `EXTENSIONS` and `EXTENSION_OPTS` settings,
+`extensions`/`extension_options` in the API, `window.MCS_EXTENSIONS`). They used to be called add-ons, and everything
+from then still works: a server's old `ADDONS`, `ADDON_OPTS` and `ADDONS_AUTO` settings become the new ones when its
+Tenant starts (schema v11), a saved layout's `addon` and `addonwide` sections are read as `extension` and
+`extensionwide`, `/addons/<id>/addon.js` (and the rest of `/addons/`) redirects to `/extensions/<id>/extension.js`,
+the admin API still takes `addons` and `addon_options`, an old script pushing onto `window.MCS_ADDONS` is still found,
+and `#/admin/addons` opens Admin → Extensions.
 
-- `public/addons/<id>/` holds the add-on: `addon.js` (registers itself on `window.MCS_ADDONS`), its stylesheet and its
+- `public/extensions/<id>/` holds the extension: `extension.js` (registers itself on `window.MCS_EXTENSIONS`), its stylesheet and its
   data, and, if it has a part in the Worker, `server.js` (its own API routes, answered only where it's on, and what
   it keeps from each gear upload), which is bundled into the Worker and kept out of the site's files by
   `public/.assetsignore`.
-- `src/addons.js` lists the add-ons the site has.
-- A server's `ADDONS` setting names the ones it has. The Worker puts only those on its page (`src/index.js`), ahead
-  of `app.js`, which asks them at a handful of named places (search `app.js` for "add-ons" for the list of hooks:
+- `src/extensions.js` lists the extensions the site has.
+- A server's `EXTENSIONS` setting names the ones it has. The Worker puts only those on its page (`src/index.js`), ahead
+  of `app.js`, which asks them at a handful of named places (search `app.js` for "extensions" for the list of hooks:
   a tag beside a player's team, a line under their name, a line under their 3D model, what the model holds in its
   off hand, which weapon it holds, a card beside Combat, a full-width section after it, a page of its own with a tab,
-  a column on the roster, and options for the sample data). With no add-ons those places are simply empty. Its options are on the
-  page too (`MCS.addon_options`).
+  a column on the roster, and options for the sample data). With no extensions those places are simply empty. Its options are on the
+  page too (`MCS.extension_options`).
 - **Admin → Extensions** (`#/admin/extensions`): the extensions, switched on and off with the Save bar like the rest of the
-  server's settings; then a card for each add-on the server has, headed by its name, with its settings sorted under
+  server's settings; then a card for each extension the server has, headed by its name, with its settings sorted under
   small headings. A setting is on/off, a line of text (with a placeholder for what it is when left empty, and for
-  some a list of ids) or a choice of a few (`options` in `src/addons.js`; checked in `cleanOption`), kept in the
-  server's `ADDON_OPTS` and given to the page as `MCS.addon_options`. Saving add-ons or their settings reloads the
+  some a list of ids) or a choice of a few (`options` in `src/extensions.js`; checked in `cleanOption`), kept in the
+  server's `EXTENSION_OPTS` and given to the page as `MCS.extension_options`. Saving extensions or their settings reloads the
   page, since they change what it draws.
-- **Who switches them**: a server's owners and admins. An add-on marked `superOnly` in `src/addons.js` (Egg SMP,
+- **Who switches them**: a server's owners and admins. An extension marked `superOnly` in `src/extensions.js` (Egg SMP,
   made for one server's own datapack) only the site's operators can switch; owners and admins see it there only
-  while it's on, greyed out with a padlock, and can't change it. The settings of the add-ons a server has are its
+  while it's on, greyed out with a padlock, and can't change it. The settings of the extensions a server has are its
   admins' too.
 
-**Egg SMP** (`public/addons/eggsmp/`, operators only): each player's egg on their page, in their model's
+**Egg SMP** (`public/extensions/eggsmp/`, operators only): each player's egg on their page, in their model's
 hand with its particles, and an Egg column on the roster. The first server (the one copied in from the single-server
 version) has it switched on; servers made on `/new` don't. The roster's `egg` column and the gear report's `egg`
-field are still stored for every server (they're simply empty elsewhere), so switching the add-on off and on loses nothing.
+field are still stored for every server (they're simply empty elsewhere), so switching the extension off and on loses nothing.
 
-**Advancements tab** (`public/addons/advancements/`): a page for all-advancements runs (see the add-on's file).
+**Advancements tab** (`public/extensions/advancements/`): a page for all-advancements runs (see the extension's file).
 
-**LuckPerms groups** (`public/addons/luckperms/`, `src/teamsync.js`): switched on by itself (`auto` in `src/addons.js`,
-`autoAddon` in `src/tenant.js`) the first time the mod (2.9.0, any edition) reports players' groups, and never again
-once an admin switches it off (`ADDONS_AUTO` remembers). Each player's group shows on their page in its colour (unless
+**LuckPerms groups** (`public/extensions/luckperms/`, `src/teamsync.js`): switched on by itself (`auto` in `src/extensions.js`,
+`autoExtension` in `src/tenant.js`) the first time the mod (2.9.0, any edition) reports players' groups, and never again
+once an admin switches it off (`EXTENSIONS_AUTO` remembers). Each player's group shows on their page in its colour (unless
 the groups are already the teams). On a server with no teams that season, switching on makes the groups its teams.
+
+**WysternCraft Combat** (`public/extensions/wysterncombat/`: `extension.js` and `extension.css` for the page, `server.js`
+for the Worker): for servers with the WysternKills plugin. The Paper plugin (2.10.0, with PlaceholderAPI) sends each
+online player's bounty (as a number and as the plugin writes it), board rank, kill streak and PvP kills, deaths and K/D
+with their gear (`rpg.pvp`; [mod/README.md](mod/README.md)). It's kept for every server (`pvp_stats`, the latest per
+player, and `pvp_history`, a row whenever one of the numbers changed; schema v12), and the extension switches itself on
+with the first upload that has it (`auto`, through the extension's `wants` hook in `src/gear.js`). With it on:
+
+- **The Combat page** gets five sections between Teams and the chart (each one Admin → Layout & UI can move, size or
+  hide): **Bounties now** (tiles: the total on everyone's heads, the most wanted, the hottest streak, bounties claimed),
+  the **Bounty board** (the most wanted large at the top, then everyone with a bounty, largest first), **Kill streaks**
+  (now, and the best seen in the history), **Bounty activity** (raised, claimed, taken off, streak milestones and ended
+  streaks, worked out by comparing each history row with the one before it) and **Bounty hunters** (who claimed the
+  most). A bounty that went down while its owner's PvP deaths went up was claimed; who claimed it is the killer the
+  death log has for them between the two uploads (the mod sends at most once a minute).
+- **The Combat leaderboard** gets a switch: *This range* (the death log, as before) or *WysternKills* (the plugin's
+  all-time kills, deaths, K/D, streak and bounty, each sortable). Admins pick which it opens on; a visitor's pick is
+  remembered. This is app.js's `combatBoard` hook; `combatLoad` and `combatSection` are the Combat page's others.
+- **A player's page** gets a **Bounty** card after Combat: their bounty, place on the board, bounty over the last 90
+  days, streak (and best), the plugin's K/D, the bounties they've claimed and their latest bounty news.
+- Numbers ignore the range picked at the top (WysternKills counts all time), and an offline player's are as of their
+  last time on (cards and tooltips say "as of …"). Past seasons don't show them.
+- Admin → Extensions: what the leaderboard opens on, a currency symbol (blank: the one in the plugin's
+  `bounty_formatted`), short or full amounts, and **No bounty activity** (no feed, no hunters).
+- `GET /api/pvp/summary` (everyone, the currency, the feed, the hunters) and `GET /api/pvp/player?name=` (one player,
+  their history, place and claims), only where it's on; hidden players are left out.
 
 **Teams from the game** (Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
 groups**, **MMOCore guilds** or **MMOCore classes** (named and coloured as MMOCore has them, read from the `rpg`
@@ -270,7 +300,7 @@ someone moves (so what they did before stays with the old team), and no team for
 out of the Combat scoreboard and chart (shown from the Teams card). Admins still set the teams' colours, names and
 where they show; who's on which follows the game, so the team picks on Players and the roster are greyed out.
 
-**MMOCore RPG** (`public/addons/mmocore/`: `addon.js` and `addon.css` for the page, `server.js` for the Worker): for RPG servers built on MMOCore (and MMOItems). It reads
+**MMOCore RPG** (`public/extensions/mmocore/`: `extension.js` and `extension.css` for the page, `server.js` for the Worker): for RPG servers built on MMOCore (and MMOItems). It reads
 whatever the server's placeholders give, so any classes, professions, attributes and stats a server has made show up
 without setting anything here. It needs the Paper plugin (2.5.0 or newer) and PlaceholderAPI on the server; the
 plugin then sends each player's RPG profile with their gear: `%mmocore_level%` and its progress, `%mmocore_class%`
@@ -278,7 +308,7 @@ plugin then sends each player's RPG profile with their gear: `%mmocore_level%` a
 calls it) they can have, unspent points, every attribute (`attributes.yml`) and profession (`professions/`),
 the stats in its list (`%mmocore_stat_<id>%`, else `%mythiclib_stat_<id>%`), bound skills, guild, party, quest,
 and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.properties`; see
-[mod/README.md](mod/README.md)). With the add-on on:
+[mod/README.md](mod/README.md)). With the extension on:
 
 - **A player's page**: their class and level (and guild) under their name; a **Character** card beside Combat
   (level and how far to the next, class, health, mana, stamina, unspent points, guild, party, quest, the owner's own
@@ -316,13 +346,13 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   and stellium are called (mana already takes each class's own name). And leaving out collections.
 - **Tracking**: the latest profile is kept per player (`rpg`), and a row in `rpg_history` each time their level,
   class or a profession level changes, which is what the chart, milestones and recent level-ups read. Both are kept
-  on every server whose plugin sends them, whether or not the add-on is on, so switching it on shows what was
+  on every server whose plugin sends them, whether or not the extension is on, so switching it on shows what was
   already reported. `GET /api/rpg/player?name=` and `/api/rpg/summary` answer only where it's on.
 - **Weapons**: an MMOItems weapon (the plugin sends its type) counts before any of the game's own for the model's
-  hand, whatever item it's made from (sticks, hoes, bows), so a mage holds their staff (the add-on's `weaponRank` hook).
-- **Where it is**: all of it is in `public/addons/mmocore/`: `addon.js` and `addon.css` for the page, `server.js`
-  for the Worker (bundled in through `src/addons.js`, never served: `public/.assetsignore`). What's outside is what
-  any add-on or server can use: the page's hooks (`public/app.js`), add-ons' routes and gear hook (`src/api.js`,
+  hand, whatever item it's made from (sticks, hoes, bows), so a mage holds their staff (the extension's `weaponRank` hook).
+- **Where it is**: all of it is in `public/extensions/mmocore/`: `extension.js` and `extension.css` for the page, `server.js`
+  for the Worker (bundled in through `src/extensions.js`, never served: `public/.assetsignore`). What's outside is what
+  any extension or server can use: the page's hooks (`public/app.js`), extensions' routes and gear hook (`src/api.js`,
   `src/gear.js`), the tables (`src/tenant/schema.js` v8, v9), extensions' places in the layout (`src/layout.js`,
   `LAYOUT_PAGES` in `public/app.js`), and custom items (`src/pack.js`, `public/player3d.js`).
 
@@ -331,7 +361,7 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
 Admin → **Players** is a list beside an editor for one player. The list searches by in-game name or real name and
 filters to the roster, people not on it, or hidden players, and to one team (or nobody's). Under the filters, three
 actions work on everyone listed at once: **Hide** them all (out of Activity and Combat), **Unhide** them, or **Take them
-off the roster** (not while the game decides the teams). Like every edit there, nothing changes until Save. The editor sets their team, real name, any add-on
+off the roster** (not while the game decides the teams). Like every edit there, nothing changes until Save. The editor sets their team, real name, any extension
 fields, the teams they were on earlier, which sign-in emails can send chat from the site as them, whether they
 are hidden (and the note that goes with that), and which accounts merge into them. Typing a name the server has
 not seen yet offers to add that player. On a phone, picking a player hides the list; **All players** brings it back.
@@ -341,10 +371,10 @@ not seen yet offers to add that player. On a phone, picking a player hides the l
 Admin → **Layout & UI** arranges the Activity, Player and Combat pages, and any page an extension brings (the
 MMOCore extension's tab). It also has the **Look** (the accent color, the tab style, and whether the Activity page's
 header shows) and **Tabs**: the top bar's tabs in any order (Admin stays last; `tabs` in the layout), with extensions'
-tabs renamed there too (an extension setting marked `tabName` in `src/addons.js`).
+tabs renamed there too (an extension setting marked `tabName` in `src/extensions.js`).
 
-Extensions can add sections to the site's pages (`layout` in `src/addons.js` for the Worker, the same with names on
-the extension's registration in its addon.js): a section put in after one of the page's own, which the extension
+Extensions can add sections to the site's pages (`layout` in `src/extensions.js` for the Worker, the same with names on
+the extension's registration in its extension.js): a section put in after one of the page's own, which the extension
 fills (the `playerSection` hook), and a page of its own whose sections and tiles it builds with `data-sec` and
 `data-tile` and arranges with `arrangeLayout`. A section or tile can start hidden. A section new since a layout was
 saved goes between the nearest two it sits between by default.
@@ -951,13 +981,13 @@ connections; the page reconnects by itself.
     deaths slide in as they're logged.
   A kill is a death the game credits to another player (being knocked off a cliff counts). Deaths logged before mod
   1.4.0 are worked out from the message itself.
-- **Player pages: egg and combat**: an **egg card** (servers with the Egg SMP add-on only: what the player's egg does: passive, primary, secondary
-  and their cost, from `public/addons/eggsmp/eggdata.js`, plus its level and energy as the mod last reported them) and a **combat
+- **Player pages: egg and combat**: an **egg card** (servers with the Egg SMP extension only: what the player's egg does: passive, primary, secondary
+  and their cost, from `public/extensions/eggsmp/eggdata.js`, plus its level and energy as the mod last reported them) and a **combat
   card** (kills, deaths, K/D and where that ranks, who they kill most, who kills them most, what else kills them, and
   their latest kills and deaths: like the chat log, the newest at the bottom with its time, a line where the day
   changes, and older ones loading as you scroll up).
   **Show the full in-game description** on the egg card unfolds the egg's item tooltip word for word as the game
-  shows it, at the player's level and energy (either level can be looked at). It comes from `public/addons/eggsmp/eggtips.js`,
+  shows it, at the player's level and energy (either level can be looked at). It comes from `public/extensions/eggsmp/eggtips.js`,
   which `python3 scripts/egg-tooltips.py [path to the Egg SMP datapack]` writes from the datapack's own tooltip
   reader (`tools/generate_tooltips.py`); run it again when the datapack changes.
 - **Custom items** (mod 2.5.0, any server with a resource pack): items and armor the server's resource pack draws
@@ -972,7 +1002,7 @@ connections; the page reconnects by itself.
   their in-game tooltips now.
 - **3D player model**: player pages show the player in 3D with their skin, the armor they last wore (trims, leather dye
   and the enchantment shimmer included), their best weapon in the main hand (mace, then trident, sword, spear, axe,
-  pickaxe, shovel; better material first) and, with the Egg SMP add-on, their egg in the off hand (the one they carry, else their roster egg). It turns a
+  pickaxe, shovel; better material first) and, with the Egg SMP extension, their egg in the off hand (the one they carry, else their roster egg). It turns a
   little toward the mouse. Under it, the weapon's name is in the game's colors with its in-game tooltip on hover, and
   their egg is on the line below. With mod 1.9.0 or newer, each weapon and tool comes with its tooltip, enchantments
   included. Before that, a named item takes its colors and tooltip from the latest death message that named it (their

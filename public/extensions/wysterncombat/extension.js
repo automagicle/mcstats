@@ -1,0 +1,326 @@
+// The WysternCraft Combat extension: bounties, kill streaks and the WysternKills plugin's own PvP numbers on the
+// dashboard.
+//
+// With it switched on for a server (src/extensions.js; it switches itself on the first time the mod reports bounties),
+//   - the Combat page gets, between Teams and the chart:
+//       Bounties now      tiles: what's on everyone's heads, the most wanted, the hottest streak, bounties claimed
+//       Bounty board      everyone with a bounty, the most wanted first and largest
+//       Kill streaks      who's on one now, and the best streaks seen
+//       Bounty activity   bounties raised and claimed, streaks reached and ended, newest first
+//       Bounty hunters    who has claimed the most
+//     (each a section Admin → Layout & UI can move, size, rename or hide)
+//   - the Combat leaderboard can count WysternKills' kills, deaths, K/D, streaks and bounties (all time) instead of
+//     the death log's for the range picked; the admins choose which it opens on, visitors can switch
+//   - a player's page gets a Bounty card beside Combat: their bounty and place on the board, their bounty over time,
+//     their streak, the plugin's K/D, the bounties they've claimed and their latest bounty news
+// WysternKills counts all time and only reads players who are online, so these numbers ignore the range picked at the
+// top of the Combat page, and an offline player's are as they were when they were last on.
+//
+// The data is what the server mod sends with each player's gear (mod 2.10.0, Paper with PlaceholderAPI and
+// WysternKills; see server.js here): GET /api/pvp/summary and /api/pvp/player.
+//
+// Files here:
+//   extension.js    this: registers the hooks with the dashboard (public/app.js, "extensions")
+//   extension.css   its styles
+//   server.js       its part in the Worker: keeps what the mod sends, and answers its routes
+(() => {
+  let el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived;
+
+  // How the server's admins set it up (Admin → Extensions): what the leaderboard opens on, the currency symbol, how
+  // amounts read, and whether the feed shows.
+  const opts = () => window.MCS?.extension_options?.wysterncombat || {};
+
+  let data = null; // the last /api/pvp/summary
+  let loading = null;
+  const load = () => (loading ??= api('/api/pvp/summary').then((d) => { data = d; return d; }).finally(() => { loading = null; }));
+
+  /* ---------- numbers ---------- */
+
+  const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+  const exact = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const int = (v) => (Number.isFinite(v) ? Math.round(v).toLocaleString() : '–');
+  const cur = (d = data) => (opts().symbol ? { pre: opts().symbol, suf: '' } : d?.currency || { pre: '$', suf: '' });
+  // A bounty in the server's currency: short (5K; exact below 10,000) or in full, as the admins chose. full: true is
+  // always exact.
+  function money(v, { full, d } = {}) {
+    if (!Number.isFinite(v)) return '–';
+    const { pre, suf } = cur(d);
+    const n = (full ?? opts().format === 'full') || v < 10_000 ? exact(v) : compact.format(v);
+    return `${pre}${n}${suf ? ` ${suf}` : ''}`;
+  }
+  const kd = (p) => (Number.isFinite(p.kdr) ? p.kdr.toFixed(2) : p.kills || p.deaths ? (p.kills / Math.max(1, p.deaths)).toFixed(2) : '–');
+  const plural = (n, one, many = `${one}s`) => `${int(n)} ${n === 1 ? one : many}`;
+  // when their numbers were read: an offline player's are from their last time on
+  const asOf = (p) => (p.ts ? `as of ${ago(p.ts)}` : '');
+
+  /* ---------- small pieces ---------- */
+
+  // a flame, for kill streaks
+  const FLAME = ['M8 1.8c.4 2.4 3.9 3.8 3.9 7.6A3.9 3.9 0 0 1 4.1 9.4c0-1.6.8-2.6 1.6-3.3.1 1.2.7 2 1.5 2.3C6.9 6.2 7.4 3.8 8 1.8z'];
+  // a coin with a skull-ish face: a bounty
+  const COIN = ['M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2z', 'M6 7h.01M10 7h.01', 'M6.4 10h3.2'];
+  const SWORD = ['M13.5 2.5 10.6 3 4.9 8.7', 'M13.5 2.5 13 5.4 7.3 11.1', 'M3.4 7.2l5.4 5.4', 'M6.1 9.9 3.4 12.6'];
+  const UP = ['M8 13V3.5', 'M3.8 7.5 8 3.2l4.2 4.3'];
+  const DOWN = ['M8 3v9.5', 'M3.8 8.5 8 12.8l4.2-4.3'];
+
+  const who = (name, uuid, size = 20) => el('span', { class: 'pname wk-who' }, headImg(name, size),
+    teamName(playerLink(el('a', { text: shownName(name) }), uuid || null, name), name));
+  const uuidOf = (name) => data?.players.find((p) => p.name.toLowerCase() === String(name).toLowerCase())?.uuid || null;
+  const streakTag = (n, title) => (n > 0 ? el('span', { class: `wk-streak${n >= 10 ? ' hot' : ''}`, title: title || `On a ${n}-kill streak` }, icon(FLAME, 12), int(n)) : null);
+  const head = (title, sub, ...extra) => el('div', { class: 'card-head' },
+    el('div', { class: 'card-title' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null), ...extra);
+  const none = (text) => el('div', { class: 'empty wk-empty', text });
+  // a list that scrolls in place past about ten rows
+  const scroller = (...kids) => el('div', { class: 'wk-scroll', tabindex: '0' }, ...kids);
+
+  const wanted = (d = data) => (d?.players || []).filter((p) => p.bounty > 0).sort((a, b) => b.bounty - a.bounty || a.name.localeCompare(b.name));
+
+  /* ---------- the Combat page ---------- */
+
+  function tile(label, value, sub, cls = '', title = null) {
+    return el('div', { class: `wk-tile ${cls}` }, el('div', { class: 'tile-label', text: label }),
+      el('div', { class: 'tile-value', text: value, ...(title && { title }) }), el('div', { class: 'tile-sub' }, ...[].concat(sub || '')));
+  }
+
+  function nowTiles() {
+    const list = wanted();
+    const total = list.reduce((t, p) => t + p.bounty, 0);
+    const top = list[0];
+    const hot = [...data.players].sort((a, b) => (b.streak || 0) - (a.streak || 0))[0];
+    const best = [...data.players].sort((a, b) => (b.best || 0) - (a.best || 0))[0];
+    const claims = data.events.filter((e) => e.kind === 'claimed');
+    const claimed = data.hunters.reduce((t, h) => t + h.amount, 0);
+    const claimCount = data.hunters.reduce((t, h) => t + h.count, 0) || claims.length;
+    const kills = data.players.reduce((t, p) => t + (p.kills || 0), 0);
+    return el('div', { class: 'wk-tiles' },
+      tile('On heads now', list.length ? money(total) : '–', list.length ? `on ${plural(list.length, 'player')}` : 'no bounties right now', 'gold', money(total, { full: true })),
+      tile('Most wanted', top ? money(top.bounty) : '–', top ? who(top.name, top.uuid, 16) : 'nobody yet', 'gold', top ? money(top.bounty, { full: true }) : null),
+      hot?.streak > 0
+        ? tile('Hottest streak', int(hot.streak), who(hot.name, hot.uuid, 16), 'flame')
+        : tile('Best streak', best?.best ? int(best.best) : '–', best?.best ? who(best.name, best.uuid, 16) : 'no streaks yet', 'flame'),
+      !opts().nofeed && claimCount
+        ? tile('Bounties claimed', money(claimed), plural(claimCount, 'bounty', 'bounties'), '', money(claimed, { full: true }))
+        : tile('PvP kills', int(kills), `by ${plural(data.players.filter((p) => p.kills > 0).length, 'player')}`));
+  }
+
+  function board() {
+    const list = wanted();
+    const sub = list.length ? `${plural(list.length, 'player')} with a bounty` : 'from WysternKills';
+    if (!list.length) return el('div', {}, head('Bounty board', sub), none('Nobody has a bounty right now. They show up here as soon as one is placed.'));
+    const [top, ...rest] = list;
+    const most = el('div', { class: 'wk-top' },
+      headImg(top.name, 48, { class: 'wk-top-head' }),
+      el('div', { class: 'wk-top-main' },
+        el('div', { class: 'wk-top-tag' }, icon(COIN, 12), 'Most wanted'),
+        el('div', { class: 'wk-top-name' }, teamName(playerLink(el('a', { text: shownName(top.name) }), top.uuid, top.name), top.name), streakTag(top.streak)),
+        el('div', { class: 'wk-top-sub' }, [Number.isFinite(top.kills) ? plural(top.kills, 'kill') : null, `${kd(top)} K/D`, asOf(top)].filter(Boolean).join(' · '))),
+      el('div', { class: 'wk-top-bounty', title: top.bounty_text ? `In game: ${top.bounty_text}` : money(top.bounty, { full: true }), text: money(top.bounty) }));
+    const max = top.bounty;
+    const rows = rest.map((p, i) => el('li', { class: 'wk-row', title: asOf(p) },
+      el('span', { class: 'wk-rank', text: String(i + 2) }),
+      el('div', { class: 'wk-row-main' },
+        el('div', { class: 'wk-row-top' }, who(p.name, p.uuid, 20), streakTag(p.streak)),
+        el('div', { class: 'bar wk-bar', style: `width:${Math.max(2, (p.bounty / max) * 100)}%` })),
+      el('span', { class: 'wk-amount', title: p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty, { full: true }), text: money(p.bounty) })));
+    return el('div', {}, head('Bounty board', sub), most, rows.length ? scroller(el('ol', { class: 'wk-list' }, ...rows)) : null);
+  }
+
+  function streaks() {
+    const on = data.players.filter((p) => p.streak > 0).sort((a, b) => b.streak - a.streak);
+    const best = data.players.filter((p) => p.best > 0).sort((a, b) => b.best - a.best).slice(0, 5);
+    if (!on.length && !best.length) return el('div', {}, head('Kill streaks'), none('No kill streaks yet.'));
+    const row = (p, n, i) => el('li', { class: 'wk-row wk-row-tight' },
+      el('span', { class: 'wk-rank', text: String(i + 1) }), who(p.name, p.uuid, 18),
+      el('span', { class: `wk-streak big${n >= 10 ? ' hot' : ''}` }, icon(FLAME, 13), int(n)));
+    return el('div', {},
+      head('Kill streaks', on.length ? `${plural(on.length, 'player')} on one` : 'nobody on one right now'),
+      on.length ? scroller(el('ol', { class: 'wk-list' }, ...on.map((p, i) => row(p, p.streak, i)))) : null,
+      best.length ? el('h3', { class: 'wk-h3', text: 'Best streaks' }) : null,
+      best.length ? el('ol', { class: 'wk-list' }, ...best.map((p, i) => row(p, p.best, i))) : null);
+  }
+
+  // One feed line: an icon, what happened (names linked), and when.
+  function event(e, d = data) {
+    const name = (n) => teamName(playerLink(el('a', { class: 'wk-name', text: shownName(n) }), uuidOf(n), n), n);
+    const amt = (v) => el('strong', { class: 'wk-gold', title: money(v, { full: true, d }), text: money(v, { d }) });
+    let kind = e.kind, ic = COIN, parts;
+    if (e.kind === 'claimed') {
+      ic = SWORD;
+      parts = e.by ? [name(e.by), ' claimed ', name(e.name), '’s ', amt(e.amount), ' bounty'] : [name(e.name), '’s ', amt(e.amount), ' bounty was claimed'];
+    } else if (e.kind === 'raised') {
+      ic = UP;
+      parts = e.from > 0 ? [name(e.name), '’s bounty rose to ', amt(e.to), el('span', { class: 'muted', text: ` (+${money(e.to - e.from, { d })})` })]
+        : ['A ', amt(e.to), ' bounty was put on ', name(e.name)];
+    } else if (e.kind === 'lowered') {
+      ic = DOWN;
+      parts = e.to > 0 ? [name(e.name), '’s bounty dropped to ', amt(e.to)] : [name(e.name), '’s ', amt(e.from), ' bounty was taken off'];
+    } else if (e.kind === 'streak') {
+      ic = FLAME;
+      parts = [name(e.name), ` is on a ${int(e.streak)}-kill streak`];
+    } else if (e.kind === 'ended') {
+      ic = FLAME;
+      kind = 'ended';
+      parts = e.by ? [name(e.by), ' ended ', name(e.name), `’s ${int(e.streak)}-kill streak`] : [name(e.name), `’s ${int(e.streak)}-kill streak ended`];
+    } else return null;
+    return el('li', { class: `wk-ev wk-ev-${kind}` },
+      el('span', { class: 'wk-ev-icon' }, icon(ic, 13)),
+      el('span', { class: 'wk-ev-text' }, ...parts),
+      el('time', { class: 'wk-ev-time', title: fmt(e.ts, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), text: ago(e.ts) }));
+  }
+
+  function feed() {
+    const rows = data.events.map((e) => event(e)).filter(Boolean);
+    return el('div', {}, head('Bounty activity', rows.length ? 'newest first' : ''),
+      rows.length ? scroller(el('ol', { class: 'wk-feed' }, ...rows)) : none('Bounties raised and claimed, and kill streaks, show up here as they happen.'));
+  }
+
+  function hunters() {
+    const list = data.hunters;
+    if (!list.length) return el('div', {}, head('Bounty hunters'), none('Nobody has claimed a bounty yet.'));
+    const max = list[0].amount || 1;
+    return el('div', {}, head('Bounty hunters', 'most bounty claimed'),
+      scroller(el('ol', { class: 'wk-list' }, ...list.map((h, i) => el('li', { class: 'wk-row' },
+        el('span', { class: 'wk-rank', text: String(i + 1) }),
+        el('div', { class: 'wk-row-main' },
+          el('div', { class: 'wk-row-top' }, who(h.name, uuidOf(h.name), 20), el('span', { class: 'muted wk-count', text: `×${int(h.count)}` })),
+          el('div', { class: 'bar wk-bar', style: `width:${Math.max(2, (h.amount / max) * 100)}%` })),
+        el('span', { class: 'wk-amount', title: money(h.amount, { full: true }), text: money(h.amount) }))))));
+  }
+
+  // nothing at all reported yet: every section stays hidden (the extension is on, but no server mod has sent any)
+  const ready = () => data && !archived() && data.players.length;
+  function combatSection(id) {
+    if (!ready()) return null;
+    if (id === 'pvpnow') return nowTiles();
+    if (id === 'bounties') return board();
+    if (id === 'streaks') return streaks();
+    if (id === 'bountyfeed') return opts().nofeed ? null : feed();
+    if (id === 'hunters') return opts().nofeed ? null : hunters();
+    return null;
+  }
+
+  // The Combat leaderboard's other count: WysternKills' own, all time.
+  function combatBoard() {
+    if (!ready()) return null;
+    return {
+      label: 'WysternKills',
+      note: 'all time',
+      title: 'WysternKills’ own PvP kills, deaths, K/D, streaks and bounties, all time',
+      first: opts().board !== 'log',
+      players: data.players.map((p) => ({
+        name: p.name, kills: p.kills || 0, deaths: p.deaths || 0, kd: Number.isFinite(p.kdr) ? p.kdr : (p.kills || 0) / Math.max(1, p.deaths || 0),
+        streak: p.streak || 0, best: p.best || 0, bounty: p.bounty || 0, bounty_text: p.bounty_text, ts: p.ts, active: p.bounty > 0 || p.streak > 0,
+      })),
+      cols: [
+        { key: 'kills', label: 'Kills', first: -1, hint: 'Valid PvP kills, all time (WysternKills)', text: (p) => int(p.kills) },
+        { key: 'deaths', label: 'Deaths', first: -1, hint: 'PvP deaths, all time (WysternKills)', text: (p) => int(p.deaths), bar: 'bar-deaths' },
+        { key: 'kd', label: 'K/D', first: -1, hint: 'Kills for every PvP death (just the kills with no deaths)', text: (p) => (p.kills || p.deaths ? p.kd.toFixed(2) : '–') },
+        { key: 'streak', label: 'Streak', first: -1, hint: 'Their kill streak now', text: (p) => (p.streak ? int(p.streak) : '–'), title: (p) => (p.best ? `Best seen: ${int(p.best)}` : null), bar: 'wk-bar-flame' },
+        { key: 'bounty', label: 'Bounty', first: -1, hint: 'The bounty on their head', text: (p) => (p.bounty ? money(p.bounty) : '–'), title: (p) => (p.bounty ? `${p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty, { full: true })} · ${asOf(p)}` : null), bar: 'wk-bar' },
+      ],
+    };
+  }
+
+  /* ---------- a player's page: the Bounty card ---------- */
+
+  const mine = new Map(); // name -> { data } | { pending }
+  function bountyChart(box, pts, d) {
+    if (pts.length < 2) { box.replaceChildren(); box.hidden = true; return; }
+    box.hidden = false;
+    const W = Math.max(200, Math.floor(box.clientWidth || 260)), H = 64, T = 6, B = 6;
+    const t0 = pts[0][0], t1 = Math.max(pts.at(-1)[0], nowTs(), t0 + 3600);
+    const hi = Math.max(1, ...pts.map(([, v]) => v || 0));
+    const x = (t) => ((t - t0) / (t1 - t0)) * W;
+    const y = (v) => T + (1 - (v || 0) / hi) * (H - T - B);
+    // a step line: a bounty holds until it changes, and runs on to now
+    let dpath = `M0 ${y(pts[0][1]).toFixed(1)}`;
+    for (const [t, v] of pts.slice(1)) dpath += `H${x(t).toFixed(1)}V${y(v).toFixed(1)}`;
+    dpath += `H${W}`;
+    const svg = sv('svg', { class: 'wk-chart', width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Their bounty over time, now ${money(pts.at(-1)[1], { d })}` });
+    svg.append(sv('path', { class: 'wk-chart-fill', d: `${dpath}V${H}H0Z` }), sv('path', { class: 'wk-chart-line', d: dpath }));
+    const guide = sv('line', { class: 'wk-chart-guide', y1: 0, y2: H, visibility: 'hidden' });
+    svg.append(guide);
+    svg.addEventListener('pointermove', (e) => {
+      const t = t0 + ((e.clientX - svg.getBoundingClientRect().left) / W) * (t1 - t0);
+      let k = 0;
+      for (let i = 0; i < pts.length; i++) if (pts[i][0] <= t) k = i;
+      guide.setAttribute('x1', x(t));
+      guide.setAttribute('x2', x(t));
+      guide.setAttribute('visibility', 'visible');
+      showTip(e.clientX, e.clientY, [{ value: money(pts[k][1], { full: true, d }), label: 'bounty' }, { label: `from ${fmt(pts[k][0], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` }]);
+    });
+    svg.addEventListener('pointerleave', () => { guide.setAttribute('visibility', 'hidden'); hideTip(); });
+    box.replaceChildren(svg);
+  }
+  const nowTs = () => Math.floor(Date.now() / 1000);
+
+  function wantedCard(name, box) {
+    const draw = (d) => {
+      const p = d?.pvp;
+      if (!p || archived()) { box.closest('section')?.setAttribute('hidden', ''); return; }
+      box.closest('section')?.removeAttribute('hidden');
+      const stat = (label, value, sub, cls = '') => el('div', { class: `pcb-stat ${cls}` },
+        el('div', { class: 'pcb-label', text: label }), el('div', { class: 'pcb-value', text: value }), el('div', { class: 'pcb-sub', text: sub || '' }));
+      const chart = el('div', { class: 'wk-chart-box' });
+      const events = (d.events || []).slice(0, 4).map((e) => event(e, d)).filter(Boolean);
+      box.replaceChildren(
+        head('Bounty', asOf(p)),
+        el('div', { class: `wk-mine${p.bounty > 0 ? ' on' : ''}` },
+          el('div', { class: 'wk-mine-v', title: p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty || 0, { full: true, d }), text: p.bounty > 0 ? money(p.bounty, { d }) : money(0, { d }) }),
+          el('div', { class: 'wk-mine-sub' }, d.place ? `#${int(d.place[0])} of ${int(d.place[1])} on the bounty board` : 'No bounty on them')),
+        chart,
+        el('div', { class: 'pcb-stats wk-stats' },
+          stat('Streak', int(p.streak || 0), p.best ? `best ${int(p.best)}` : '', 'flame'),
+          stat('PvP K/D', kd(p), `${int(p.kills || 0)} · ${int(p.deaths || 0)}`),
+          stat('Claimed', d.hunted?.count ? money(d.hunted.amount, { d }) : '–', d.hunted?.count ? plural(d.hunted.count, 'bounty', 'bounties') : 'none yet', 'gold')),
+        events.length ? el('ol', { class: 'wk-feed wk-feed-mine' }, ...events) : null);
+      requestAnimationFrame(() => bountyChart(chart, (d.history || []).map(([t, b]) => [t, b]).filter(([, b]) => b != null), d));
+    };
+    const had = mine.get(name);
+    if (had?.data) draw(had.data);
+    else box.replaceChildren(head('Bounty'), el('div', { class: 'empty', text: 'Loading…' }));
+    if (!had?.pending) {
+      const pending = api(`/api/pvp/player?name=${encodeURIComponent(name)}`)
+        .then((d) => { mine.set(name, { data: d }); if (box.isConnected) draw(d); })
+        .catch(() => { mine.delete(name); if (box.isConnected && !had?.data) box.closest('section')?.setAttribute('hidden', ''); });
+      mine.set(name, { ...had, pending });
+      pending.finally(() => { const m = mine.get(name); if (m) delete m.pending; });
+    }
+  }
+
+  function playerSection(id, name) {
+    if (id !== 'wanted' || archived()) return null;
+    const box = el('div', { class: 'wk-wanted' });
+    wantedCard(name, box);
+    return box;
+  }
+
+  (window.MCS_EXTENSIONS ||= []).push({
+    id: 'wysterncombat',
+    setup(h) {
+      ({ el, icon, api, ago, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip, sv, archived } = h);
+    },
+    combatLoad({ refresh } = {}) { return data && !refresh ? data : load(); },
+    combatSection,
+    combatBoard,
+    playerSection,
+    // the sections it adds, with their names, for Admin → Layout & UI (src/extensions.js has the same for the Worker)
+    //   [id, name, glyph, renamable, note, width, hidden at first?]
+    layout: {
+      combat: {
+        after: 'score',
+        sections: [
+          ['pvpnow', 'Bounties now', 'tiles', false, 'What’s on everyone’s heads, the most wanted, the hottest streak and bounties claimed (WysternKills).', 'full'],
+          ['bounties', 'Bounty board', 'rows', false, 'Everyone with a bounty, the most wanted first.', 'wide'],
+          ['streaks', 'Kill streaks', 'rows', false, 'Who’s on a streak now, and the best seen.', 'narrow'],
+          ['bountyfeed', 'Bounty activity', 'rows', false, 'Bounties raised and claimed, streaks reached and ended. Not with “No bounty activity”.', 'half'],
+          ['hunters', 'Bounty hunters', 'rows', false, 'Who has claimed the most bounty. Not with “No bounty activity”.', 'half'],
+        ],
+      },
+      player: {
+        after: 'combat',
+        sections: [['wanted', 'Bounty', 'card', false, 'Their bounty, place on the board and bounty over time, streak and WysternKills K/D. Shows once the plugin has sent theirs (mod 2.10.0).', 'narrow']],
+      },
+    },
+  });
+})();

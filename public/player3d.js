@@ -499,7 +499,7 @@ async function layeredImage(layers) {
 /* ---------- particles around the player ---------- */
 
 // A particle aura around the model while it holds something in the off hand, as Egg SMP shows around
-// a player holding their egg (core/Aura.java in the egg mod; the Egg SMP add-on, public/addons/eggsmp/,
+// a player holding their egg (core/Aura.java in the egg mod; the Egg SMP extension, public/extensions/eggsmp/,
 // asks for it). spec.aura is its look: [r, g, b, r2, g2, b2, accent particle], the main color, the accent
 // color and the name of an accent particle below. Every game tick (20 a second), with spin counting 0 to 15:
 //   - a small dust speck in the main color somewhere around the body,

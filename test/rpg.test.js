@@ -1,4 +1,4 @@
-// The MMOCore add-on's data (public/addons/mmocore/server.js) and custom items from the server's resource pack (src/pack.js): what the
+// The MMOCore extension's data (public/extensions/mmocore/server.js) and custom items from the server's resource pack (src/pack.js): what the
 // mod sends with its gear reports, what's kept, and who can read it.
 import { describe, expect, it } from 'vitest';
 import { call, idCookie, makeServer, newKey, upload, viewerCookie } from './helpers.js';
@@ -52,8 +52,8 @@ const profile = (level, mining) => ({
   },
 });
 
-describe('MMOCore add-on and custom items', () => {
-  it('keeps each player’s RPG profile and a history of level-ups, read only where the add-on is on', async () => {
+describe('MMOCore extension and custom items', () => {
+  it('keeps each player’s RPG profile and a history of level-ups, read only where the extension is on', async () => {
     const s = await makeServer('rpg-a');
     const key = await newKey(s);
     const viewer = await viewerCookie(s);
@@ -64,7 +64,7 @@ describe('MMOCore add-on and custom items', () => {
 
     // off: the routes aren't there
     expect((await call(`/${s.slug}/api/rpg/player?name=Mage_Ann`, { cookie: viewer })).status).toBe(404);
-    expect((await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addons: ['mmocore'] } })).status).toBe(200);
+    expect((await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extensions: ['mmocore'] } })).status).toBe(200);
 
     const one = await (await call(`/${s.slug}/api/rpg/player?name=Mage_Ann`, { cookie: viewer })).json();
     expect(one.rpg).toMatchObject({ level: 10, class: { id: 'mage', name: 'Mage', color: '#55ffff', icon: 'blaze_rod' }, guild: { name: 'Dragons' } });
@@ -95,25 +95,25 @@ describe('MMOCore add-on and custom items', () => {
     expect(all.money).toEqual({ balance: { name: 'Balance' }, bank: { name: 'Bank' }, c1: { name: 'Net worth', total: false } });
 
     // its settings: text and choices are checked, and what's set reaches the page
-    const set = async (o) => call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: o } } });
+    const set = async (o) => call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extension_options: { mmocore: o } } });
     for (const bad of [{ tab: 'x'.repeat(17) }, { profile: 'huge' }, { keystats: 'attack damage!' }, { stamina: 3 }, { noequip: 'yes' }]) expect((await set(bad)).status, JSON.stringify(bad)).toBe(400);
-    const opts = (await (await set({ tab: '  Classes ', profile: 'full', keystats: 'magic_damage,  max_mana', noequip: true })).json()).addon_options;
-    const val = (k) => opts.find((o) => o.addon === 'mmocore' && o.key === k).value;
+    const opts = (await (await set({ tab: '  Classes ', profile: 'full', keystats: 'magic_damage,  max_mana', noequip: true })).json()).extension_options;
+    const val = (k) => opts.find((o) => o.extension === 'mmocore' && o.key === k).value;
     expect([val('tab'), val('profile'), val('keystats'), val('noequip'), val('stellium')]).toEqual(['Classes', 'full', 'magic_damage, max_mana', true, '']);
     expect(opts.find((o) => o.key === 'profile')).toMatchObject({ type: 'choice', section: 'Player pages', choices: [['short', 'Short'], ['full', 'Everything']] });
     expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"tab":"Classes"');
 
     // leaving out money takes it out of both
-    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: { nomoney: true } } } });
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extension_options: { mmocore: { nomoney: true } } } });
     const noMoney = await (await call(`/${s.slug}/api/rpg/player?name=Mage_Ann`, { cookie: viewer })).json();
     expect([noMoney.rpg.money, noMoney.money]).toEqual([undefined, []]);
     expect((await (await call(`/${s.slug}/api/rpg/summary`, { cookie: viewer })).json()).money).toBeUndefined();
 
     // the options: no guilds anywhere, then no RPG tab
-    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: { noguilds: true } } } });
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extension_options: { mmocore: { noguilds: true } } } });
     expect((await (await call(`/${s.slug}/api/rpg/player?name=Mage_Ann`, { cookie: viewer })).json()).rpg.guild).toBeUndefined();
     expect((await (await call(`/${s.slug}/api/rpg/summary`, { cookie: viewer })).json()).guilds).toBeUndefined();
-    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { addon_options: { mmocore: { notab: true } } } });
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extension_options: { mmocore: { notab: true } } } });
     expect((await call(`/${s.slug}/api/rpg/summary`, { cookie: viewer })).status).toBe(404);
 
     // not for another server

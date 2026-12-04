@@ -329,24 +329,28 @@ uppercase section labels (12px/700, `--muted`). It wears the site's green, like 
 
 ## Extensions
 
-Features only some servers have (Egg SMP's eggs) are called extensions on the site (add-ons in the code). They live in `public/addons/<id>/` with their own stylesheet, loaded
-after the site's on those servers only ([src/addons.js](src/addons.js)). An add-on's styles use the same tokens and
+Features only some servers have (Egg SMP's eggs) are called extensions. They live in `public/extensions/<id>/` with their own stylesheet, loaded
+after the site's on those servers only ([src/extensions.js](src/extensions.js)). An extension's styles use the same tokens and
 shapes as everything else, and its classes carry its own prefix (`.egg-…`). Where it copies the game (an egg's
 in-game tooltip), it follows the in-game tooltip exception above.
 
-Admin → Extensions is a section of its own (`.adm-addon-…`): the extensions' switches in one card, then a card per extension
+WysternCraft Combat (`.wk-…`) gives bounties gold (`--series-3`) and kill streaks orange (`--series-2`, with a small
+flame), so they read apart from the accent and from teams; the most wanted gets a gold-tinted panel at the top of the
+bounty board, and its Bounties now tiles fill their section edge to edge like the Activity page's.
+
+Admin → Extensions is a section of its own (`.adm-extension-…`): the extensions' switches in one card, then a card per extension
 headed by its name (15px/700 with a muted "settings"), its settings in a 640px column under 12px/700 uppercase
 `--muted` headings, each group after the first set off by a 1px `--grid` rule and 14px. On/off settings are the
 Server section's checkbox rows; text is an admin text box up to 340px (a list of ids up to 520px in a 12.5px fixed
 face, with a muted example as placeholder); a choice of a few is a `.seg`.
 
 On Admin → Extensions, an extension only the site's operators can switch shows to owners and admins greyed out, with a 12px
-pixel padlock and one line saying why (`.srv-addon-locked`, `.srv-addon-lock`, 12px/600 `--muted`).
+pixel padlock and one line saying why (`.srv-extension-locked`, `.srv-extension-lock`, 12px/600 `--muted`).
 
-The MMOCore add-on (`.rpg-…`, [public/addons/mmocore/](public/addons/mmocore/)) is built from the same parts, with
+The MMOCore extension (`.rpg-…`, [public/extensions/mmocore/](public/extensions/mmocore/)) is built from the same parts, with
 more color than the rest of the site, since an RPG character is a lot of different things side by side. Each
 profession, attribute and kind of stat keeps one color everywhere (its bars, an 8px key square before its name, the
-RPG tab), from the add-on's own palette in `addon.css`: `--rpg-red` (`--critical`), `--rpg-orange` (`--series-2`),
+RPG tab), from the extension's own palette in `extension.css`: `--rpg-red` (`--critical`), `--rpg-orange` (`--series-2`),
 `--rpg-amber` (`--series-3`), `--rpg-green` (`--good`), `--rpg-blue` (`--accent-blue`), and three of its own,
 `--rpg-teal` `#14918c` / `#38c2bb`, `--rpg-purple` `#8a55d6` / `#a982f0`, `--rpg-pink` `#cf4689` / `#ec73ae` (day /
 night). A class's bars (its level, its share, its players on the RPG tab) are its own game color mixed 25% toward

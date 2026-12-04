@@ -1,5 +1,5 @@
-/* The Egg SMP add-on's styles (see addon.js here). Loaded after the site's stylesheet, on servers
-   that have the add-on only; colours and shapes are the site's own tokens (DESIGN.md). */
+/* The Egg SMP extension's styles (see extension.js here). Loaded after the site's stylesheet, on servers
+   that have the extension only; colours and shapes are the site's own tokens (DESIGN.md). */
 
 /* the egg's name, in its own colour: beside a player's team and under their 3D model */
 .p-model-egg { font-weight: 600; }

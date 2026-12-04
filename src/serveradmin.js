@@ -1,6 +1,6 @@
 // Admin → Server: the server's own details, changed from its dashboard.
 //
-//   GET  /api/admin/server   { name, slug, public, has_password, accent, tab_style, addons, mod, can, … }
+//   GET  /api/admin/server   { name, slug, public, has_password, accent, tab_style, extensions, mod, can, … }
 //   POST /api/admin/server   any of { name, accent, tab_style, about, layout, tz }  admins (tz: the time zone its
 //                                                                               times are shown in, by location)
 //                            and { icon: 'data:image/png;base64,…' | '' }     admins (a square PNG; '' removes it)
@@ -13,14 +13,14 @@
 //                            and { slug, public, password + confirm }           owners
 //                            and { indexable: bool }                            owners: let search engines index a
 //                                                                               public server's pages (src/seo.js)
-//                            and { addon_options: { addon: { key: value } } }  admins: the settings of the add-ons it
-//                                                                               has (src/addons.js)
+//                            and { extension_options: { extension: { key: value } } }  admins: the settings of the extensions it
+//                                                                               has (src/extensions.js)
 //                            and { team_source: '' | 'groups' | 'guilds' }      admins: where its teams come from
 //                                                                               (src/teamsync.js)
 //                            and { data_note: bool }                            admins: whether a leaderboard range
 //                                                                               reaching back before the data says where
 //                                                                               the data starts (on unless switched off)
-//                            and { addons: [ids] }                              owners (src/addons.js: an add-on
+//                            and { extensions: [ids] }                              owners (src/extensions.js: an extension
 //                                                                               marked superOnly only the site's
 //                                                                               operators switch)
 //
@@ -38,7 +38,7 @@ import {
   clearCookie, cookie, DAY, hashPassword, joinLinkPath, MAX_PASSWORD, MIN_PASSWORD, passwordStamp, serverPath, signToken, VIEW_DAYS,
 } from './session.js';
 import { limit, tooMany } from './limiter.js';
-import { ADDONS, addonList, addonOptions, canSwitchAddon, cleanOption } from './addons.js';
+import { EXTENSIONS, extensionList, extensionOptions, canSwitchExtension, cleanOption } from './extensions.js';
 import { lookOf } from './look.js';
 import { MOD } from './modinfo.gen.js';
 import { iconFromDataUrl, layoutOf } from './layout.js';
@@ -82,13 +82,13 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     data_note: t.settings.DATA_NOTE !== '0',
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed
     commands: commandsOf(t.settings),
-    addons: addonList(t.settings),
-    // the settings of the add-ons it has, for its admins (Admin → Extensions): [{ addon, key, name, about, section?, type?,
+    extensions: extensionList(t.settings),
+    // the settings of the extensions it has, for its admins (Admin → Extensions): [{ extension, key, name, about, section?, type?,
     // choices?, max?, placeholder?, list?, value }] (value: true|false, a choice, or text)
-    addon_options: Object.entries(addonOptions(t.settings)).flatMap(([addon, opts]) =>
+    extension_options: Object.entries(extensionOptions(t.settings)).flatMap(([extension, opts]) =>
       Object.entries(opts).map(([key, value]) => {
-        const { name, about, section, type, choices, max, placeholder, list, tabName } = ADDONS[addon].options[key];
-        return { addon, key, name, about, ...(section && { section }), ...(type && { type }), ...(choices && { choices }), ...(max && { max }), ...(placeholder && { placeholder }), ...(list && { list }), ...(tabName && { tab_name: tabName }), value };
+        const { name, about, section, type, choices, max, placeholder, list, tabName } = EXTENSIONS[extension].options[key];
+        return { extension, key, name, about, ...(section && { section }), ...(type && { type }), ...(choices && { choices }), ...(max && { max }), ...(placeholder && { placeholder }), ...(list && { list }), ...(tabName && { tab_name: tabName }), value };
       })),
     // what this sign-in may change: everyone here has the admin permission; owner (an owner or admin, src/roles.js
     // canManage) adds the address, password and visibility
@@ -96,11 +96,11 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     slug_locked: slugLock(t),
     // the mod this site offers (src/modinfo.gen.js, read from mod/)
     mod: { version: MOD.version, jar: MOD.jar, jar_url: `/downloads/${MOD.jar}`, minecraft: MOD.minecraft_built, downloads: MOD.downloads },
-    // the add-ons it could have, for those who switch them (owners and admins): one only the site's operators
+    // the extensions it could have, for those who switch them (owners and admins): one only the site's operators
     // switch is listed to the others only while it's on, marked locked
-    ...(canManage(perms) && { known_addons: Object.entries(ADDONS)
-      .filter(([id]) => canSwitchAddon(id, perms, true) || addonList(t.settings).includes(id))
-      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(a.options && { settings: true }), ...(!canSwitchAddon(id, perms, true) && { locked: true }) })) }),
+    ...(canManage(perms) && { known_extensions: Object.entries(EXTENSIONS)
+      .filter(([id]) => canSwitchExtension(id, perms, true) || extensionList(t.settings).includes(id))
+      .map(([id, a]) => ({ id, name: a.name, about: a.about, ...(a.options && { settings: true }), ...(!canSwitchExtension(id, perms, true) && { locked: true }) })) }),
   };
 }
 
@@ -124,6 +124,9 @@ export async function handleServerAdmin(t, request, url, who) {
     return json({ error: 'bad json' }, 400);
   }
   if (!b || typeof b !== 'object') return json({ error: 'bad json' }, 400);
+  // (the names from when extensions were add-ons, from a page loaded before the rename)
+  if (b.addons !== undefined && b.extensions === undefined) b.extensions = b.addons;
+  if (b.addon_options !== undefined && b.extension_options === undefined) b.extension_options = b.addon_options;
   const bad = (error, field) => json({ error, field }, 400);
   const owner = canManage(perms);
   const has = (k) => b[k] !== undefined && b[k] !== null;
@@ -211,20 +214,20 @@ export async function handleServerAdmin(t, request, url, who) {
     const lim = await limit(t.env, [[`move:${t.id}`, 5, 86400]]);
     if (!lim.ok) return tooMany(lim.retry);
   }
-  if (has('addons')) {
-    if (!Array.isArray(b.addons) || b.addons.some((id) => !ADDONS[id])) return bad('That isn’t an extension this site has.');
-    // each add-on switched either way must be one this sign-in may switch
-    const now = new Set(addonList(t.settings)), want = new Set(b.addons);
-    const changed = Object.keys(ADDONS).filter((id) => now.has(id) !== want.has(id));
-    if (changed.some((id) => !canSwitchAddon(id, perms, owner))) return json({ error: changed.some((id) => ADDONS[id].superOnly) ? 'Only the site’s operators can switch that extension on or off.' : 'forbidden' }, 403);
+  if (has('extensions')) {
+    if (!Array.isArray(b.extensions) || b.extensions.some((id) => !EXTENSIONS[id])) return bad('That isn’t an extension this site has.');
+    // each extension switched either way must be one this sign-in may switch
+    const now = new Set(extensionList(t.settings)), want = new Set(b.extensions);
+    const changed = Object.keys(EXTENSIONS).filter((id) => now.has(id) !== want.has(id));
+    if (changed.some((id) => !canSwitchExtension(id, perms, owner))) return json({ error: changed.some((id) => EXTENSIONS[id].superOnly) ? 'Only the site’s operators can switch that extension on or off.' : 'forbidden' }, 403);
   }
-  // an add-on's options: only of an add-on the server has (or is being given in this same change)
-  if (has('addon_options')) {
-    const o = b.addon_options;
-    const on = new Set(has('addons') ? b.addons : addonList(t.settings));
+  // an extension's options: only of an extension the server has (or is being given in this same change)
+  if (has('extension_options')) {
+    const o = b.extension_options;
+    const on = new Set(has('extensions') ? b.extensions : extensionList(t.settings));
     const ok = o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([id, opts]) => on.has(id) && opts && typeof opts === 'object'
-      && Object.entries(opts).every(([key, v]) => ADDONS[id]?.options?.[key] && cleanOption(ADDONS[id].options[key], v) !== undefined));
-    if (!ok) return bad('One of the extension settings isn’t one it can take (too long, or not a list of ids).', 'addon_options');
+      && Object.entries(opts).every(([key, v]) => EXTENSIONS[id]?.options?.[key] && cleanOption(EXTENSIONS[id].options[key], v) !== undefined));
+    if (!ok) return bad('One of the extension settings isn’t one it can take (too long, or not a list of ids).', 'extension_options');
   }
   if (has('join_link') && b.join_link !== 'new' && b.join_link !== 'off') return bad('expected join_link: "new" or "off"', 'join_link');
 
@@ -247,8 +250,8 @@ export async function handleServerAdmin(t, request, url, who) {
     await t.setJoinLink(b.join_link === 'new');
     console.log(`server: ${who.email} ${b.join_link === 'new' ? 'made a new join link for' : 'turned off the join link of'} ${row.slug}`);
   }
-  if (has('addons')) await t.setAddons(b.addons);
-  if (has('addon_options')) await t.setAddonOptions(b.addon_options);
+  if (has('extensions')) await t.setExtensions(b.extensions);
+  if (has('extension_options')) await t.setExtensionOptions(b.extension_options);
   const sets = [];
   if (patch.NAME) sets.push(t.env.DIRECTORY.prepare('UPDATE servers SET name = ? WHERE id = ?').bind(patch.NAME, t.id));
   if ('INDEXABLE' in patch) {

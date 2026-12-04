@@ -1,8 +1,8 @@
-// The MMOCore add-on: RPG servers' levels, classes, professions and stats on the dashboard.
+// The MMOCore extension: RPG servers' levels, classes, professions and stats on the dashboard.
 //
 // Made for servers built on MMOCore (and MMOItems), but it reads whatever the server's placeholders give, so it
 // works with any classes, professions, attributes and stats a server has made. With it switched on for a server
-// (src/addons.js, Admin → Server), the dashboard shows:
+// (src/extensions.js, Admin → Server), the dashboard shows:
 //   - on a player's page, under their name: their class and level (and guild)
 //   - beside Combat, their character: level and how far to the next, class, health and mana (or whatever the
 //     class calls it), unspent points, guild, party, quest, the server's own extra stats, and their equipment
@@ -15,9 +15,9 @@
 // server.js here): GET /api/rpg/player and /api/rpg/summary.
 //
 // Files here:
-//   addon.js     this: registers the hooks with the dashboard (public/app.js, "add-ons")
-//   addon.css    its styles
-//   server.js    its part in the Worker: keeps the profiles the mod sends, and answers its routes (src/addons.js)
+//   extension.js     this: registers the hooks with the dashboard (public/app.js, "extensions")
+//   extension.css    its styles
+//   server.js    its part in the Worker: keeps the profiles the mod sends, and answers its routes (src/extensions.js)
 //
 // No other server's page loads any of this.
 (() => {
@@ -26,9 +26,9 @@
   let el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
     setItemIcon, itemGlint, gearItemLook, itemTip, mcRuns, sv, nowSec;
 
-  // How the server's admins set the add-on up (Admin → Extensions, src/addons.js): the tab's name, how the RPG profile
+  // How the server's admins set the extension up (Admin → Extensions, src/extensions.js): the tab's name, how the RPG profile
   // opens, what's left out, which stats are key or hidden, and what stamina and stellium are called.
-  const opts = () => window.MCS?.addon_options?.mmocore || {};
+  const opts = () => window.MCS?.extension_options?.mmocore || {};
   const idList = (v) => String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
   /* ---------- what stats are called and how they're grouped ---------- */
@@ -67,7 +67,7 @@
   /* ---------- colors ---------- */
 
   // Each profession, attribute and kind of stat keeps one color everywhere (its bars, its key, the RPG tab), from
-  // the add-on's palette (addon.css: the site's state and series colors plus a teal, a purple and a pink, each with
+  // the extension's palette (extension.css: the site's state and series colors plus a teal, a purple and a pink, each with
   // a lighter shade by night). The usual ones get a color that suits them; any other one is given one by its id,
   // so it's the same on every page.
   const PALETTE = ['var(--rpg-blue)', 'var(--rpg-green)', 'var(--rpg-amber)', 'var(--rpg-teal)', 'var(--rpg-orange)', 'var(--rpg-purple)', 'var(--rpg-pink)', 'var(--rpg-red)'];
@@ -141,7 +141,7 @@
     return load;
   }
   // Draws into box now from what's known (if anything), and again when a newer answer differs; the page asks
-  // the add-on again on every refresh, and all three of its places share one fetch a minute. draw(data) returns
+  // the extension again on every refresh, and all three of its places share one fetch a minute. draw(data) returns
   // false when there's nothing to show: the box hides, and so does its card (or line) if nothing else is in it.
   function withProfile(box, name, draw) {
     const c = cache.get(name);
@@ -1070,7 +1070,7 @@
   const MMO_NOT_WEAPONS = new Set(['ARMOR', 'CONSUMABLE', 'MATERIAL', 'MISCELLANEOUS', 'GEM_STONE', 'SKIN', 'BLOCK', 'ACCESSORY']);
   const weaponRank = (it) => (it?.mmo && !MMO_NOT_WEAPONS.has(it.mmo.type) ? -1000 + (it.glint ? 0 : 1) : null);
 
-  (window.MCS_ADDONS ||= []).push({
+  (window.MCS_EXTENSIONS ||= []).push({
     id: 'mmocore',
     setup(h) {
       ({ el, icon, recall, remember, ago, BASE, api, fmt, headImg, shownName, teamName, playerLink, showTip, hideTip,
@@ -1090,11 +1090,11 @@
     playerCard: (name, gear) => characterCard(name, gear),
     playerDetails: (name) => detailsSection(name),
     playerSection: (id, name) => (id === 'money' ? moneySection(name) : id === 'collections' ? collectionsSection(name) : null),
-    // its places in Admin → Layout & UI (src/addons.js has the same for the Worker): [id, name, glyph, renamable, note,
+    // its places in Admin → Layout & UI (src/extensions.js has the same for the Worker): [id, name, glyph, renamable, note,
     // width, hidden at first]; tiles [id, name, hidden at first]
     layout: {
-      player: { after: 'addon', sections: [['money', 'Money', 'tiles', false, 'Their balance, bank and other money, where they rank, and their money over time. Shows once the plugin sends money (mod 2.9.0).', 'wide']] },
-      player2: { page: 'player', after: 'addonwide', sections: [['collections', 'Collections', 'grid', false, 'Their collections by category: each one’s level, how far to the next, and what they’ve collected. Shows once the plugin sends collections (mod 2.9.0).', 'full']] },
+      player: { after: 'extension', sections: [['money', 'Money', 'tiles', false, 'Their balance, bank and other money, where they rank, and their money over time. Shows once the plugin sends money (mod 2.9.0).', 'wide']] },
+      player2: { page: 'player', after: 'extensionwide', sections: [['collections', 'Collections', 'grid', false, 'Their collections by category: each one’s level, how far to the next, and what they’ve collected. Shows once the plugin sends collections (mod 2.9.0).', 'full']] },
       rpg: {
         own: true, href: '#/rpg', name: () => opts().tab || 'RPG',
         sections: [

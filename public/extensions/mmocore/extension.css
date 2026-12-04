@@ -1,8 +1,8 @@
-/* The MMOCore add-on's styles (see addon.js here). Loaded after the site's stylesheet, on servers that have the
-   add-on only; colours and shapes are the site's own tokens (DESIGN.md). The equipment slots copy the game's
+/* The MMOCore extension's styles (see extension.js here). Loaded after the site's stylesheet, on servers that have the
+   extension only; colours and shapes are the site's own tokens (DESIGN.md). The equipment slots copy the game's
    inventory, like the site's other game screens. */
 
-/* The add-on's palette: one color per profession, attribute and kind of stat (addon.js colorOf). The site's state
+/* The extension's palette: one color per profession, attribute and kind of stat (extension.js colorOf). The site's state
    and series colors, plus a teal, a purple and a pink of its own, each a step lighter by night (declared twice, as
    the site's own dark colors are: DESIGN.md). Checked against both surfaces. */
 :root {

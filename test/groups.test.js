@@ -1,5 +1,5 @@
 // Teams from the game (src/teamsync.js): LuckPerms groups from the mod's online list, MMOCore guilds from players' RPG
-// stats, and the LuckPerms extension that switches itself on (src/addons.js `auto`).
+// stats, and the LuckPerms extension that switches itself on (src/extensions.js `auto`).
 import { describe, expect, it } from 'vitest';
 import { call, makeServer, newKey, upload, viewerCookie } from './helpers.js';
 
@@ -14,11 +14,11 @@ describe('teams from groups and guilds', () => {
     const s = await makeServer('grp-a');
     const key = await newKey(s);
     const viewer = await viewerCookie(s);
-    expect((await (await admin(s)).json()).addons).toEqual([]);
+    expect((await (await admin(s)).json()).extensions).toEqual([]);
     const res = await online(key, [{ uuid: A, name: 'Ann', group: 'admin' }, { uuid: B, name: 'Bob', group: 'default' }], GROUPS);
     expect(res.status).toBe(200);
     const st = await (await admin(s)).json();
-    expect(st.addons).toEqual(['luckperms']);
+    expect(st.extensions).toEqual(['luckperms']);
     expect(st.team_source).toBe('groups');
     expect(st.team_sources).toEqual({ groups: true, guilds: false, classes: false });
     expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"team_source":"groups"');
@@ -38,9 +38,9 @@ describe('teams from groups and guilds', () => {
     expect(r2.history).toEqual([expect.objectContaining({ ign: 'Bob', team: 'default' })]);
 
     // switched off by an admin: it stays off
-    expect((await (await admin(s, { addons: [] })).json()).addons).toEqual([]);
+    expect((await (await admin(s, { extensions: [] })).json()).extensions).toEqual([]);
     await online(key, [{ uuid: A, name: 'Ann', group: 'admin' }], GROUPS);
-    expect((await (await admin(s)).json()).addons).toEqual([]);
+    expect((await (await admin(s)).json()).extensions).toEqual([]);
     expect((await call(`/${s.slug}/api/groups`, { cookie: viewer })).status).toBe(404);
   });
 
@@ -58,7 +58,7 @@ describe('teams from groups and guilds', () => {
     // groups arriving later switch the extension on, but don't take over teams that are already there
     await online(key, [{ uuid: A, name: 'Ann', group: 'vip' }], [{ id: 'vip' }]);
     const st = await (await admin(s)).json();
-    expect([st.addons, st.team_source]).toEqual([['luckperms'], 'guilds']);
+    expect([st.extensions, st.team_source]).toEqual([['luckperms'], 'guilds']);
   });
 
   it('MMOCore classes can be the teams, named and coloured as the game has them', async () => {

@@ -14,18 +14,18 @@
 // it knows that's missing is added (a section right after the one it follows by default; a tile at the end),
 // so a layout saved before it existed still shows it.
 //
-// Extensions (src/addons.js `layout`) can add sections to the site's own pages and bring a page of their own (the
+// Extensions (src/extensions.js `layout`) can add sections to the site's own pages and bring a page of their own (the
 // MMOCore extension's Profiles page): they're listed here for every server, whether or not it has the extension,
 // so a layout keeps them while it's switched off. A section or tile can start hidden ([id, w, true]), for ones an
 // admin may choose to show.
-import { ADDONS } from './addons.js';
+import { EXTENSIONS } from './extensions.js';
 
 export const WIDTHS = ['full', 'wide', 'half', 'narrow'];
 
 // [id, default width, hidden by default?]
 const BASE_SECTIONS = {
   home: [['about', 'full'], ['now', 'full'], ['timeline', 'full'], ['daily', 'full'], ['leaderboard', 'wide'], ['busiest', 'narrow'], ['commands', 'full']],
-  player: [['addon', 'narrow'], ['combat', 'wide'], ['addonwide', 'full'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
+  player: [['extension', 'narrow'], ['combat', 'wide'], ['extensionwide', 'full'], ['activity', 'full'], ['when', 'narrow'], ['recent', 'wide'], ['advancements', 'full']],
   combat: [['score', 'full'], ['chart', 'full'], ['leaderboard', 'full']],
 };
 // [id, hidden by default?]
@@ -39,7 +39,7 @@ const BASE_TILES = {
 function withExtensions() {
   const sections = Object.fromEntries(Object.entries(BASE_SECTIONS).map(([p, l]) => [p, [...l]]));
   const tiles = Object.fromEntries(Object.entries(BASE_TILES).map(([p, l]) => [p, [...l]]));
-  for (const a of Object.values(ADDONS)) {
+  for (const a of Object.values(EXTENSIONS)) {
     for (const [key, spec] of Object.entries(a.layout || {})) {
       const page = spec.page || key; // an extension with two places on one page names the page
       if (sections[page] && !spec.own) {
@@ -57,6 +57,8 @@ const { sections: SECTIONS_ALL, tiles: TILES_ALL } = withExtensions();
 export const SECTIONS = SECTIONS_ALL;
 export const TILES = Object.fromEntries(Object.entries(TILES_ALL).map(([p, l]) => [p, l.map(([id]) => id)]));
 const MAX_TITLE = 40;
+// Section ids a layout saved before extensions were renamed from add-ons may still use, and what they're now.
+export const OLD_IDS = { addon: 'extension', addonwide: 'extensionwide' };
 const MAX_JSON = 16000;
 
 const sectionRow = ([id, w, hide]) => ({ id, w, ...(hide && { hide: true }) });
@@ -86,7 +88,9 @@ export function cleanLayout(raw) {
     const known = new Map(list);
     const seen = new Set();
     const rows = [];
-    for (const s of Array.isArray(v[page]) ? v[page] : []) {
+    for (const given of Array.isArray(v[page]) ? v[page] : []) {
+      // (sections from when extensions were add-ons go by their new ids)
+      const s = given && OLD_IDS[given.id] ? { ...given, id: OLD_IDS[given.id] } : given;
       if (!s || typeof s !== 'object' || !known.has(s.id) || seen.has(s.id)) continue;
       seen.add(s.id);
       const row = { id: s.id, w: WIDTHS.includes(s.w) ? s.w : known.get(s.id) };

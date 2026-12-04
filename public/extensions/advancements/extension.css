@@ -1,7 +1,7 @@
-/* The Advancements add-on's styles (see addon.js here). Loaded after the site's stylesheet, on servers
-   that have the add-on only; colours and shapes are the site's own tokens (DESIGN.md). */
+/* The Advancements extension's styles (see extension.js here). Loaded after the site's stylesheet, on servers
+   that have the extension only; colours and shapes are the site's own tokens (DESIGN.md). */
 
-.addon-view > .tiles { margin-bottom: 0; }
+.extension-view > .tiles { margin-bottom: 0; }
 .av-loading { animation: loading-pulse 1.2s ease-in-out infinite; }
 
 /* a bar that fills: the accent for everyone, a team's colour for a team */
@@ -82,7 +82,7 @@
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 800px) {
-  .addon-view > .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .extension-view > .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
   .av-prog { grid-template-columns: minmax(0, 1fr) 62px; row-gap: 5px; }

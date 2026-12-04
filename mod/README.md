@@ -337,6 +337,7 @@ PlaceholderAPI is found; saved changes are picked up within a few seconds:
 | `money_1` … `money_6` | Currencies of your own (2.9.0), as `Label\|%placeholder%`, the placeholder giving a number; add `\|nototal` to leave one out of the total |
 | `collections_prefix` | The collections plugin's placeholder prefix (2.9.0; default `wysterncollections`) |
 | `collections_<category>` | Its collections in that category, by id, separated by commas (2.9.0), e.g. `collections_mining=cobblestone,coal,diamond` |
+| `wysternkills` | `auto` (the default, and what a file from before 2.10.0 gets): WysternKills' bounties and PvP stats whenever its placeholders are there; `off`: never |
 
 **Whatever you set there is shown to everyone who can see the dashboard.** Never add `%player_ip%` or anything else
 private.
@@ -364,6 +365,11 @@ thousands separators), so a Math currency of your own should use `{vault_eco_bal
 started, maxed, total, rank }` from `%<prefix>_<id>_level%`, `_amount%`, `_next%`, `_levelpercent%`, `_maxlevel%`,
 `_name%` and `%<prefix>_tiers%`, `_started%`, `_maxed%`, `_total%`, `_global_rank%`. For Wystern Collections, list
 the ids from its collections.yml under their categories.
+
+**WysternKills** (2.10.0) goes with the RPG stats as `pvp: { bounty, bounty_text, bounty_short, rank, streak, kills,
+deaths, kdr }`, from `%wysternkills_bounty%`, `_bounty_formatted%`, `_bounty_short%`, `_rank%` (left out when it's `-`,
+no bounty), `_streak%`, `_kills%`, `_deaths%` and `_kdr%`. It's asked for only while PlaceholderAPI has the
+`wysternkills` expansion registered. The dashboard's WysternCraft Combat extension shows it.
 
 ## Troubleshooting
 
@@ -420,9 +426,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.9.4+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.9.4+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.9.4+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.10.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.10.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.10.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

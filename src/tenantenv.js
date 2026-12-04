@@ -10,7 +10,7 @@
 //                           LAYOUT how they're arranged and ABOUT its description: src/layout.js)
 //   COMMANDS_OFF, COMMANDS_FOLD  which /mcstats commands are switched off, and whether the Activity page's
 //                           commands box starts closed (src/commands.js)
-//   ADDONS, ADDON_OPTS      which add-ons it has switched on, and their options (src/addons.js)
+//   EXTENSIONS, EXTENSION_OPTS      which extensions it has switched on, and their options (src/extensions.js)
 //   TEAM_SOURCE             where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore
 //                           guilds, 'classes' MMOCore classes (src/teamsync.js)
 //   TEAM_USE                what its teams are used for: names, activity, combat (src/teamsync.js teamUseOf)
@@ -28,7 +28,7 @@
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|ADDONS|ADDON_OPTS|COMMANDS_OFF|COMMANDS_FOLD|DATA_NOTE|TEAM_SOURCE|TEAM_USE|SEASON\d{1,2}_(START|OPENS))$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|EXTENSIONS|EXTENSION_OPTS|COMMANDS_OFF|COMMANDS_FOLD|DATA_NOTE|TEAM_SOURCE|TEAM_USE|SEASON\d{1,2}_(START|OPENS))$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

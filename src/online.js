@@ -67,7 +67,7 @@ export async function ingestOnline(request, env) {
     const catalog = cleanCatalog(body.groups);
     const { stmts, changed } = await noteGroups(env.DB, players, catalog);
     if (stmts.length) await env.DB.batch(stmts);
-    const auto = players.some((p) => p.group) ? env.AUTO_ADDON?.('luckperms') : null;
+    const auto = players.some((p) => p.group) ? env.AUTO_EXTENSION?.('luckperms') : null;
     if (auto) env.TEAM_SOURCE = auto.teamSource; // (the env was made before; this upload already counts)
     if (changed || auto) await syncTeams(env).catch((err) => console.error('teams from groups:', err.message));
   }

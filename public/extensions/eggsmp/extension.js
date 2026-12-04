@@ -1,7 +1,7 @@
-// The Egg SMP add-on: everything about eggs on a server's dashboard.
+// The Egg SMP extension: everything about eggs on a server's dashboard.
 //
-// On Egg SMP every player has an egg (from the egg datapack) that gives them abilities. With this add-on
-// switched on for a server (src/addons.js, Admin → Server), its dashboard shows:
+// On Egg SMP every player has an egg (from the egg datapack) that gives them abilities. With this extension
+// switched on for a server (src/extensions.js, Admin → Server), its dashboard shows:
 //   - the egg's name beside a player's team, and under their 3D model
 //   - the egg in the model's off hand, with its particles
 //   - an egg card beside Combat on the player's page: passive, primary, secondary, level and energy,
@@ -11,14 +11,14 @@
 // their gear), else from the roster's "egg".
 //
 // Files here:
-//   addon.js     this: registers the hooks below with the dashboard (public/app.js, "add-ons")
-//   addon.css    the egg card's styles
+//   extension.js     this: registers the hooks below with the dashboard (public/app.js, "extensions")
+//   extension.css    the egg card's styles
 //   eggdata.js   what each egg does, loaded when a player page shows an egg
 //   eggtips.js   each egg's in-game tooltip, made by scripts/egg-tooltips.py from the datapack
 //
 // No other server's page loads any of this.
 (() => {
-  const HERE = '/addons/eggsmp/';
+  const HERE = '/extensions/eggsmp/';
   // the dashboard's own helpers, handed over by setup()
   let el, icon, recall, remember, ago, rosterOf, BASE;
 
@@ -219,7 +219,7 @@
     box.replaceChildren(...body);
   }
 
-  (window.MCS_ADDONS ||= []).push({
+  (window.MCS_EXTENSIONS ||= []).push({
     id: 'eggsmp',
     setup(api) { ({ el, icon, recall, remember, ago, rosterOf, BASE } = api); },
     // after the team on a player's page: "· Life Egg" in the egg's color

@@ -34,7 +34,7 @@ src/limiter.js          Limiter DO: rate limits
 src/discord/            the Discord bot (relay.js is the DiscordRelay DO)
 src/poll.js, gapfill.js the per-server minute check (Tenant alarm) and hourly gap fill
 src/chat.js, combat.js, gear.js, advancements.js, online.js, pack.js, whisper.js   ingest + reads per feature
-src/addons.js           the add-on registry (ADDONS)
+src/extensions.js           the extension registry (EXTENSIONS)
 src/directory.js        the DIRECTORY lookups, SLUG_RE, SITE_PATHS (the site's own top-level paths)
 src/siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
 src/mcassets.js         game textures/items served from Mojang's jar (allowlists for the landing page)
@@ -48,7 +48,7 @@ public/style.css        every page's CSS (tokens and components: DESIGN.md)
 public/ui.js, site.js   shared helpers and the site pages (/join, /new, /account, /servers)
 public/index.html + home.js, home3d.js, player3d.js, homelive.js, homeworld.js, homefoot.js   the landing page
 public/site-analytics.*  the operators' analytics page (the .js is served only to operators)
-public/addons/<id>/     add-ons: addon.js/.css for the page, optional server.js bundled into the Worker
+public/extensions/<id>/     extensions: extension.js/.css for the page, optional server.js bundled into the Worker
 public/downloads/       released mod jars (counted by the Worker, so not in run_worker_first's exclusions)
 
 directory-migrations/   D1 DIRECTORY migrations (servers, accounts, sessions, site analytics, site_settings)
@@ -89,7 +89,7 @@ Three different stores; know which one you're touching.
   tests apply them in test/setup.js. Locally: `npm run dir:migrate:local`.
 - **DB (old D1, `migrations/`)**: legacy single-server data. Don't add to it.
 
-Server settings (`MC_SERVER`, `TZ_NAME`, `ADDONS`, `ADDON_OPTS`, `LAYOUT`, `ACCENT`, …) live in the Tenant and are
+Server settings (`MC_SERVER`, `TZ_NAME`, `EXTENSIONS`, `EXTENSION_OPTS`, `LAYOUT`, `ACCENT`, …) live in the Tenant and are
 whitelisted by `SETTING_RE` in src/tenantenv.js; a new setting must be added there. `PUBLIC_SETTINGS` in tenant.js
 are the ones anyone with access sees.
 
@@ -104,15 +104,15 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 - Per-server roles: `owner`, `admin`, `member`, each a starting set of permissions (src/roles.js). Admin checks
   always ask "admin *of this server*".
 - Super admins (site operators) are `SUPER_ADMIN_EMAIL`. They alone see `/site-analytics`, switch `superOnly`
-  add-ons, and change owners.
+  extensions, and change owners.
 - Chat from the dashboard: `chatRefusal()` in src/link.js distinguishes `signed_out`, `not_member` and `blocked`;
   the composer shows a different message for each.
 
 ## Front end conventions
 
 - `public/app.js` is one big script, no modules. DOM via `el(tag, attrs, ...kids)` and `sv()` for SVG. Hash
-  routes: `#/` (Activity), `#/player/<uuid>`, `#/chat`, `#/combat`, `#/live`, `#/admin/<section>`, and add-on
-  pages `#/<addon id>`. Routing is near "routing & refresh".
+  routes: `#/` (Activity), `#/player/<uuid>`, `#/chat`, `#/combat`, `#/live`, `#/admin/<section>`, and extension
+  pages `#/<extension id>`. Routing is near "routing & refresh".
 - Times show in the server's zone (`TZ_NAME`), via the time helpers at the top of app.js. The place-based time zone
   picker (region, then place, "Use mine", the time there now) is in "Admin → Server: the time zone"; the site
   analytics page has a copy.
@@ -129,22 +129,23 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 - Browsers cache JS/CSS hard. When checking a change in the preview, reload with
   `fetch(url, {cache: 'reload'})` for the changed files or a hard reload.
 
-## Add-ons
+## Extensions
 
-Optional per-server features (eggsmp, advancements, mmocore). Users see them as **extensions** (Admin → Extensions,
-`#/admin/extensions`; the old `#/admin/addons` is rewritten to it). The code, stored settings (`ADDONS`,
-`ADDON_OPTS`), API fields and `/addons/` paths keep "addon": say "extension" in anything a user reads, and don't
-rename the internals without a migration. To add one:
+Optional per-server features (eggsmp, advancements, mmocore, wysterncombat), called **extensions** everywhere: Admin →
+Extensions (`#/admin/extensions`), the code, the stored settings (`EXTENSIONS`, `EXTENSION_OPTS`, `EXTENSIONS_AUTO`),
+API fields and `/extensions/` paths. They used to be called add-ons; the old names still work (README → Extensions
+lists how: a Tenant migration, layout ids, a redirect from `/addons/`, API aliases, `window.MCS_ADDONS`). Don't add
+new code that uses the old names, and don't drop those compatibility paths. To add one:
 
-1. Make `public/addons/<id>/` with `addon.js` (pushes `{ id, setup(api), …hooks }` onto `window.MCS_ADDONS`;
-   the hooks are documented in app.js under "add-ons") and usually `addon.css`.
-2. List it in `ADDONS` in src/addons.js (`name`, `about`, `scripts`, `styles`, optional `options`, `superOnly`,
+1. Make `public/extensions/<id>/` with `extension.js` (pushes `{ id, setup(api), …hooks }` onto `window.MCS_EXTENSIONS`;
+   the hooks are documented in app.js under "extensions") and usually `extension.css`.
+2. List it in `EXTENSIONS` in src/extensions.js (`name`, `about`, `scripts`, `styles`, optional `options`, `superOnly`,
    `server`, `layout`). `layout` gives its sections on the site's pages and any page of its own to src/layout.js; its
-   addon.js gives the same, with names, as a `layout` property, so Admin → Layout & UI can arrange them.
-3. Worker-side routes go in `public/addons/<id>/server.js`, imported in src/addons.js. It's bundled, never served
-   (public/.assetsignore). Routes answer only where `hasAddon()` is true.
+   extension.js gives the same, with names, as a `layout` property, so Admin → Layout & UI can arrange them.
+3. Worker-side routes go in `public/extensions/<id>/server.js`, imported in src/extensions.js. It's bundled, never served
+   (public/.assetsignore). Routes answer only where `hasExtension()` is true.
 
-The Worker injects only the add-ons a server has switched on, so other servers never load them.
+The Worker injects only the extensions a server has switched on, so other servers never load them.
 
 ## The mod
 
@@ -178,7 +179,7 @@ The Worker injects only the add-ons a server has switched on, so other servers n
   `__Host-mcs` is a random 43-character base64url token whose sha256 hex is `sessions.token_hash` (see
   `accountCookie` in test/helpers.js).
 - wrangler dev restarts the Worker on every file change, which drops WebSockets; the pages reconnect. It doesn't
-  rebuild for an extension's `public/addons/<id>/server.js` (it's under the assets folder): restart the dev server
+  rebuild for an extension's `public/extensions/<id>/server.js` (it's under the assets folder): restart the dev server
   after changing one.
 - Never load analytics on dev hosts: see Analytics below.
 
@@ -239,7 +240,7 @@ How to keep CHANGELOG.md:
 ## Writing style in the code
 
 - Comments are full plain-English sentences explaining what something is for and why, in the voice already in
-  the files (see the headers of src/index.js, src/tenant.js, src/addons.js). Put a header comment at the top of
+  the files (see the headers of src/index.js, src/tenant.js, src/extensions.js). Put a header comment at the top of
   a new file saying what it is and how it connects.
 - User-facing text is plain and specific: say what happened and what to do, not error codes.
 - The service is called "mcstats.live" where the name stands alone, "mcstats" for short where it describes something

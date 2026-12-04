@@ -35,7 +35,7 @@ import { clearCookie, cookie, keyServer, oldServerPath, parseCookies, passwordSt
 import { currentSeason } from './seasons.js';
 import { json } from './util.js';
 import { serveHomeAsset } from './mcassets.js';
-import { ADDONS, addonList, addonOptions } from './addons.js';
+import { EXTENSIONS, extensionList, extensionOptions } from './extensions.js';
 import { lookAttrs, lookOf } from './look.js';
 import { layoutOf } from './layout.js';
 import { commandsOf } from './commands.js';
@@ -235,13 +235,13 @@ async function server(request, env, url, ctx, slug, rest) {
   const html = await env.ASSETS.fetch(new Request(new URL('/stats', url)));
   // What the page needs to know about its server, before app.js runs (public/tenant.js reads it).
   const look = lookOf(g.settings);
-  const addons = addonList(g.settings);
+  const extensions = extensionList(g.settings);
   const config = {
     base: `/${row.slug}`, slug: row.slug, name: row.name, season: current,
     // email: who they are on this server (a member). account: the mcstats account that's signed in, member or not.
-    email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, addons,
-    // how its admins set its add-ons' options ({ addon: { key: true|false } }), for the add-ons' own scripts
-    addon_options: addonOptions(g.settings),
+    email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, extensions,
+    // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
+    extension_options: extensionOptions(g.settings),
     // whether this server is on the signed-in account's list (/servers); null when nobody's signed in
     saved,
     // the signed-in account's picture for the top bar (src/picture.js): on its own, the head of the player it is here
@@ -259,10 +259,10 @@ async function server(request, env, url, ctx, slug, rest) {
     // the /mcstats commands switched off, and whether the commands box on the Activity page starts closed (src/commands.js)
     commands: commandsOf(g.settings),
   };
-  // Only this server's add-ons are put on its page (src/addons.js), ahead of app.js so they're there when it starts.
-  const extras = addons.flatMap((id) => [
-    ...ADDONS[id].styles.map((href) => `<link rel="stylesheet" href="${href}">`),
-    ...ADDONS[id].scripts.map((src) => `<script src="${src}" defer></script>`),
+  // Only this server's extensions are put on its page (src/extensions.js), ahead of app.js so they're there when it starts.
+  const extras = extensions.flatMap((id) => [
+    ...EXTENSIONS[id].styles.map((href) => `<link rel="stylesheet" href="${href}">`),
+    ...EXTENSIONS[id].scripts.map((src) => `<script src="${src}" defer></script>`),
   ]).join('');
   const script = `<script>window.MCS=${JSON.stringify(config).replace(/</g, '\\u003c')};</script><script src="/tenant.js"></script>`;
   // Link previews (Discord and the like) show the server: its name, its description and its icon, as set in
@@ -285,7 +285,7 @@ async function server(request, env, url, ctx, slug, rest) {
     .on('meta[property="og:image"]', { element(e) { if (ogImage) e.setAttribute('content', ogImage); } })
     // the icon's own size (16-256, always square) isn't known here, so leave it to the crawler
     .on('meta[property="og:image:width"], meta[property="og:image:height"]', { element(e) { if (ogImage) e.remove(); } })
-    // after the site's stylesheet, so an add-on's rules can build on it
+    // after the site's stylesheet, so an extension's rules can build on it
     .on('script[src="/app.js"]', { element(e) { if (extras) e.before(extras, { html: true }); } })
     .transform(html);
   const res = new Response(out.body, out);
@@ -314,6 +314,8 @@ export default {
     if (home && !ing && !p.startsWith('/downloads/')) return moved(request, `${home}${p}${url.search}`);
 
     if (ing) return ingest(request, env, url, ctx, ing[1]);
+    // Extensions were add-ons, at /addons/<id>/addon.js and addon.css: a page or bookmark from then finds them here.
+    if (p.startsWith('/addons/')) return moved(request, p.replace(/^\/addons\//, '/extensions/').replace(/\/addon\.(js|css)$/, '/extension.$1') + url.search);
     if (p === '/api/site/visit') return recordVisit(request, env, url);
     if (p === '/sitemap.xml') return sitemap(env, url);
     if (p.startsWith('/api/site/')) return handleSite(request, env, url);

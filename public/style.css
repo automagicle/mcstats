@@ -1819,11 +1819,11 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .dl-time:hover { color: var(--series-1); text-decoration: underline; }
 .death-log .chat-empty { padding: 40px 16px; }
 
-/* ---------- player page: an add-on's card, and combat ---------- */
+/* ---------- player page: an extension's card, and combat ---------- */
 
 .grid2.p-side-combat { grid-template-columns: 340px minmax(0, 1fr); align-items: stretch; }
 .grid2.p-side-combat.no-side { grid-template-columns: minmax(0, 1fr); }
-.addon-card[hidden] { display: none; }
+.extension-card[hidden] { display: none; }
 .card-link { font-size: 13px; color: var(--series-1); text-decoration: none; white-space: nowrap; }
 .card-link:hover { text-decoration: underline; }
 
@@ -2122,28 +2122,28 @@ a.pcb-who:hover { text-decoration: underline; }
 .srv-demo-line .on { background: var(--picked); box-shadow: var(--frame), var(--picked-line); }
 .srv-demo-frame .on { background: var(--surface-2); box-shadow: var(--frame); }
 .wiz-vis-opt:has(.wiz-vis-radio:checked) .srv-demo-line .on { background: var(--surface); }
-.srv-addon { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; cursor: pointer; }
-.srv-addon input { margin: 3px 0 0; }
-.srv-addon > span { display: grid; gap: 2px; }
-.srv-addon-locked { cursor: default; }
-.srv-addon-locked strong { color: var(--ink-2); }
-.srv-addon-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.srv-addon-lock svg { flex: none; }
-/* Admin → Extensions: the switches, then a card per add-on with its settings under small headings, each set off by
+.srv-extension { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; cursor: pointer; }
+.srv-extension input { margin: 3px 0 0; }
+.srv-extension > span { display: grid; gap: 2px; }
+.srv-extension-locked { cursor: default; }
+.srv-extension-locked strong { color: var(--ink-2); }
+.srv-extension-lock { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.srv-extension-lock svg { flex: none; }
+/* Admin → Extensions: the switches, then a card per extension with its settings under small headings, each set off by
    a 1px rule (DESIGN.md) */
-.adm-addon-list { display: grid; gap: 14px; }
+.adm-extension-list { display: grid; gap: 14px; }
 /* Admin → Layout & UI → Tabs: the top bar's tabs in order, each with its arrows; an extension's with its name box */
 .lay-tabs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 520px; }
 .lay-tab { --pc: var(--surface-2); display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 3px 6px 3px 10px; background: var(--surface-2); box-shadow: var(--pixel); }
 .lay-tab-n { font: 400 20px/1 var(--px-20); color: var(--muted); min-width: 14px; }
 .lay-tab-label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 600; min-width: 0; }
 .lay-tab-name { width: 150px; }
-.adm-addon-sec + .adm-addon-sec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); }
-.adm-addon-sec-h { margin: 0 0 10px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.adm-addon-opts { display: grid; gap: 14px; max-width: 640px; }
-.adm-addon-field .srv-input { max-width: 340px; }
-.adm-addon-field .adm-addon-list-input { max-width: 520px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-.adm-addon-field .seg { justify-self: start; }
+.adm-extension-sec + .adm-extension-sec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); }
+.adm-extension-sec-h { margin: 0 0 10px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.adm-extension-opts { display: grid; gap: 14px; max-width: 640px; }
+.adm-extension-field .srv-input { max-width: 340px; }
+.adm-extension-field .adm-extension-list-input { max-width: 520px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.adm-extension-field .seg { justify-self: start; }
 #server-admin .adm-savebar { margin-top: 14px; }
 
 .adm-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 6px; }

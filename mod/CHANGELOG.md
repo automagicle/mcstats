@@ -21,6 +21,19 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.10.0 (2026-12-03)
+
+### Added
+
+- **WysternKills bounties and PvP stats (Paper).** With PlaceholderAPI and WysternKills installed, each player's
+  bounty (as a number, and as the plugin writes it: `$5,000`, `5K`), their place on the bounty board, their kill streak
+  and their PvP kills, deaths and K/D go with their stats to the dashboard, read from `%wysternkills_bounty%`,
+  `_bounty_formatted%`, `_bounty_short%`, `_rank%`, `_streak%`, `_kills%`, `_deaths%` and `_kdr%`. The dashboard's
+  WysternCraft Combat extension switches itself on and shows a bounty board, kill streaks, bounties raised and claimed
+  and the best bounty hunters on the Combat page, the plugin's numbers in its leaderboard, and a Bounty card on each
+  player's page. Nothing to set up: it's on while WysternKills' placeholders are there, unless you put
+  `wysternkills=off` in `plugins/mcstats/mcstats-rpg.properties`.
+
 ## 2.9.4 (2026-12-03)
 
 ### Fixed
