@@ -3,8 +3,10 @@
 // LAYOUT setting (JSON), and put on the page with the rest of window.MCS (src/index.js), where
 // public/app.js arranges the page by it before anything is drawn.
 //
-//   { home:   [{ id, w, hide?, title?, c? }],   in their order; w is 'full' | 'wide' | 'half' | 'narrow'; c is the
-//                                             color of its bars, one of ACCENTS (the MMOCore extension's boards)
+//   { home:   [{ id, w, hide?, title?, c?, t? }],   in their order; w is 'full' | 'wide' | 'half' | 'narrow'; c is the
+//                                             color of its bars, one of ACCENTS (the MMOCore extension's boards); t is
+//                                             what it shows or leaves out, { key: true|false } (an extension's
+//                                             `toggles`, like the profession boards' highest and lowest)
 //     player: [...], combat: [...],
 //     tiles:  { home: [{ id, hide? }], player: [...] },
 //     tabs?:  ['activity', 'combat', 'rpg', 'chat', 'live'] }   the top bar's tabs in order (Admin stays last); ones
@@ -74,6 +76,13 @@ export function defaultLayout() {
   return out;
 }
 
+// a section's switches as given -> { key: true|false } (short lower-case keys, a few at most), or null for none
+const cleanToggles = (v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = Object.fromEntries(Object.entries(v).filter(([k, b]) => /^[a-z]{1,16}$/.test(k) && typeof b === 'boolean').slice(0, 8));
+  return Object.keys(out).length ? out : null;
+};
+
 const cleanTitle = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE) : '');
 
 // A layout as given (an object, or its JSON) -> the whole layout, every page and tile in it; or null if it
@@ -101,6 +110,8 @@ export function cleanLayout(raw) {
       const title = cleanTitle(s.title);
       if (title) row.title = title;
       if (ACCENTS.includes(s.c)) row.c = s.c;
+      const t = cleanToggles(s.t);
+      if (t) row.t = t;
       rows.push(row);
     }
     // a section that's new since the layout was saved goes between the two it sits between by default, when

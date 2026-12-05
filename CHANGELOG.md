@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- **RPG profile: an Average row above their professions**, with the average level of them all and a bar for how far
+  it is to the next.
+- **Layout & UI: choose whether the Total and Average profession level boards show each player's highest and lowest
+  profession.**
 - **RPG page: a new Average profession level board**: the average level of each player's professions, with their
   best and lowest, beside Total profession level.
 - **Layout & UI: pick the bar color of each RPG board** (Top levels, Classes, Richest, Best at, the profession and

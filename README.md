@@ -354,8 +354,9 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   levels gained this week (and, to switch on, money in total and the richest player); the top levels (all or one
   class); how many play each class; **Richest** (a column per currency and the total, sortable); a board per
   currency; the best at each profession; **Total profession level** (everyone's profession levels added up, with
-  their best); **Average profession level** (that total divided by how many professions the server has, with their
-  best and lowest); **Collections** (the top 10 for any collection, or the most tiers); the latest level-ups; guilds by
+  their best); **Average profession level** (that total divided by how many professions the server has; both boards
+  can show each player's highest and lowest profession, switched on Layout & UI, the layout's `t`; the average is also
+  the first row of Professions on a player's page); **Collections** (the top 10 for any collection, or the most tiers); the latest level-ups; guilds by
   members. Every board is a block on Layout & UI's page for it: moved, sized, renamed or hidden, so two can sit side
   by side (the boards for one currency start hidden), and a board with bars can have them in a color of its own
   (the layout's `c`, one of `ACCENTS` in src/layout.js; Auto keeps its own: a class's, a currency's, …).

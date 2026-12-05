@@ -288,6 +288,11 @@
 .rpg-best { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .rpg-best .rpg-key { width: 6px; height: 6px; }
 .rpg-low { margin-left: 0; }
+/* what Admin → Layout & UI leaves out of a board (its `toggles`: app.js puts the ones turned off in data-hide) */
+.lay > [data-hide~="best"] .rpg-hi, .lay > [data-hide~="low"] .rpg-low { display: none; }
+/* their professions' average, above them on their page: set apart from the rest */
+.rpg-row-avg { padding-bottom: 8px; border-bottom: 1px solid var(--grid); }
+.rpg-row-avg .rpg-row-name { font-weight: 700; }
 /* a color picked for the board in Admin → Layout & UI goes on its meters too (the Classes board) */
 .lay > [data-accent] .rpg-meter { --c: var(--lay-c) !important; }
 

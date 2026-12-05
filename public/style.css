@@ -3609,6 +3609,8 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .lay-was { font-size: 11.5px; color: var(--muted); }
 /* a board's bar color (Admin → Layout & UI, the MMOCore extension's boards): its own, or one picked here */
 .lay-accents { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lay-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.lay-toggle { font-size: 12.5px; }
 .lay-accents-k { margin-right: 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .lay-accent { width: 18px; height: 18px; padding: 0; border: 0; background: var(--sw, var(--surface-2)); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 .lay-accent.lay-accent-auto { width: auto; padding: 0 6px; font: inherit; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55); }

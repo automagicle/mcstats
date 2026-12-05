@@ -495,6 +495,21 @@
   const KEY_STATS = ['attack_damage', 'max_health', 'max_mana', 'defense', 'armor', 'critical_strike_chance', 'critical_strike_power',
     'magic_damage', 'physical_damage', 'projectile_damage', 'skill_damage', 'weapon_damage', 'cooldown_reduction', 'dodge_rating', 'movement_speed'];
 
+  // Above their professions: the average of them (as the RPG tab's Average profession level board has it), its bar
+  // how far the average is to the next level (every profession's progress counted), set apart in the text color.
+  function average(list) {
+    if (list.length < 2) return null;
+    const avg = list.reduce((t, x) => t + (x.level || 0), 0) / list.length;
+    const exact = list.reduce((t, x) => t + (x.level || 0) + (x.pct ?? 0) / 100, 0) / list.length;
+    const frac = exact - Math.floor(exact);
+    const next = `${num(frac * 100, 1)}% of the way to an average of ${num(Math.floor(exact) + 1, 0)}`;
+    return el('li', { class: 'rpg-row rpg-row-avg', style: '--c:var(--ink-2)', title: `The average level of their ${list.length} professions · ${next}` },
+      el('div', { class: 'rpg-row-top' }, el('span', { class: 'rpg-row-name' }, el('i', { class: 'rpg-key' }), 'Average'),
+        el('span', { class: 'rpg-row-v' }, el('span', { class: 'rpg-row-k', text: 'Lv' }), avg.toFixed(1))),
+      meter(frac, next, 'var(--ink-2)'),
+      expanded ? el('div', { class: 'rpg-row-sub', text: `of ${list.length} professions · ${next}` }) : null);
+  }
+
   function professions(p) {
     if (!p.profs?.length) return null;
     const list = [...p.profs].sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || (b.pct ?? 0) - (a.pct ?? 0));
@@ -502,7 +517,7 @@
     return el('div', { class: 'rpg-col' },
       el('div', { class: 'rpg-col-h' }, 'Professions',
         el('span', { class: 'rpg-col-n', text: [`total ${num(list.reduce((t, x) => t + (x.level || 0), 0), 0)}`, list.length > shown.length ? `top ${shown.length} of ${list.length}` : null].filter(Boolean).join(' · ') })),
-      el('ul', { class: 'rpg-rows' }, ...shown.map((x) => {
+      el('ul', { class: 'rpg-rows' }, average(list), ...shown.map((x) => {
         const c = colorOf('prof', x.id);
         const next = `${num(x.pct ?? 0, 1)}% to level ${num((x.level ?? 0) + 1, 0)}`;
         return el('li', { class: 'rpg-row', style: `--c:${c}`, title: x.next ? `${next} · ${num(x.exp, 0)} / ${num(x.next, 0)} XP` : next },
@@ -1004,6 +1019,18 @@
       });
     }
 
+    // a player's best profession (in its color) and their lowest, over every profession the server has (one not
+    // started counts as 0); the boards show either, both or neither, as Admin → Layout & UI has it
+    const profName = (id) => d.profs[id] || words(id);
+    const bestLow = (x) => {
+      if (!profIds.length) return [];
+      const levels = profIds.map((id) => [id, x.profs?.[id] || 0]);
+      const best = levels.reduce((m, l) => (l[1] > m[1] ? l : m));
+      const low = levels.reduce((m, l) => (l[1] < m[1] ? l : m));
+      return [el('span', { class: 'rpg-best rpg-hi', style: `--c:${colorOf('prof', best[0])}`, title: 'Their highest profession' }, el('i', { class: 'rpg-key' }), `${profName(best[0])} ${num(best[1], 0)}`),
+        profIds.length > 1 && best[1] !== low[1] ? el('span', { class: 'rpg-best rpg-low', title: 'Their lowest profession' }, `lowest ${profName(low[0])} ${num(low[1], 0)}`) : null];
+    };
+
     /* everyone's profession levels added up */
     const summed = d.players.filter((x) => Number.isFinite(x.profsum)).sort((a, b) => b.profsum - a.profsum || a.name.localeCompare(b.name)).slice(0, 10);
     const topSum = summed[0]?.profsum || 1;
@@ -1011,12 +1038,10 @@
       el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Total profession level' }),
         el('span', { class: 'card-sub', text: `every profession’s level added up${profIds.length ? `, across ${profIds.length}` : ''}` }))),
       el('table', { class: 'rpg-table' }, el('tbody', {}, ...summed.map((x, i) => {
-        // their best profession, in its color, under the bar
-        const best = Object.entries(x.profs || {}).sort((a, b) => b[1] - a[1])[0];
+        // their best and lowest professions after the name (which show is Admin → Layout & UI's: `toggles` below)
         return rowLink(el('tr', {},
           el('td', { class: 'rank', text: String(i + 1) }),
-          el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name),
-            best ? el('span', { class: 'rpg-best', style: `--c:${colorOf('prof', best[0])}` }, el('i', { class: 'rpg-key' }), `${d.profs[best[0]] || words(best[0])} ${num(best[1], 0)}`) : null),
+          el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name), ...bestLow(x)),
           el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.profsum / topSum) * 100)}%;--c:var(--rpg-purple)` })),
           el('td', { class: 'num rpg-lv', text: num(x.profsum, 0) })), x.uuid);
       })))) : null;
@@ -1027,20 +1052,13 @@
     const averaged = profCount ? d.players.filter((x) => Number.isFinite(x.profsum)).map((x) => ({ x, avg: x.profsum / profCount }))
       .sort((a, b) => b.avg - a.avg || a.x.name.localeCompare(b.x.name)).slice(0, 10) : [];
     const topAvg = averaged[0]?.avg || 1;
-    const profName = (id) => d.profs[id] || words(id);
     const profavgCard = averaged.length ? el('section', { class: 'card', 'data-sec': 'profavg' },
       el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Average profession level' }),
-        el('span', { class: 'card-sub', text: `the average level of their ${profCount} professions, with their best and lowest` }))),
+        el('span', { class: 'card-sub', text: `the average level of their ${profCount} professions` }))),
       el('table', { class: 'rpg-table' }, el('tbody', {}, ...averaged.map(({ x, avg }, i) => {
-        const levels = profIds.map((id) => [id, x.profs?.[id] || 0]);
-        const best = levels.reduce((m, l) => (l[1] > m[1] ? l : m));
-        const low = levels.reduce((m, l) => (l[1] < m[1] ? l : m));
-        const spread = profIds.length > 1 && best[1] !== low[1];
         return rowLink(el('tr', { title: `${num(x.profsum, 0)} levels across ${profCount} professions` },
           el('td', { class: 'rank', text: String(i + 1) }),
-          el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name),
-            el('span', { class: 'rpg-best', style: `--c:${colorOf('prof', best[0])}`, title: 'Their best profession' }, el('i', { class: 'rpg-key' }), `${profName(best[0])} ${num(best[1], 0)}`),
-            spread ? el('span', { class: 'rpg-best rpg-low', title: 'Their lowest profession' }, `lowest ${profName(low[0])} ${num(low[1], 0)}`) : null),
+          el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name), ...bestLow(x)),
           el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (avg / topAvg) * 100)}%;--c:var(--rpg-teal)` })),
           el('td', { class: 'num rpg-lv', text: avg < 100 ? avg.toFixed(1) : num(avg, 0) })), x.uuid);
       })))) : null;
@@ -1164,8 +1182,8 @@
           ['recent', 'Recent', 'rows', true, null, 'narrow'],
           ['profs', 'Best at', 'rows', true, null, 'half'],
           ['guilds', 'Guilds', 'rows', true, null, 'half'],
-          ['profsum', 'Total profession level', 'rows', true, 'Everyone’s profession levels added up, with their best profession.', 'half'],
-          ['profavg', 'Average profession level', 'rows', true, 'The typical level of everyone’s professions: all of them added up and divided by how many the server has, with their best and lowest, so you can see who’s good at everything.', 'half'],
+          ['profsum', 'Total profession level', 'rows', true, 'Everyone’s profession levels added up, with their highest and (if you like) lowest profession.', 'half'],
+          ['profavg', 'Average profession level', 'rows', true, 'The typical level of everyone’s professions: all of them added up and divided by how many the server has, with their highest and lowest, so you can see who’s good at everything.', 'half'],
           ['collections', 'Collections', 'rows', true, 'The top 10 for any one collection, or the most tiers across them all (mod 2.9.0, with a collections plugin).', 'half'],
           ['money1', `${moneyName('balance')} board`, 'rows', true, 'The top 10 by the first currency the plugin sends (the balance, or the bank on a server without Vault’s placeholders). Show two at half width to put them side by side.', 'half', true],
           ['money2', `${moneyName('bank')} board`, 'rows', true, 'The top 10 by the second currency (the bank, with Sky Banker).', 'half', true],
@@ -1174,6 +1192,11 @@
         ],
         // the boards whose bars can be given a color of their own in Admin → Layout & UI, each with what its bars are
         // on Auto (a background: a board colored by class, profession or currency shows stripes of a few)
+        // what each board can show or leave out, there: [key, name, shown at first]
+        toggles: {
+          profsum: [['best', 'Highest profession', true], ['low', 'Lowest profession', false]],
+          profavg: [['best', 'Highest profession', true], ['low', 'Lowest profession', true]],
+        },
         accents: {
           levels: STRIPES, classes: STRIPES, richest: 'linear-gradient(90deg, var(--rpg-amber) 0 33%, var(--rpg-teal) 0 66%, var(--rpg-green) 0)',
           profs: STRIPES, profsum: 'var(--rpg-purple)', profavg: 'var(--rpg-teal)', collections: 'var(--rpg-amber)',

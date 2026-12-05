@@ -566,6 +566,8 @@ for (const a of EXTENSIONS) {
         tiles: spec.tiles ? spec.tiles.map(([id, name]) => [id, name]) : null,
         // board id -> what its bars are on Auto (as a background), for the swatch
         accents: spec.accents ? new Map(Object.entries(spec.accents)) : null,
+        // board id -> [[key, name, shown at first]]: what it can show or leave out (the layout's `t`)
+        toggles: spec.toggles || null,
       };
       LAYOUT_DEFAULT_W[page] = {};
     } else if (LAYOUT_PAGES[page]) {
@@ -595,6 +597,14 @@ const LAYOUT_ACCENTS = [
   ['blue', 'Blue', 'var(--accent-blue)'], ['purple', 'Purple', 'var(--rpg-purple, #8a55d6)'], ['pink', 'Pink', 'var(--rpg-pink, #cf4689)'],
 ];
 const accentOf = (c) => LAYOUT_ACCENTS.find(([k]) => k === c);
+// A board's switches (its page's `toggles`): the ones set, kept as given (or null), and whether one is on now.
+function togglesOf(page, id, t) {
+  const keys = LAYOUT_PAGES[page]?.toggles?.[id];
+  if (!keys || !t || typeof t !== 'object') return null;
+  const out = Object.fromEntries(keys.filter(([k]) => typeof t[k] === 'boolean').map(([k]) => [k, t[k]]));
+  return Object.keys(out).length ? out : null;
+}
+const toggleOn = (page, s, [k, , first]) => (typeof s.t?.[k] === 'boolean' ? s.t[k] : first);
 
 // The player page's two places for extensions are called what this server's extensions put there (their
 // `layoutNames`: the MMOCore extension's Character card and RPG profile), with what they show; Admin → Layout & UI
@@ -615,7 +625,7 @@ function fullLayout(l) {
   for (const [page, info] of Object.entries(LAYOUT_PAGES)) {
     const ids = info.sections.map(([id]) => id);
     const given = (Array.isArray(l?.[page]) ? l[page] : []).filter((s) => ids.includes(s?.id));
-    const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }), ...(accentOf(s.c) && { c: s.c }) }));
+    const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }), ...(accentOf(s.c) && { c: s.c }), ...(togglesOf(page, s.id, s.t) && { t: togglesOf(page, s.id, s.t) }) }));
     // a section that's new since the layout was saved goes between the two it sits between by default, when
     // the layout has both in that order; otherwise at the end (as src/layout.js)
     // (the nearest ones it has on each side, so two new sections in a row both find their place)
@@ -711,6 +721,9 @@ function placeSections(box, list) {
       box.append(node);
       node.dataset.w = s.w;
       node.classList.toggle('lay-off', !!s.hide);
+      // what it leaves out (its `toggles` that are off), for its page's CSS
+      const off = (LAYOUT_PAGES[box.dataset.page]?.toggles?.[s.id] || []).filter((tg) => !toggleOn(box.dataset.page, s, tg)).map(([k]) => k);
+      if (off.length) node.dataset.hide = off.join(' '); else delete node.dataset.hide;
       // a color of its own for its bars (style.css: .lay > [data-accent])
       const accent = accentOf(s.c);
       if (accent) { node.dataset.accent = s.c; node.style.setProperty('--lay-c', accent[2]); } else { delete node.dataset.accent; node.style.removeProperty('--lay-c'); }
@@ -8247,6 +8260,7 @@ function layoutChanges(baseRaw, draftRaw) {
       if (!!was.hide !== !!s.hide) what.push(`${nameOf(s.id)} ${s.hide ? 'off' : 'on'}`);
       if (!s.hide && was.w !== s.w) what.push(`${nameOf(s.id)} ${LAYOUT_W_NAMES[s.w]}`);
       if ((was.title || '') !== (s.title || '')) what.push(s.title ? `${nameOf(s.id)} called “${s.title}”` : `${nameOf(s.id)} renamed back`);
+      for (const tg of info.toggles?.[s.id] || []) if (toggleOn(page, was, tg) !== toggleOn(page, s, tg)) what.push(`${nameOf(s.id)}: ${tg[1].toLowerCase()} ${toggleOn(page, s, tg) ? 'shown' : 'left out'}`);
       if ((was.c || '') !== (s.c || '')) what.push(s.c ? `${nameOf(s.id)} in ${accentOf(s.c)[1].toLowerCase()}` : `${nameOf(s.id)} in its own colors`);
     }
     if (info.tiles) {
@@ -8541,6 +8555,14 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
           { 'aria-label': `Rename ${name}`, title: 'Rename its heading' });
       }
     }
+    // what it shows or leaves out (the profession boards' highest and lowest)
+    const toggles = info.toggles?.[s.id] ? el('div', { class: 'lay-toggles' }, el('span', { class: 'lay-accents-k', text: 'Show' }),
+      ...info.toggles[s.id].map((tg) => {
+        const box = el('input', { type: 'checkbox', 'data-fk': `lay:${s.id}:t:${tg[0]}` });
+        box.checked = toggleOn(page, s, tg);
+        box.addEventListener('change', () => { s.t = { ...(s.t || {}), [tg[0]]: box.checked }; changed(); });
+        return el('label', { class: 'adm-check lay-toggle' }, box, el('span', { text: tg[1] }));
+      })) : null;
     block.append(...[
       el('div', { class: 'lay-block-head' },
         el('span', { class: 'lay-grip', 'aria-hidden': 'true', title: 'Drag to move' }),
@@ -8550,6 +8572,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
         layoutUi.rename === s.id ? null : title),
       layoutUi.rename === s.id ? title : layoutGlyph(glyph),
       note ? el('span', { class: 'lay-note', text: note }) : null,
+      toggles,
       colors,
       el('div', { class: 'lay-block-foot' }, widths, el('span', { class: 'lay-spacer' }), earlier, later, off),
     ].filter((n) => n != null));
