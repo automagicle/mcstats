@@ -428,6 +428,8 @@ $('#name-toggle').addEventListener('click', (e) => {
 //                             label, hint, first (1 or -1), text(p), title?(p), bar? }], first?: true } | null
 //                             a count of its own the Combat leaderboard can show instead of the death log's (a switch
 //                             in its heading; first: it opens on this one unless the visitor picked otherwise)
+//   layoutNames            (not a hook: a property) { extension?: [name, note], extensionwide?: [name, note] }: what
+//                             its playerCard and playerDetails are called in Admin → Layout & UI, and what they show
 //   layout                 (not a hook: a property) the extension's places in the layout: { player: { after, sections },
 //                             <its page id>: { own: true, name, sections, tiles } } (see "layout" below; src/extensions.js
 //                             has the same for the Worker)
@@ -583,6 +585,19 @@ for (const a of EXTENSIONS) {
   }
 }
 const hiddenAtFirst = (page, id) => !!LAYOUT_DEFAULT_HIDE[page]?.has(id);
+
+// The player page's two places for extensions are called what this server's extensions put there (their
+// `layoutNames`: the MMOCore extension's Character card and RPG profile), with what they show; Admin → Layout & UI
+// keeps the place's own name ("Extension card") in grey under it. (Another server's extensions never load here.)
+const LAYOUT_KIND = {}; // 'page:id' -> the place's own name, where an extension's name stands in for it
+for (const [id, kind] of [['extension', 'Extension card'], ['extensionwide', 'Extension details']]) {
+  const named = EXTENSIONS.map((a) => a.layoutNames?.[id]).filter((x) => Array.isArray(x) && x[0]);
+  const row = LAYOUT_PAGES.player.sections.find(([x]) => x === id);
+  if (!named.length || !row) continue;
+  row[1] = named.map(([n]) => n).join(' + ');
+  row[4] = named.map(([, note]) => note).filter(Boolean).join(' ');
+  LAYOUT_KIND[`player:${id}`] = kind;
+}
 
 // Every page and tile, in a layout's order, filled in where it says nothing (as src/layout.js cleanLayout).
 function fullLayout(l) {
@@ -8414,7 +8429,8 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
       el('div', { class: 'lay-block-head' },
         el('span', { class: 'lay-grip', 'aria-hidden': 'true', title: 'Drag to move' }),
         el('span', { class: 'lay-block-name' },
-          el('strong', { text: s.title || name }), s.title ? el('span', { class: 'lay-was', text: name }) : null),
+          el('strong', { text: s.title || name }),
+          s.title ? el('span', { class: 'lay-was', text: name }) : LAYOUT_KIND[`${page}:${s.id}`] ? el('span', { class: 'lay-was', text: LAYOUT_KIND[`${page}:${s.id}`] }) : null),
         layoutUi.rename === s.id ? null : title),
       layoutUi.rename === s.id ? title : layoutGlyph(glyph),
       note ? el('span', { class: 'lay-note', text: note }) : null,

@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- **Layout & UI names the player page's extension sections** by what's in them, like Character and RPG profile
+  (MMOCore RPG) or Egg (Egg SMP), with what they show; "Extension card" or "Extension details" stays in grey under
+  the name.
 - **Guild tags are badges in the guild's color** (like the Guilds board's), after names around the site and on a
   player's page, instead of grey text.
 - **Chat log: guild badges and guild-colored names**, two new settings in Admin → Extensions → MMOCore RPG. The badge

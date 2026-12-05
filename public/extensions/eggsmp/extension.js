@@ -238,6 +238,8 @@
       return { offhand: heldEgg(gear, id), aura: (id && (gear?.egg?.energy === 0 ? AURA_CRACKED : AURA[id])) || null };
     },
     playerCard,
+    // what the card is called in Admin → Layout & UI: [name, what it shows]
+    layoutNames: { extension: ['Egg', 'Their egg: its passive, primary and secondary abilities, level and energy, and its tooltip as the game shows it. From the Egg SMP extension.'] },
     // Admin → Players and Teams: which egg each player has (the roster's "egg")
     rosterColumn() {
       const ids = Object.keys(EGGS).sort((a, b) => EGGS[a][0].localeCompare(EGGS[b][0]));

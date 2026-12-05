@@ -1115,6 +1115,11 @@
     playerBadges: (name) => playerBadges(name),
     playerCard: (name, gear) => characterCard(name, gear),
     playerDetails: (name) => detailsSection(name),
+    // what those two are called in Admin → Layout & UI: [name, what it shows]
+    layoutNames: {
+      extension: ['Character', 'Their level and how far to the next, class, health and mana, unspent points, guild, party, quest and equipment slots. From the MMOCore RPG extension.'],
+      extensionwide: ['RPG profile', 'Their professions, attributes, stats by kind and bound skills, and their level (or any profession’s) over time. From the MMOCore RPG extension.'],
+    },
     playerSection: (id, name) => (id === 'money' ? moneySection(name) : id === 'collections' ? collectionsSection(name) : null),
     // its places in Admin → Layout & UI (src/extensions.js has the same for the Worker): [id, name, glyph, renamable, note,
     // width, hidden at first]; tiles [id, name, hidden at first]

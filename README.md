@@ -329,7 +329,7 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
 - **A player's page**: their class and level (and guild) under their name; a **Character** card beside Combat
   (level and how far to the next, class, health, mana, stamina, unspent points, guild, party, quest, the owner's own
   stats, and their equipment as the game's inventory slots (enchanted pieces with the game's glint, leather in its
-  dye), each with its in-game tooltip in the game's font, MMOItems' stats and lore included); and an **RPG profile** section after it (Admin → Layout: "Extension details"): professions with their
+  dye), each with its in-game tooltip in the game's font, MMOItems' stats and lore included); and an **RPG profile** section after it (called that in Admin → Layout & UI, over "Extension details"; the extension's `layoutNames`): professions with their
   progress, attributes with the points spent, stats, bound skills, their level (or any profession's) over time, and
   their milestones. It opens short (the top professions, the key stats, the last few milestones); **Show more** opens
   all of it, with the stats grouped into offense, defense, resources and utility, and the browser remembers which.
