@@ -726,6 +726,16 @@
     if (window.ResizeObserver) new ResizeObserver(() => box.isConnected && fitRows(box)).observe(table);
     return box;
   };
+  // a board whose columns may not fit (a narrow width in Admin → Layout & UI) scrolls left and right
+  const wideX = (box) => { box.classList.add('rpg-wide-x'); return box; };
+  // up to the Top levels board (when it's on the page), just under the top bar
+  const toLevels = (root) => {
+    const card = root.querySelector('[data-sec="levels"]');
+    if (!card || card.hidden || card.classList.contains('lay-off')) return;
+    const bar = document.querySelector('.top')?.getBoundingClientRect().height || 0;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: window.scrollY + card.getBoundingClientRect().top - bar - 12, behavior: smooth ? 'smooth' : 'auto' });
+  };
   const rowsFade = (box) => box.classList.toggle('lb-end', box.scrollTop + box.clientHeight >= box.scrollHeight - 2);
   const fitRows = (box) => {
     const rows = [...box.querySelectorAll('tbody tr')].filter((tr) => !tr.hidden);
@@ -911,13 +921,14 @@
 
     /* guilds */
     // each guild: its members (their heads), average and total level, and its money; a row shows its players in Top levels
+    // and takes you up to it. At a narrow width the table scrolls sideways rather than spilling out of its card.
     const guildMoney = (g) => d.players.filter((x) => x.guild === g.name).reduce((t, x) => t + (x.money ? Object.entries(x.money).reduce((u, [id, v]) => u + (d.money?.[id]?.total === false ? 0 : v), 0) : 0), 0);
     const anyMoney = d.guilds?.some((g) => guildMoney(g) > 0);
     const guilds = d.guilds?.length ? el('section', { class: 'card', 'data-sec': 'guilds' },
       el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Guilds' }),
         el('span', { class: 'card-sub', text: `${d.guilds.length} · pick one to see its members in Top levels` }))),
-      rowsBox(el('table', { class: 'rpg-table rpg-guilds' },
-        el('thead', {}, el('tr', {}, el('th', { text: 'Guild' }), el('th', { class: 'num', text: 'Members' }), el('th', { class: 'num hide-sm', text: 'Average level' }),
+      wideX(rowsBox(el('table', { class: 'rpg-table rpg-guilds' },
+        el('thead', {}, el('tr', {}, el('th', { text: 'Guild' }), el('th', { class: 'num hide-sm', text: 'Average level' }),
           el('th', { class: 'num hide-sm', text: 'Total level' }), anyMoney ? el('th', { class: 'num', text: moneyName('total') }) : null)),
         el('tbody', {}, ...d.guilds.map((g) => {
           const members = d.players.filter((x) => x.guild === g.name);
@@ -926,15 +937,18 @@
               g.tag ? el('span', { class: 'rpg-guild-tag', style: `--c:${colorOf('guild', g.name)}`, text: g.tag }) : el('i', { class: 'rpg-key', style: `--c:${colorOf('guild', g.name)}` }),
               el('strong', { text: g.name }),
               el('span', { class: 'rpg-guild-heads' }, ...members.slice(0, 6).map((x) => headImg(x.name, 14, { width: 14, height: 14, title: shownName(x.name) }))))),
-            el('td', { class: 'num', text: num(g.members, 0) }),
             el('td', { class: 'num hide-sm', text: num(g.level, 0) }),
             el('td', { class: 'num hide-sm', text: num(members.reduce((t, x) => t + (x.level || 0), 0), 0) }),
             anyMoney ? el('td', { class: 'num rpg-cash-td', text: money(guildMoney(g)) }) : null);
-          const go = rerender(() => { st.guild = st.guild === g.name ? 'all' : g.name; });
+          const go = () => {
+            st.guild = st.guild === g.name ? 'all' : g.name;
+            render(root);
+            if (st.guild === g.name) toLevels(root);
+          };
           tr.addEventListener('click', go);
           tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
           return tr;
-        }))))) : null;
+        })))))) : null;
 
     /* money: the richest, by any currency or all of them together, and a board for each currency on its own */
     const moneyBoards = [];

@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- **RPG page: the Guilds board fits at any width.** Set narrower than half in Layout & UI, its columns no longer
+  spill out of the card: the table scrolls left and right instead. The Members column is gone (each guild's heads
+  are still there), and clicking a guild now takes you up to Top levels, showing its members.
 - **Admin → Layout & UI: Hide, Show, the widths and the arrows work again.** Clicking them did nothing (most
   noticeably on an extension's page, like the RPG/Profiles page); they now change the layout straight away.
 - **Combat page: click a row on the Bounty board, Kill streaks or Bounty hunters** (or the Most wanted box) to open
