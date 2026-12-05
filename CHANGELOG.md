@@ -28,6 +28,12 @@ Nothing yet.
 
 ### Website
 
+- **Money and bounties in a column all have cents, or none do.** In full, amounts listed together no longer mix
+  1,234 with 1,234.5 and 1,234.56: they all get two decimals, or none when (nearly) all are whole. Hovering still shows
+  each one exactly.
+- **Short or full amounts, place by place**: under *Amounts* in Admin → Extensions (MMOCore RPG and WysternCraft
+  Combat), *Choose for each place* opens a setting for each place amounts show, like the tiles, the boards or a
+  player's card.
 - **RPG profile: an Average row above their professions**, with the average level of them all and a bar for how far
   it is to the next.
 - **Layout & UI: choose whether the Total and Average profession level boards show each player's highest and lowest

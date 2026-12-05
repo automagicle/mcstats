@@ -7778,9 +7778,21 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
       if (!sections.length || sections.at(-1)[0] !== sec) sections.push([sec, []]);
       sections.at(-1)[1].push(o);
     }
+    // a setting's finer ones (`under` it) go in a fold after it, shut until opened (and kept open while it's redrawn)
+    const folded = (opts) => opts.filter((o) => !o.under).map((o) => {
+      const kids = opts.filter((x) => x.under === o.key);
+      if (!kids.length) return setting(o);
+      const set = kids.filter((x) => x.value !== '' && x.value !== false).length;
+      const key = `${o.extension}.${o.key}`;
+      const fold = el('details', { class: 'adm-extension-fold' }, el('summary', {}, `Choose for each place`, set ? el('span', { class: 'adm-extension-fold-n', text: ` · ${set} set` }) : null),
+        el('div', { class: 'adm-extension-opts' }, ...kids.map(setting)));
+      fold.open = srvFolds.has(key);
+      fold.addEventListener('toggle', () => { if (fold.open) srvFolds.add(key); else srvFolds.delete(key); });
+      return el('div', {}, setting(o), fold);
+    });
     return card(name, 'settings', ...sections.map(([sec, opts]) => el('div', { class: 'adm-extension-sec' },
       sec ? el('h3', { class: 'adm-extension-sec-h', text: sec }) : null,
-      el('div', { class: 'adm-extension-opts' }, ...opts.map(setting)))));
+      el('div', { class: 'adm-extension-opts' }, ...folded(opts)))));
   });
   // an extension switched on here but not saved yet: its settings come once it's saved
   const pending = f.extensions.filter((id) => !d.extensions.includes(id) && EXTENSION_HAS_SETTINGS(id));
@@ -7790,6 +7802,8 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   root.replaceChildren(...[formErr, switches, later, ...settingCards].filter(Boolean));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
+// the folds of finer settings open on Admin → Extensions ('extension.key'), so a redraw keeps them open
+const srvFolds = new Set();
 // whether an extension has settings, before the server has it (only the ones it has are listed with theirs)
 const EXTENSION_HAS_SETTINGS = (id) => srv.data?.known_extensions?.find((a) => a.id === id)?.settings === true;
 

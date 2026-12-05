@@ -20,7 +20,8 @@
 //   type: 'text'     a line of text: `max` characters at most, `placeholder` (shown when it's empty, which is its
 //                    default), `list: true` for ids separated by commas (each checked against ID_LIST_RE)
 //   type: 'choice'   one of `choices: [[value, label]]`, the first by default
-// `section` groups them under a small heading on Admin → Extensions.
+// `section` groups them under a small heading on Admin → Extensions. `under: '<key>'` puts one in a fold under that
+// setting (shut at first), for finer choices most admins leave alone, like how amounts read in each place.
 //
 // An extension can also have a part in the Worker, server.js in its folder (bundled in here, never served as a file:
 // public/.assetsignore), given as `server`: its own API routes (answered only where it's on, src/api.js) and what it
@@ -97,8 +98,15 @@ export const EXTENSIONS = {
         section: 'Bounties',
         type: 'choice', choices: [['short', 'Short (5K)'], ['full', 'Full (5,000)']],
         name: 'Amounts',
-        about: 'How bounties read on the board and in tiles. Hovering one always shows the exact amount.',
+        about: 'How bounties read on the board and in tiles. Hovering one always shows the exact amount. In full, amounts listed together all have cents, or none do when they’re (nearly) all whole.',
       },
+      // how amounts read in each place, when it isn't as above
+      format_tiles: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Tiles', about: 'On heads now, at the top of the Combat page.' },
+      format_board: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Bounty board', about: 'The most wanted and everyone after them.' },
+      format_leaderboard: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Leaderboard', about: 'The Bounty column of the Combat leaderboard.' },
+      format_hunters: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Bounty hunters', about: 'How much each has claimed.' },
+      format_feed: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Bounty activity', about: 'Bounties raised, dropped and claimed, on the Combat page and a player’s card.' },
+      format_card: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'A player’s Bounty card', about: 'The bounty on them and what they’ve claimed, on their page.' },
       nofeed: { section: 'Bounties', name: 'No bounty activity', about: 'Leave out the feed of bounties raised and claimed and streaks reached, and the bounty hunters.' },
     },
   },
@@ -195,8 +203,15 @@ export const EXTENSIONS = {
       format: {
         section: 'Money', type: 'choice', choices: [['short', 'Short (1.2M)'], ['full', 'Full (1,234,567)']],
         name: 'Amounts',
-        about: 'How amounts read in lists and tiles. A player’s Money card always has the exact amount too.',
+        about: 'How amounts read in lists and tiles. A player’s Money card always has the exact amount too. In full, amounts listed together all have cents, or none do when they’re (nearly) all whole.',
       },
+      // how amounts read in each place, when it isn't as above
+      format_tiles: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'RPG tab tiles', about: 'Money in total and Richest player.' },
+      format_richest: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Richest board', about: 'A column per currency and the total.' },
+      format_boards: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'One-currency boards', about: 'The Balance, Bank and other currencies’ own boards.' },
+      format_guilds: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Guilds board', about: 'Each guild’s money.' },
+      format_card: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'A player’s Money card', about: 'The big amount of each currency (the exact one stays under it).' },
+      format_bank: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Bank details', about: 'Room left in the bank and what the next tier costs.' },
       stamina: {
         section: 'Names',
         type: 'text', max: 24, placeholder: 'Stamina',

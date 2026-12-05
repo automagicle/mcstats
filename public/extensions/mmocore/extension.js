@@ -100,15 +100,27 @@
   const moneyName = (id, given) => (id === 'balance' ? opts().balance || given || 'Balance'
     : id === 'bank' ? opts().bank || given || 'Bank' : id === 'total' ? 'Net worth' : given || words(id));
   const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
-  const exactNum = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
-  // An amount as the admins chose (Admin → Extensions): their symbol before it, short (1.2M, exact below 10,000) or
-  // in full. full: true always in full.
-  function money(v, { full } = {}) {
+  // Cents for amounts shown together (a column, a card's currencies): none when (nearly) all of them are whole, else
+  // two for every one, so a column never mixes 1,234 with 1,234.5 and 1,234.56.
+  const centsFor = (vals) => {
+    const xs = vals.filter(Number.isFinite);
+    const whole = xs.filter((v) => Math.abs(v - Math.round(v)) < 0.005).length;
+    return !xs.length || whole / xs.length >= 0.9 ? 0 : 2;
+  };
+  const exactNum = (v, dp) => Number(v).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  // whether a place shows amounts in full: its own choice (Admin → Extensions → Amounts → Choose for each place), else
+  // the one for everywhere
+  const fullIn = (place) => ((place && opts()[`format_${place}`]) || opts().format) === 'full';
+  // An amount as the admins chose: their symbol before it, short (1.2M, exact below 10,000) or in full. full: true
+  // always in full; place: where it is; dp: the cents of the amounts it's shown with (moneyCol), else its own.
+  function money(v, { full, place, dp } = {}) {
     if (!Number.isFinite(v)) return '–';
     const a = Math.abs(v);
-    const n = (full ?? opts().format === 'full') || a < 10_000 ? exactNum(a) : compact.format(a);
+    const n = (full ?? fullIn(place)) || a < 10_000 ? exactNum(a, dp ?? centsFor([v])) : compact.format(a);
     return `${v < 0 ? '−' : ''}${opts().symbol || ''}${n}`;
   }
+  // money() for a column of amounts in one place: every one with the same cents (its exact amount, full: true, has its own)
+  const moneyCol = (vals, place) => { const dp = centsFor(vals); return (v, o = {}) => money(v, { place, ...(!o.full && { dp }), ...o }); };
   // the currencies a total adds up (one the plugin marks nototal, like a sum of its own, isn't)
   const inTotal = (c) => c.total !== false;
 
@@ -299,6 +311,7 @@
   // Sky Banker's account: its tier, how full it is, when interest is next paid, what the next tier costs.
   function bankDetails(c) {
     const b = c.bank;
+    const bankMoney = moneyCol([c.v, b.limit, b.space, b.upgrade], 'bank');
     const rows = [];
     if (b.account || b.level != null) {
       rows.push(el('div', { class: 'rpg-bank-tier' },
@@ -310,13 +323,13 @@
       rows.push(el('div', { class: 'rpg-bank-cap' },
         meter(full, `${Math.round(full * 100)}% full`, moneyColor(c.id)),
         el('div', { class: 'rpg-bank-cap-text' },
-          el('span', {}, money(c.v, { full: true }), el('span', { class: 'muted', text: ` of ${money(b.limit, { full: true })}` })),
-          el('span', { class: 'muted', text: b.space != null ? `${money(b.space)} of room left` : `${Math.round(full * 100)}% full` }))));
+          el('span', {}, bankMoney(c.v, { full: true }), el('span', { class: 'muted', text: ` of ${bankMoney(b.limit, { full: true })}` })),
+          el('span', { class: 'muted', text: b.space != null ? `${bankMoney(b.space)} of room left` : `${Math.round(full * 100)}% full` }))));
     }
     const facts = [];
     if (b.interest) facts.push(['Interest', /ready/i.test(b.interest) ? 'ready to collect' : `in ${b.interest}`]);
     if (b.max) facts.push(['Next tier', 'none: it’s the highest']);
-    else if (b.upgrade != null) facts.push(['Next tier', `costs ${money(b.upgrade)}`]);
+    else if (b.upgrade != null) facts.push(['Next tier', `costs ${bankMoney(b.upgrade)}`]);
     if (facts.length) rows.push(el('dl', { class: 'rpg-facts rpg-bank-facts' }, ...facts.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])));
     return el('div', { class: 'rpg-bank', style: `--c:${moneyColor(c.id)}` },
       el('div', { class: 'rpg-col-h' }, `${moneyName(c.id, c.name)} account`), ...rows);
@@ -374,12 +387,14 @@
       if (!list?.length || opts().nomoney) return false;
       const counted = list.filter(inTotal);
       const total = counted.reduce((t, c) => t + c.v, 0);
+      // the card's amounts read alike: all with cents, or none
+      const cash = moneyCol([...list.map((c) => c.v), total], 'card');
       const ranks = data.ranks || {};
       const rank = (id) => (ranks[id] ? el('span', { class: 'rpg-cash-rank', title: `${ranks[id][0]} of ${ranks[id][1]} players with ${id === 'total' ? 'money' : 'some'}`, text: `#${num(ranks[id][0], 0)} of ${num(ranks[id][1], 0)}` }) : null);
       const block = (id, label, v, shown) => el('div', { class: `rpg-cash${id === 'total' ? ' rpg-cash-total' : ''}`, style: `--c:${moneyColor(id)}` },
         el('div', { class: 'rpg-cash-k' }, el('i', { class: 'rpg-key' }), label),
-        el('div', { class: 'rpg-cash-v', title: shown ? `In game: ${shown}` : null, text: money(v) }),
-        el('div', { class: 'rpg-cash-sub' }, el('span', { text: money(v, { full: true }) }), rank(id)));
+        el('div', { class: 'rpg-cash-v', title: shown ? `In game: ${shown}` : null, text: cash(v) }),
+        el('div', { class: 'rpg-cash-sub' }, el('span', { text: cash(v, { full: true }) }), rank(id)));
       const blocks = [];
       if (counted.length > 1) blocks.push(block('total', moneyName('total'), total));
       for (const c of list) blocks.push(block(c.id, moneyName(c.id, c.name), c.v, c.t));
@@ -819,8 +834,8 @@
       tile('Average level', avg == null ? '–' : num(avg, 1), players.length ? `across ${num(players.length, 0)}` : '', 'avg'),
       tile('Highest level', top ? num(top.level, 0) : '–', top ? who(top.name, top.uuid, 16) : '', 'top'),
       tile('Levels gained', num(d.levels_7d || 0, 0), 'in the last 7 days', 'gained'),
-      tile('Money in total', moneyed.length ? money(wealth) : '–', moneyed.length ? `across ${num(moneyed.length, 0)} players` : 'no money reported yet', 'wealth'),
-      tile('Richest', richest ? money(totalOf(richest)) : '–', richest ? who(richest.name, richest.uuid, 16) : '', 'richestp'));
+      tile('Money in total', moneyed.length ? money(wealth, { place: 'tiles' }) : '–', moneyed.length ? `across ${num(moneyed.length, 0)} players` : 'no money reported yet', 'wealth'),
+      tile('Richest', richest ? money(totalOf(richest), { place: 'tiles' }) : '–', richest ? who(richest.name, richest.uuid, 16) : '', 'richestp'));
 
     if (!d.players.length) {
       root.replaceChildren(bar, el('section', { class: 'card' }, el('div', { class: 'empty rpg-none' },
@@ -949,6 +964,7 @@
     // and takes you up to it. At a narrow width the table scrolls sideways rather than spilling out of its card.
     const guildMoney = (g) => d.players.filter((x) => x.guild === g.name).reduce((t, x) => t + (x.money ? Object.entries(x.money).reduce((u, [id, v]) => u + (d.money?.[id]?.total === false ? 0 : v), 0) : 0), 0);
     const anyMoney = d.guilds?.some((g) => guildMoney(g) > 0);
+    const guildCash = moneyCol((d.guilds || []).map(guildMoney), 'guilds');
     const guilds = d.guilds?.length ? el('section', { class: 'card', 'data-sec': 'guilds' },
       el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Guilds' }),
         el('span', { class: 'card-sub', text: `${d.guilds.length} · pick one to see its members in Top levels` }))),
@@ -966,7 +982,7 @@
               el('span', { class: 'rpg-guild-heads' }, ...members.slice(0, 6).map((x) => headImg(x.name, 14, { width: 14, height: 14, title: shownName(x.name) }))))),
             el('td', { class: 'num hide-sm', text: num(g.level, 0) }),
             el('td', { class: 'num hide-sm', text: num(members.reduce((t, x) => t + (x.level || 0), 0), 0) }),
-            anyMoney ? el('td', { class: 'num rpg-cash-td', text: money(guildMoney(g)) }) : null);
+            anyMoney ? el('td', { class: 'num rpg-cash-td', text: guildCash(guildMoney(g)) }) : null);
           const go = () => {
             st.guild = st.guild === g.name ? 'all' : g.name;
             render(root);
@@ -985,6 +1001,8 @@
       const val = (x, id) => (id === 'total' ? totalOf(x) : x.money?.[id]);
       const ranked = moneyed.filter((x) => Number.isFinite(val(x, st.sort))).sort((a, b) => val(b, st.sort) - val(a, st.sort) || a.name.localeCompare(b.name));
       const topV = Math.max(1, val(ranked[0] || {}, st.sort) || 1);
+      // each column's amounts read alike
+      const colCash = Object.fromEntries(cols.map((id) => [id, moneyCol(ranked.map((x) => val(x, id)), 'richest')]));
       const head = (id) => {
         const label = id === 'total' ? moneyName('total') : moneyName(id, d.money[id].name);
         const b = el('button', { type: 'button', class: 'rpg-sort', 'aria-pressed': String(id === st.sort), title: `Sort by ${label}` }, label);
@@ -995,7 +1013,7 @@
         el('td', { class: 'rank', text: String(i + 1) }),
         el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
           el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (val(x, st.sort) / topV) * 100)}%;--c:${moneyColor(st.sort)}` })),
-        ...cols.map((id) => el('td', { class: `num rpg-cash-td${id === st.sort ? ' sorted' : ''}`, title: Number.isFinite(val(x, id)) ? money(val(x, id), { full: true }) : null, text: Number.isFinite(val(x, id)) ? money(val(x, id)) : '–' }))), x.uuid));
+        ...cols.map((id) => el('td', { class: `num rpg-cash-td${id === st.sort ? ' sorted' : ''}`, title: Number.isFinite(val(x, id)) ? colCash[id](val(x, id), { full: true }) : null, text: Number.isFinite(val(x, id)) ? colCash[id](val(x, id)) : '–' }))), x.uuid));
       const richCard = el('section', { class: 'card', 'data-sec': 'richest' },
         el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Richest' }),
           el('span', { class: 'card-sub', text: 'click a column to sort by it' }))),
@@ -1007,6 +1025,7 @@
       curIds.slice(0, 4).forEach((id, n) => {
         const one = moneyed.filter((x) => Number.isFinite(x.money?.[id])).sort((a, b) => b.money[id] - a.money[id] || a.name.localeCompare(b.name)).slice(0, 10);
         const best = Math.max(1, one[0]?.money[id] || 1);
+        const boardCash = moneyCol(one.map((x) => x.money[id]), 'boards');
         moneyBoards.push(el('section', { class: 'card', 'data-sec': `money${n + 1}` },
           el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: moneyName(id, d.money[id].name) }),
             el('span', { class: 'card-sub', text: 'the top 10' }))),
@@ -1014,7 +1033,7 @@
             el('td', { class: 'rank', text: String(i + 1) }),
             el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name)),
               el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (x.money[id] / best) * 100)}%;--c:${moneyColor(id)}` })),
-            el('td', { class: 'num rpg-cash-td', title: money(x.money[id], { full: true }), text: money(x.money[id]) })), x.uuid))))
+            el('td', { class: 'num rpg-cash-td', title: boardCash(x.money[id], { full: true }), text: boardCash(x.money[id]) })), x.uuid))))
             : el('div', { class: 'empty', text: 'Nobody has any yet.' })));
       });
     }

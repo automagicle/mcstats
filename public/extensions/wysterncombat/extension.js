@@ -38,17 +38,29 @@
   /* ---------- numbers ---------- */
 
   const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
-  const exact = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  // Cents for amounts shown together (a column): none when (nearly) all of them are whole, else two for every one, so a
+  // column never mixes 5,000 with 5,000.5 and 5,000.25.
+  const centsFor = (vals) => {
+    const xs = vals.filter(Number.isFinite);
+    const whole = xs.filter((v) => Math.abs(v - Math.round(v)) < 0.005).length;
+    return !xs.length || whole / xs.length >= 0.9 ? 0 : 2;
+  };
+  const exact = (v, dp) => Number(v).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  // whether a place shows bounties in full: its own choice (Admin → Extensions → Amounts → Choose for each place), else
+  // the one for everywhere
+  const fullIn = (place) => ((place && opts()[`format_${place}`]) || opts().format) === 'full';
   const int = (v) => (Number.isFinite(v) ? Math.round(v).toLocaleString() : '–');
   const cur = (d = data) => (opts().symbol ? { pre: opts().symbol, suf: '' } : d?.currency || { pre: '$', suf: '' });
-  // A bounty in the server's currency: short (5K; exact below 10,000) or in full, as the admins chose. full: true is
-  // always exact.
-  function money(v, { full, d } = {}) {
+  // A bounty in the server's currency: short (5K; exact below 10,000) or in full, as the admins chose for its place.
+  // full: true is always exact; dp: the cents of the amounts it's listed with (moneyCol), else its own.
+  function money(v, { full, d, place, dp } = {}) {
     if (!Number.isFinite(v)) return '–';
     const { pre, suf } = cur(d);
-    const n = (full ?? opts().format === 'full') || v < 10_000 ? exact(v) : compact.format(v);
+    const n = (full ?? fullIn(place)) || v < 10_000 ? exact(v, dp ?? centsFor([v])) : compact.format(v);
     return `${pre}${n}${suf ? ` ${suf}` : ''}`;
   }
+  // money() for a column of bounties in one place: every one with the same cents (its exact amount, full: true, has its own)
+  const moneyCol = (vals, place) => { const dp = centsFor(vals); return (v, o = {}) => money(v, { place, ...(!o.full && { dp }), ...o }); };
   const kd = (p) => (Number.isFinite(p.kdr) ? p.kdr.toFixed(2) : p.kills || p.deaths ? (p.kills / Math.max(1, p.deaths)).toFixed(2) : '–');
   const plural = (n, one, many = `${one}s`) => `${int(n)} ${n === 1 ? one : many}`;
   // when their numbers were read: an offline player's are from their last time on
@@ -105,7 +117,7 @@
     const killer = [...data.players].sort((a, b) => (b.kills || 0) - (a.kills || 0) || (b.kdr || 0) - (a.kdr || 0))[0];
     const kills = data.players.reduce((t, p) => t + (p.kills || 0), 0);
     return el('div', { class: 'wk-tiles' },
-      tile('On heads now', list.length ? money(total) : '–', list.length ? `on ${plural(list.length, 'player')}` : 'no bounties right now', 'gold', money(total, { full: true })),
+      tile('On heads now', list.length ? money(total, { place: 'tiles' }) : '–', list.length ? `on ${plural(list.length, 'player')}` : 'no bounties right now', 'gold', money(total, { full: true })),
       hot?.streak > 0
         ? tile('Hottest streak', int(hot.streak), who(hot.name, hot.uuid, 16), 'flame')
         : tile('Best streak', best?.best ? int(best.best) : '–', best?.best ? who(best.name, best.uuid, 16) : 'no streaks yet', 'flame'),
@@ -118,20 +130,22 @@
     const sub = list.length ? `${plural(list.length, 'player')} with a bounty` : 'from WysternKills';
     if (!list.length) return el('div', {}, head('Bounty board', sub), none('Nobody has a bounty right now. They show up here as soon as one is placed.'));
     const [top, ...rest] = list;
+    // the most wanted and the rest read alike
+    const cash = moneyCol(list.map((p) => p.bounty), 'board');
     const most = goes(el('div', { class: 'wk-top' },
       headImg(top.name, 48, { class: 'wk-top-head' }),
       el('div', { class: 'wk-top-main' },
         el('div', { class: 'wk-top-tag' }, icon(COIN, 12), 'Most wanted'),
         el('div', { class: 'wk-top-name' }, teamName(playerLink(el('a', { text: shownName(top.name) }), top.uuid, top.name), top.name), streakTag(top.streak)),
         el('div', { class: 'wk-top-sub' }, [Number.isFinite(top.kills) ? plural(top.kills, 'kill') : null, `${kd(top)} K/D`, asOf(top)].filter(Boolean).join(' · '))),
-      el('div', { class: 'wk-top-bounty', title: top.bounty_text ? `In game: ${top.bounty_text}` : money(top.bounty, { full: true }), text: money(top.bounty) })), top.uuid);
+      el('div', { class: 'wk-top-bounty', title: top.bounty_text ? `In game: ${top.bounty_text}` : cash(top.bounty, { full: true }), text: cash(top.bounty) })), top.uuid);
     const max = top.bounty;
     const rows = rest.map((p, i) => goes(el('li', { class: 'wk-row', title: asOf(p) },
       el('span', { class: 'wk-rank', text: String(i + 2) }),
       el('div', { class: 'wk-row-main' },
         el('div', { class: 'wk-row-top' }, who(p.name, p.uuid, 20), streakTag(p.streak)),
         el('div', { class: 'bar wk-bar', style: `width:${Math.max(2, (p.bounty / max) * 100)}%` })),
-      el('span', { class: 'wk-amount', title: p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty, { full: true }), text: money(p.bounty) })), p.uuid));
+      el('span', { class: 'wk-amount', title: p.bounty_text ? `In game: ${p.bounty_text}` : cash(p.bounty, { full: true }), text: cash(p.bounty) })), p.uuid));
     return el('div', {}, head('Bounty board', sub), most, rows.length ? scroller(el('ol', { class: 'wk-list' }, ...rows)) : null);
   }
 
@@ -155,14 +169,14 @@
   // One feed line: an icon, what happened (names linked), and when.
   function event(e, d = data) {
     const name = (n) => teamName(playerLink(el('a', { class: 'wk-name', text: shownName(n) }), uuidOf(n), n), n);
-    const amt = (v) => el('strong', { class: 'wk-gold', title: money(v, { full: true, d }), text: money(v, { d }) });
+    const amt = (v) => el('strong', { class: 'wk-gold', title: money(v, { full: true, d }), text: money(v, { d, place: 'feed' }) });
     let kind = e.kind, ic = COIN, parts;
     if (e.kind === 'claimed') {
       ic = SWORD;
       parts = e.by ? [name(e.by), ' claimed ', name(e.name), '’s ', amt(e.amount), ' bounty'] : [name(e.name), '’s ', amt(e.amount), ' bounty was claimed'];
     } else if (e.kind === 'raised') {
       ic = UP;
-      parts = e.from > 0 ? [name(e.name), '’s bounty rose to ', amt(e.to), el('span', { class: 'muted', text: ` (+${money(e.to - e.from, { d })})` })]
+      parts = e.from > 0 ? [name(e.name), '’s bounty rose to ', amt(e.to), el('span', { class: 'muted', text: ` (+${money(e.to - e.from, { d, place: 'feed' })})` })]
         : ['A ', amt(e.to), ' bounty was put on ', name(e.name)];
     } else if (e.kind === 'lowered') {
       ic = DOWN;
@@ -191,13 +205,14 @@
     const list = data.hunters;
     if (!list.length) return el('div', {}, head('Bounty hunters'), none('Nobody has claimed a bounty yet.'));
     const max = list[0].amount || 1;
+    const cash = moneyCol(list.map((h) => h.amount), 'hunters');
     return el('div', {}, head('Bounty hunters', 'most bounty claimed'),
       scroller(el('ol', { class: 'wk-list' }, ...list.map((h, i) => goes(el('li', { class: 'wk-row' },
         el('span', { class: 'wk-rank', text: String(i + 1) }),
         el('div', { class: 'wk-row-main' },
           el('div', { class: 'wk-row-top' }, who(h.name, uuidOf(h.name), 20), el('span', { class: 'muted wk-count', text: `×${int(h.count)}` })),
           el('div', { class: 'bar wk-bar', style: `width:${Math.max(2, (h.amount / max) * 100)}%` })),
-        el('span', { class: 'wk-amount', title: money(h.amount, { full: true }), text: money(h.amount) })), uuidOf(h.name))))));
+        el('span', { class: 'wk-amount', title: cash(h.amount, { full: true }), text: cash(h.amount) })), uuidOf(h.name))))));
   }
 
   // nothing at all reported yet: every section stays hidden (the extension is on, but no server mod has sent any)
@@ -224,6 +239,8 @@
   // The Combat leaderboard's other count: WysternKills' own, all time.
   function combatBoard() {
     if (!ready()) return null;
+    // the Bounty column's amounts read alike
+    const boardCash = moneyCol(data.players.filter((p) => p.bounty > 0).map((p) => p.bounty), 'leaderboard');
     return {
       label: 'WysternKills',
       note: 'all time',
@@ -238,7 +255,7 @@
         { key: 'deaths', label: 'Deaths', first: -1, hint: 'PvP deaths, all time (WysternKills)', text: (p) => int(p.deaths), bar: 'bar-deaths' },
         { key: 'kd', label: 'K/D', first: -1, hint: 'Kills for every PvP death (just the kills with no deaths)', text: (p) => (p.kills || p.deaths ? p.kd.toFixed(2) : '–') },
         { key: 'streak', label: 'Streak', first: -1, hint: 'Their kill streak now', text: (p) => (p.streak ? int(p.streak) : '–'), title: (p) => (p.best ? `Best seen: ${int(p.best)}` : null), bar: 'wk-bar-flame' },
-        { key: 'bounty', label: 'Bounty', first: -1, hint: 'The bounty on their head', text: (p) => (p.bounty ? money(p.bounty) : '–'), title: (p) => (p.bounty ? `${p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty, { full: true })} · ${asOf(p)}` : null), bar: 'wk-bar' },
+        { key: 'bounty', label: 'Bounty', first: -1, hint: 'The bounty on their head', text: (p) => (p.bounty ? boardCash(p.bounty) : '–'), title: (p) => (p.bounty ? `${p.bounty_text ? `In game: ${p.bounty_text}` : boardCash(p.bounty, { full: true })} · ${asOf(p)}` : null), bar: 'wk-bar' },
       ],
     };
   }
@@ -288,13 +305,13 @@
       box.replaceChildren(
         head('Bounty', asOf(p)),
         el('div', { class: `wk-mine${p.bounty > 0 ? ' on' : ''}` },
-          el('div', { class: 'wk-mine-v', title: p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty || 0, { full: true, d }), text: p.bounty > 0 ? money(p.bounty, { d }) : money(0, { d }) }),
+          el('div', { class: 'wk-mine-v', title: p.bounty_text ? `In game: ${p.bounty_text}` : money(p.bounty || 0, { full: true, d }), text: money(p.bounty > 0 ? p.bounty : 0, { d, place: 'card' }) }),
           el('div', { class: 'wk-mine-sub' }, d.place ? `#${int(d.place[0])} of ${int(d.place[1])} on the bounty board` : 'No bounty on them')),
         chart,
         el('div', { class: 'pcb-stats wk-stats' },
           stat('Streak', int(p.streak || 0), p.best ? `best ${int(p.best)}` : '', 'flame'),
           stat('PvP K/D', kd(p), `${int(p.kills || 0)} · ${int(p.deaths || 0)}`),
-          stat('Claimed', d.hunted?.count ? money(d.hunted.amount, { d }) : '–', d.hunted?.count ? plural(d.hunted.count, 'bounty', 'bounties') : 'none yet', 'gold')),
+          stat('Claimed', d.hunted?.count ? money(d.hunted.amount, { d, place: 'card' }) : '–', d.hunted?.count ? plural(d.hunted.count, 'bounty', 'bounties') : 'none yet', 'gold')),
         events.length ? el('ol', { class: 'wk-feed wk-feed-mine' }, ...events) : null);
       requestAnimationFrame(() => bountyChart(chart, (d.history || []).map(([t, b]) => [t, b]).filter(([, b]) => b != null), d));
     };

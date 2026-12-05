@@ -364,7 +364,10 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   name). *Player pages*: whether the RPG profile opens short or with everything (each visitor's own pick wins), and
   leaving out equipment, quests, or guilds and parties (quests and guilds are left out of what the Worker sends too).
   *Stats*: the key stats a short profile shows, in order, and stats never shown, by id. *Money*: leave it out, what
-  the balance and the bank are called, a currency symbol, and amounts short (1.2M) or in full. *Names*: what stamina
+  the balance and the bank are called, a currency symbol, and amounts short (1.2M) or in full, everywhere or
+  place by place (a fold under it: tiles, Richest, the one-currency boards, Guilds, the Money card, the bank). Amounts
+  listed together read alike: all with cents, or none when (nearly) all are whole. (WysternCraft Combat's bounties
+  work the same way, with their own places.) *Names*: what stamina
   and stellium are called (mana already takes each class's own name). And leaving out collections.
 - **Tracking**: the latest profile is kept per player (`rpg`), and a row in `rpg_history` each time their level,
   class or a profession level changes, which is what the chart, milestones and recent level-ups read. Both are kept

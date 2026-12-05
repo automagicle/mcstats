@@ -2146,6 +2146,11 @@ a.pcb-who:hover { text-decoration: underline; }
 .lay-tab-label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 600; min-width: 0; }
 .lay-tab-name { width: 150px; }
 .adm-extension-sec + .adm-extension-sec { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); }
+.adm-extension-fold { margin-top: 10px; }
+.adm-extension-fold > summary { cursor: pointer; width: fit-content; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.adm-extension-fold > summary:hover { color: var(--ink); }
+.adm-extension-fold-n { font-weight: 450; color: var(--muted); }
+.adm-extension-fold > .adm-extension-opts { margin: 10px 0 0 14px; padding-left: 12px; box-shadow: inset 1px 0 0 var(--grid); }
 .adm-extension-sec-h { margin: 0 0 10px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .adm-extension-opts { display: grid; gap: 14px; max-width: 640px; }
 .adm-extension-field .srv-input { max-width: 340px; }
