@@ -7295,7 +7295,86 @@ function adminTab(name) {
   }
   document.title = `${ADMIN_SECTIONS[name][1]} · Admin · ${SITE}`;
   renderAdminBar();
+  admToc.refresh();
 }
+
+// The open admin tab's contents in the rail, under its name: a link to each card on it (its heading), opening
+// smoothly as the tab is picked, with the card you're reading marked as you scroll. On Extensions, each
+// extension's settings card is one, so they work as shortcuts. Built from whatever the tab has drawn (watched,
+// since tabs draw as their data arrives and again on every change); hidden where the rail is a row of tabs.
+const admToc = (() => {
+  const lists = new Map(); // tab -> { wrap, list, cards: [card], key }
+  let cur = null, queued = false;
+  const box = () => document.getElementById(ADMIN_SECTIONS[admin.tab]?.[0]);
+  const topGap = () => (document.querySelector('.top')?.getBoundingClientRect().height || 0) + 14;
+  const smooth = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // the cards on the tab: each top-level card with a heading, as it's showing
+  const cardsOf = (root) => [...root.querySelectorAll('.card')].filter((c) => !c.parentElement.closest('.card') && c.offsetParent
+    && c.querySelector(':scope > .card-head h2'));
+  const titleOf = (c) => {
+    const h = c.querySelector(':scope > .card-head h2');
+    return [...h.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('select, button, input')).map((n) => n.textContent).join('').trim() || h.textContent.trim();
+  };
+  function listFor(tab) {
+    if (lists.has(tab)) return lists.get(tab);
+    const list = el('div', { class: 'adm-toc-list' });
+    const wrap = el('div', { class: 'adm-toc', role: 'navigation', 'aria-label': `${ADMIN_SECTIONS[tab][1]}: on this page` }, list);
+    document.getElementById(`adm-tab-${tab}`)?.after(wrap);
+    const t = { wrap, list, cards: [], key: '' };
+    lists.set(tab, t);
+    return t;
+  }
+  function build() {
+    queued = false;
+    for (const [tab, t] of lists) if (tab !== admin.tab) t.wrap.classList.remove('open');
+    const root = box();
+    if (!root || document.getElementById('view-admin').hidden) return;
+    const t = listFor(admin.tab);
+    const cards = cardsOf(root);
+    const titles = cards.map(titleOf);
+    const key = titles.join('\n');
+    t.cards = cards;
+    if (key !== t.key) {
+      t.key = key;
+      t.list.replaceChildren(...titles.map((title, i) => {
+        const b = el('button', { type: 'button', class: 'adm-toc-link', text: title });
+        b.addEventListener('click', () => {
+          const c = t.cards[i];
+          if (!c?.isConnected) return;
+          window.scrollTo({ top: window.scrollY + c.getBoundingClientRect().top - topGap(), behavior: smooth() ? 'smooth' : 'auto' });
+          c.querySelector('a[href], button, input, select, textarea, [tabindex]')?.focus({ preventScroll: true });
+        });
+        return b;
+      }));
+    }
+    // a tab of one card has nothing to jump between
+    const open = cards.length > 1;
+    if (open && !t.wrap.classList.contains('open')) requestAnimationFrame(() => t.wrap.classList.add('open'));
+    else if (!open) t.wrap.classList.remove('open');
+    cur = t;
+    spy();
+  }
+  // the card being read: the last whose top has passed the top bar (the last one, at the bottom of the page)
+  function spy() {
+    if (!cur) return;
+    const line = topGap() + 40;
+    let at = 0;
+    cur.cards.forEach((c, i) => { if (c.isConnected && c.getBoundingClientRect().top <= line) at = i; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) at = cur.cards.length - 1;
+    [...cur.list.children].forEach((b, i) => b.toggleAttribute('aria-current', i === at));
+  }
+  const refresh = () => { if (!queued) { queued = true; requestAnimationFrame(build); } };
+  let spying = false;
+  window.addEventListener('scroll', () => {
+    if (spying || document.getElementById('view-admin').hidden) return;
+    spying = true;
+    requestAnimationFrame(() => { spying = false; spy(); });
+  }, { passive: true });
+  window.addEventListener('resize', refresh, { passive: true });
+  const main = document.querySelector('#view-admin .adm-main');
+  if (main) new MutationObserver(refresh).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  return { refresh };
+})();
 
 // Players, Teams, Chat and deaths, Mod and commands, Connection and data: all drawn from GET /api/admin. pick: a player to edit.
 async function showAdmin(section = 'players', pick = null) {

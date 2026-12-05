@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- **Admin: each tab's sections open under it in the left rail**, as a table of contents: click one to jump to it,
+  and the one you're reading is marked as you scroll. On Extensions, each extension's settings get their own entry.
 - **Layout & UI names the player page's extension sections** by what's in them, like Character and RPG profile
   (MMOCore RPG) or Egg (Egg SMP), with what they show; "Extension card" or "Extension details" stays in grey under
   the name.
