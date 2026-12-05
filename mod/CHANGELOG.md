@@ -21,6 +21,16 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.12.0 (2026-12-05)
+
+### Added
+
+- **WysternClasses classes (Paper).** With PlaceholderAPI and WysternClasses installed, each player's class
+  (`%wysternclasses_class%`) goes with their stats to the dashboard, and the dashboard's WysternCraft Classes extension
+  switches itself on and shows it under their name on their page, in place of MMOCore's class. A player with no class
+  shows none. Nothing to set up: it's on while WysternClasses' placeholders are there, unless you put
+  `wysternclasses=off` in `plugins/mcstats/mcstats-rpg.properties`.
+
 ## 2.11.0 (2026-12-03)
 
 ### Added

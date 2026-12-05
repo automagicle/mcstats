@@ -1,0 +1,8 @@
+/* The WysternCraft Classes extension's styles (see extension.js here): a player's class under their name, shaped like
+   the other badges there (the MMOCore extension's level and guild, LuckPerms' group), its text in the game's aqua.
+   First in the line, where MMOCore's class badge would be. */
+.wc-badge {
+  order: -1;
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--surface-2); box-shadow: var(--pixel); white-space: nowrap;
+}

@@ -307,6 +307,14 @@ players reported, said underneath), with them highlighted and their own row adde
 the plugin didn't give is worked out the same way. `GET /api/fishing/player?name=`, only where it's on; hidden players
 are left out.
 
+**WysternCraft Classes** (`public/extensions/wysternclasses/`): for servers with the WysternClasses plugin. The Paper
+plugin (2.12.0, with PlaceholderAPI) sends each online player's class (`rpg.wysternclass`, `""` for none). It's kept
+with their gear report (`gear.wysternclass`, src/gear.js), so there's no table or route of its own, and the extension
+switches itself on with the first upload from a server with the plugin. With it on, a player's page shows their class
+under their name, plain text in the game's aqua, first on that line; a player with no class has none. The MMOCore RPG
+extension then leaves out its own class badge there (its Character card, RPG tab and teams from classes still use
+MMOCore's).
+
 **Teams from the game** (Admin → Teams → **Teams come from**, `TEAM_SOURCE`): the roster (as always), **LuckPerms
 groups**, **MMOCore guilds** or **MMOCore classes** (named and coloured as MMOCore has them, read from the `rpg`
 table). With any of the last three, `src/teamsync.js` keeps the current season's roster and

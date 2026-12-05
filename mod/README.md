@@ -339,6 +339,7 @@ PlaceholderAPI is found; saved changes are picked up within a few seconds:
 | `collections_<category>` | Its collections in that category, by id, separated by commas (2.9.0), e.g. `collections_mining=cobblestone,coal,diamond` |
 | `wysternkills` | `auto` (the default, and what a file from before 2.10.0 gets): WysternKills' bounties and PvP stats whenever its placeholders are there; `off`: never |
 | `wysternfishing` | `auto` (the default, and what a file from before 2.11.0 gets): WysternFishing's catches whenever its placeholders are there; `off`: never |
+| `wysternclasses` | `auto` (the default, and what a file from before 2.12.0 gets): WysternClasses' class whenever its placeholders are there; `off`: never |
 
 **Whatever you set there is shown to everyone who can see the dashboard.** Never add `%player_ip%` or anything else
 private.
@@ -378,6 +379,11 @@ it's `-`, unranked). `top` is the plugin's top ten of each kind, `{ kind: [[name
 `%wysternfishing_top_<kind>_<n>_name%` and `_value%`, read at most once a minute; since it's the same for everyone, it
 goes only with the report of the online player whose UUID sorts first. It's asked for only while PlaceholderAPI has the
 `wysternfishing` expansion registered. The dashboard's WysternCraft Fishing extension shows it.
+
+**WysternClasses** (2.12.0) goes with the RPG stats as `wysternclass`: the player's class from
+`%wysternclasses_class%` without its colours, or `""` when they have none (the placeholder is empty or says `None`),
+so the dashboard can tell a player without a class from a server without the plugin. It's asked for only while
+PlaceholderAPI has the `wysternclasses` expansion registered. The dashboard's WysternCraft Classes extension shows it.
 
 ## Troubleshooting
 
@@ -434,9 +440,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.11.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.11.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.11.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.12.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.12.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.12.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

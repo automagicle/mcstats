@@ -339,6 +339,9 @@ flame), so they read apart from the accent and from teams; the most wanted gets 
 bounty board, and its Bounties now tiles fill their section edge to edge like the Activity page's.
 WysternCraft Fishing (`.wf-…`) is sea blue-green (`--wf-sea`, a token of its own with light and dark values); its three
 counts are buttons in a joined strip like the player page's tiles, the picked one with a sea-coloured line under it.
+WysternCraft Classes (`.wc-badge`) is a badge under the player's name shaped like MMOCore's and LuckPerms', first on
+the line, its text always Minecraft's aqua `#55ffff` (drawn as the game's colours are: `mcRuns`, so it has the game's
+text shadow on a light page).
 
 Admin → Extensions is a section of its own (`.adm-extension-…`): the extensions' switches in one card, then a card per extension
 headed by its name (15px/700 with a muted "settings"), its settings in a 640px column under 12px/700 uppercase

@@ -37,6 +37,7 @@ import * as mmocoreServer from '../public/extensions/mmocore/server.js';
 import * as luckpermsServer from '../public/extensions/luckperms/server.js';
 import * as wysterncombatServer from '../public/extensions/wysterncombat/server.js';
 import * as wysternfishingServer from '../public/extensions/wysternfishing/server.js';
+import * as wysternclassesServer from '../public/extensions/wysternclasses/server.js';
 
 // The choices of a place's own amounts (an Amounts setting's `under` ones): as its extension's Amounts (blank), short
 // or full.
@@ -133,6 +134,15 @@ export const EXTENSIONS = {
     layout: {
       player: { after: 'wanted', sections: [['fishing', 'full']] },
     },
+  },
+  wysternclasses: {
+    name: 'WysternCraft Classes',
+    about: 'For servers with the WysternClasses plugin: each player’s class under their name on their page, in cyan. With the MMOCore RPG extension on too, this class shows there instead of MMOCore’s. Needs the Paper plugin (mod 2.12.0) and PlaceholderAPI; switched on by itself the first time it reports classes.',
+    scripts: ['/extensions/wysternclasses/extension.js'],
+    styles: ['/extensions/wysternclasses/extension.css'],
+    server: wysternclassesServer,
+    // switched on by itself, once, by the first upload from a server with WysternClasses (src/gear.js, server.wants)
+    auto: true,
   },
   mmocore: {
     name: 'MMOCore RPG',

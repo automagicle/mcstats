@@ -77,6 +77,10 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	private static final String[] FISHING_KINDS = { "catches", "unique", "creatures" };
 	private static final int FISHING_TOP = 10;
 	private static final long FISHING_TOP_MS = 60_000;
+	// WysternClasses (2.12.0): the class the plugin gives each player, %wysternclasses_class%, shown under their name on
+	// the dashboard (the WysternCraft Classes extension, in place of MMOCore's class). Sent as "" when they have none, so
+	// the dashboard knows the plugin is there and that they've no class now.
+	private static final String WYSTERN_CLASSES = "wysternclasses";
 	private static final List<String> DEFAULT_STATS = List.of("max_health", "max_mana", "max_stamina", "max_stellium",
 			"health_regeneration", "mana_regeneration", "stamina_regeneration", "stellium_regeneration", "attack_damage",
 			"attack_speed", "armor", "armor_toughness", "knockback_resistance", "movement_speed", "critical_strike_chance",
@@ -161,11 +165,16 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			# server's top fishers, for players' pages on the dashboard (the WysternCraft Fishing extension).
 			# auto: sent whenever WysternFishing's placeholders are there. off: never.
 			wysternfishing=auto
+
+			# WysternClasses (2.12.0): each player's class, shown under their name on the dashboard (the WysternCraft
+			# Classes extension), in place of MMOCore's class.
+			# auto: sent whenever WysternClasses' placeholders are there. off: never.
+			wysternclasses=auto
 			""";
 
 	private record Settings(boolean enabled, String mmocoreFolder, List<String> stats, int skillSlots, List<String[]> extras,
 			boolean money, List<String[]> currencies, String collectionsPrefix, List<Map.Entry<String, List<String>>> collections,
-			boolean wysternKills, boolean wysternFishing) {
+			boolean wysternKills, boolean wysternFishing, boolean wysternClasses) {
 	}
 
 	// A player's collections as last read, and when.
@@ -241,7 +250,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		boolean collections = !st.collections().isEmpty();
 		boolean pvp = st.wysternKills() && expansion(WYSTERN_KILLS);
 		boolean fishing = st.wysternFishing() && expansion(WYSTERN_FISHING);
-		if (!mmocore && st.extras().isEmpty() && !vault && !bank && st.currencies().isEmpty() && !collections && !pvp && !fishing) return null;
+		boolean classes = st.wysternClasses() && expansion(WYSTERN_CLASSES);
+		if (!mmocore && st.extras().isEmpty() && !vault && !bank && st.currencies().isEmpty() && !collections && !pvp && !fishing
+				&& !classes) return null;
 		Player player = Bukkit.getPlayer(serverPlayer.getUUID());
 		if (player == null) return null;
 
@@ -288,6 +299,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 				ask.add(wf("rank_" + k));
 			}
 		}
+		if (classes) ask.add(wclass());
 		resolve(player, ask, got);
 
 		// A second go for what the first one decides: each bound skill's level, and MythicLib's value of a stat
@@ -339,6 +351,15 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		if (fishing) {
 			JsonObject f = fishing(player, got);
 			if (f != null) o.add("fishing", f);
+		}
+
+		// their WysternClasses class, without colours, or "" for none (value() also counts "None" as none). Nothing when
+		// the placeholder came back as it was asked: the plugin isn't there after all (a PlaceholderAPI without
+		// isRegistered says every expansion is), and "" would switch the dashboard's extension on for nothing.
+		String classRaw = classes ? got.get(wclass()) : null;
+		if (classRaw != null && !classRaw.equals(wclass())) {
+			String c = value(got, wclass());
+			o.addProperty("wysternclass", c == null ? "" : clip(c, 48));
 		}
 		return o.size() > 1 ? o : null;
 	}
@@ -399,6 +420,10 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 		}
 		fishingTop = top.size() == 0 ? null : top;
 		return fishingTop;
+	}
+
+	private static String wclass() {
+		return "%" + WYSTERN_CLASSES + "_class%";
 	}
 
 	private static String wf(String identifier) {
@@ -799,7 +824,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 			settings = load(settingsFile);
 		} catch (IOException e) {
 			note("settings", "Couldn't read " + settingsFile + ": " + e.getMessage());
-			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of(), true, true);
+			if (settings == null) settings = new Settings(true, "", DEFAULT_STATS, 8, List.of(), true, List.of(), "wysterncollections", List.of(), true, true, true);
 		}
 		return settings;
 	}
@@ -870,7 +895,9 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 				// wysternkills: on unless it says off (a file from before 2.10.0 has no such line)
 				!p.getProperty("wysternkills", "auto").trim().equalsIgnoreCase("off"),
 				// wysternfishing: the same (from 2.11.0)
-				!p.getProperty("wysternfishing", "auto").trim().equalsIgnoreCase("off"));
+				!p.getProperty("wysternfishing", "auto").trim().equalsIgnoreCase("off"),
+				// wysternclasses: the same (from 2.12.0)
+				!p.getProperty("wysternclasses", "auto").trim().equalsIgnoreCase("off"));
 	}
 
 	// Which attributes, professions and classes MMOCore has, from its files: attributes.yml's top-level keys,

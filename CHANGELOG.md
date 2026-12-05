@@ -24,6 +24,19 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-05 · mod 2.12.0
+
+### Website
+
+- **WysternCraft Classes extension: each player's class from the WysternClasses plugin under their name on their
+  page**, in cyan. It switches itself on the first time the mod reports classes; on a server with MMOCore too, it shows
+  instead of MMOCore's class. (needs mod 2.12.0)
+
+### Mod 2.12.0
+
+Paper: with PlaceholderAPI and WysternClasses installed, each player's class (`%wysternclasses_class%`) goes to the
+dashboard. [Details](mod/CHANGELOG.md#2120-2026-12-05)
+
 ## 2026-12-04
 
 ### Website

@@ -85,6 +85,11 @@ function cleanReport(p) {
     if (PARTICLES.includes(d.particle)) display.particle = d.particle;
     if (Object.keys(display).length) out.display = display;
   }
+  // WysternClasses (mod 2.12.0): the class the plugin gives them, from %wysternclasses_class%, for the WysternCraft
+  // Classes extension's badge under their name. The mod sends "" when they have none; that's left out, so a player who
+  // drops their class loses the badge with their next report.
+  const wc = typeof p.rpg?.wysternclass === 'string' ? clean(p.rpg.wysternclass, 48) : '';
+  if (wc) out.wysternclass = wc;
   return out;
 }
 

@@ -3,7 +3,8 @@
 // Made for servers built on MMOCore (and MMOItems), but it reads whatever the server's placeholders give, so it
 // works with any classes, professions, attributes and stats a server has made. With it switched on for a server
 // (src/extensions.js, Admin → Server), the dashboard shows:
-//   - on a player's page, under their name: their class and level (and guild)
+//   - on a player's page, under their name: their class and level (and guild); not the class while the WysternCraft
+//     Classes extension is on, which shows its own there
 //   - beside Combat, their character: level and how far to the next, class, health and mana (or whatever the
 //     class calls it), unspent points, guild, party, quest, the server's own extra stats, and their equipment
 //     as the game's inventory slots, custom items' tooltips included
@@ -179,13 +180,18 @@
 
   /* ---------- under the name: class, level, guild ---------- */
 
+  // The WysternCraft Classes extension is on (its script is only on the page then): its class is shown under the name
+  // instead of MMOCore's, even for a player it has no class for.
+  const otherClasses = () => (window.MCS_EXTENSIONS || []).some((x) => x.id === 'wysternclasses');
+
   function playerBadges(name) {
     const box = el('span', { class: 'rpg-badges' });
     withProfile(box, name, (data) => {
       const p = data?.rpg;
-      if (!p || (levelOf(p) == null && !p.class)) return false;
+      const cls = otherClasses() ? null : p?.class;
+      if (!p || (levelOf(p) == null && !cls)) return false;
       const parts = [];
-      if (p.class) parts.push(el('span', { class: 'rpg-badge rpg-badge-class' }, itemIcon(p.class.icon, 16), el('span', {}, ...classRun(p.class))));
+      if (cls) parts.push(el('span', { class: 'rpg-badge rpg-badge-class' }, itemIcon(p.class.icon, 16), el('span', {}, ...classRun(p.class))));
       if (levelOf(p) != null) parts.push(el('span', { class: 'rpg-badge' }, el('span', { class: 'rpg-badge-k', text: 'Level' }), el('b', { text: num(p.level, 0) })));
       if (p.guild?.name) parts.push(el('span', { class: 'rpg-badge rpg-badge-guild', title: 'Guild' }, guildBadge(p.guild), el('span', { text: p.guild.name })));
       box.replaceChildren(...parts);
