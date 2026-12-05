@@ -28,6 +28,8 @@ Nothing yet.
 
 ### Website
 
+- **Admin → Layout & UI: Hide, Show, the widths and the arrows work again.** Clicking them did nothing (most
+  noticeably on an extension's page, like the RPG/Profiles page); they now change the layout straight away.
 - **Combat page: click a row on the Bounty board, Kill streaks or Bounty hunters** (or the Most wanted box) to open
   that player's page at their Combat stats. Rows light up on hover, as on the Activity leaderboard; the name itself
   still opens their card.

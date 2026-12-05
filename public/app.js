@@ -8230,8 +8230,10 @@ function lookCards(redraw) {
       tabs('frame', 'Frame', 'The current tab is set in, with a frame around it and no color.')), null, 'tab_style'),
     bannerField);
 
-  // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/extensions.js tabName)
-  f.layout = fullLayout(f.layout);
+  // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/extensions.js tabName).
+  // f.layout is already filled in by renderLayoutAdmin, and its buttons hold on to its rows, so it's never replaced
+  // here: a fresh copy would leave Hide, the widths and the arrows changing rows nobody reads.
+  f.layout ??= fullLayout(f.layout);
   const known = TAB_DEFAULT_ORDER().filter((id) => document.getElementById(`tab-${id}`));
   const order = [...(f.layout.tabs || []).filter((id) => known.includes(id)), ...known.filter((id) => !(f.layout.tabs || []).includes(id))];
   const named = (d.extension_options || []).filter((o) => o.tab_name && f.extensions.includes(o.extension) && d.extensions.includes(o.extension));
