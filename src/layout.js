@@ -3,7 +3,8 @@
 // LAYOUT setting (JSON), and put on the page with the rest of window.MCS (src/index.js), where
 // public/app.js arranges the page by it before anything is drawn.
 //
-//   { home:   [{ id, w, hide?, title? }],   in their order; w is 'full' | 'wide' | 'half' | 'narrow'
+//   { home:   [{ id, w, hide?, title?, c? }],   in their order; w is 'full' | 'wide' | 'half' | 'narrow'; c is the
+//                                             color of its bars, one of ACCENTS (the MMOCore extension's boards)
 //     player: [...], combat: [...],
 //     tiles:  { home: [{ id, hide? }], player: [...] },
 //     tabs?:  ['activity', 'combat', 'rpg', 'chat', 'live'] }   the top bar's tabs in order (Admin stays last); ones
@@ -21,6 +22,8 @@
 import { EXTENSIONS } from './extensions.js';
 
 export const WIDTHS = ['full', 'wide', 'half', 'narrow'];
+// the colors a section's bars can be given (public/app.js LAYOUT_ACCENTS has them with their names and colors)
+export const ACCENTS = ['accent', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink'];
 
 // [id, default width, hidden by default?]
 const BASE_SECTIONS = {
@@ -97,6 +100,7 @@ export function cleanLayout(raw) {
       if (s.hide === true) row.hide = true;
       const title = cleanTitle(s.title);
       if (title) row.title = title;
+      if (ACCENTS.includes(s.c)) row.c = s.c;
       rows.push(row);
     }
     // a section that's new since the layout was saved goes between the two it sits between by default, when

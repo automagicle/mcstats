@@ -132,7 +132,7 @@ export const EXTENSIONS = {
       rpg: {
         own: true,
         sections: [['levels', 'wide'], ['classes', 'narrow'], ['richest', 'wide'], ['recent', 'narrow'], ['profs', 'half'], ['guilds', 'half'],
-          ['profsum', 'half'], ['collections', 'half'],
+          ['profsum', 'half'], ['profavg', 'half'], ['collections', 'half'],
           ['money1', 'half', true], ['money2', 'half', true], ['money3', 'half', true], ['money4', 'half', true]],
         tiles: [['chars'], ['avg'], ['top'], ['gained'], ['wealth', true], ['richestp', true]],
       },

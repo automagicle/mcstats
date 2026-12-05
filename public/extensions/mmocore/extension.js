@@ -1019,6 +1019,30 @@
           el('td', { class: 'num rpg-lv', text: num(x.profsum, 0) })), x.uuid);
       })))) : null;
 
+    /* everyone's profession levels averaged: the typical level of their professions, over every one the server has
+       (one not started counts as nothing), with their best and their lowest so you can see how even they are */
+    const profCount = profIds.length;
+    const averaged = profCount ? d.players.filter((x) => Number.isFinite(x.profsum)).map((x) => ({ x, avg: x.profsum / profCount }))
+      .sort((a, b) => b.avg - a.avg || a.x.name.localeCompare(b.x.name)).slice(0, 10) : [];
+    const topAvg = averaged[0]?.avg || 1;
+    const profName = (id) => d.profs[id] || words(id);
+    const profavgCard = averaged.length ? el('section', { class: 'card', 'data-sec': 'profavg' },
+      el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Average profession level' }),
+        el('span', { class: 'card-sub', text: `the average level of their ${profCount} professions, with their best and lowest` }))),
+      el('table', { class: 'rpg-table' }, el('tbody', {}, ...averaged.map(({ x, avg }, i) => {
+        const levels = profIds.map((id) => [id, x.profs?.[id] || 0]);
+        const best = levels.reduce((m, l) => (l[1] > m[1] ? l : m));
+        const low = levels.reduce((m, l) => (l[1] < m[1] ? l : m));
+        const spread = profIds.length > 1 && best[1] !== low[1];
+        return rowLink(el('tr', { title: `${num(x.profsum, 0)} levels across ${profCount} professions` },
+          el('td', { class: 'rank', text: String(i + 1) }),
+          el('td', {}, el('div', { class: 'pname' }, headImg(x.name, 22), teamName(playerLink(el('a', { text: shownName(x.name) }), x.uuid, x.name), x.name),
+            el('span', { class: 'rpg-best', style: `--c:${colorOf('prof', best[0])}`, title: 'Their best profession' }, el('i', { class: 'rpg-key' }), `${profName(best[0])} ${num(best[1], 0)}`),
+            spread ? el('span', { class: 'rpg-best rpg-low', title: 'Their lowest profession' }, `lowest ${profName(low[0])} ${num(low[1], 0)}`) : null),
+          el('div', { class: 'bar rpg-bar', style: `width:${Math.max(1, (avg / topAvg) * 100)}%;--c:var(--rpg-teal)` })),
+          el('td', { class: 'num rpg-lv', text: avg < 100 ? avg.toFixed(1) : num(avg, 0) })), x.uuid);
+      })))) : null;
+
     /* collections: who has the most of one collection, or the most tiers across all of them */
     let collCard = null;
     if (d.collections?.length) {
@@ -1047,7 +1071,7 @@
     }
 
     // every board is a block of Admin → Layout & UI's Profiles page: moved, sized, renamed or hidden there
-    const lay = el('div', { class: 'lay rpg-lay', 'data-page': 'rpg' }, ...[levels, classCard, ...moneyBoards, profCard, recent, guilds, profsumCard, collCard].filter(Boolean));
+    const lay = el('div', { class: 'lay rpg-lay', 'data-page': 'rpg' }, ...[levels, classCard, ...moneyBoards, profCard, recent, guilds, profsumCard, profavgCard, collCard].filter(Boolean));
     root.replaceChildren(bar, tiles, lay);
     arrangeLayout(lay);
   }
@@ -1139,12 +1163,15 @@
           ['profs', 'Best at', 'rows', true, null, 'half'],
           ['guilds', 'Guilds', 'rows', true, null, 'half'],
           ['profsum', 'Total profession level', 'rows', true, 'Everyone’s profession levels added up, with their best profession.', 'half'],
+          ['profavg', 'Average profession level', 'rows', true, 'The typical level of everyone’s professions: all of them added up and divided by how many the server has, with their best and lowest, so you can see who’s good at everything.', 'half'],
           ['collections', 'Collections', 'rows', true, 'The top 10 for any one collection, or the most tiers across them all (mod 2.9.0, with a collections plugin).', 'half'],
           ['money1', `${moneyName('balance')} board`, 'rows', true, 'The top 10 by the first currency the plugin sends (the balance, or the bank on a server without Vault’s placeholders). Show two at half width to put them side by side.', 'half', true],
           ['money2', `${moneyName('bank')} board`, 'rows', true, 'The top 10 by the second currency (the bank, with Sky Banker).', 'half', true],
           ['money3', 'Third currency board', 'rows', true, 'The top 10 by the third currency, one of the server’s own (money_1 in the plugin’s mcstats-rpg.properties).', 'half', true],
           ['money4', 'Fourth currency board', 'rows', true, 'The top 10 by the fourth currency, if there is one.', 'half', true],
         ],
+        // the boards whose bars can be given a color of their own in Admin → Layout & UI
+        accents: ['levels', 'classes', 'richest', 'profs', 'profsum', 'profavg', 'collections', 'money1', 'money2', 'money3', 'money4'],
         tiles: [['chars', 'Characters'], ['avg', 'Average level'], ['top', 'Highest level'], ['gained', 'Levels gained'], ['wealth', 'Money in total', true], ['richestp', 'Richest player', true]],
       },
     },

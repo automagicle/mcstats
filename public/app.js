@@ -564,6 +564,7 @@ for (const a of EXTENSIONS) {
         name: (typeof spec.name === 'function' ? spec.name() : spec.name) || page, href: spec.href || `#/${page}`, ext: a.id,
         sections: rows.map(([id, name, glyph, ren, note]) => [id, name, glyph, ren, note]),
         tiles: spec.tiles ? spec.tiles.map(([id, name]) => [id, name]) : null,
+        accents: spec.accents ? new Set(spec.accents) : null,
       };
       LAYOUT_DEFAULT_W[page] = {};
     } else if (LAYOUT_PAGES[page]) {
@@ -585,6 +586,14 @@ for (const a of EXTENSIONS) {
   }
 }
 const hiddenAtFirst = (page, id) => !!LAYOUT_DEFAULT_HIDE[page]?.has(id);
+// The colors a board's bars can be given in Admin → Layout & UI (the pages that list `accents`: the MMOCore
+// extension's boards), as src/layout.js ACCENTS; none is the board's own colors (a class's, a currency's, …).
+const LAYOUT_ACCENTS = [
+  ['accent', 'The site’s accent', 'var(--series-1)'], ['red', 'Red', 'var(--rpg-red, var(--critical))'], ['orange', 'Orange', 'var(--series-2)'],
+  ['amber', 'Gold', 'var(--series-3)'], ['green', 'Green', 'var(--good)'], ['teal', 'Teal', 'var(--rpg-teal, #14918c)'],
+  ['blue', 'Blue', 'var(--accent-blue)'], ['purple', 'Purple', 'var(--rpg-purple, #8a55d6)'], ['pink', 'Pink', 'var(--rpg-pink, #cf4689)'],
+];
+const accentOf = (c) => LAYOUT_ACCENTS.find(([k]) => k === c);
 
 // The player page's two places for extensions are called what this server's extensions put there (their
 // `layoutNames`: the MMOCore extension's Character card and RPG profile), with what they show; Admin → Layout & UI
@@ -605,7 +614,7 @@ function fullLayout(l) {
   for (const [page, info] of Object.entries(LAYOUT_PAGES)) {
     const ids = info.sections.map(([id]) => id);
     const given = (Array.isArray(l?.[page]) ? l[page] : []).filter((s) => ids.includes(s?.id));
-    const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }) }));
+    const rows = given.map((s) => ({ id: s.id, w: LAYOUT_SPAN[s.w] ? s.w : LAYOUT_DEFAULT_W[page][s.id], ...(s.hide && { hide: true }), ...(s.title && { title: s.title }), ...(accentOf(s.c) && { c: s.c }) }));
     // a section that's new since the layout was saved goes between the two it sits between by default, when
     // the layout has both in that order; otherwise at the end (as src/layout.js)
     // (the nearest ones it has on each side, so two new sections in a row both find their place)
@@ -701,6 +710,9 @@ function placeSections(box, list) {
       box.append(node);
       node.dataset.w = s.w;
       node.classList.toggle('lay-off', !!s.hide);
+      // a color of its own for its bars (style.css: .lay > [data-accent])
+      const accent = accentOf(s.c);
+      if (accent) { node.dataset.accent = s.c; node.style.setProperty('--lay-c', accent[2]); } else { delete node.dataset.accent; node.style.removeProperty('--lay-c'); }
       const h = layoutHeading(node);
       if (h) {
         h.dataset.title0 ??= h.textContent;
@@ -8234,6 +8246,7 @@ function layoutChanges(baseRaw, draftRaw) {
       if (!!was.hide !== !!s.hide) what.push(`${nameOf(s.id)} ${s.hide ? 'off' : 'on'}`);
       if (!s.hide && was.w !== s.w) what.push(`${nameOf(s.id)} ${LAYOUT_W_NAMES[s.w]}`);
       if ((was.title || '') !== (s.title || '')) what.push(s.title ? `${nameOf(s.id)} called “${s.title}”` : `${nameOf(s.id)} renamed back`);
+      if ((was.c || '') !== (s.c || '')) what.push(s.c ? `${nameOf(s.id)} in ${accentOf(s.c)[1].toLowerCase()}` : `${nameOf(s.id)} in its own colors`);
     }
     if (info.tiles) {
       const ta = base.tiles[page], tb = draft.tiles[page];
@@ -8485,6 +8498,17 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
     earlier.disabled = i === 0;
     later.disabled = i === shown.length - 1;
     const off = btn('Hide', 'btn-quiet lay-off-btn', `lay:${s.id}:hide`, () => { s.hide = true; changed(); }, { 'aria-label': `Hide ${name}` });
+    // its bars' color, on the boards that have one to change: their own (Auto) or one of the palette
+    let colors = null;
+    if (info.accents?.has(s.id)) {
+      colors = el('div', { class: 'lay-accents', role: 'group', 'aria-label': `${name}: bar color` }, el('span', { class: 'lay-accents-k', text: 'Bars' }),
+        ...[[null, 'Auto', null], ...LAYOUT_ACCENTS].map(([k, label, css]) => {
+          const b = el('button', { type: 'button', class: `lay-accent${k ? '' : ' lay-accent-auto'}`, 'aria-pressed': String((s.c || null) === k), 'data-fk': `lay:${s.id}:c:${k || 'auto'}`,
+            title: k ? label : 'Its own colors', 'aria-label': k ? label : 'Its own colors', style: css ? `--sw:${css}` : null, text: k ? '' : 'Auto' });
+          b.addEventListener('click', () => { if (k) s.c = k; else delete s.c; changed(); });
+          return b;
+        }));
+    }
     // a heading of its own
     let title = null;
     if (renamable) {
@@ -8517,6 +8541,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
         layoutUi.rename === s.id ? null : title),
       layoutUi.rename === s.id ? title : layoutGlyph(glyph),
       note ? el('span', { class: 'lay-note', text: note }) : null,
+      colors,
       el('div', { class: 'lay-block-foot' }, widths, el('span', { class: 'lay-spacer' }), earlier, later, off),
     ].filter((n) => n != null));
     // dragging: the block it's over says before or after itself, by which half the pointer is in

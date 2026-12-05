@@ -24,6 +24,9 @@ describe('layouts', () => {
     expect(l.home.map((s) => s.id)).toEqual(['busiest', 'about', 'now', 'timeline', 'daily', 'leaderboard', 'commands']);
     expect(l.tiles.home.map((t) => t.id)).toEqual(['seen', 'online', 'peak', 'played']);
     expect(l.player).toEqual(defaultLayout().player);
+    // a board's bar color: one of the palette, or nothing
+    const c = cleanLayout({ rpg: [{ id: 'profsum', w: 'half', c: 'teal' }, { id: 'levels', w: 'wide', c: 'url(x)' }, { id: 'profavg', w: 'half', c: 'pink' }] });
+    expect(c.rpg.slice(0, 3)).toEqual([{ id: 'profsum', w: 'half', c: 'teal' }, { id: 'levels', w: 'wide' }, { id: 'profavg', w: 'half', c: 'pink' }]);
     // a section added since a layout was saved goes where it is by default, between the two it sits between
     const saved = cleanLayout({ player: ['advancements', 'recent', 'when', 'activity', 'combat', 'extension'].map((id) => ({ id, w: 'full' })).reverse() });
     expect(saved.player.map((x) => x.id)).toEqual(['extension', 'money', 'combat', 'wanted', 'fishing', 'extensionwide', 'collections', 'activity', 'when', 'recent', 'advancements']);

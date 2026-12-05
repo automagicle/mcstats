@@ -354,9 +354,11 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   levels gained this week (and, to switch on, money in total and the richest player); the top levels (all or one
   class); how many play each class; **Richest** (a column per currency and the total, sortable); a board per
   currency; the best at each profession; **Total profession level** (everyone's profession levels added up, with
-  their best); **Collections** (the top 10 for any collection, or the most tiers); the latest level-ups; guilds by
+  their best); **Average profession level** (that total divided by how many professions the server has, with their
+  best and lowest); **Collections** (the top 10 for any collection, or the most tiers); the latest level-ups; guilds by
   members. Every board is a block on Layout & UI's page for it: moved, sized, renamed or hidden, so two can sit side
-  by side (the boards for one currency start hidden).
+  by side (the boards for one currency start hidden), and a board with bars can have them in a color of its own
+  (the layout's `c`, one of `ACCENTS` in src/layout.js; Auto keeps its own: a class's, a currency's, …).
 - **Settings** (Admin → Extensions → MMOCore RPG): *RPG tab*: no tab at all, or its name ("Classes", the RPG's own
   name). *Player pages*: whether the RPG profile opens short or with everything (each visitor's own pick wins), and
   leaving out equipment, quests, or guilds and parties (quests and guilds are left out of what the Worker sends too).
