@@ -527,7 +527,7 @@
       })));
   }
 
-  // Short: the key stats they have, in one list. Whole: every stat, by kind, each kind in its color.
+  // Short: the key stats they have, in one list sorted by kind. Whole: every stat, by kind, each kind in its color.
   function stats(p) {
     const hidden = new Set(idList(opts().hidestats));
     const entries = Object.entries(p.stats || {}).filter(([id, v]) => !hidden.has(id) && (v !== 0 || ALWAYS.has(id)));
@@ -542,6 +542,9 @@
       const chosen = idList(opts().keystats);
       const order = chosen.length ? chosen : KEY_STATS;
       const key = [...new Set([...order.filter((id) => has.has(id)), ...(chosen.length ? [] : entries.map(([id]) => id))])].slice(0, chosen.length ? 24 : TOP_STATS);
+      // shown by kind (Offense, Defense, …, as the whole list is), each kind's in the order picked
+      const rank = (id) => GROUPS.indexOf(statInfo(id, p).group);
+      key.sort((x, y) => rank(x) - rank(y));
       return el('div', { class: 'rpg-col rpg-col-stats' },
         el('div', { class: 'rpg-col-h' }, 'Stats', entries.length > key.length ? el('span', { class: 'rpg-col-n', text: `${key.length} of ${entries.length}` }) : null),
         el('dl', { class: 'rpg-stats' }, ...key.flatMap((id) => row([id, has.get(id)]))));
@@ -551,7 +554,7 @@
     return el('div', { class: 'rpg-col rpg-col-stats' },
       el('div', { class: 'rpg-col-h', text: 'Stats' }),
       el('div', { class: 'rpg-stat-groups' }, ...[...groups].filter(([, l]) => l.length).map(([g, l]) => el('div', { class: 'rpg-stat-group', style: `--c:${GROUP_COLORS[g]}` },
-        el('div', { class: 'rpg-stat-gh' }, el('i', { class: 'rpg-key' }), g),
+        el('div', { class: 'rpg-stat-gh', text: g }),
         el('dl', { class: 'rpg-stats' }, ...l.flatMap(row))))));
   }
 

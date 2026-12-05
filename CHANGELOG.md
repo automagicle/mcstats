@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- **RPG profile: the stat groups (Offense, Defense, …) are headed in the site's pixel font, in their color**, a size
+  bigger, instead of a small grey name after a colored square.
+- **RPG profile, short: the key stats are listed by kind** (Offense, then Defense, Resources and Utility), each kind's
+  in the order the admins picked.
 - **Admin: each tab's sections open under it in the left rail**, as a table of contents: click one to jump to it,
   and the one you're reading is marked as you scroll. On Extensions, each extension's settings get their own entry,
   with its sections (like RPG tab, Chat log and Money) a step in under it.
