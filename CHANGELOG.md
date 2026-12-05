@@ -22,6 +22,10 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-04
+
 ### Website
 
 - Liveview no longer says a server's mod is too old when it's 2.8.0 or newer and web chat is off: it says Liveview is
@@ -31,11 +35,6 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 - Admin → Connections: the card is now **Mod connection**, showing the mod's uploads as well as its live link, and
   **Test connection** checks the whole connection, so a server with web chat turned off can be tested too. When the
   server is up but the mod is silent, the test offers the jar for the server's software.
-
-## 2026-12-04
-
-### Website
-
 - **Money and bounties in a column all have cents, or none do.** In full, amounts listed together no longer mix
   1,234 with 1,234.5 and 1,234.56: they all get two decimals, or none when (nearly) all are whole. Hovering still shows
   each one exactly.
