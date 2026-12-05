@@ -138,7 +138,7 @@
         el('div', { class: 'wk-top-tag' }, icon(COIN, 12), 'Most wanted'),
         el('div', { class: 'wk-top-name' }, teamName(playerLink(el('a', { text: shownName(top.name) }), top.uuid, top.name), top.name), streakTag(top.streak)),
         el('div', { class: 'wk-top-sub' }, [Number.isFinite(top.kills) ? plural(top.kills, 'kill') : null, `${kd(top)} K/D`, asOf(top)].filter(Boolean).join(' · '))),
-      el('div', { class: 'wk-top-bounty', title: top.bounty_text ? `In game: ${top.bounty_text}` : cash(top.bounty, { full: true }), text: cash(top.bounty) })), top.uuid);
+      el('div', { class: 'wk-top-bounty', title: top.bounty_text ? `In game: ${top.bounty_text}` : cash(top.bounty, { full: true }), text: cash(top.bounty, { place: 'wanted' }) })), top.uuid);
     const max = top.bounty;
     const rows = rest.map((p, i) => goes(el('li', { class: 'wk-row', title: asOf(p) },
       el('span', { class: 'wk-rank', text: String(i + 2) }),
@@ -167,16 +167,17 @@
   }
 
   // One feed line: an icon, what happened (names linked), and when.
-  function event(e, d = data) {
+  // place: where it's shown, for how its amounts read ('feed' on the Combat page, 'cardfeed' on a player's card)
+  function event(e, d = data, place = 'feed') {
     const name = (n) => teamName(playerLink(el('a', { class: 'wk-name', text: shownName(n) }), uuidOf(n), n), n);
-    const amt = (v) => el('strong', { class: 'wk-gold', title: money(v, { full: true, d }), text: money(v, { d, place: 'feed' }) });
+    const amt = (v) => el('strong', { class: 'wk-gold', title: money(v, { full: true, d }), text: money(v, { d, place }) });
     let kind = e.kind, ic = COIN, parts;
     if (e.kind === 'claimed') {
       ic = SWORD;
       parts = e.by ? [name(e.by), ' claimed ', name(e.name), '’s ', amt(e.amount), ' bounty'] : [name(e.name), '’s ', amt(e.amount), ' bounty was claimed'];
     } else if (e.kind === 'raised') {
       ic = UP;
-      parts = e.from > 0 ? [name(e.name), '’s bounty rose to ', amt(e.to), el('span', { class: 'muted', text: ` (+${money(e.to - e.from, { d, place: 'feed' })})` })]
+      parts = e.from > 0 ? [name(e.name), '’s bounty rose to ', amt(e.to), el('span', { class: 'muted', text: ` (+${money(e.to - e.from, { d, place })})` })]
         : ['A ', amt(e.to), ' bounty was put on ', name(e.name)];
     } else if (e.kind === 'lowered') {
       ic = DOWN;
@@ -301,7 +302,7 @@
       const stat = (label, value, sub, cls = '') => el('div', { class: `pcb-stat ${cls}` },
         el('div', { class: 'pcb-label', text: label }), el('div', { class: 'pcb-value', text: value }), el('div', { class: 'pcb-sub', text: sub || '' }));
       const chart = el('div', { class: 'wk-chart-box' });
-      const events = (d.events || []).slice(0, 4).map((e) => event(e, d)).filter(Boolean);
+      const events = (d.events || []).slice(0, 4).map((e) => event(e, d, 'cardfeed')).filter(Boolean);
       box.replaceChildren(
         head('Bounty', asOf(p)),
         el('div', { class: `wk-mine${p.bounty > 0 ? ' on' : ''}` },
@@ -311,7 +312,7 @@
         el('div', { class: 'pcb-stats wk-stats' },
           stat('Streak', int(p.streak || 0), p.best ? `best ${int(p.best)}` : '', 'flame'),
           stat('PvP K/D', kd(p), `${int(p.kills || 0)} · ${int(p.deaths || 0)}`),
-          stat('Claimed', d.hunted?.count ? money(d.hunted.amount, { d, place: 'card' }) : '–', d.hunted?.count ? plural(d.hunted.count, 'bounty', 'bounties') : 'none yet', 'gold')),
+          stat('Claimed', d.hunted?.count ? money(d.hunted.amount, { d, place: 'claimed' }) : '–', d.hunted?.count ? plural(d.hunted.count, 'bounty', 'bounties') : 'none yet', 'gold')),
         events.length ? el('ol', { class: 'wk-feed wk-feed-mine' }, ...events) : null);
       requestAnimationFrame(() => bountyChart(chart, (d.history || []).map(([t, b]) => [t, b]).filter(([, b]) => b != null), d));
     };

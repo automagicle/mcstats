@@ -32,8 +32,8 @@ Nothing yet.
   1,234 with 1,234.5 and 1,234.56: they all get two decimals, or none when (nearly) all are whole. Hovering still shows
   each one exactly.
 - **Short or full amounts, place by place**: under *Amounts* in Admin → Extensions (MMOCore RPG and WysternCraft
-  Combat), *Choose for each place* opens a setting for each place amounts show, like the tiles, the boards or a
-  player's card.
+  Combat), *Choose for each place* lists every place money and bounties show, by page (RPG tab, Combat page, Player
+  pages), each Default, Short or Full. A server with both extensions sees both lists together under each.
 - **RPG profile: an Average row above their professions**, with the average level of them all and a bar for how far
   it is to the next.
 - **Layout & UI: choose whether the Total and Average profession level boards show each player's highest and lowest

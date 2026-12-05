@@ -21,7 +21,9 @@
 //                    default), `list: true` for ids separated by commas (each checked against ID_LIST_RE)
 //   type: 'choice'   one of `choices: [[value, label]]`, the first by default
 // `section` groups them under a small heading on Admin → Extensions. `under: '<key>'` puts one in a fold under that
-// setting (shut at first), for finer choices most admins leave alone, like how amounts read in each place.
+// setting (shut at first), for finer choices most admins leave alone, like how amounts read in each place; `page`
+// ('rpg', 'player', 'combat') heads it there with the page it's on. Settings with the same `link` (each extension's
+// Amounts) share one fold: every extension's places, by page, each still kept by its own extension.
 //
 // An extension can also have a part in the Worker, server.js in its folder (bundled in here, never served as a file:
 // public/.assetsignore), given as `server`: its own API routes (answered only where it's on, src/api.js) and what it
@@ -35,6 +37,10 @@ import * as mmocoreServer from '../public/extensions/mmocore/server.js';
 import * as luckpermsServer from '../public/extensions/luckperms/server.js';
 import * as wysterncombatServer from '../public/extensions/wysterncombat/server.js';
 import * as wysternfishingServer from '../public/extensions/wysternfishing/server.js';
+
+// The choices of a place's own amounts (an Amounts setting's `under` ones): as its extension's Amounts (blank), short
+// or full.
+const PLACE_CHOICES = [['', 'Default'], ['short', 'Short'], ['full', 'Full']];
 
 export const EXTENSIONS = {
   eggsmp: {
@@ -97,16 +103,20 @@ export const EXTENSIONS = {
       format: {
         section: 'Bounties',
         type: 'choice', choices: [['short', 'Short (5K)'], ['full', 'Full (5,000)']],
-        name: 'Amounts',
+        name: 'Amounts', link: 'amounts',
         about: 'How bounties read on the board and in tiles. Hovering one always shows the exact amount. In full, amounts listed together all have cents, or none do when they’re (nearly) all whole.',
       },
-      // how amounts read in each place, when it isn't as above
-      format_tiles: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Tiles', about: 'On heads now, at the top of the Combat page.' },
-      format_board: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Bounty board', about: 'The most wanted and everyone after them.' },
-      format_leaderboard: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Leaderboard', about: 'The Bounty column of the Combat leaderboard.' },
-      format_hunters: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Bounty hunters', about: 'How much each has claimed.' },
-      format_feed: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Bounty activity', about: 'Bounties raised, dropped and claimed, on the Combat page and a player’s card.' },
-      format_card: { section: 'Bounties', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'A player’s Bounty card', about: 'The bounty on them and what they’ve claimed, on their page.' },
+      // how bounties read in each place, when it isn't their Amounts (Admin → Extensions puts these with MMOCore RPG's in
+      // one list, by page: `link`)
+      format_tiles: { section: 'Bounties', under: 'format', page: 'combat', type: 'choice', choices: PLACE_CHOICES, name: 'On heads now tile', about: 'All the bounties on players’ heads, at the top of the Combat page.' },
+      format_wanted: { section: 'Bounties', under: 'format', page: 'combat', type: 'choice', choices: PLACE_CHOICES, name: 'Most wanted', about: 'The biggest bounty, at the top of the bounty board.' },
+      format_board: { section: 'Bounties', under: 'format', page: 'combat', type: 'choice', choices: PLACE_CHOICES, name: 'Bounty board', about: 'Everyone after the most wanted.' },
+      format_leaderboard: { section: 'Bounties', under: 'format', page: 'combat', type: 'choice', choices: PLACE_CHOICES, name: 'Leaderboard’s Bounty column', about: 'On the Combat leaderboard, showing WysternKills’ counts.' },
+      format_hunters: { section: 'Bounties', under: 'format', page: 'combat', type: 'choice', choices: PLACE_CHOICES, name: 'Bounty hunters', about: 'How much each has claimed.' },
+      format_feed: { section: 'Bounties', under: 'format', page: 'combat', type: 'choice', choices: PLACE_CHOICES, name: 'Bounty activity', about: 'Bounties raised, dropped and claimed.' },
+      format_card: { section: 'Bounties', under: 'format', page: 'player', type: 'choice', choices: PLACE_CHOICES, name: 'Bounty on them', about: 'The big amount on their Bounty card.' },
+      format_claimed: { section: 'Bounties', under: 'format', page: 'player', type: 'choice', choices: PLACE_CHOICES, name: 'Bounties claimed', about: 'What they’ve claimed, on their Bounty card.' },
+      format_cardfeed: { section: 'Bounties', under: 'format', page: 'player', type: 'choice', choices: PLACE_CHOICES, name: 'Their bounty activity', about: 'The latest bounty news on their Bounty card.' },
       nofeed: { section: 'Bounties', name: 'No bounty activity', about: 'Leave out the feed of bounties raised and claimed and streaks reached, and the bounty hunters.' },
     },
   },
@@ -202,16 +212,18 @@ export const EXTENSIONS = {
       },
       format: {
         section: 'Money', type: 'choice', choices: [['short', 'Short (1.2M)'], ['full', 'Full (1,234,567)']],
-        name: 'Amounts',
+        name: 'Amounts', link: 'amounts',
         about: 'How amounts read in lists and tiles. A player’s Money card always has the exact amount too. In full, amounts listed together all have cents, or none do when they’re (nearly) all whole.',
       },
-      // how amounts read in each place, when it isn't as above
-      format_tiles: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'RPG tab tiles', about: 'Money in total and Richest player.' },
-      format_richest: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Richest board', about: 'A column per currency and the total.' },
-      format_boards: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'One-currency boards', about: 'The Balance, Bank and other currencies’ own boards.' },
-      format_guilds: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Guilds board', about: 'Each guild’s money.' },
-      format_card: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'A player’s Money card', about: 'The big amount of each currency (the exact one stays under it).' },
-      format_bank: { section: 'Money', under: 'format', type: 'choice', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']], name: 'Bank details', about: 'Room left in the bank and what the next tier costs.' },
+      // how amounts read in each place, when it isn't Amounts (listed by page, with WysternCraft Combat's bounties: `link`)
+      format_tiles: { section: 'Money', under: 'format', page: 'rpg', type: 'choice', choices: PLACE_CHOICES, name: 'Money in total tile', about: 'Everyone’s money added up.' },
+      format_tilerich: { section: 'Money', under: 'format', page: 'rpg', type: 'choice', choices: PLACE_CHOICES, name: 'Richest player tile', about: 'The richest player’s net worth.' },
+      format_richest: { section: 'Money', under: 'format', page: 'rpg', type: 'choice', choices: PLACE_CHOICES, name: 'Richest board', about: 'A column per currency and the total.' },
+      format_boards: { section: 'Money', under: 'format', page: 'rpg', type: 'choice', choices: PLACE_CHOICES, name: 'One-currency boards', about: 'The Balance, Bank and other currencies’ own boards.' },
+      format_guilds: { section: 'Money', under: 'format', page: 'rpg', type: 'choice', choices: PLACE_CHOICES, name: 'Guilds board', about: 'Each guild’s money.' },
+      format_card: { section: 'Money', under: 'format', page: 'player', type: 'choice', choices: PLACE_CHOICES, name: 'Money card', about: 'The big amount of each currency (the exact one stays under it).' },
+      format_bank: { section: 'Money', under: 'format', page: 'player', type: 'choice', choices: PLACE_CHOICES, name: 'Room left in the bank', about: 'On the Money card, with Sky Banker.' },
+      format_bankcost: { section: 'Money', under: 'format', page: 'player', type: 'choice', choices: PLACE_CHOICES, name: 'Next bank tier’s cost', about: 'On the Money card, with Sky Banker.' },
       stamina: {
         section: 'Names',
         type: 'text', max: 24, placeholder: 'Stamina',

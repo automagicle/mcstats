@@ -84,11 +84,11 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     commands: commandsOf(t.settings),
     extensions: extensionList(t.settings),
     // the settings of the extensions it has, for its admins (Admin → Extensions): [{ extension, key, name, about, section?, type?,
-    // choices?, max?, placeholder?, list?, under?, value }] (value: true|false, a choice, or text)
+    // choices?, max?, placeholder?, list?, under?, page?, link?, value }] (value: true|false, a choice, or text)
     extension_options: Object.entries(extensionOptions(t.settings)).flatMap(([extension, opts]) =>
       Object.entries(opts).map(([key, value]) => {
-        const { name, about, section, type, choices, max, placeholder, list, tabName, under } = EXTENSIONS[extension].options[key];
-        return { extension, key, name, about, ...(section && { section }), ...(under && { under }), ...(type && { type }), ...(choices && { choices }), ...(max && { max }), ...(placeholder && { placeholder }), ...(list && { list }), ...(tabName && { tab_name: tabName }), value };
+        const { name, about, section, type, choices, max, placeholder, list, tabName, under, page, link } = EXTENSIONS[extension].options[key];
+        return { extension, key, name, about, ...(section && { section }), ...(under && { under }), ...(page && { page }), ...(link && { link }), ...(type && { type }), ...(choices && { choices }), ...(max && { max }), ...(placeholder && { placeholder }), ...(list && { list }), ...(tabName && { tab_name: tabName }), value };
       })),
     // what this sign-in may change: everyone here has the admin permission; owner (an owner or admin, src/roles.js
     // canManage) adds the address, password and visibility

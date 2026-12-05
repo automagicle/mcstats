@@ -7767,6 +7767,25 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
       el('span', { class: 'site-label', text: o.name }), control, o.about ? el('span', { class: 'site-hint', text: o.about }) : null);
   };
 
+  const extName = (id) => d.known_extensions?.find((a) => a.id === id)?.name || id;
+  // one place in a fold: its name (and its extension's, when the list has more than one), what it is, its choices,
+  // with what Default is now
+  const placeRow = (x, many) => {
+    const fk = `${x.extension}.${x.key}`;
+    const parent = (d.extension_options || []).find((p) => p.extension === x.extension && p.key === x.under);
+    const now = parent ? (f.extension_opts[`${x.extension}.${x.under}`] ?? parent.choices?.[0]?.[0]) : null;
+    const nowLabel = parent?.choices?.find(([v]) => v === now)?.[1]?.replace(/\s*\(.*\)$/, '');
+    const seg = el('div', { class: 'seg', role: 'group', 'aria-label': x.name }, ...x.choices.map(([v, label]) => {
+      const b = el('button', { type: 'button', 'aria-pressed': String((f.extension_opts[fk] ?? '') === v), 'data-fk': `srv:opt:${fk}:${v}`,
+        text: v === '' && nowLabel ? `${label} (${nowLabel.toLowerCase()})` : label });
+      b.addEventListener('click', () => { f.extension_opts[fk] = v; redraw(`srv:opt:${fk}:${v}`); });
+      return b;
+    }));
+    return el('div', { class: 'adm-place' },
+      el('div', { class: 'adm-place-name' }, el('strong', { text: x.name }), many ? el('span', { class: 'adm-place-ext', text: extName(x.extension) }) : null,
+        x.about ? el('span', { class: 'site-hint', text: x.about }) : null),
+      seg);
+  };
   // each extension the server has (or is being given) with settings: a card headed by its name
   const byExtension = new Map();
   for (const o of d.extension_options || []) if (f.extensions.includes(o.extension)) (byExtension.get(o.extension) || byExtension.set(o.extension, []).get(o.extension)).push(o);
@@ -7778,14 +7797,29 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
       if (!sections.length || sections.at(-1)[0] !== sec) sections.push([sec, []]);
       sections.at(-1)[1].push(o);
     }
-    // a setting's finer ones (`under` it) go in a fold after it, shut until opened (and kept open while it's redrawn)
+    // a setting's finer ones (`under` it) go in a fold after it, shut until opened (and kept open while it's redrawn).
+    // Settings with the same `link` (each extension's Amounts) share theirs: every extension's places in one list,
+    // headed by the page they're on, the same list under each (a change in one shows in the other).
+    const allOpts = [...byExtension.values()].flat();
+    const parentOf = (x) => allOpts.find((p) => p.extension === x.extension && p.key === x.under);
+    const kidsOf = (o) => allOpts.filter((x) => x.under && (o.link ? parentOf(x)?.link === o.link : x.extension === o.extension && x.under === o.key));
     const folded = (opts) => opts.filter((o) => !o.under).map((o) => {
-      const kids = opts.filter((x) => x.under === o.key);
+      const kids = kidsOf(o);
       if (!kids.length) return setting(o);
-      const set = kids.filter((x) => x.value !== '' && x.value !== false).length;
-      const key = `${o.extension}.${o.key}`;
-      const fold = el('details', { class: 'adm-extension-fold' }, el('summary', {}, `Choose for each place`, set ? el('span', { class: 'adm-extension-fold-n', text: ` · ${set} set` }) : null),
-        el('div', { class: 'adm-extension-opts' }, ...kids.map(setting)));
+      const set = kids.filter((x) => (f.extension_opts[`${x.extension}.${x.key}`] ?? '') !== '').length;
+      const key = o.link ? `link:${o.link}` : `${o.extension}.${o.key}`;
+      const many = new Set(kids.map((x) => x.extension)).size > 1;
+      const pages = [...new Set(kids.map((x) => x.page || ''))].sort((a, b) => PLACE_PAGES.findIndex(([p]) => p === a) - PLACE_PAGES.findIndex(([p]) => p === b));
+      const fold = el('details', { class: 'adm-extension-fold' },
+        el('summary', {}, 'Choose for each place', set ? el('span', { class: 'adm-extension-fold-n', text: ` · ${set} set` }) : null),
+        el('div', { class: 'adm-place-list' },
+          many ? el('span', { class: 'site-hint', text: `Every place amounts show, with ${[...new Set(kids.map((x) => extName(x.extension)))].join(' and ')}’s together: a change here shows under each. Default follows that extension’s own Amounts.` }) : null,
+          ...pages.map((pg) => {
+            const [, title, color] = PLACE_PAGES.find(([p]) => p === pg) || [pg, 'Elsewhere', 'var(--ink-2)'];
+            return el('div', { class: 'adm-place-page', style: `--c:${color}` }, el('h4', { class: 'adm-place-h', text: title }),
+              // (this extension's own first)
+              ...kids.filter((x) => (x.page || '') === pg).sort((a, b) => (a.extension !== o.extension) - (b.extension !== o.extension)).map((x) => placeRow(x, many)));
+          })));
       fold.open = srvFolds.has(key);
       fold.addEventListener('toggle', () => { if (fold.open) srvFolds.add(key); else srvFolds.delete(key); });
       return el('div', {}, setting(o), fold);
@@ -7802,6 +7836,8 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   root.replaceChildren(...[formErr, switches, later, ...settingCards].filter(Boolean));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
+// The pages places are on (an extension setting's `page`), in the order Admin → Extensions lists them, with their colors.
+const PLACE_PAGES = [['rpg', 'RPG tab', 'var(--series-3)'], ['combat', 'Combat page', 'var(--critical)'], ['player', 'Player pages', 'var(--accent-blue)'], ['', 'Elsewhere', 'var(--ink-2)']];
 // the folds of finer settings open on Admin → Extensions ('extension.key'), so a redraw keeps them open
 const srvFolds = new Set();
 // whether an extension has settings, before the server has it (only the ones it has are listed with theirs)

@@ -102,10 +102,11 @@ describe('MMOCore extension and custom items', () => {
     expect([val('tab'), val('profile'), val('keystats'), val('noequip'), val('stellium')]).toEqual(['Classes', 'full', 'magic_damage, max_mana', true, '']);
     expect(opts.find((o) => o.key === 'profile')).toMatchObject({ type: 'choice', section: 'Player pages', choices: [['short', 'Short'], ['full', 'Everything']] });
     expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"tab":"Classes"');
-    // how amounts read in each place: as above (blank), short or full, in a fold under Amounts
+    // how amounts read in each place: as Amounts (blank), short or full, in a fold under it, by page
     expect((await set({ format_card: 'huge' })).status).toBe(400);
     const placed = (await (await set({ format: 'short', format_card: 'full' })).json()).extension_options;
-    expect(placed.find((o) => o.key === 'format_card')).toMatchObject({ under: 'format', value: 'full', choices: [['', 'As above'], ['short', 'Short'], ['full', 'Full']] });
+    expect(placed.find((o) => o.key === 'format_card')).toMatchObject({ under: 'format', page: 'player', value: 'full', choices: [['', 'Default'], ['short', 'Short'], ['full', 'Full']] });
+    expect(placed.find((o) => o.key === 'format')).toMatchObject({ link: 'amounts' });
     expect(placed.find((o) => o.key === 'format_tiles').value).toBe('');
 
     // leaving out money takes it out of both

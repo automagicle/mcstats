@@ -365,7 +365,8 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   leaving out equipment, quests, or guilds and parties (quests and guilds are left out of what the Worker sends too).
   *Stats*: the key stats a short profile shows, in order, and stats never shown, by id. *Money*: leave it out, what
   the balance and the bank are called, a currency symbol, and amounts short (1.2M) or in full, everywhere or
-  place by place (a fold under it: tiles, Richest, the one-currency boards, Guilds, the Money card, the bank). Amounts
+  place by place (a fold under it, by page: each tile, Richest, the one-currency boards, Guilds, the Money card, the
+  bank's room and next tier; with WysternCraft Combat's bounty places in the same list, each kept by its extension). Amounts
   listed together read alike: all with cents, or none when (nearly) all are whole. (WysternCraft Combat's bounties
   work the same way, with their own places.) *Names*: what stamina
   and stellium are called (mana already takes each class's own name). And leaving out collections.

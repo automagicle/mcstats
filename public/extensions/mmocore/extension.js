@@ -329,7 +329,7 @@
     const facts = [];
     if (b.interest) facts.push(['Interest', /ready/i.test(b.interest) ? 'ready to collect' : `in ${b.interest}`]);
     if (b.max) facts.push(['Next tier', 'none: it’s the highest']);
-    else if (b.upgrade != null) facts.push(['Next tier', `costs ${bankMoney(b.upgrade)}`]);
+    else if (b.upgrade != null) facts.push(['Next tier', `costs ${bankMoney(b.upgrade, { place: 'bankcost' })}`]);
     if (facts.length) rows.push(el('dl', { class: 'rpg-facts rpg-bank-facts' }, ...facts.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])));
     return el('div', { class: 'rpg-bank', style: `--c:${moneyColor(c.id)}` },
       el('div', { class: 'rpg-col-h' }, `${moneyName(c.id, c.name)} account`), ...rows);
@@ -835,7 +835,7 @@
       tile('Highest level', top ? num(top.level, 0) : '–', top ? who(top.name, top.uuid, 16) : '', 'top'),
       tile('Levels gained', num(d.levels_7d || 0, 0), 'in the last 7 days', 'gained'),
       tile('Money in total', moneyed.length ? money(wealth, { place: 'tiles' }) : '–', moneyed.length ? `across ${num(moneyed.length, 0)} players` : 'no money reported yet', 'wealth'),
-      tile('Richest', richest ? money(totalOf(richest), { place: 'tiles' }) : '–', richest ? who(richest.name, richest.uuid, 16) : '', 'richestp'));
+      tile('Richest', richest ? money(totalOf(richest), { place: 'tilerich' }) : '–', richest ? who(richest.name, richest.uuid, 16) : '', 'richestp'));
 
     if (!d.players.length) {
       root.replaceChildren(bar, el('section', { class: 'card' }, el('div', { class: 'empty rpg-none' },
