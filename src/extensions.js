@@ -161,9 +161,9 @@ export const EXTENSIONS = {
       noquest: { section: 'Player pages', name: 'Leave out quests', about: 'Don’t show the quest a player is on.' },
       noguilds: { section: 'Player pages', name: 'Leave out guilds and parties', about: 'Don’t show which guild or party anyone is in, on their page or on the RPG tab.' },
       notags: { section: 'Player pages', name: 'No guild tags beside names', about: 'Players’ guild tags (like [DRG]) aren’t put after their names around the site, in leaderboards, the online list and player cards. Their guild still shows on their page.' },
+      nocollections: { section: 'Player pages', name: 'Leave out collections', about: 'No collections on players’ pages or the RPG tab, even when the plugin sends them (mod 2.9.0, with a collections plugin set up in its mcstats-rpg.properties).' },
       chatbadge: { section: 'Chat log', name: 'Guild badges in the chat log', about: 'Put each player’s guild badge (their guild’s tag in its color) before their name in the chat log. A [TAG] the game already puts there is replaced by it.' },
       chatcolor: { section: 'Chat log', name: 'Names in their guild’s color', about: 'Color each player’s name in the chat log by their guild, instead of the game’s or their team’s color. Players in no guild keep theirs.' },
-      nocollections: { section: 'Player pages', name: 'Leave out collections', about: 'No collections on players’ pages or the RPG tab, even when the plugin sends them (mod 2.9.0, with a collections plugin set up in its mcstats-rpg.properties).' },
       keystats: {
         section: 'Stats',
         type: 'text', list: true, max: 400, placeholder: 'attack_damage, max_health, max_mana, defense …',

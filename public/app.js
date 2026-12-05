@@ -7300,10 +7300,11 @@ function adminTab(name) {
 
 // The open admin tab's contents in the rail, under its name: a link to each card on it (its heading), opening
 // smoothly as the tab is picked, with the card you're reading marked as you scroll. On Extensions, each
-// extension's settings card is one, so they work as shortcuts. Built from whatever the tab has drawn (watched,
+// extension's settings card is one, so they work as shortcuts, with its sections (RPG tab, Money, …) a step in
+// under it. Built from whatever the tab has drawn (watched,
 // since tabs draw as their data arrives and again on every change); hidden where the rail is a row of tabs.
 const admToc = (() => {
-  const lists = new Map(); // tab -> { wrap, list, cards: [card], key }
+  const lists = new Map(); // tab -> { wrap, list, cards: [node], key }
   let cur = null, queued = false;
   const box = () => document.getElementById(ADMIN_SECTIONS[admin.tab]?.[0]);
   const topGap = () => (document.querySelector('.top')?.getBoundingClientRect().height || 0) + 14;
@@ -7330,14 +7331,17 @@ const admToc = (() => {
     const root = box();
     if (!root || document.getElementById('view-admin').hidden) return;
     const t = listFor(admin.tab);
-    const cards = cardsOf(root);
-    const titles = cards.map(titleOf);
-    const key = titles.join('\n');
+    const top = cardsOf(root);
+    // each card, then the sections inside it that have a heading of their own (an extension's settings)
+    const items = top.flatMap((c) => [[c, titleOf(c), 0],
+      ...[...c.querySelectorAll('.adm-extension-sec-h')].filter((h) => h.offsetParent).map((h) => [h.closest('.adm-extension-sec') || h, h.textContent.trim(), 1])]);
+    const cards = items.map(([n]) => n);
+    const key = items.map(([, title, lv]) => `${lv}${title}`).join('\n');
     t.cards = cards;
     if (key !== t.key) {
       t.key = key;
-      t.list.replaceChildren(...titles.map((title, i) => {
-        const b = el('button', { type: 'button', class: 'adm-toc-link', text: title });
+      t.list.replaceChildren(...items.map(([, title, lv], i) => {
+        const b = el('button', { type: 'button', class: `adm-toc-link${lv ? ' adm-toc-sub' : ''}`, text: title });
         b.addEventListener('click', () => {
           const c = t.cards[i];
           if (!c?.isConnected) return;
@@ -7347,7 +7351,7 @@ const admToc = (() => {
         return b;
       }));
     }
-    // a tab of one card has nothing to jump between
+    // a tab of one card (and nothing in it) has nothing to jump between
     const open = cards.length > 1;
     if (open && !t.wrap.classList.contains('open')) requestAnimationFrame(() => t.wrap.classList.add('open'));
     else if (!open) t.wrap.classList.remove('open');

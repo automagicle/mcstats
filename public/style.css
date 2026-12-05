@@ -3473,6 +3473,7 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .adm-toc-link:hover { color: var(--ink); background: var(--hover); }
+.adm-toc-link.adm-toc-sub { padding: 3px 10px 3px 24px; font-size: 12.5px; }
 .adm-toc-link[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 2px 0 0 var(--series-1); }
 .adm-toc-link:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .adm-toc { transition: none; } }
