@@ -564,7 +564,8 @@ for (const a of EXTENSIONS) {
         name: (typeof spec.name === 'function' ? spec.name() : spec.name) || page, href: spec.href || `#/${page}`, ext: a.id,
         sections: rows.map(([id, name, glyph, ren, note]) => [id, name, glyph, ren, note]),
         tiles: spec.tiles ? spec.tiles.map(([id, name]) => [id, name]) : null,
-        accents: spec.accents ? new Set(spec.accents) : null,
+        // board id -> what its bars are on Auto (as a background), for the swatch
+        accents: spec.accents ? new Map(Object.entries(spec.accents)) : null,
       };
       LAYOUT_DEFAULT_W[page] = {};
     } else if (LAYOUT_PAGES[page]) {
@@ -8408,7 +8409,7 @@ function lookCards(redraw) {
 
 
 
-const layoutUi = { page: 'home', rename: null, drag: null };
+const layoutUi = { page: 'home', rename: null, drag: null, colors: null }; // colors: the block whose bar colors are open
 
 async function showLayoutAdmin() {
   showView('admin');
@@ -8498,16 +8499,24 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
     earlier.disabled = i === 0;
     later.disabled = i === shown.length - 1;
     const off = btn('Hide', 'btn-quiet lay-off-btn', `lay:${s.id}:hide`, () => { s.hide = true; changed(); }, { 'aria-label': `Hide ${name}` });
-    // its bars' color, on the boards that have one to change: their own (Auto) or one of the palette
+    // its bars' color, on the boards that have one to change: their own (Auto) or one of the palette. Shut, it's the
+    // color it has now; clicked, the palette opens beside it, and picking one shuts it again.
     let colors = null;
     if (info.accents?.has(s.id)) {
-      colors = el('div', { class: 'lay-accents', role: 'group', 'aria-label': `${name}: bar color` }, el('span', { class: 'lay-accents-k', text: 'Bars' }),
-        ...[[null, 'Auto', null], ...LAYOUT_ACCENTS].map(([k, label, css]) => {
-          const b = el('button', { type: 'button', class: `lay-accent${k ? '' : ' lay-accent-auto'}`, 'aria-pressed': String((s.c || null) === k), 'data-fk': `lay:${s.id}:c:${k || 'auto'}`,
-            title: k ? label : 'Its own colors', 'aria-label': k ? label : 'Its own colors', style: css ? `--sw:${css}` : null, text: k ? '' : 'Auto' });
-          b.addEventListener('click', () => { if (k) s.c = k; else delete s.c; changed(); });
+      const now = accentOf(s.c);
+      const open = layoutUi.colors === s.id;
+      // Auto shows the board's own colors, so it reads as a color too
+      const auto = info.accents.get(s.id) || 'var(--series-1)';
+      const toggle = el('button', { type: 'button', class: `lay-accent lay-accent-now${now ? '' : ' lay-accent-auto'}`, 'aria-expanded': String(open), 'data-fk': `lay:${s.id}:c`,
+        title: open ? 'Close the colors' : 'Change the bars’ color', 'aria-label': `${name}: bars color, ${now ? now[1] : 'its own colors'}. Change it`, style: `--sw:${now ? now[2] : auto}`, text: now ? '' : 'Auto' });
+      toggle.addEventListener('click', () => { layoutUi.colors = open ? null : s.id; renderLayoutAdmin(`lay:${s.id}:c`); });
+      colors = el('div', { class: 'lay-accents', role: 'group', 'aria-label': `${name}: bars color` }, el('span', { class: 'lay-accents-k', text: 'Bars color' }), toggle,
+        ...(open ? [el('span', { class: 'lay-accents-pick' }, ...[[null, 'Auto', null], ...LAYOUT_ACCENTS].filter(([k]) => k !== (s.c || null)).map(([k, label, css]) => {
+          const b = el('button', { type: 'button', class: `lay-accent${k ? '' : ' lay-accent-auto'}`, 'data-fk': `lay:${s.id}:c:${k || 'auto'}`,
+            title: k ? label : 'Its own colors', 'aria-label': k ? label : 'Its own colors', style: `--sw:${css || auto}`, text: k ? '' : 'Auto' });
+          b.addEventListener('click', () => { if (k) s.c = k; else delete s.c; layoutUi.colors = null; changed(); });
           return b;
-        }));
+        }))] : []));
     }
     // a heading of its own
     let title = null;

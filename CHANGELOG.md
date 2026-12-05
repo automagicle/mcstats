@@ -31,7 +31,8 @@ Nothing yet.
 - **RPG page: a new Average profession level board**: the average level of each player's professions, with their
   best and lowest, beside Total profession level.
 - **Layout & UI: pick the bar color of each RPG board** (Top levels, Classes, Richest, Best at, the profession and
-  money boards, Collections), or leave it on Auto for its own colors.
+  money boards, Collections), or leave it on Auto for its own colors. Each board's "Bars color" is one swatch in the
+  color its bars are now (Auto in the board's own); click it for the others.
 - **RPG profile: the stat groups (Offense, Defense, …) are headed in the site's pixel font, in their color**, a size
   bigger, instead of a small grey name after a colored square.
 - **RPG profile, short: the key stats are listed by kind** (Offense, then Defense, Resources and Utility), each kind's

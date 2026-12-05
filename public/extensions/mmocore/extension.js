@@ -75,6 +75,8 @@
     prof: { mining: 'var(--rpg-blue)', woodcutting: 'var(--rpg-green)', farming: 'var(--rpg-amber)', fishing: 'var(--rpg-teal)', smithing: 'var(--rpg-orange)', alchemy: 'var(--rpg-purple)', enchanting: 'var(--rpg-pink)', combat: 'var(--rpg-red)' },
     attr: { strength: 'var(--rpg-red)', dexterity: 'var(--rpg-green)', intelligence: 'var(--rpg-blue)', vitality: 'var(--rpg-pink)', wisdom: 'var(--rpg-purple)', agility: 'var(--rpg-teal)', luck: 'var(--rpg-amber)' },
   };
+  // a board whose bars take each row's own color (a class's, a profession's), as one swatch: a few of them in stripes
+  const STRIPES = 'linear-gradient(90deg, var(--rpg-red) 0 25%, var(--rpg-amber) 0 50%, var(--rpg-teal) 0 75%, var(--rpg-purple) 0)';
   const GROUP_COLORS = { Offense: 'var(--rpg-red)', Defense: 'var(--rpg-blue)', Resources: 'var(--rpg-teal)', Utility: 'var(--rpg-amber)', Other: 'var(--muted)' };
   function colorOf(kind, id) {
     const known = KNOWN_COLORS[kind]?.[String(id).toLowerCase()];
@@ -1170,8 +1172,13 @@
           ['money3', 'Third currency board', 'rows', true, 'The top 10 by the third currency, one of the server’s own (money_1 in the plugin’s mcstats-rpg.properties).', 'half', true],
           ['money4', 'Fourth currency board', 'rows', true, 'The top 10 by the fourth currency, if there is one.', 'half', true],
         ],
-        // the boards whose bars can be given a color of their own in Admin → Layout & UI
-        accents: ['levels', 'classes', 'richest', 'profs', 'profsum', 'profavg', 'collections', 'money1', 'money2', 'money3', 'money4'],
+        // the boards whose bars can be given a color of their own in Admin → Layout & UI, each with what its bars are
+        // on Auto (a background: a board colored by class, profession or currency shows stripes of a few)
+        accents: {
+          levels: STRIPES, classes: STRIPES, richest: 'linear-gradient(90deg, var(--rpg-amber) 0 33%, var(--rpg-teal) 0 66%, var(--rpg-green) 0)',
+          profs: STRIPES, profsum: 'var(--rpg-purple)', profavg: 'var(--rpg-teal)', collections: 'var(--rpg-amber)',
+          money1: 'var(--rpg-amber)', money2: 'var(--rpg-teal)', money3: STRIPES, money4: STRIPES,
+        },
         tiles: [['chars', 'Characters'], ['avg', 'Average level'], ['top', 'Highest level'], ['gained', 'Levels gained'], ['wealth', 'Money in total', true], ['richestp', 'Richest player', true]],
       },
     },
