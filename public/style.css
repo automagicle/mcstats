@@ -464,6 +464,14 @@ tr.link:hover td { background: var(--hover); }
 .pname a { text-decoration: none; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* a tag an extension puts after a player's name (a guild's), in the name's colour but quieter */
 .name-tag { margin-left: 5px; font-size: 0.82em; font-weight: 600; opacity: 0.72; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+/* a tag with a color of its own (the MMOCore extension's guilds): white on that color, like the Guilds board's */
+.name-badge {
+  display: inline-block; padding: 1px 4px; font-size: 0.72em; font-weight: 700; line-height: 1.3; letter-spacing: 0.03em;
+  vertical-align: 0.08em; opacity: 1; color: #fff; background: color-mix(in srgb, var(--c) 82%, #000); text-decoration: none;
+}
+.msg-name > .name-badge:first-child { margin: 0 5px 0 0; }
+/* a chat name in its guild's color (Admin → Extensions), over the game's and the team's */
+.msg-name.name-tint, .msg-name.name-tint .mc { color: var(--tint) !important; }
 .bar { height: 5px; background: var(--series-1); margin-top: 4px; min-width: 2px; }
 .bar.team-red { background: var(--team-red); }
 .bar.team-blue { background: var(--team-blue); }

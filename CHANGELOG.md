@@ -28,6 +28,12 @@ Nothing yet.
 
 ### Website
 
+- **Guild tags are badges in the guild's color** (like the Guilds board's), after names around the site and on a
+  player's page, instead of grey text.
+- **Chat log: guild badges and guild-colored names**, two new settings in Admin → Extensions → MMOCore RPG. The badge
+  goes before the name, in place of the [TAG] the game puts there.
+- **RPG page: the Guilds board a third wide** puts each guild's heads under its name and its column names on two
+  lines (Avg / level), so it fits.
 - **RPG page: the Guilds board fits at any width.** Set narrower than half in Layout & UI, its columns no longer
   spill out of the card: the table scrolls left and right instead. The Members column is gone (each guild's heads
   are still there), and clicking a guild now takes you up to Top levels, showing its members.

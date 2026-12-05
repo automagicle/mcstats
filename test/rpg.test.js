@@ -109,6 +109,15 @@ describe('MMOCore extension and custom items', () => {
     expect([noMoney.rpg.money, noMoney.money]).toEqual([undefined, []]);
     expect((await (await call(`/${s.slug}/api/rpg/summary`, { cookie: viewer })).json()).money).toBeUndefined();
 
+    // guild tags off around the site: none sent, unless the chat log still wants them (its badge or its colors)
+    const tagsNow = async () => (await (await call(`/${s.slug}/api/rpg/tags`, { cookie: viewer })).json()).tags;
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extension_options: { mmocore: { notags: true } } } });
+    expect(await tagsNow()).toEqual({});
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extension_options: { mmocore: { notags: true, chatcolor: true } } } });
+    expect(await tagsNow()).toEqual({ Mage_Ann: { tag: 'DRG', guild: 'Dragons' } });
+    await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extension_options: { mmocore: { noguilds: true, chatbadge: true } } } });
+    expect(await tagsNow()).toEqual({});
+
     // the options: no guilds anywhere, then no RPG tab
     await call(`/${s.slug}/api/admin/server`, { method: 'POST', cookie: s.cookie, body: { extension_options: { mmocore: { noguilds: true } } } });
     expect((await (await call(`/${s.slug}/api/rpg/player?name=Mage_Ann`, { cookie: viewer })).json()).rpg.guild).toBeUndefined();

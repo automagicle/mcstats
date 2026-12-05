@@ -343,10 +343,13 @@ and any placeholders of the server owner's own (`plugins/mcstats/mcstats-rpg.pro
   the plugin's mcstats-rpg.properties): a **Collections** section on each player's page after the RPG profile, a tab
   per category with each collection's roman level, its progress to the next level, what they've collected and the
   ones maxed (the ones not started a click away), and the tiers, started, maxed and overall rank above.
-- **Guilds**: a player's guild tag after their name around the site (the `nameTag` hook: leaderboards, the online
-  list, player cards, the extension's boards; not the chat log, which has the game's own prefixes; `GET /api/rpg/tags`;
-  the *No guild tags* setting), an "All guilds" filter on Top levels, and the Guilds board's members, total level and
-  money (a row picks the guild for Top levels). Guilds can also be the server's teams (above).
+- **Guilds**: a player's guild badge (its tag in white on the guild's color) after their name around the site (the
+  `nameTag` hook: leaderboards, the online list, player cards, the extension's boards; `GET /api/rpg/tags`; the *No
+  guild tags* setting) and on their page. The chat log has the game's own prefixes, so there it's two settings of its
+  own: *Guild badges in the chat log* (in place of the game's [TAG]) and *Names in their guild's color*. Also an "All
+  guilds" filter on Top levels, and the Guilds board's members, average and total level and money (a row picks the
+  guild for Top levels and scrolls up to it; a third wide, the heads go under the name and the column names onto two
+  lines, and a board too narrow for its columns scrolls sideways). Guilds can also be the server's teams (above).
 - **The RPG tab** (its name is the *Tab name* setting, also on Layout & UI): characters, average and highest level,
   levels gained this week (and, to switch on, money in total and the richest player); the top levels (all or one
   class); how many play each class; **Richest** (a column per currency and the total, sortable); a board per

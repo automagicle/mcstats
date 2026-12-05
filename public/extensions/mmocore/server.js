@@ -368,9 +368,10 @@ export async function gear(db, reports) {
 }
 
 // GET /api/rpg/tags: { tags: { name: { tag, guild } } }, each player's guild tag (their guild's own, else its initials)
-// for the dashboard to put after their name (the extension's nameTag hook). Nothing with guilds left out.
+// for the dashboard to put after their name (the extension's nameTag hook), and in the chat log when the admins
+// switched that on. Nothing with guilds left out, or with tags off everywhere.
 async function rpgTags(env, url, { opts }) {
-  if (opts.noguilds || opts.notags) return json({ tags: {} });
+  if (opts.noguilds || (opts.notags && !opts.chatbadge && !opts.chatcolor)) return json({ tags: {} });
   const main = canonName('r.name');
   const { results } = await env.DB.prepare(`SELECT ${main} AS main, json_extract(r.data, '$.guild') AS guild FROM rpg r
     WHERE json_extract(r.data, '$.guild.name') IS NOT NULL AND ${notHidden(main)} ORDER BY r.ts DESC LIMIT 5000`).all();

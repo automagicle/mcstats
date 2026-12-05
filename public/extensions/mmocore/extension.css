@@ -296,6 +296,7 @@
 .rpg-guild-row:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
 .rpg-guild { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rpg-guild strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpg-guild-id { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rpg-guild-tag { flex: none; padding: 1px 5px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; color: #fff; background: color-mix(in srgb, var(--c) 82%, #000); }
 .rpg-guild-heads { display: inline-flex; gap: 2px; margin-left: auto; }
 .rpg-guild-heads img { image-rendering: pixelated; }
@@ -305,6 +306,15 @@
 .rpg-wide-x.lb-scroll::-webkit-scrollbar { height: 4px; }
 .rpg-guilds th, .rpg-guilds td { white-space: nowrap; }
 .rpg-guilds .rpg-guild strong { min-width: 7em; }
+/* a third wide: the members' heads go under the guild's name, and the column names onto two lines (Avg / level) */
+.th-two { display: none; }
+[data-w="narrow"] .rpg-guilds .th-one { display: none; }
+[data-w="narrow"] .rpg-guilds .th-two { display: inline; }
+[data-w="narrow"] .rpg-guilds th { line-height: 1.25; vertical-align: bottom; }
+[data-w="narrow"] .rpg-guilds .rpg-guild { flex-wrap: wrap; row-gap: 4px; }
+[data-w="narrow"] .rpg-guilds .rpg-guild-heads { flex-basis: 100%; margin-left: 0; }
+.rpg-badge-guild { padding-left: 4px; }
+.rpg-guild-fact { display: inline-flex; align-items: center; gap: 6px; }
 .combat-bar + .tiles + .lay .card-title .tile-select + .tile-select { margin-left: 2px; }
 
 /* ---------- narrow screens ---------- */

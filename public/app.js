@@ -362,10 +362,30 @@ function teamName(node, ign) {
   if (r && teamUse.names) node.classList.add('team', `team-${r.team}`);
   const other = otherName(ign);
   if (other) node.title = other;
-  // a tag an extension puts after the name (the MMOCore extension: their guild's), but not in the chat log, where
-  // the game's own prefixes show
+  // a tag an extension puts after the name (the MMOCore extension: their guild's, a badge in its color), but not in
+  // the chat log, where the game's own prefixes show (chatNameTag has what the admins switched on there)
   const tag = node.classList.contains('msg-name') ? null : extensions('nameTag', ign).find(Boolean);
-  if (tag && !node.querySelector('.name-tag')) node.append(el('span', { class: 'name-tag', text: tag.text, title: tag.title || null }));
+  if (tag?.text && !node.querySelector('.name-tag')) node.append(nameTagNode(tag));
+  return node;
+}
+const nameTagNode = (tag) => el('span', { class: `name-tag${tag.color ? ' name-badge' : ''}`, text: tag.text, title: tag.title || null, style: tag.color ? `--c:${tag.color}` : null });
+
+// A name in the chat log, as an extension marks it there when the admins asked (the MMOCore extension: the guild's
+// badge before it, in place of the [TAG] the game puts there, and/or the name in the guild's color).
+function chatNameTag(node, ign) {
+  const tag = ign && extensions('nameTag', ign, 'chat').find(Boolean);
+  if (!tag) return node;
+  if (tag.tint && tag.color) { node.classList.add('name-tint'); node.style.setProperty('--tint', tag.color); }
+  if (tag.text) {
+    const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const game = `[${tag.text}]`;
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      if (!t.data.includes(game)) continue;
+      t.data = t.data.replace(game, '').replace(/^\s+/, '');
+      break;
+    }
+    node.prepend(nameTagNode(tag));
+  }
   return node;
 }
 
@@ -411,8 +431,10 @@ $('#name-toggle').addEventListener('click', (e) => {
 //   layout                 (not a hook: a property) the extension's places in the layout: { player: { after, sections },
 //                             <its page id>: { own: true, name, sections, tiles } } (see "layout" below; src/extensions.js
 //                             has the same for the Worker)
-//   nameTag(name)          -> { text, title? }|null  a small tag after a player's name wherever it's drawn (not the
-//                             chat log): the MMOCore extension's guild tags. Call rerenderNames() once they've loaded
+//   nameTag(name, where)   -> { text, title?, color?, tint? }|null  a small tag after a player's name wherever it's drawn
+//                             (a badge on `color` when it has one): the MMOCore extension's guild tags. In the chat log
+//                             where is 'chat': text (or none) is a badge before the name, tint colors the name in
+//                             `color`. Call rerenderNames() once they've loaded
 //   weaponRank(item)       -> number|null  where an item ranks as the weapon their 3D model holds (lower first;
 //                             the game's own run from 0 up); null leaves it to the page
 //   rosterColumn()         -> { key, title, plural, none, options: [[value, label]], label(value) }
@@ -4155,6 +4177,9 @@ const adminTag = () => el('span', { class: 'msg-name msg-admin', text: 'Admin', 
 
 function chatName(m) {
   if (m.via === 'admin') return adminTag();
+  return chatNameTag(chatNameNode(m), m.name);
+}
+function chatNameNode(m) {
   const parts = m.display
     ? swapParts(m.display, m.name).map((p) => (p.c ? el('span', { class: 'mc', style: mcStyle(p.c), text: p.t }) : p.t))
     : [m.name ? shownName(m.name) : 'Server'];

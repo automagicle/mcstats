@@ -83,6 +83,8 @@
     for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return PALETTE[h % PALETTE.length];
   }
+  // a guild's badge: its tag in white on the guild's color, as on the Guilds board and wherever a player's guild shows
+  const guildBadge = (g) => (g.tag ? el('span', { class: 'rpg-guild-tag', style: `--c:${colorOf('guild', g.name)}`, text: g.tag, title: g.name }) : null);
   // a class's own color (the game's, from its name) for its bars; gold for a class without one. Mixed a quarter of
   // the way to the text color, so a pale one (the game's aqua) still shows by day and a dark one by night.
   const classColor = (c) => (c?.color && /^#[0-9a-f]{6}$/i.test(c.color) ? `color-mix(in srgb, ${c.color} 75%, var(--ink))` : 'var(--rpg-amber)');
@@ -171,7 +173,7 @@
       const parts = [];
       if (p.class) parts.push(el('span', { class: 'rpg-badge rpg-badge-class' }, itemIcon(p.class.icon, 16), el('span', {}, ...classRun(p.class))));
       if (levelOf(p) != null) parts.push(el('span', { class: 'rpg-badge' }, el('span', { class: 'rpg-badge-k', text: 'Level' }), el('b', { text: num(p.level, 0) })));
-      if (p.guild?.name) parts.push(el('span', { class: 'rpg-badge', title: 'Guild' }, p.guild.tag ? el('span', { class: 'rpg-badge-k', text: `[${p.guild.tag}]` }) : null, el('span', { text: p.guild.name })));
+      if (p.guild?.name) parts.push(el('span', { class: 'rpg-badge rpg-badge-guild', title: 'Guild' }, guildBadge(p.guild), el('span', { text: p.guild.name })));
       box.replaceChildren(...parts);
       return true;
     });
@@ -273,7 +275,7 @@
       const unspent = POINTS.filter(([k]) => p.points?.[k] > 0);
       const facts = [];
       if (unspent.length) facts.push(['Unspent', el('span', { class: 'rpg-points' }, ...unspent.map(([k, label]) => el('span', { class: 'rpg-point' }, el('b', { text: num(p.points[k], 0) }), ` ${label}`)))]);
-      if (p.guild?.name) facts.push(['Guild', el('span', {}, p.guild.tag ? el('span', { class: 'muted', text: `[${p.guild.tag}] ` }) : null, p.guild.name)]);
+      if (p.guild?.name) facts.push(['Guild', el('span', { class: 'rpg-guild-fact' }, guildBadge(p.guild), p.guild.name)]);
       if (p.party?.length) {
         facts.push(['Party', el('span', { class: 'rpg-party' }, ...p.party.filter((n) => n.toLowerCase() !== name.toLowerCase()).map((n) =>
           el('span', { class: 'rpg-party-who' }, headImg(n, 16, { width: 16, height: 16 }), teamName(playerLink(el('a', { text: shownName(n) }), null, n), n))))]);
@@ -726,6 +728,9 @@
     if (window.ResizeObserver) new ResizeObserver(() => box.isConnected && fitRows(box)).observe(table);
     return box;
   };
+  // a column heading that goes onto two lines (and may be shortened) when its board is a third wide: the Guilds board
+  const twoLines = (full, top, bottom) => (bottom ? [el('span', { class: 'th-one', text: full }), el('span', { class: 'th-two' }, top, el('br'), bottom)] : [full]);
+  const splitOnce = (t) => { const i = t.indexOf(' '); return i < 0 ? [t, null] : [t.slice(0, i), t.slice(i + 1)]; };
   // a board whose columns may not fit (a narrow width in Admin → Layout & UI) scrolls left and right
   const wideX = (box) => { box.classList.add('rpg-wide-x'); return box; };
   // up to the Top levels board (when it's on the page), just under the top bar
@@ -928,14 +933,16 @@
       el('div', { class: 'card-head' }, el('div', { class: 'card-title card-title-stacked' }, el('h2', { text: 'Guilds' }),
         el('span', { class: 'card-sub', text: `${d.guilds.length} · pick one to see its members in Top levels` }))),
       wideX(rowsBox(el('table', { class: 'rpg-table rpg-guilds' },
-        el('thead', {}, el('tr', {}, el('th', { text: 'Guild' }), el('th', { class: 'num hide-sm', text: 'Average level' }),
-          el('th', { class: 'num hide-sm', text: 'Total level' }), anyMoney ? el('th', { class: 'num', text: moneyName('total') }) : null)),
+        el('thead', {}, el('tr', {}, el('th', { text: 'Guild' }), el('th', { class: 'num hide-sm' }, ...twoLines('Average level', 'Avg', 'level')),
+          el('th', { class: 'num hide-sm' }, ...twoLines('Total level', 'Total', 'level')),
+          anyMoney ? el('th', { class: 'num' }, ...twoLines(moneyName('total'), ...splitOnce(moneyName('total')))) : null)),
         el('tbody', {}, ...d.guilds.map((g) => {
           const members = d.players.filter((x) => x.guild === g.name);
           const tr = el('tr', { class: `rpg-guild-row${st.guild === g.name ? ' picked' : ''}`, tabindex: '0', title: `Show ${g.name}’s members in Top levels` },
             el('td', {}, el('div', { class: 'rpg-guild' },
-              g.tag ? el('span', { class: 'rpg-guild-tag', style: `--c:${colorOf('guild', g.name)}`, text: g.tag }) : el('i', { class: 'rpg-key', style: `--c:${colorOf('guild', g.name)}` }),
-              el('strong', { text: g.name }),
+              el('span', { class: 'rpg-guild-id' },
+                g.tag ? el('span', { class: 'rpg-guild-tag', style: `--c:${colorOf('guild', g.name)}`, text: g.tag }) : el('i', { class: 'rpg-key', style: `--c:${colorOf('guild', g.name)}` }),
+                el('strong', { text: g.name })),
               el('span', { class: 'rpg-guild-heads' }, ...members.slice(0, 6).map((x) => headImg(x.name, 14, { width: 14, height: 14, title: shownName(x.name) }))))),
             el('td', { class: 'num hide-sm', text: num(g.level, 0) }),
             el('td', { class: 'num hide-sm', text: num(members.reduce((t, x) => t + (x.level || 0), 0), 0) }),
@@ -1061,10 +1068,13 @@
 
   /* ---------- guild tags after players' names, wherever the dashboard draws them ---------- */
 
-  // { lower-case name: { text, title } }, loaded once (and again each 10 minutes); the names are drawn again then
+  // { lower-case name: { tag, guild } }, loaded once (and again each 10 minutes); the names are drawn again then.
+  // Around the site: a badge in the guild's color after the name (unless the admins turned tags off). In the chat log
+  // (where: 'chat'): only what the admins switched on there, the badge and/or the name in the guild's color.
   let tags = null, tagsAt = 0, tagsLoad = null;
-  function nameTag(ign) {
-    if (opts().noguilds || opts().notags) return null;
+  function nameTag(ign, where) {
+    const chat = where === 'chat';
+    if (opts().noguilds || (chat ? !opts().chatbadge && !opts().chatcolor : opts().notags)) return null;
     if ((!tags || Date.now() - tagsAt > 600_000) && !tagsLoad) {
       tagsLoad = api('/api/rpg/tags').then((d) => {
         const had = JSON.stringify(tags);
@@ -1074,7 +1084,9 @@
       }).catch(() => { tagsAt = Date.now(); tags ??= {}; }).finally(() => { tagsLoad = null; });
     }
     const t = tags?.[String(ign).toLowerCase()];
-    return t ? { text: t.tag, title: t.guild } : null;
+    if (!t) return null;
+    const color = colorOf('guild', t.guild);
+    return chat ? { text: opts().chatbadge ? t.tag : null, title: t.guild, color, tint: !!opts().chatcolor } : { text: t.tag, title: t.guild, color };
   }
 
   /* ---------- which weapon the 3D model holds ---------- */
