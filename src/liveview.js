@@ -35,6 +35,7 @@ import { siblingEnv } from './tenantenv.js';
 import { loadPerms } from './roles.js';
 import { json, ingestDenied } from './util.js';
 import { webChatOff } from './link.js';
+import { compareVersions } from './modupdate.js';
 
 const MAX_VIEWERS = 8;
 const MAX_PAGE_MESSAGE = 8 * 1024; // what the mod accepts from a page
@@ -49,19 +50,27 @@ const relay = (env) => env.LIVEVIEW.get(env.LIVEVIEW.idFromName('server'));
 const mayWatch = new Map(); // email -> when it was last found allowed to watch (for the asset burst only)
 const MAY_WATCH_MS = 20_000;
 
-// What the mod last said about Liveview on the server: { linked, version, live: { enabled, control,
-// viewer_key, control_key } | null, chat_off }. live is null when the mod is older than 2.0.0 or not connected.
-// chat_off: not connected because the server's admin turned web chat off, and the mod is older than 2.8.0 (those
-// don't open the connection Liveview's handshake goes over without web chat; src/link.js).
+// What the mod last said about Liveview on the server: { linked, version, edition, live: { enabled, control,
+// viewer_key, control_key } | null, chat_off, lv_off }. live is null when the mod is older than 2.0.0 or not connected.
+// Both of the others mean it isn't connected while its uploads say web chat is off (src/link.js webChatOff):
+//   chat_off  and its mod is older than 2.8.0, which doesn't open the connection Liveview's handshake goes over
+//             without web chat;
+//   lv_off    and its mod is 2.8.0 or newer, which opens that connection whenever liveview=true, web chat or not:
+//             so Liveview is switched off in its config (liveview=false), or it couldn't connect.
 async function serverState(env) {
-  const chat_off = webChatOff(env);
-  if (!env.LINK) return { linked: false, version: null, live: null, chat_off };
+  const off = webChatOff(env);
+  const split = (version) => {
+    const newer = (compareVersions(version, '2.8.0') ?? -1) >= 0;
+    return { chat_off: off && !newer, lv_off: off && newer };
+  };
+  if (!env.LINK) return { linked: false, version: null, edition: null, live: null, ...split(null) };
   try {
     const s = await (await link(env).fetch('https://link/status')).json();
-    return { linked: !!s.linked, version: s.version ?? null, live: s.linked ? s.liveview ?? null : null, chat_off: !s.linked && chat_off };
+    if (s.linked) return { linked: true, version: s.version ?? null, edition: s.edition ?? null, live: s.liveview ?? null, chat_off: false, lv_off: false };
+    return { linked: false, version: s.last_version ?? null, edition: s.edition ?? null, live: null, ...split(s.last_version) };
   } catch (err) {
     console.error('liveview state:', err.message);
-    return { linked: false, version: null, live: null, chat_off };
+    return { linked: false, version: null, edition: null, live: null, ...split(null) };
   }
 }
 
@@ -77,14 +86,16 @@ function grants(perms, email, live) {
   return { view, control: view && level === 'control' && !!live.control && !!perms.liveview_op };
 }
 
-// For the roles page: { linked, chat_off, access: { email: 'viewer' | 'control' } } as the server has it.
+// For the roles page: { linked, chat_off, lv_off, access: { email: 'viewer' | 'control' } } as the server has it.
 export async function serverAccess(env) {
   const s = await serverState(env);
-  return { linked: s.linked, chat_off: s.chat_off, access: s.live?.access || {} };
+  return { linked: s.linked, chat_off: s.chat_off, lv_off: s.lv_off, access: s.live?.access || {} };
 }
 
-// GET /api/liveview: { server: { linked, chat_off, version, liveview, control, keys: { viewer, control } }, may_control, view, control }
+// GET /api/liveview: { server: { linked, chat_off, lv_off, version, edition, liveview, control, keys: { viewer, control } }, may_control, view, control }
 //   server.chat_off  not connected because the server's admin turned web chat off on a mod older than 2.8.0
+//   server.lv_off    not connected, web chat off, on a mod from 2.8.0: Liveview is off in its config (serverState)
+//   server.version   the mod's version, connected now or last heard from; edition 'fabric', 'paper', 'forge' or null
 //   server.liveview  whether the server has Liveview at all (false: mod too old, or turned off)
 //   server.control   whether the server lets the dashboard run commands
 //   server.keys      which keys have been made in game
@@ -96,7 +107,9 @@ async function liveviewState(env, who) {
     server: {
       linked: s.linked,
       chat_off: s.chat_off,
+      lv_off: s.lv_off,
       version: s.version,
+      edition: s.edition,
       liveview: !!s.live?.enabled,
       old: s.linked && !s.live, // connected, but the mod doesn't know about Liveview (older than 2.0.0)
       control: !!s.live?.control,
@@ -130,6 +143,7 @@ async function unlock(request, env, url, who) {
 
   const s = await serverState(env);
   if (!s.linked && s.chat_off) return json({ error: 'The server’s admin has turned web chat off, and its mod needs 2.8.0 or newer for Liveview to work without it.', reason: 'off' }, 409);
+  if (!s.linked && s.lv_off) return json({ error: 'Liveview is switched off in the mod’s config on the server (liveview=false).', reason: 'off' }, 409);
   if (!s.linked) return json({ error: "The server isn't connected right now.", reason: 'offline' }, 503);
   if (!s.live?.enabled) return json({ error: 'Liveview is off on the server.', reason: 'off' }, 409);
   // the control key is a second step: watching comes first

@@ -149,7 +149,8 @@ async function rolesState(env, serverAccess) {
   return json({
     users: [...users.values()].sort((a, b) => ((order[a.role] ?? 3) - (order[b.role] ?? 3)) || a.email.localeCompare(b.email)),
     linked: !!serverAccess?.linked,
-    chat_off: !!serverAccess?.chat_off, // not connected because web chat is turned off on the server
+    chat_off: !!serverAccess?.chat_off, // not connected because web chat is turned off on the server (mod before 2.8.0)
+    lv_off: !!serverAccess?.lv_off, // not connected, web chat off, mod from 2.8.0: Liveview is off in its config
     roles: ROLES,
   });
 }

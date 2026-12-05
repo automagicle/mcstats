@@ -286,6 +286,30 @@ describe('web chat turned off on the server', () => {
     expect(await me(s, s.cookie)).toMatchObject({ off: false });
   });
 
+  it('a mod from 2.8.0 that isn\'t connected with web chat off has Liveview off in its config, and is told so', async () => {
+    const s = await makeServer('chat-off-lvoff');
+    const key = await newKey(s);
+    const up = await SELF.fetch(`${ORIGIN}/api/ingest/online`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-MCS-Web-Chat': 'off', 'User-Agent': 'mcstats-chat/2.11.0 (Minecraft 26.2) Paper' },
+      body: JSON.stringify({ players: [] }),
+    });
+    expect(up.status).toBe(200);
+    // the version reaches ServerLink in the background
+    let live;
+    for (let i = 0; i < 50; i++) {
+      live = await (await call(`/${s.slug}/api/liveview`, { cookie: s.cookie })).json();
+      if (live.server.version) break;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(live.server).toMatchObject({ linked: false, chat_off: false, lv_off: true, version: '2.11.0', edition: 'paper' });
+    const unlock = await call(`/${s.slug}/api/liveview/unlock`, { method: 'POST', cookie: s.cookie, body: { level: 'viewer', key: 'whatever' } });
+    expect(unlock.status).toBe(409);
+    expect(await unlock.json()).toMatchObject({ reason: 'off', error: expect.stringContaining('liveview=false') });
+    const roles = await (await call(`/${s.slug}/api/admin/roles`, { cookie: s.cookie })).json();
+    expect(roles).toMatchObject({ linked: false, chat_off: false, lv_off: true });
+  });
+
   it('a 2.8.0 mod connects for Liveview only: chat is refused, Liveview works', async () => {
     const s = await makeServer('chat-off-live');
     const key = await newKey(s);
@@ -317,5 +341,47 @@ describe('web chat turned off on the server', () => {
     const admin = await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json();
     expect(admin.link).toMatchObject({ linked: true, off: true, chat_off: true });
     sock.close();
+  });
+});
+
+describe('testing the mod connection (Admin → Connections)', () => {
+  const online = (key) => SELF.fetch(`${ORIGIN}/api/ingest/online`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-MCS-Web-Chat': 'off' },
+    body: JSON.stringify({ players: [] }),
+  });
+  const test = (s, cookie = s.cookie) => call(`/${s.slug}/api/admin?season=1`, { method: 'POST', cookie, body: { action: 'link.test' } });
+
+  it('passes on the uploads alone, with web chat off and no live link', async () => {
+    const s = await makeServer('link-test-up');
+    const key = await newKey(s);
+    expect((await online(key)).status).toBe(200);
+    const res = await test(s);
+    expect(res.status).toBe(200);
+    const t = await res.json();
+    expect(t.uploads).toMatchObject({ ok: true, path: '/api/ingest/online' });
+    expect(t.probe).toMatchObject({ ok: false });
+    expect(t.link).toMatchObject({ linked: false, off: true });
+    // the admin page shows the uploads arriving too
+    const admin = await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json();
+    expect(admin.uploads.ago).toBeLessThan(5);
+  });
+
+  it('waits for the mod\'s next upload when it hasn\'t heard one lately', async () => {
+    const s = await makeServer('link-test-wait');
+    const key = await newKey(s);
+    const pending = test(s);
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await online(key)).status).toBe(200);
+    const t = await (await pending).json();
+    expect(t.uploads).toMatchObject({ ok: true });
+  });
+
+  it('is for the server\'s admins only', async () => {
+    const s = await makeServer('link-test-who');
+    expect((await test(s, await viewerCookie(s))).status).toBe(403);
+    expect((await test(s, `${await viewerCookie(s)}; ${await accountCookie('stranger@example.org')}`)).status).toBe(403);
+    expect((await addMember(s, 'member@example.org')).status).toBe(200);
+    expect((await test(s, `${await viewerCookie(s)}; ${await accountCookie('member@example.org')}`)).status).toBe(403);
   });
 });

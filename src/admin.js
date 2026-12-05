@@ -125,6 +125,12 @@ export async function adminState(env, season) {
     uncounted: uncounted.results,
     deleted: deleted.results,
     link,
+    // the mod's uploads (chat, stats, who's online every 20 seconds), which arrive whatever web chat is set to:
+    // ago is seconds since the last one this object saw (null since it started), last_at the last one stored
+    uploads: await (async () => {
+      const h = env.MOD_HEARD ? await env.MOD_HEARD(0) : null;
+      return { ago: h ? Math.round((Date.now() - h.at) / 1000) : null, last_at: Number(env.LAST_UPLOAD_AT) || null };
+    })(),
     // a newer mod to install, with what changed (src/modupdate.js), for the edition the server needs (modEdition)
     mod_update: modUpdate(link?.last_version, undefined, link?.minecraft, ed.edition),
     mod_edition: ed,
@@ -388,9 +394,24 @@ const ACTIONS = {
   async 'gaps.fill'(db, b, season, env) {
     return json({ ok: true, gaps: await fillGaps(env, Math.floor(Date.now() / 1000)) });
   },
-  // a round trip to the server mod that shows nothing in game (src/link.js)
+  // Tests the whole mod connection, nothing shown in game: { probe, link, uploads, server_up, quiet }.
+  //   uploads    whether the mod is getting uploads in: { ok, ago (seconds), path } when one arrived in the last 25 seconds
+  //              or within 30 seconds of asking (it sends who's online every 20, web chat on or off), else
+  //              { ok: false, last_at (unix seconds of the last one we know of, or null) }
+  //   probe      a round trip over the web chat connection (src/link.js), when that's open
+  //   server_up  whether the status ping found the server online in the last five minutes (null: no recent ping)
   async 'link.test'(db, b, season, env) {
-    return json({ ok: true, probe: await linkProbe(env), link: await linkStatus(env) });
+    const [heard, probe] = await Promise.all([env.MOD_HEARD ? env.MOD_HEARD(30_000) : null, linkProbe(env)]);
+    const link = await linkStatus(env);
+    const now = Date.now();
+    const uploads = heard && now - heard.at < 60_000
+      ? { ok: true, ago: Math.max(0, Math.round((now - heard.at) / 1000)), path: heard.path }
+      : { ok: false, last_at: Number(env.LAST_UPLOAD_AT) || null };
+    const snap = await env.DB.prepare('SELECT ts, up FROM snapshots ORDER BY ts DESC LIMIT 1').first().catch(() => null);
+    const server_up = snap && now / 1000 - snap.ts <= 300 ? !!snap.up : null;
+    // the mod's silent while the server is up: most often a jar for the wrong software (what to download instead)
+    const quiet = !uploads.ok && server_up && !link?.linked ? { ...modEdition(env, link), jars: modJars(link?.minecraft) } : null;
+    return json({ ok: true, probe, link, uploads, server_up, quiet });
   },
   // credit a death to a player (it then counts as their kill), or to no one with killer: null
   async 'death.attribute'(db, b) {

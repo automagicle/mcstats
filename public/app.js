@@ -8855,7 +8855,9 @@ function renderRoles() {
     }
   };
   const serverCell = (u) => {
-    if (!d.linked) return d.chat_off
+    if (!d.linked) return d.lv_off
+      ? el('span', { class: 'muted', text: 'Liveview off', title: 'Liveview is switched off in the mod’s config on the server: set liveview=true in mcstats-chat.properties' })
+      : d.chat_off
       ? el('span', { class: 'muted', text: 'web chat off', title: 'The server’s admin turned web chat off (web_chat=false in the mod’s config), and its mod needs 2.8.0 or newer for Liveview to work without it' })
       : el('span', { class: 'muted', text: 'server off' });
     if (u.server === 'control') return el('span', { class: 'role-server control', text: 'Watch and control', title: 'The Minecraft server lets this account watch and use controls' });
@@ -9847,37 +9849,70 @@ function renderAdmin() {
       }), gapNote));
   };
 
-  // the server mod's web chat connection: how it is now, and what it's done lately
+  // The server mod's connection, both halves: its uploads (chat, stats, who's online every 20 seconds, whatever web chat
+  // is set to) and its live link (web chat into the game, and Liveview's handshake). Test checks the whole thing.
   const linkCard = () => {
-    const l = d.link;
+    const l = d.link, up = d.uploads || {};
     const secs = (n) => (n == null ? '–' : n < 90 ? `${n}s` : n < 5400 ? `${Math.round(n / 60)} min` : `${(n / 3600).toFixed(1)} h`);
-    const linkNote = el('span', { class: 'muted adm-gap-note', text: admin.linkNote || '' });
-    return card('Web chat connection', 'the server mod’s link for messages sent from here',
-      !l ? empty('Couldn’t be checked.') : el('div', {},
-        el('div', { class: 'adm-link-now' },
-          el('span', { class: `adm-link-dot${l.linked ? ' up' : ''}` }),
-          el('strong', { text: l.linked && l.off ? 'Connected, web chat off' : l.linked ? 'Connected' : l.off ? 'Turned off on the server' : 'Not connected' }),
-          el('span', { class: 'muted', text: l.linked && l.off
-            ? `mod ${l.version || '(version unknown)'} · web_chat=false in the mod’s config: Liveview works, but messages from here can’t reach the game until it’s set back to true`
-            : l.linked
-            ? `mod ${l.version || '(version unknown)'}${l.version && !d.mod_update ? ' (the newest)' : ''}${l.connected_ago != null ? ` · connected ${secs(l.connected_ago)} ago` : ''} · last heard ${secs(l.heard_ago)} ago`
-            : l.off ? 'web_chat=false in the mod’s config: the mod still uploads chat and stats, but messages can’t reach the game until it’s set back to true, and Liveview needs mod 2.8.0 or newer'
-            : 'messages can’t reach the game until the mod reconnects' })),
-        el('div', { class: 'adm-form' }, button('Test connection', async () => {
-          linkNote.textContent = 'Testing…';
-          try {
-            const { probe, link } = await adminPost({ action: 'link.test' });
-            admin.linkNote = probe.ok ? `The mod answered in ${probe.ms} ms. Nothing was shown in game.`
-              : `No answer from the mod (${probe.why}).`;
-            d.link = link;
-          } catch (err) {
-            admin.linkNote = err.message;
-          }
-          renderAdmin();
-        }), linkNote),
-        l.log?.length ? el('ul', { class: 'adm-list adm-scroll' }, ...l.log.slice().reverse().map((e) => el('li', {},
+    const sinceTs = (ts) => (ts ? secs(Math.max(0, Math.round(nowSec() - ts))) : null);
+    // 2.8.0 and newer open the live link for Liveview even with web chat off
+    const newer = (v) => { const m = /^(\d+)\.(\d+)/.exec(v || ''); return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 8)); };
+    const version = l?.version || l?.last_version;
+    const row = (on, title, text) => el('div', { class: 'adm-link-now' },
+      el('span', { class: `adm-link-dot${on === true ? ' up' : on === null ? ' unsure' : ''}` }), el('strong', { text: title }), el('span', { class: 'muted', text }));
+
+    // the uploads: heard in the last minute counts as arriving (the who's-online report comes every 20 seconds)
+    const lastUp = up.ago != null ? up.ago : up.last_at ? Math.round(nowSec() - up.last_at) : null;
+    const arriving = lastUp != null && lastUp < 75;
+    const uploads = row(arriving ? true : lastUp == null ? null : false, arriving ? 'Uploads arriving' : lastUp == null ? 'No uploads yet' : 'Uploads stopped',
+      arriving ? `chat, stats and who’s online · last ${secs(lastUp)} ago${version ? ` · mod ${version}` : ''}`
+        : lastUp == null ? 'nothing from the mod yet: once it’s installed with this server’s key, it sends who’s online every 20 seconds'
+        : `last one ${sinceTs(up.last_at) || secs(lastUp)} ago: the server is off, or the mod isn’t running`);
+
+    // the live link
+    const live = !l ? row(null, 'Live link', 'couldn’t be checked')
+      : l.linked && l.off ? row(true, 'Live link connected, web chat off', 'web_chat=false in the mod’s config: Liveview works, but messages from here can’t reach the game until it’s set to true')
+      : l.linked ? row(true, 'Live link connected', `web chat and Liveview${l.connected_ago != null ? ` · connected ${secs(l.connected_ago)} ago` : ''} · last heard ${secs(l.heard_ago)} ago`)
+      : l.off && newer(version) ? row(false, 'Live link closed', 'web chat is off and Liveview is off in the mod’s config (web_chat=false, liveview=false), so it isn’t needed: uploads still work. Set liveview=true for Liveview, web_chat=true for chat from here')
+      : l.off ? row(false, 'Live link closed', `web_chat=false in the mod’s config: uploads still work, but messages can’t reach the game, and Liveview needs mod 2.8.0 or newer${version ? ` (it runs ${version})` : ''}`)
+      : row(false, 'Live link not connected', arriving ? 'uploads arrive, but web chat and Liveview wait until the mod reconnects (it retries by itself)' : 'web chat and Liveview wait until the mod reconnects');
+
+    const result = el('div', { class: 'adm-link-result', role: 'status' }, ...(admin.linkResult || []));
+    const test = button('Test connection', async () => {
+      admin.linkResult = [el('span', { class: 'muted', text: 'Testing… this waits up to 30 seconds for the mod’s next upload.' })];
+      result.replaceChildren(...admin.linkResult);
+      test.disabled = true;
+      try {
+        const t = await adminPost({ action: 'link.test' });
+        const lines = [];
+        const line = (ok, text, ...more) => lines.push(el('p', { class: `adm-link-line ${ok ? 'ok' : ok === null ? 'unsure' : 'bad'}` }, el('span', { class: 'adm-link-mark', text: ok ? '✓' : ok === null ? '–' : '✕', 'aria-hidden': 'true' }), el('span', {}, text, ...more)));
+        if (t.uploads.ok) line(true, `Uploads: the mod sent one ${t.uploads.ago ? `${t.uploads.ago}s ago` : 'just now'}.`);
+        else line(false, `Uploads: nothing from the mod in 30 seconds${t.uploads.last_at ? ` (the last was ${sinceTs(t.uploads.last_at)} ago)` : ''}.`);
+        const ln = t.link;
+        if (t.probe.ok) line(true, `Live link: the mod answered in ${t.probe.ms} ms${ln?.off ? ' (web chat is off, Liveview works)' : ''}. Nothing was shown in game.`);
+        else if (ln?.off && newer(ln?.last_version)) line(null, 'Live link: closed, because web chat and Liveview are both off in the mod’s config. That’s fine if you don’t use them.');
+        else if (ln?.off) line(false, 'Live link: closed, because web chat is off and this mod is older than 2.8.0.');
+        else line(false, `Live link: no answer (${t.probe.why}).`);
+        if (t.server_up === true) line(true, 'Server: online, by its status check.');
+        else if (t.server_up === false) line(false, 'Server: offline, by its status check.');
+        if (t.quiet) {
+          const ed = t.quiet.edition && MOD_EDS[t.quiet.edition];
+          line(false, `The server is up but the mod is silent. Most often that’s a jar for the wrong software${ed ? `: this server runs ${ed.name}${editionWhy(t.quiet)}, so it needs the ${ed.kind}` : ''}. Download: `, ...editionLinks(t.quiet.jars, t.quiet.edition));
+        } else if (!t.uploads.ok && t.server_up !== true) line(null, 'If the server is running, check its log for lines starting with [mcstats].');
+        admin.linkResult = lines;
+        d.link = ln;
+        if (t.uploads.ok) d.uploads = { ...(d.uploads || {}), ago: t.uploads.ago };
+      } catch (err) {
+        admin.linkResult = [el('span', { class: 'muted', text: err.message })];
+      }
+      renderAdmin();
+    });
+    return card('Mod connection', 'what the server mod sends, and its live link for web chat and Liveview',
+      el('div', {}, uploads, live,
+        el('div', { class: 'adm-form' }, test), result,
+        l?.log?.length ? el('ul', { class: 'adm-list adm-scroll' }, ...l.log.slice().reverse().map((e) => el('li', {},
           el('span', { class: 'adm-main', text: e.what }), el('span', { class: 'muted adm-when', text: `${secs(e.ago)} ago` }))))
-          : empty('Nothing has happened to it lately.')));
+          : empty('Nothing has happened to the live link lately.')));
   };
 
   // every jar the site has, by edition (the Fabric mod, the Paper plugin or the Forge mod), Minecraft version and mod version,

@@ -62,7 +62,31 @@ export class Tenant extends DurableObject {
   }
 
   serverEnv(extra = {}) {
-    return tenantEnv(this.env, this.tenant, this.db, this.settings, extra);
+    return tenantEnv(this.env, this.tenant, this.db, this.settings, { MOD_HEARD: (wait) => this.modHeard(wait), ...extra });
+  }
+
+  // When the mod last got an upload in (any of /api/ingest/*), kept in memory only: { at (ms), path }, or null since
+  // this object started. It sends who's online every 20 seconds whatever its settings, web chat off included, so
+  // Admin → Connections' test (src/admin.js link.test) can tell the mod is alive without the web chat connection.
+  // modHeard(wait) answers at once if it was heard in the last 25 seconds, otherwise waits up to `wait` ms for the
+  // next upload; null if none came.
+  noteHeard(path) {
+    this.heard = { at: Date.now(), path };
+    const waiting = this.heardWaiters || [];
+    this.heardWaiters = [];
+    for (const done of waiting) done(this.heard);
+  }
+  modHeard(wait = 0) {
+    if (this.heard && Date.now() - this.heard.at < 25_000) return Promise.resolve(this.heard);
+    if (!wait) return Promise.resolve(this.heard || null);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.heardWaiters = (this.heardWaiters || []).filter((f) => f !== done);
+        resolve(null);
+      }, wait);
+      const done = (h) => { clearTimeout(timer); resolve(h); };
+      (this.heardWaiters ||= []).push(done);
+    });
   }
 
   // Whether the once-a-minute check has anything to go on: an address to ping, or the server mod, which
@@ -653,6 +677,7 @@ export class Tenant extends DurableObject {
       const auth = request.headers.get('Authorization') || '';
       const { ok, paused } = await this.verifyKey(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
       if (!ok) return json({ error: 'unauthorized' }, 401);
+      this.noteHeard(url.pathname);
       this.noteWebChat(request.headers.get('X-MCS-Web-Chat'));
       this.noteAgent(request.headers.get('User-Agent'));
       // while the server's old data is being copied in, uploads wait (the mod keeps them and tries again)

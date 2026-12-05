@@ -416,7 +416,7 @@ note that it is not saved yet; everyone else still sees the saved layout. It is 
 ### Chat and deaths
 
 **Done right away**: the deaths left out of Combat and the deleted chat messages (so either can be undone), filling
-gaps, and testing the web chat connection. Admins can also right-click a chat line or a death: **Delete message**
+gaps, and testing the mod's connection. Admins can also right-click a chat line or a death: **Delete message**
 takes it out of the chat log (and Combat), and **Don't count in combat** leaves a death out of Combat while the chat
 log keeps it. Shift + right-click opens the browser's own menu. Deleted lines are kept in `deleted_chat` and come
 back with Restore; a copy the mod resends stays out.
@@ -451,7 +451,15 @@ with the team they were on then: their playtime in the by-team charts and their 
 show the team they're on now). Each player's row opens an editor of their earlier teams, oldest first, with a bar of
 the season in the teams' colors: move the moment a stretch ended (to the minute), change which team (or no team)
 they were on in it, add a stretch, or remove one. Removing the earlier team makes the new one count for everything.
-The web chat connection card shows the server mod's link and tests it. When the server's admin has switched web chat
+The Mod connection card shows both halves of the server mod's connection: its uploads (chat, stats, and who's online,
+sent every 20 seconds whatever web chat is set to) and its live link (web chat and Liveview's handshake). **Test
+connection** checks all of it with nothing shown in game: it waits up to 30 seconds for the mod's next upload (the
+Tenant notes each one in memory, `modHeard()` in src/tenant.js), sends a round trip over the live link when it's open,
+and says whether the status check finds the server up; with the server up and the mod silent it offers the jar for
+the server's software, since a jar for the wrong edition is the usual cause. So a server with web chat off can still
+be tested. With web chat off and the live link closed on a mod from 2.8.0, Liveview is off in its config too
+(`liveview=false`), and the card and the Liveview tab say that, with the steps to turn it on (`lv_off` in
+src/liveview.js), rather than that the mod is too old. When the server's admin has switched web chat
 off in the mod's config (`web_chat=false`), mods from 2.8.0 still open that link for Liveview and say so when they
 connect (`X-MCS-Web-Chat: off`; the card shows "Connected, web chat off", and ServerLink refuses chat with reason
 `off`). Older mods never open it, but from 2.7.0 say so with each upload (`X-MCS-Web-Chat: off`). The card, the Chat log's message box, Liveview and the Discord bot's status then say web chat

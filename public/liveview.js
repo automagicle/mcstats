@@ -3801,7 +3801,23 @@ let retryDelay = 2000;
 let lastStatus = null;
 
 const code = (text) => Object.assign(document.createElement('code'), { textContent: text });
-// What the card says for each thing that can be in the way. `text` is a list of strings and nodes.
+const para = (...kids) => { const p = document.createElement('p'); p.append(...kids); return p; };
+// Numbered steps; each step is a list of strings and nodes.
+const steps = (...items) => {
+  const ol = document.createElement('ol');
+  ol.className = 'lv-gate-steps';
+  for (const item of items) { const li = document.createElement('li'); li.append(...item); ol.append(li); }
+  return ol;
+};
+// The mod's settings file on the server: the Paper plugin keeps it in its plugin folder, the mods in config/.
+const configFile = (a) => (a?.server?.edition === 'paper' ? 'plugins/mcstats/mcstats-chat.properties' : 'config/mcstats-chat.properties');
+// After the connection is open: the key, or letting the account in by name. Shared by the cards that end in it.
+const keySteps = [
+  ['In game, as an operator (or from the server console), run ', code('/liveview key viewer'), '. The game shows the key once: click it to copy.'],
+  ['Come back here and enter it. Or skip the key: the operator runs ', code('/liveview access viewer'), ' followed by your mcstats account’s email, and this page opens by itself.']
+];
+// What the card says for each thing that can be in the way. `text` is a list of strings and nodes, or a function
+// of the last answer from /api/liveview that returns one.
 const GATES = {
   checking: { title: 'Liveview', text: ['Checking the server…'] },
   forbidden: { title: 'This account can’t use Liveview', text: ['A super admin can allow it on the dashboard, under Admin, then Roles.'] },
@@ -3814,22 +3830,44 @@ const GATES = {
   },
   old: {
     title: 'The server’s mod is too old',
-    text: ['Liveview needs version 2.0.0 or newer of the mcstats mod on the Minecraft server.'],
+    text: (a) => ['Liveview needs version 2.0.0 or newer of the mcstats mod on the Minecraft server.' + (a?.server?.version ? ' It’s running ' + a.server.version + '.' : '')],
     retry: true
   },
+  // web chat is off and the mod is older than 2.8.0, which only opens Liveview's connection along with web chat
   chatOff: {
-    title: 'Web chat is off on the server',
-    text: ['The server’s admin switched web chat off (', code('web_chat=false'), ' in ', code('config/mcstats-chat.properties'), '), and this version of the mod doesn’t open Liveview’s connection without it. Updating the mod to 2.8.0 or newer fixes that, or set ', code('web_chat=true'), '.'],
+    title: 'The server’s mod needs an update for Liveview',
+    text: (a) => [
+      para('Web chat is switched off on the server (', code('web_chat=false'), '), and ', a?.server?.version ? 'mod ' + a.server.version : 'this version of the mod', ' only opens Liveview’s connection along with web chat. Either:'),
+      steps(['Update the mod to 2.8.0 or newer (the download is under Admin, then Mod and commands). Web chat can stay off.'],
+        ['Or set ', code('web_chat=true'), ' in ', code(configFile(a)), '. Saved changes are picked up within a few seconds.'])
+    ],
     retry: true
   },
+  // not connected, web chat off, and a mod from 2.8.0, which connects for Liveview whenever liveview=true
+  lvOff: {
+    title: 'Liveview is switched off on the server',
+    text: (a) => [
+      para('The server is running mcstats ', a?.server?.version || 'mod', ', which works with web chat off, but Liveview itself is turned off in its settings, so it isn’t connected for Liveview. To turn it on:'),
+      steps(['On the Minecraft server, open ', code(configFile(a)), ' and set ', code('liveview=true'), '. Saved changes are picked up within a few seconds, with no restart. Web chat can stay off.'], ...keySteps),
+      para('If it already says ', code('liveview=true'), ', the mod couldn’t reach the dashboard: the server’s log says why, and says “Connected to the dashboard for Liveview” once it works.')
+    ],
+    retry: true
+  },
+  // connected, but liveview=false in the mod's config
   off: {
-    title: 'Liveview is off on the server',
-    text: ['It’s switched off in the mod’s settings: ', code('liveview=false'), ' in ', code('config/mcstats-chat.properties'), '.'],
+    title: 'Liveview is switched off on the server',
+    text: (a) => [
+      para('The server is connected, but Liveview is turned off in the mod’s settings. To turn it on:'),
+      steps(['On the Minecraft server, open ', code(configFile(a)), ' and set ', code('liveview=true'), '. Saved changes are picked up within a few seconds, with no restart.'], ...keySteps)
+    ],
     retry: true
   },
   noKey: {
     title: 'No viewer key yet',
-    text: ['An operator makes one in game with ', code('/liveview key viewer'), '. The game shows it to them once; enter it here to start watching.'],
+    text: [
+      para('Liveview is on, but the Minecraft server decides who may watch, and nobody has made a viewer key yet.'),
+      steps(...keySteps)
+    ],
     retry: true
   },
   key: {
@@ -3839,17 +3877,21 @@ const GATES = {
   }
 };
 let gateKind = null;
+let gateSaid = '';
 function showGate(kind) {
   const g = GATES[kind];
-  if (gateKind !== kind) {
+  const text = typeof g.text === 'function' ? g.text(access) : g.text;
+  // the same card isn't redrawn on every check unless what it says changed (a typed key and focus stay put)
+  const said = kind + '|' + (access?.server?.version || '') + '|' + (access?.server?.edition || '');
+  if (gateSaid !== said) {
+    gateSaid = said;
     gateKind = kind;
     gateTitle.textContent = g.title;
-    gateText.replaceChildren(...g.text);
+    gateText.replaceChildren(...text);
     gateForm.hidden = !g.form;
     gateRetry.hidden = !g.retry;
     gateError.textContent = '';
   }
-  if (kind === 'old' && access && access.server.version) gateText.replaceChildren(g.text[0] + ' It’s running ' + access.server.version + '.');
   gate.hidden = false;
   app.hidden = true;
   root.classList.add('lv-gated'); // the sections, the controls button and the status only make sense once the view is open
@@ -3858,7 +3900,7 @@ function showGate(kind) {
 
 function gateFor(a) {
   if (a.forbidden) return 'forbidden';
-  if (!a.server.linked) return a.server.chat_off ? 'chatOff' : 'offline';
+  if (!a.server.linked) return a.server.lv_off ? 'lvOff' : a.server.chat_off ? 'chatOff' : 'offline';
   if (a.server.old) return 'old';
   if (!a.server.liveview) return 'off';
   if (!a.server.keys.viewer) return 'noKey';
@@ -3899,6 +3941,7 @@ async function openView() {
       return;
     }
     gateKind = null;
+    gateSaid = '';
     gate.hidden = true;
     app.hidden = false;
     root.classList.remove('lv-gated');

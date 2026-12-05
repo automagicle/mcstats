@@ -2023,6 +2023,14 @@ a.pcb-who:hover { text-decoration: underline; }
 .adm-link-now { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 14px; }
 .adm-link-dot { width: 9px; height: 9px; background: var(--critical); }
 .adm-link-dot.up { background: var(--good); }
+.adm-link-dot.unsure { background: var(--muted); }
+.adm-link-result { display: grid; gap: 4px; margin: 4px 0 10px; font-size: 13px; line-height: 1.45; }
+.adm-link-result:empty { display: none; }
+.adm-link-line { margin: 0; display: flex; gap: 8px; align-items: baseline; color: var(--ink-2); }
+.adm-link-mark { flex: none; width: 1em; font-weight: 700; text-align: center; }
+.adm-link-line.ok .adm-link-mark { color: var(--good); }
+.adm-link-line.bad .adm-link-mark { color: var(--critical); }
+.adm-link-line.unsure .adm-link-mark { color: var(--muted); }
 
 /* admin: the teams. On a narrow page the table keeps its columns and the wrap scrolls,
    instead of crushing the name fields (the admin column breaks long words anywhere). */
@@ -2230,7 +2238,11 @@ a.pcb-who:hover { text-decoration: underline; }
 /* the gate: what's in the way of watching */
 .lv-gate { max-width: 480px; margin: 36px auto; padding: 22px 22px 24px; display: grid; gap: 10px; justify-items: start; }
 .lv-gate h2 { font-size: 16px; }
-.lv-gate-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.lv-gate-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); display: grid; gap: 8px; }
+.lv-gate-text p { margin: 0; }
+.lv-gate-steps { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.lv-gate-steps li::marker { color: var(--muted); font-weight: 600; }
+.lv-gate-text code { white-space: normal; overflow-wrap: anywhere; }
 .lv-gate code, .lv-dialog code, .lv-console-hint code { font-family: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface-2); padding: 1px 5px; white-space: nowrap; }
 .lv-gate-form { width: 100%; margin-top: 4px; }
 .lv-gate-form .adm-input, .lv-dialog .adm-input { flex: 1 1 200px; padding: 6px 8px; font-size: 14px; }

@@ -22,7 +22,15 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Website
+
+- Liveview no longer says a server's mod is too old when it's 2.8.0 or newer and web chat is off: it says Liveview is
+  switched off in the mod's settings, with the steps to turn it on and let you in (set `liveview=true`, then
+  `/liveview key viewer` or `/liveview access viewer` with your email). The other Liveview cards that wait on the
+  server give numbered steps too.
+- Admin → Connections: the card is now **Mod connection**, showing the mod's uploads as well as its live link, and
+  **Test connection** checks the whole connection, so a server with web chat turned off can be tested too. When the
+  server is up but the mod is silent, the test offers the jar for the server's software.
 
 ## 2026-12-04
 
