@@ -3259,7 +3259,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-motion .home-end > * { transform: translateY(calc((1 - var(--p, 1)) * 30px)); opacity: var(--p, 1); }
 @media (prefers-reduced-motion: reduce) { .home-nav-line { transition: none; } }
 
-/* ---- Our partners: a banner per partner server, the whole banner a link to its page ----
+/* ---- Our partners: a banner per partner server; a click anywhere on it opens the server's mcstats page ----
    The server's own art is small (64px), so the banner shows it the game's way: scaled up with the pixels kept square,
    a mosaic of its colours across the whole strip, and the art itself crisp on the left. The strip is the server's own
    colours whatever the theme, like the footer's world, so its words are always light on dark. */
@@ -3271,21 +3271,37 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 }
 .home-partner-art {
   position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(90deg, rgba(18, 8, 34, 0.94) 0%, rgba(18, 8, 34, 0.82) 38%, rgba(18, 8, 34, 0.25) 72%, rgba(18, 8, 34, 0.05)),
+  background: linear-gradient(90deg, rgba(18, 8, 34, 0.94) 0%, rgba(18, 8, 34, 0.86) 52%, rgba(18, 8, 34, 0.3) 80%, rgba(18, 8, 34, 0.05)),
     var(--art) 50% 38% / cover no-repeat;
   image-rendering: pixelated; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .home-partner-icon { flex: none; width: 128px; height: 128px; image-rendering: pixelated; box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
-.home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 46ch; }
-.home-partner-name { font: 400 52px/0.95 var(--px-40); letter-spacing: 0.01em; text-shadow: 4px 4px 0 #000; }
-.home-partner-about { font-size: 15.5px; line-height: 1.5; color: #ddd3f2; }
-.home-partner-go { margin-top: 6px; padding: 7px 16px; font-size: 14.5px; font-weight: 650; color: #fff; background: rgba(255, 255, 255, 0.12); box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff; }
+.home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 60ch; }
+.home-partner-name { margin: 0; font: 400 52px/0.95 var(--px-40); letter-spacing: 0.01em; text-shadow: 4px 4px 0 #000; }
+/* the name is the banner's link to the server's mcstats page, stretched over the whole banner so a click anywhere opens it */
+.home-partner-link { color: inherit; text-decoration: none; outline: none; }
+.home-partner-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.home-partner-about { margin: 0; font-size: 15.5px; line-height: 1.55; color: #ddd3f2; }
+/* the addresses to join from, Java and Eagler (the browser client), each with its label */
+/* above the stretched link, so the addresses can be selected and copied */
+.home-partner-ips { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 12px; cursor: text; }
+.home-partner-ip { display: inline-flex; align-items: baseline; gap: 8px; padding: 5px 10px; background: rgba(0, 0, 0, 0.35); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18); font-size: 13.5px; }
+.home-partner-ip > span { color: #b9a9dc; }
+.home-partner-ip code { font: 600 14px/1.2 var(--font); color: #fff; overflow-wrap: anywhere; }
+.home-partner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 6px; }
+/* the listing on eaglercraft.com: a second, plainer link, above the stretched one */
+.home-partner-more { position: relative; z-index: 2; font-size: 14.5px; font-weight: 600; color: #ddd3f2; text-decoration: underline; text-underline-offset: 3px; }
+.home-partner-more:hover { color: #fff; }
+.home-partner-more:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
+.home-partner-go { padding: 7px 16px; font-size: 14.5px; font-weight: 650; color: #fff; background: rgba(255, 255, 255, 0.12); box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff; }
 /* pointing at it, the banner rises a step and the mosaic drifts in, so it reads as something to click */
-.home-partner:hover, .home-partner:focus-visible { transform: translate(-2px, -2px); }
-.home-partner:hover .home-partner-art, .home-partner:focus-visible .home-partner-art { transform: scale(1.04); }
-.home-partner:hover .home-partner-go, .home-partner:focus-visible .home-partner-go { background: #fff; color: #1a1030; }
-.home-partner:active { transform: none; }
-.home-partner:focus-visible { outline: 3px solid var(--series-1); outline-offset: 6px; }
+.home-partner:hover, .home-partner:has(.home-partner-link:focus-visible) { transform: translate(-2px, -2px); }
+.home-partner:hover .home-partner-art, .home-partner:has(.home-partner-link:focus-visible) .home-partner-art { transform: scale(1.04); }
+.home-partner:hover .home-partner-go, .home-partner:has(.home-partner-link:focus-visible) .home-partner-go { background: #fff; color: #1a1030; }
+/* pointing at the addresses or the listing link is pointing at those, not the banner */
+.home-partner:has(.home-partner-ips:hover, .home-partner-more:hover) .home-partner-go { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.home-partner:has(.home-partner-link:active) { transform: none; }
+.home-partner:has(.home-partner-link:focus-visible) { outline: 3px solid var(--series-1); outline-offset: 6px; }
 @media (max-width: 600px) {
   .home-partners { padding-top: 68px; }
   .home-partner { flex-direction: column; align-items: flex-start; gap: 18px; min-height: 0; padding: 24px 20px 26px; }
@@ -3293,7 +3309,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
   .home-partner-icon { width: 96px; height: 96px; }
   .home-partner-name { font-size: 40px; text-shadow: 3px 3px 0 #000; }
 }
-@media (prefers-reduced-motion: reduce) { .home-partner, .home-partner-art { transition: none; } .home-partner:hover .home-partner-art, .home-partner:focus-visible .home-partner-art { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .home-partner, .home-partner-art { transition: none; } .home-partner:hover .home-partner-art, .home-partner:has(.home-partner-link:focus-visible) .home-partner-art { transform: none; } }
 
 .home-end { padding: 104px 0 92px; text-align: center; }
 /* Once the world along the bottom is drawn (public/homefoot.js), the footer comes up under this section: the heading
@@ -3345,6 +3361,12 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .site .btn-primary, .site .btn-primary:hover:not(:disabled) { --pc: var(--edge); background: var(--raise); color: var(--ink); box-shadow: var(--frame); filter: none; }
 .site .btn-primary:hover:not(:disabled) { background: var(--surface-2); }
 .home-cta { padding: 9px 21px; font-size: 15.5px; font-weight: 650; letter-spacing: 0.005em; }
+/* three in a row: "Link a new server" in the middle is the main call, a size up; the two beside it a step down */
+.home-ctas { align-items: center; }
+.home-cta-main { padding: 11px 26px; font-size: 17px; }
+.home-cta-side { padding: 7px 16px; font-size: 14px; font-weight: 600; }
+/* on a phone the main call goes first, on a row of its own, with the two smaller ones under it */
+@media (max-width: 600px) { .home-cta-main { order: -1; flex-basis: 100%; max-width: 280px; margin: 0 calc((100% - 280px) / 2); } }
 /* a shade lighter than the dashboard's raised buttons in the dark theme, so the main calls stand out a little more */
 :root[data-theme="dark"] .home-cta, :root[data-theme="dark"] .site .home-cta.btn-primary { --pc: color-mix(in srgb, var(--raise) 88%, #fff); background: color-mix(in srgb, var(--raise) 88%, #fff); }
 :root[data-theme="dark"] .home-cta:hover, :root[data-theme="dark"] .site .home-cta.btn-primary:hover:not(:disabled) { --pc: color-mix(in srgb, var(--raise) 80%, #fff); background: color-mix(in srgb, var(--raise) 80%, #fff); }
@@ -3503,14 +3525,50 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .cmd-code { flex: none; font: 600 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--surface-2); border: 0; padding: 2px 7px; cursor: pointer; white-space: nowrap; }
 .cmd-code:hover { color: var(--accent-green); }
 .cmd-what { color: var(--ink-2); font-size: 14px; min-width: 0; }
-.about-card { display: flex; align-items: center; gap: 16px; }
+.about-card { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 24px; }
 /* display: flex above would otherwise beat the hidden attribute: with no icon and no description it isn't shown */
 .about-card[hidden] { display: none; }
-.about-icon { width: 64px; height: 64px; flex: none; image-rendering: pixelated; }
+.about-icon { width: 128px; height: 128px; flex: none; image-rendering: pixelated; }
+/* The backdrop (Admin → Layout & UI → Header backdrop), like the home page's partner banners: the icon blown up with
+   its pixels square, the accent, or a deep purple, each darkest under the words so they stay light whatever the theme.
+   The plain card (data-bg="") has none. .about-demo is the small picture of each in that admin field. */
+.about-art { display: none; position: absolute; inset: 0; z-index: -1; image-rendering: pixelated; }
+.about-card[data-bg="art"], .about-card[data-bg="accent"], .about-card[data-bg="night"] {
+  min-height: 220px; padding: 28px 32px; color: #fff; background: #1a1030;
+}
+:is(.about-card, .about-demo):is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-art { display: block; }
+:is(.about-card, .about-demo)[data-bg="art"] .about-art {
+  background: linear-gradient(90deg, rgba(18, 8, 34, 0.94) 0%, rgba(18, 8, 34, 0.86) 52%, rgba(18, 8, 34, 0.3) 80%, rgba(18, 8, 34, 0.05)),
+    var(--art) 50% 38% / cover no-repeat;
+}
+:is(.about-card, .about-demo)[data-bg="accent"] .about-art {
+  background: linear-gradient(90deg, rgba(10, 10, 14, 0.82) 0%, rgba(10, 10, 14, 0.55) 55%, rgba(10, 10, 14, 0.1)), var(--series-1);
+}
+:is(.about-card, .about-demo)[data-bg="night"] .about-art {
+  background: radial-gradient(120% 140% at 100% 0%, #4a2a7a 0%, #2a1748 45%, #140a26 100%);
+}
+.about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-icon {
+  box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45);
+}
+.about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-name { font-size: 52px; line-height: 0.95; text-shadow: 4px 4px 0 #000; }
+.about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-desc { margin-top: 10px; color: #ddd3f2; }
+.about-demo { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 8px; height: 48px; margin-bottom: 6px; padding: 0 10px;
+  background: var(--surface); box-shadow: var(--frame); color: var(--ink); }
+.about-demo:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) { background: #1a1030; color: #fff; box-shadow: none; }
+.about-demo img { image-rendering: pixelated; flex: none; }
+.about-demo i { width: 28px; height: 28px; flex: none; background: var(--surface-2); }
+.about-demo b { font: 400 16px/1 var(--px-40); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .about-text { min-width: 0; }
 .about-name { margin: 0; font: 400 40px/1.05 var(--px-40); overflow-wrap: anywhere; }
 .about-desc { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: var(--ink-2); max-width: 70ch; white-space: pre-line; }
-@media (max-width: 600px) { .about-name { font: 400 30px/1.1 var(--px-30); } }
+@media (max-width: 600px) {
+  .about-name { font: 400 30px/1.1 var(--px-30); }
+  .about-card { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .about-icon { width: 96px; height: 96px; }
+  .about-card[data-bg]:not([data-bg=""]) { min-height: 0; padding: 22px 20px 24px; }
+  .about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-name { font-size: 38px; text-shadow: 3px 3px 0 #000; }
+  .about-card[data-bg="art"] .about-art { background: linear-gradient(180deg, rgba(18, 8, 34, 0.35), rgba(18, 8, 34, 0.9) 55%), var(--art) 50% 30% / cover no-repeat; }
+}
 
 /* ---------- admin: the rail, the shared Save bar ---------- */
 .adm-shell { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 22px; align-items: start; }

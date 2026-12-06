@@ -249,7 +249,7 @@ async function server(request, env, url, ctx, slug, rest) {
     // how its pages are arranged, its description and its icon (Admin → Layout and Server; src/layout.js)
     layout: layoutOf(g.settings), about: g.settings.ABOUT || '',
     icon: g.settings.ICON_AT ? `/${row.slug}/api/icon?v=${g.settings.ICON_AT}` : null,
-    banner: g.settings.BANNER || '',
+    banner: g.settings.BANNER || '', banner_bg: g.settings.BANNER_BG || '',
     // times in each viewer's own zone rather than the server's, and whether viewers may pick a zone in the footer
     tz_viewer: g.settings.TZ_VIEWER === '1', tz_pick: g.settings.TZ_PICK !== '0',
     // whether a leaderboard range reaching back before the data says where it starts, rather than the season

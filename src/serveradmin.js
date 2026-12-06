@@ -43,7 +43,7 @@ import { limit, tooMany } from './limiter.js';
 import { EXTENSIONS, extensionList, extensionOptions, canSwitchExtension, cleanOption } from './extensions.js';
 import { lookOf } from './look.js';
 import { MOD } from './modinfo.gen.js';
-import { iconFromDataUrl, layoutOf } from './layout.js';
+import { BANNER_BGS, iconFromDataUrl, layoutOf } from './layout.js';
 import { cleanCommandsOff, commandsOf } from './commands.js';
 import { tellCommands } from './link.js';
 import { cleanTeamUse, syncTeams, TEAM_SOURCES, teamSourcesSeen, teamUseOf } from './teamsync.js';
@@ -82,6 +82,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     icon: t.settings.ICON_AT ? `/api/icon?v=${t.settings.ICON_AT}` : null,
     // whether the owner shows that header: '1', '0', or '' for as it comes (shown once there's an icon)
     banner: t.settings.BANNER || '',
+    // what's behind it: '' the plain card, or 'art', 'accent', 'night' (BANNER_BGS in src/tenant.js)
+    banner_bg: t.settings.BANNER_BG || '',
     layout: layoutOf(t.settings),
     // whether a leaderboard range reaching back before the data says "Data starts …" rather than the season
     data_note: t.settings.DATA_NOTE !== '0',
@@ -163,6 +165,10 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('tz_pick')) patch.TZ_PICK = b.tz_pick === false || b.tz_pick === '0' ? '0' : '';
   if (has('data_note')) patch.DATA_NOTE = b.data_note === false || b.data_note === '0' ? '0' : '';
   if (has('banner')) patch.BANNER = b.banner === true || b.banner === '1' ? '1' : '0';
+  if (has('banner_bg')) {
+    if (b.banner_bg !== '' && !BANNER_BGS.includes(b.banner_bg)) return bad('The header backdrop is plain, the icon’s art, the accent color or night.', 'banner_bg');
+    patch.BANNER_BG = b.banner_bg;
+  }
   if (has('about')) patch.ABOUT = String(b.about);
   if (has('layout')) {
     if (typeof b.layout !== 'object' || Array.isArray(b.layout)) return bad('That isn’t a layout.', 'layout');

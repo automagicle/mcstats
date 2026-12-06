@@ -193,7 +193,7 @@
     }
 
     main.replaceChildren(h('section', { class: 'card site-card' },
-      h('h1', { class: 'site-title', text: 'Join a server' }),
+      h('h1', { class: 'site-title', text: 'View a linked server' }),
       linkNote ? h('p', { class: 'site-err', role: 'alert', text: linkNote }) : null,
       h('p', { class: 'site-sub', text: 'See its players, chat and fights. You need the server’s name and password from its owner, or a join link.' }),
       form, members));
@@ -339,7 +339,7 @@
       h('h2', { class: 'site-h2', text: 'Your servers' }),
       h('p', { class: 'site-sub', text: 'Every server you’ve made, joined or added, with who’s on and your role in each.' }),
       h('div', { class: 'site-row' }, h('a', { class: 'btn btn-primary', href: '/servers', text: 'Open your servers' }),
-        h('a', { class: 'btn', href: '/new?fresh=1', text: 'Link a server' }), h('a', { class: 'btn', href: '/join', text: 'Join a server' })),
+        h('a', { class: 'btn', href: '/new?fresh=1', text: 'Link a server' }), h('a', { class: 'btn', href: '/join', text: 'View a linked server' })),
       made.length ? h('h2', { class: 'site-h2', text: 'Setting up the ones you made' }) : null,
       made.length ? h('ul', { class: 'wiz-mine' }, made) : null,
       pic ? pictureSection(me, pic, (p) => { face.replaceChildren(pictureEl(p, me.email, 'acct-face-pic')); markAccount(me.email, p); }) : null,
@@ -726,7 +726,7 @@
         'If you’re the only owner, make someone else an owner first. ',
         h('b', { text: 'If you’re the last person on a server, removing it disconnects the server' }),
         ': it stops working at once, and it’s deleted 7 days later, freeing its address. You can undo that here until then.'),
-      h('div', { class: 'site-row' }, h('a', { class: 'btn', href: '/join', text: 'Join a server' }), h('a', { class: 'btn', href: '/new?fresh=1', text: 'Link a server' }))));
+      h('div', { class: 'site-row' }, h('a', { class: 'btn', href: '/join', text: 'View a linked server' }), h('a', { class: 'btn', href: '/new?fresh=1', text: 'Link a server' }))));
     await load();
     setInterval(() => { if (!document.hidden) load(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

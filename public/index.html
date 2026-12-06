@@ -68,8 +68,8 @@
       </nav>
     </div>
     <div class="top-right">
-      <a class="btn home-top-join" href="/join">Join a server</a>
-      <a class="btn btn-primary" href="/new">Link a server</a>
+      <a class="btn home-top-join" href="/join">View a linked server</a>
+      <a class="btn btn-primary" href="/new">Link a new server</a>
       <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode">
         <span class="theme-knob"></span>
         <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg>
@@ -87,9 +87,11 @@
         <h1 class="home-title">Your server, minute by minute</h1>
       </div>
       <p class="home-lede">Who played, when and for how long. Plus the chat, every death and every advancement.</p>
+      <!-- the main call in the middle, flanked by two smaller ones -->
       <div class="home-ctas">
-        <a class="btn btn-primary home-cta" href="/new">Link a server</a>
-        <a class="btn home-cta" href="/join">Join a server</a>
+        <a class="btn home-cta home-cta-side" href="/join">View a linked server</a>
+        <a class="btn btn-primary home-cta home-cta-main" href="/new">Link a new server</a>
+        <a class="btn home-cta home-cta-side" href="/mod">Download the mod</a>
       </div>
     </section>
 
@@ -357,31 +359,40 @@
       </div>
     </section>
 
-    <!-- servers we partner with: each a banner of its own art, the whole of it a link to the server's mcstats page -->
+    <!-- servers we partner with: a banner per server in its own art. Clicking anywhere on it opens the server's
+         mcstats page (the name's link stretches over the whole banner); the addresses and the listing link sit above that. -->
     <section class="home-partners" id="partners" data-where="partners" aria-labelledby="partners-title">
       <div class="home-live-head">
         <h2 id="partners-title">Our partners</h2>
         <p>Servers we work with, and their pages on mcstats.</p>
       </div>
-      <a class="home-partner" href="https://mcstats.live/wysterncraft#/" style="--art: url('/partners/wysterncraft.png')">
+      <article class="home-partner" style="--art: url('/partners/wysterncraft.png')">
         <span class="home-partner-art" aria-hidden="true"></span>
         <img class="home-partner-icon" src="/partners/wysterncraft.png" alt="" width="64" height="64">
-        <span class="home-partner-text">
-          <span class="home-partner-name">WysternCraft</span>
-          <span class="home-partner-about">A Minecraft server with its own classes, PvP bounties and fishing. See who’s online, who’s most wanted and how the season is going.</span>
-          <span class="home-partner-go">View their stats</span>
-        </span>
-      </a>
+        <div class="home-partner-text">
+          <h3 class="home-partner-name"><a class="home-partner-link" href="https://mcstats.live/wysterncraft#/">WysternCraft</a></h3>
+          <p class="home-partner-about">A Skyblock MMORPG survival server, now in its second season. Pick a class, level up, and learn abilities and spells. Collect from over 500 custom items, unique enchantments and pets, then take on more than 100 custom mobs and bosses across its islands and quests. New things arrive almost every day, and you can play on Java or right in your browser with Eaglercraft.</p>
+          <div class="home-partner-ips">
+            <span class="home-partner-ip"><span>Java</span><code>play.wysterncraft.xyz</code></span>
+            <span class="home-partner-ip"><span>Eagler</span><code>wss://play.wysterncraft.xyz</code></span>
+          </div>
+          <div class="home-partner-actions">
+            <span class="home-partner-go" aria-hidden="true">View their stats</span>
+            <a class="home-partner-more" href="https://eaglercraft.com/servers/wysterncraft" target="_blank" rel="noopener">See it on Eaglercraft</a>
+          </div>
+        </div>
+      </article>
     </section>
 
     <section class="home-end" data-where="page_end">
       <h2>Give your server a page</h2>
       <p>Install the mod, paste in one key, and it’s live.</p>
+      <!-- the main call in the middle, flanked by two smaller ones -->
       <div class="home-ctas">
-        <a class="btn btn-primary home-cta" href="/new">Link a server</a>
-        <a class="btn home-cta" href="/join">Join a server</a>
+        <a class="btn home-cta home-cta-side" href="/join">View a linked server</a>
+        <a class="btn btn-primary home-cta home-cta-main" href="/new">Link a new server</a>
+        <a class="btn home-cta home-cta-side" href="/mod">Download the mod</a>
       </div>
-      <p class="home-modline">Run the server already? <a href="/mod">Get the mod</a> and see what it needs.</p>
     </section>
   </main>
 

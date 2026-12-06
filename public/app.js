@@ -788,6 +788,13 @@ applyLayout(layoutSaved, { redraw: false });
 // The top of the Activity page: the server's icon, name and description (Admin → Server), as saved, or as
 // they're being changed there.
 // Shown only when the owner switches it on; until they choose, it's on once there's an icon.
+// What can be behind it (BANNER_BGS in src/layout.js, and '' the plain card): [value, name, what it is].
+const BANNER_BGS = [
+  ['', 'Plain', 'The card as every other card on the page.'],
+  ['art', 'Icon art', 'The icon blown up behind it, pixels kept square, fading to dark under the words.'],
+  ['accent', 'Accent', 'The accent color, darkened under the words.'],
+  ['night', 'Night', 'A deep purple, with the words in white.'],
+];
 const bannerOn = (setting, iconUrl) => (setting === '1' ? true : setting === '0' ? false : !!iconUrl);
 function renderAbout() {
   const f = srv.draft;
@@ -800,6 +807,11 @@ function renderAbout() {
   $('#about-desc').hidden = !about;
   img.hidden = !iconUrl;
   if (iconUrl && img.getAttribute('src') !== iconUrl) img.src = iconUrl;
+  // the backdrop: 'art' needs an icon to blow up, so without one it's the plain card
+  const bg = f ? f.banner_bg : MCS.banner_bg || '';
+  const card = $('#about-card');
+  card.dataset.bg = bg === 'art' && !iconUrl ? '' : bg;
+  $('#about-art').style.setProperty('--art', iconUrl ? `url("${iconUrl}")` : 'none');
 }
 
 // What players can type in game: the mod's /mcstats commands (mod McstatsCommands.HELP). Keep them in step with the mod.
@@ -7622,7 +7634,7 @@ const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, extensions: [...d.extensions],
   tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false,
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
-  about: d.about || '', banner: d.banner || '', icon: undefined, layout: fullLayout(d.layout) });
+  about: d.about || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
 // The extensions' settings (src/extensions.js) that are set differently from what's saved, on extensions the server keeps.
 // (Text is compared as it will be saved: spaces at the ends don't count.)
 const optDraft = (o) => { const v = srv.draft.extension_opts[`${o.extension}.${o.key}`]; return typeof v === 'string' ? v.trim() : v; };
@@ -7653,6 +7665,7 @@ function srvLookChanges() {
   if (f.accent !== d.accent) out.push(`Accent: ${accentName(d.accent)} → ${accentName(f.accent)}`);
   if (f.tab_style !== d.tab_style) out.push(`Tab style: ${f.tab_style === 'line' ? 'Line' : 'Frame'}`);
   if (f.banner !== (d.banner || '')) out.push(f.banner === '1' ? 'Show the header on the Activity page' : 'Hide the header on the Activity page');
+  if (f.banner_bg !== (d.banner_bg || '')) out.push(`Header backdrop: ${BANNER_BGS.find(([v]) => v === f.banner_bg)?.[1] || 'Plain'}`);
   for (const o of srvOptChanges()) if (o.tab_name) out.push(optDraft(o) ? `The ${o.placeholder || o.tab_name} tab called “${optDraft(o)}”` : `The ${o.placeholder || o.tab_name} tab named back`);
   return out;
 }
@@ -7728,6 +7741,7 @@ async function srvSave() {
   if (f.about.trim() !== (d.about || '')) body.about = f.about.trim();
   if (f.icon !== undefined) body.icon = f.icon;
   if (f.banner !== (d.banner || '')) body.banner = f.banner === '1';
+  if (f.banner_bg !== (d.banner_bg || '')) body.banner_bg = f.banner_bg;
   if (layoutChanges(d.layout, f.layout).length) body.layout = f.layout;
   srv.busy = true;
   srv.errors = {};
@@ -7742,13 +7756,14 @@ async function srvSave() {
     const r = await res.json().catch(() => null);
     if (!res.ok) {
       srv.errors = { [r?.field || 'form']: r?.error || `The server answered ${res.status}.` };
-      const where = r?.field === 'extension_options' ? 'Extensions' : ['accent', 'tab_style', 'banner', 'layout'].includes(r?.field) ? 'Layout & UI' : 'Server';
+      const where = r?.field === 'extension_options' ? 'Extensions' : ['accent', 'tab_style', 'banner', 'banner_bg', 'layout'].includes(r?.field) ? 'Layout & UI' : 'Server';
       toast(r?.field ? `That wasn’t saved. See the note by the field, under ${where}.` : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
       return;
     }
     // what every page shows from here on
     MCS.about = r.about;
     MCS.banner = r.banner || '';
+    MCS.banner_bg = r.banner_bg || '';
     MCS.icon = r.icon ? `${BASE}${r.icon}` : null;
     layoutSaved = fullLayout(r.layout);
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
@@ -8493,6 +8508,20 @@ function lookCards(redraw) {
   bannerBox.addEventListener('change', () => { f.banner = bannerBox.checked ? '1' : '0'; renderAbout(); redraw('srv:banner'); });
   const bannerField = field('Header', el('label', { class: 'srv-check' }, bannerBox, el('span', { text: 'Show the icon, name and description at the top of the Activity page' })),
     ownerOnly || 'On by default once there’s an icon. It needs an icon or a description to show (both are on Server).', 'banner');
+  // what's behind that header: a picture of each, tried on the Activity page as it's picked
+  const bgOpt = ([value, title, about]) => {
+    const radio = el('input', { type: 'radio', name: 'srv-banner-bg', class: 'wiz-vis-radio', 'data-fk': `srv:bg:${value}`, disabled: owner ? null : '' });
+    radio.checked = f.banner_bg === value;
+    radio.addEventListener('change', () => { f.banner_bg = value; renderAbout(); redraw(`srv:bg:${value}`); });
+    const demo = el('span', { class: 'about-demo', 'data-bg': value === 'art' && !iconNow ? '' : value, 'aria-hidden': 'true' },
+      el('span', { class: 'about-art', style: iconNow ? `--art:url("${iconNow}")` : '' }),
+      iconNow ? el('img', { src: iconNow, alt: '', width: '28', height: '28' }) : el('i'),
+      el('b', { text: f.name.trim() || d.name }));
+    return el('label', { class: 'wiz-vis-opt srv-tabs-opt' }, radio, demo,
+      el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
+  };
+  const bgField = field('Header backdrop', el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': 'Header backdrop' }, ...BANNER_BGS.map(bgOpt)),
+    ownerOnly || (iconNow ? null : 'Icon art needs an icon (on Server); until there is one it shows as Plain.'), 'banner_bg');
   const look = card('Look', 'tried on this page as you pick; everyone sees it once it’s saved',
     field('Accent color', el('div', { class: 'srv-swatches' },
       swatch('green', 'Green', 'var(--accent-green)'), swatch('blue', 'Blue', 'var(--accent-blue)'), swatch('custom', 'Custom', srv.custom),
@@ -8501,7 +8530,7 @@ function lookCards(redraw) {
     field('Tab style', el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': 'Tab style' },
       tabs('line', 'Line', 'The current tab is a shade greyer, with a line in the accent color under it.'),
       tabs('frame', 'Frame', 'The current tab is set in, with a frame around it and no color.')), null, 'tab_style'),
-    bannerField);
+    bannerField, bgField);
 
   // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/extensions.js tabName).
   // f.layout is already filled in by renderLayoutAdmin, and its buttons hold on to its rows, so it's never replaced

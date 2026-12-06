@@ -162,6 +162,10 @@ export const layoutOf = (settings) => cleanLayout(settings?.LAYOUT || '') || def
 
 // The server's description: plain text on its Activity page, one paragraph.
 export const MAX_ABOUT = 280;
+// What can be behind the Activity page's header (BANNER_BG) besides the plain card: 'art' the server's icon blown up
+// across it with its pixels kept square, like the home page's partner banners; 'accent' the server's accent color; 'night'
+// a deep purple. All three keep the words light.
+export const BANNER_BGS = ['art', 'accent', 'night'];
 export const cleanAbout = (v) => String(v ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
 
 // ---- the server's icon: a square PNG, made from what was uploaded by the admin page ----

@@ -57,6 +57,14 @@ describe('who can change what', () => {
     expect(set).toMatchObject({ about: 'For friends.', icon: expect.stringMatching(/^\/api\/icon/) });
     expect(set.layout.home.find((x) => x.id === 'about').hide).toBe(true);
     expect((await (await settings(a, admin, { about: '', icon: '' })).json())).toMatchObject({ about: '', icon: null });
+    // what's behind that header: one of the backdrops, shown on the page; anything else is refused
+    expect((await (await settings(a, admin)).json()).banner_bg).toBe('');
+    expect((await (await settings(a, admin, { banner_bg: 'art' })).json()).banner_bg).toBe('art');
+    expect(await (await call(`/${a.slug}`, { cookie: admin })).text()).toContain('"banner_bg":"art"');
+    const bad = await settings(a, admin, { banner_bg: 'url(https://example.com/x.png)' });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).field).toBe('banner_bg');
+    expect((await (await settings(a, admin, { banner_bg: '' })).json()).banner_bg).toBe('');
     // an admin of another server gets nowhere here
     const b = await makeServer('sa-admin-b');
     expect((await settings(a, await idCookie(b, b.owner), { accent: 'green' })).status).toBe(401);
@@ -76,6 +84,7 @@ describe('who can change what', () => {
     expect(await (await call('/sa-fresh', { cookie })).text()).toContain('"data_note":false');
     // members can't change it
     expect((await settings(a, await invite(a, 'note-member@example.org', 'member'), { data_note: true })).status).toBe(403);
+    expect((await settings(a, await invite(a, 'note-member2@example.org', 'member'), { banner_bg: 'night' })).status).toBe(403);
   });
 
   it('an admin picks the time zone by place; the dashboard then shows times in it', async () => {

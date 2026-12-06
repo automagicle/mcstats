@@ -22,7 +22,7 @@ import { limit, tooMany } from './limiter.js';
 import { cleanTz, json } from './util.js';
 import { parseStart } from './seasons.js';
 import { cleanAccent, TAB_STYLES } from './look.js';
-import { cleanAbout, cleanLayout, layoutSetting, MAX_ABOUT } from './layout.js';
+import { BANNER_BGS, cleanAbout, cleanLayout, layoutSetting, MAX_ABOUT } from './layout.js';
 import { EXTENSIONS, extensionList, extensionOptions, cleanOption } from './extensions.js';
 import { handleServerAdmin } from './serveradmin.js';
 import { handleSeasons } from './seasonadmin.js';
@@ -369,6 +369,11 @@ export class Tenant extends DurableObject {
       } else if (k === 'BANNER') {
         // the header at the top of the Activity page: '1' shown, '0' hidden, '' as it comes (shown once there's an icon)
         clean[k] = v === '1' || v === '0' ? v : '';
+      } else if (k === 'BANNER_BG') {
+        // what's behind that header: '' the plain card, 'art' the icon blown up behind it (like the home page's
+        // partner banners), 'accent' the server's accent color, 'night' a deep purple
+        if (v && !BANNER_BGS.includes(v)) return { error: `The header backdrop is plain, ${BANNER_BGS.join(', ')}.` };
+        clean[k] = v;
       } else if (k === 'COMMANDS_OFF') {
         // the /mcstats commands switched off in game (src/commands.js)
         const off = cleanCommandsOff(v);

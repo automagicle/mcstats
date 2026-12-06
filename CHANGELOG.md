@@ -25,6 +25,10 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 ### Website
 
 - The home page has an Our partners section near the bottom: a banner for WysternCraft that opens its stats page.
+- The header at the top of Activity shows the server's icon twice as big, and Admin → Layout & UI has a Header backdrop
+  to put behind it: the icon's own art blown up (like the partner banners), the accent color, or a night purple.
+- The home page's buttons, at the top and the bottom, are now View a linked server, Link a new server (the main
+  one, in the middle) and Download the mod. The join page is called View a linked server.
 
 ## 2026-12-05 · mod 2.12.0
 
