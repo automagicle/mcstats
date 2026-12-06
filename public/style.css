@@ -3259,6 +3259,42 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-motion .home-end > * { transform: translateY(calc((1 - var(--p, 1)) * 30px)); opacity: var(--p, 1); }
 @media (prefers-reduced-motion: reduce) { .home-nav-line { transition: none; } }
 
+/* ---- Our partners: a banner per partner server, the whole banner a link to its page ----
+   The server's own art is small (64px), so the banner shows it the game's way: scaled up with the pixels kept square,
+   a mosaic of its colours across the whole strip, and the art itself crisp on the left. The strip is the server's own
+   colours whatever the theme, like the footer's world, so its words are always light on dark. */
+.home-partners { padding-top: 100px; }
+.home-partner {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 28px; min-height: 280px; padding: 32px 36px;
+  overflow: hidden; color: #fff; text-decoration: none; background: #1a1030;
+  --pc: #2a1a48; box-shadow: var(--pixel), var(--lift); transition: transform 0.16s steps(2, end), box-shadow 0.16s steps(2, end);
+}
+.home-partner-art {
+  position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgba(18, 8, 34, 0.94) 0%, rgba(18, 8, 34, 0.82) 38%, rgba(18, 8, 34, 0.25) 72%, rgba(18, 8, 34, 0.05)),
+    var(--art) 50% 38% / cover no-repeat;
+  image-rendering: pixelated; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.home-partner-icon { flex: none; width: 128px; height: 128px; image-rendering: pixelated; box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
+.home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 46ch; }
+.home-partner-name { font: 400 52px/0.95 var(--px-40); letter-spacing: 0.01em; text-shadow: 4px 4px 0 #000; }
+.home-partner-about { font-size: 15.5px; line-height: 1.5; color: #ddd3f2; }
+.home-partner-go { margin-top: 6px; padding: 7px 16px; font-size: 14.5px; font-weight: 650; color: #fff; background: rgba(255, 255, 255, 0.12); box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff; }
+/* pointing at it, the banner rises a step and the mosaic drifts in, so it reads as something to click */
+.home-partner:hover, .home-partner:focus-visible { transform: translate(-2px, -2px); }
+.home-partner:hover .home-partner-art, .home-partner:focus-visible .home-partner-art { transform: scale(1.04); }
+.home-partner:hover .home-partner-go, .home-partner:focus-visible .home-partner-go { background: #fff; color: #1a1030; }
+.home-partner:active { transform: none; }
+.home-partner:focus-visible { outline: 3px solid var(--series-1); outline-offset: 6px; }
+@media (max-width: 600px) {
+  .home-partners { padding-top: 68px; }
+  .home-partner { flex-direction: column; align-items: flex-start; gap: 18px; min-height: 0; padding: 24px 20px 26px; }
+  .home-partner-art { background: linear-gradient(180deg, rgba(18, 8, 34, 0.35), rgba(18, 8, 34, 0.9) 55%), var(--art) 50% 30% / cover no-repeat; }
+  .home-partner-icon { width: 96px; height: 96px; }
+  .home-partner-name { font-size: 40px; text-shadow: 3px 3px 0 #000; }
+}
+@media (prefers-reduced-motion: reduce) { .home-partner, .home-partner-art { transition: none; } .home-partner:hover .home-partner-art, .home-partner:focus-visible .home-partner-art { transform: none; } }
+
 .home-end { padding: 104px 0 92px; text-align: center; }
 /* Once the world along the bottom is drawn (public/homefoot.js), the footer comes up under this section: the heading
    stands in the scene's sky and the buttons come down in front of the tops of things. Behind the words, a scrim of the

@@ -22,7 +22,9 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Website
+
+- The home page has an Our partners section near the bottom: a banner for WysternCraft that opens its stats page.
 
 ## 2026-12-05 · mod 2.12.0
 
