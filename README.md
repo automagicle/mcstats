@@ -207,9 +207,9 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Name** | admins | Shown at the top of its pages and in emails. |
 | **Icon** | admins | A square picture, dropped on the box or picked with the button, cropped to a 128px PNG. The game's own 64×64 `server-icon.png` stays sharp. It sits beside the name in the About header on Activity, and it becomes the browser tab's icon. |
 | **Description** | admins | Up to 280 characters under the name in that header. A line break starts a new line. The header stays hidden until there is an icon or a description, and Admin → Layout & UI can switch it off altogether. |
-| **Search engines** | owners and admins | Off by default. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, and it's listed in `/sitemap.xml` (src/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
+| **Search engines** | owners and admins | On for a server made public on /new, off otherwise. Only a public server can turn it on, after a warning: its pages then say `index, follow` with a canonical address, and it's listed in `/sitemap.xml` (src/seo.js). Making the server private turns it off, and it stays off if it's made public again. Every other server page says `noindex`. |
 | **Address** (`/<address>`) | owners and admins | Moves the server: the old address stops existing (its join link too) and everyone joins again at the new one (cookies are per address). It can't be a name the site uses or may come to use (`RESERVED` in `src/directory.js`). Whoever moves it is let in at the new address straight away. The first server can't be moved while the old shared `CHAT_INGEST_TOKEN` is still set, because that token finds it by its address. At most 5 moves a day. |
-| **Private or public** | owners and admins | A public server can only be made private once it has a join password. |
+| **Private or public** | owners and admins | New servers start public (the owner can pick private on /new). A public server can only be made private once it has a join password. |
 | **Join password** | owners and admins | 8 characters or more. A new one makes everyone who joined with the old one join again. |
 | **Join link** | admins | One address (`/<server>/join/<token>`) that lets in whoever opens it, with no name or password to type: made, copied, replaced and turned off here, at once (not with the Save bar). A new link stops the old one working; people it already let in stay in until the join password changes. Not offered while the server is public. |
 | **Before the data** (Seasons card) | admins | On by default: a leaderboard range reaching back before mcstats started recording says "Data starts Nov 20" (red) instead of naming the season, for a server that was running before it was linked. Off names the season, as for a server whose stats began with it; /new's "This is a new server" switches it off from the start (`DATA_NOTE`). |
@@ -1106,7 +1106,7 @@ connections; the page reconnects by itself.
 - **Theme**: dark by default on every device; the switch at the top picks light or dark and the choice is
   remembered in the browser.
 - Times are shown in each server's `TZ_NAME` setting (UTC until it's set), or in each viewer's own browser zone
-  when `TZ_VIEWER` is on. Unless `TZ_PICK` is switched off, the footer has a Time zone menu where viewers pick the
+  unless `TZ_VIEWER` is switched off (it's on by default). Unless `TZ_PICK` is switched off, the footer has a Time zone menu where viewers pick the
   server's zone, their own or any place; the pick is kept in their browser (`localStorage` `mcs-tz`) for every server.
 
 ## Notes

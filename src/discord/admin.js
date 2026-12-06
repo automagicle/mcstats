@@ -59,12 +59,12 @@ export async function discordAdmin(request, env, url, row, stub, who, origin) {
     case 'share':
     case 'bridge': {
       if (!owner) return ownersOnly();
-      await setConfig(srv.db, srv.isPublic, { [b.action]: b[b.action] || {} });
+      await setConfig(srv.db, { [b.action]: b[b.action] || {} });
       await relayOf(env, row.id).changed();
       break;
     }
     case 'commands':
-      await setConfig(srv.db, srv.isPublic, { commands: b.commands || {} });
+      await setConfig(srv.db, { commands: b.commands || {} });
       break;
     case 'preset': {
       if (!srv.link) return needLink();

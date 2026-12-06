@@ -10539,7 +10539,7 @@ function renderDiscordAdmin() {
   const sug = g.suggested || {};
   const presetBox = el('select', { class: 'adm-input', 'aria-label': 'Setup' },
     ...Object.entries(d.presets).map(([id, p]) => el('option', { value: id, text: p.label, disabled: p.needs.some((k) => !d.config.share[k]) ? '' : null })));
-  presetBox.value = d.feeds.chat ? 'bridge' : d.feeds.events ? 'community' : d.feeds.status ? 'status' : 'community';
+  presetBox.value = d.feeds.chat ? 'bridge' : d.feeds.events ? 'community' : d.feeds.status ? 'status' : 'bridge';
   const statusPick = pick('status', d.feeds.status?.channel_id || sug.status);
   const eventsPick = pick('events', d.feeds.events?.channel_id || sug.events);
   const chatPick = pick('chat', d.feeds.chat?.channel_id || sug.chat);

@@ -388,8 +388,8 @@ export class Tenant extends DurableObject {
         if (tz == null) return { error: 'That isn’t a time zone (e.g. Europe/London).' };
         clean[k] = tz;
       } else if (k === 'TZ_VIEWER') {
-        // '1': every viewer sees times in their own zone; '' (as it comes): in TZ_NAME
-        clean[k] = v === '1' ? '1' : '';
+        // '0': every viewer sees times in TZ_NAME; '' (as it comes): in their own zone
+        clean[k] = v === '0' ? '0' : '';
       } else if (k === 'TZ_PICK') {
         // '0': viewers can't pick their own zone in the footer; '' (as it comes): they can
         clean[k] = v === '0' ? '0' : '';

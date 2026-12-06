@@ -867,7 +867,7 @@
     const status = h('span', { class: 'wiz-slug-status', id: 'wiz-slug-status', 'aria-live': 'polite' });
     const pass = input({ type: 'password', minlength: '8', autocomplete: 'new-password' });
     const confirm = input({ type: 'password', minlength: '8', autocomplete: 'new-password' });
-    let visibility = 'private';
+    let visibility = 'public'; // everything starts on: a new server is public unless its owner picks private
     let slugTouched = false;
     let free = null; // the last answer: { slug, ok, error }
     const slugify = (v) => v.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s_-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 32);

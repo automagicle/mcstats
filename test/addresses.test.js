@@ -83,7 +83,7 @@ describe('server addresses', () => {
     }
     expect(slugProblem('egg-smp')).toBeNull();
     const cookie = await accountCookie('namer@example.org');
-    const make = await call('/api/site/servers', { method: 'POST', cookie, body: { name: 'Settings', slug: 'settings', password: 'a-good-password', confirm: 'a-good-password' } });
+    const make = await call('/api/site/servers', { method: 'POST', cookie, body: { name: 'Settings', slug: 'settings', visibility: 'private', password: 'a-good-password', confirm: 'a-good-password' } });
     expect(make.status).toBe(400);
     expect(await make.json()).toMatchObject({ field: 'slug' });
     expect(await (await call('/api/site/slug?name=account', { cookie })).json()).toMatchObject({ ok: false });

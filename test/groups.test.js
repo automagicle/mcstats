@@ -23,9 +23,9 @@ describe('teams from groups and guilds', () => {
     expect(st.team_sources).toEqual({ groups: true, guilds: false, classes: false });
     expect(await (await call(`/${s.slug}`, { cookie: viewer })).text()).toContain('"team_source":"groups"');
 
-    // teams named and coloured by group, heaviest first, out of the Combat scoreboard until shown; everyone on theirs
+    // teams named and coloured by group, heaviest first, shown on the Combat scoreboard and charts from the start; everyone on theirs
     const r = await roster(s, viewer);
-    expect(r.teams.map((t) => [t.id, t.name, t.color, t.bar, t.chart, t.activity])).toEqual([['admin', 'Admin', '#ff5555', false, false, true], ['default', 'default', expect.stringMatching(/^#[0-9a-f]{6}$/), false, false, true]]);
+    expect(r.teams.map((t) => [t.id, t.name, t.color, t.bar, t.chart, t.activity])).toEqual([['admin', 'Admin', '#ff5555', true, true, true], ['default', 'default', expect.stringMatching(/^#[0-9a-f]{6}$/), true, true, true]]);
     expect(r.players.map((p) => [p.ign, p.team]).sort()).toEqual([['Ann', 'admin'], ['Bob', 'default']]);
     const groups = await (await call(`/${s.slug}/api/groups`, { cookie: viewer })).json();
     expect(groups.players).toEqual({ Ann: 'admin', Bob: 'default' });

@@ -140,10 +140,10 @@ is greyed out, with a note saying why.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Just commands** | ✓ | | | | | | none |
 | **Status board** | ✓ | ✓ | up/down only | | | ✓ | `#server-status` |
-| **Community** (default) | ✓ | ✓ | ✓ | | | ✓ | `#server-status`, `#mc-events` |
-| **Full bridge** | ✓ | ✓ | ✓ | ✓ | owner's choice | ✓ | `#server-status`, `#mc-events`, `#mc-chat` |
+| **Community** | ✓ | ✓ | ✓ | | | ✓ | `#server-status`, `#mc-events` |
+| **Full bridge** (default) | ✓ | ✓ | ✓ | ✓ | owner's choice | ✓ | `#server-status`, `#mc-events`, `#mc-chat` |
 
-All three channels can be the same channel. A preset never switches `/say` on: who may talk into the game is the owner's call, set on its own. **Make the channels for me** makes the ones the preset uses.
+All three channels can be the same channel. A preset doesn't change `/say`: it's on for Discord users who've linked their player (`linked`) until the owner sets it otherwise, on its own. **Make the channels for me** makes the ones the preset uses.
 
 ### Permissions
 
@@ -294,8 +294,9 @@ its other settings, because only the bot reads them:
 | `bridge` | `{ say: 'off' \| 'linked' \| 'anyone' }`: who may `/say` | owners and admins |
 
 `share` is the most a guild can ever get. Feeds and presets (on the dashboard or in Discord) can only
-choose within it. On a public server everything defaults to on except `chat`. On a private server everything
-defaults to off except `online`.
+choose within it. Everything defaults to on, chat included, public server or private, except `joinlink` (a private
+server's join link lets anyone in the Discord in without the password). `bridge.say` defaults to `linked`. A
+server that saved its choices keeps them.
 
 ## Interactions
 

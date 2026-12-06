@@ -42,6 +42,13 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 - Glass and other see-through blocks show in Liveview inventories again (the game's 26.x models name their textures
   differently).
 
+- **Everything starts on.** New servers are public (pick private on the setup page; Admin → Server changes it
+  later) and in search engines. Times show in each visitor's own time zone unless an admin switches that off. Teams
+  made from LuckPerms groups or guilds show on the Combat scoreboard and charts at once. A linked Discord server gets
+  everything shared, chat included (not a private server's join link), the Full bridge setup is the one offered first,
+  and `/say` works for Discord users who've linked their player. Discord choices a server already saved stay as they
+  were; viewers' own time zone comes on for every server (an admin who wants the server's zone switches it off again).
+
 ### Mod 2.12.1
 
 The notes in a newly made config file explain web chat and Liveview more clearly. Nothing to change on a running

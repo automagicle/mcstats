@@ -291,7 +291,7 @@ async function wizard(env, srv, guildId, st = null, lead = null) {
     const feeds = await getFeeds(srv.db);
     const info = await guildInfo(env, guildId);
     const guess = info.error ? {} : suggestChannels(info, srv.name);
-    const preset = feeds.chat ? 'bridge' : feeds.events ? 'community' : feeds.status ? 'status' : 'community';
+    const preset = feeds.chat ? 'bridge' : feeds.events ? 'community' : feeds.status ? 'status' : 'bridge';
     st = {
       preset,
       status: feeds.status?.channel_id || guess.status || null,
@@ -361,7 +361,7 @@ export async function component(c) {
     return { update: true, content: `Unlinked from **${esc(srv.name)}**. The bot can be removed from this Discord server under Server Settings → Integrations, or linked again with \`/mcstats setup\`.`, components: [] };
   }
   if (kind === 'setup') {
-    const st = stateFrom(i.message) || { preset: 'community', status: null, events: null, chat: null };
+    const st = stateFrom(i.message) || { preset: 'bridge', status: null, events: null, chat: null };
     if (rest[0] === 'preset') {
       st.preset = PRESETS[i.data.values?.[0]] ? i.data.values[0] : st.preset;
       return { ...(await wizard(env, srv, i.guild_id, st)), update: true };

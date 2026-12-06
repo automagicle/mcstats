@@ -287,7 +287,7 @@ describe('joining', () => {
 describe('making servers', () => {
   it('refuses reserved, taken and badly formed addresses, and short or mismatched passwords', async () => {
     const cookie = await siteCookie('maker@example.org');
-    const make = (b) => call('/api/site/servers', { method: 'POST', cookie, body: { name: 'X', password: 'long-enough-pw', confirm: 'long-enough-pw', ...b } });
+    const make = (b) => call('/api/site/servers', { method: 'POST', cookie, body: { name: 'X', visibility: 'private', password: 'long-enough-pw', confirm: 'long-enough-pw', ...b } });
     expect((await make({ slug: 'admin' })).status).toBe(400);
     expect((await make({ slug: 'api' })).status).toBe(400);
     expect((await make({ slug: 'www' })).status).toBe(400);
@@ -301,7 +301,7 @@ describe('making servers', () => {
 
   it('caps the servers one owner can make', async () => {
     const cookie = await siteCookie('busy@example.org');
-    const make = (slug) => call('/api/site/servers', { method: 'POST', cookie, body: { name: slug, slug, password: 'long-enough-pw', confirm: 'long-enough-pw' } });
+    const make = (slug) => call('/api/site/servers', { method: 'POST', cookie, body: { name: slug, slug, visibility: 'private', password: 'long-enough-pw', confirm: 'long-enough-pw' } });
     for (const s of ['cap-1', 'cap-2', 'cap-3']) expect((await make(s)).status).toBe(200);
     expect((await make('cap-4')).status).toBe(403);
   });

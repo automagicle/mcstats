@@ -206,7 +206,9 @@ describe('commands', () => {
     expect(oa).not.toContain('Secret');
     expect(oa).not.toContain('Bob');
     expect(text(await answer(await slash(gb, 'online')))).toContain('Bob');
-    // a private server shares only who's online until its owner says otherwise
+    // everything is shared until the owner says otherwise, even on a private server; switched off, it's refused
+    expect(text(await answer(await slash(ga, 'top')))).toContain('Playtime');
+    await admin(a, { action: 'share', share: { stats: false } });
     expect(text(await answer(await slash(ga, 'top')))).toContain('doesn’t share stats');
     await admin(a, { action: 'share', share: { stats: true } });
     const top = await answer(await slash(ga, 'top'));
@@ -227,14 +229,14 @@ describe('commands', () => {
     expect(a.data.choices.map((c) => c.name)).toContain('Alexandra');
   });
 
-  it('/say needs the owner to switch it on, and a linked player', async () => {
+  it('/say is on for linked players until the owner switches it off', async () => {
     const s = await makeServer('dc-say');
     const g = newGuild();
     await linkWithCode(s, g);
     const say = () => slash(g, 'say', [opt('text', 'hello')]);
-    expect(text(await answer(await say()))).toContain('doesn’t take chat from Discord');
-    await admin(s, { action: 'bridge', bridge: { say: 'linked' } });
     expect(text(await answer(await say()))).toContain('/mcstats connect');
+    await admin(s, { action: 'bridge', bridge: { say: 'off' } });
+    expect(text(await answer(await say()))).toContain('doesn’t take chat from Discord');
   });
 });
 
@@ -244,7 +246,8 @@ describe('feeds', () => {
     const g = newGuild();
     await linkWithCode(s, g);
     const chan = '300000000000000002';
-    // chat isn't shared yet: the Full bridge preset is refused
+    // with chat switched off the Full bridge preset is refused; it's shared until the owner says otherwise
+    await admin(s, { action: 'share', share: { chat: false } });
     const refused = await admin(s, { action: 'preset', preset: 'bridge', channels: { status: chan, chat: chan } });
     expect(refused.status).toBe(400);
     await admin(s, { action: 'share', share: { chat: true, deaths: true } });

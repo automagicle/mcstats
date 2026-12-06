@@ -11,6 +11,20 @@ const check = (cookie, name) => call(`/api/site/slug?name=${encodeURIComponent(n
 const anonymousPage = (slug) => call(`/${slug}`);
 const join = (slug, password) => call('/api/site/join', { method: 'POST', body: { server: slug, password } });
 
+describe('a new server, chosen nothing', () => {
+  it('is public, and in search engines, until its owner says otherwise', async () => {
+    const cookie = await siteCookie('defaults-owner@example.org');
+    expect((await make(cookie, { name: 'Defaults', slug: 'defaults-on' })).status).toBe(200);
+    expect((await anonymousPage('defaults-on')).status).toBe(200);
+    const info = (await (await call('/api/site/servers/defaults-on', { cookie })).json()).info;
+    expect([info.public, info.settings.INDEXABLE]).toEqual([true, '1']);
+    expect(await (await call('/sitemap.xml')).text()).toContain('/defaults-on');
+    // a private one isn't indexed
+    expect((await make(cookie, { name: 'Shut', slug: 'defaults-private', visibility: 'private', password: 'long-enough-pw', confirm: 'long-enough-pw' })).status).toBe(200);
+    expect(await (await call('/sitemap.xml')).text()).not.toContain('/defaults-private');
+  });
+});
+
 describe('a new server’s time zone', () => {
   const tzOf = async (cookie, slug) => (await (await call(`/api/site/servers/${slug}`, { cookie })).json()).info.settings.TZ_NAME;
 

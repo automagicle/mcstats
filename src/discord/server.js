@@ -48,7 +48,7 @@ export async function openServer(env, row, origin) {
   const gate = await stub.gate({ viewer: true, email: null });
   const settings = gate.settings;
   const isPublic = settings.PUBLIC === '1';
-  const [config, link] = await Promise.all([getConfig(db, isPublic), getLink(db)]);
+  const [config, link] = await Promise.all([getConfig(db), getLink(db)]);
   const season = currentSeason(settings);
   return {
     row, stub, db, settings, tenant: gate.tenant, config, link, isPublic, season,

@@ -26,7 +26,7 @@ export function call(path, { method = 'GET', body, cookie, headers = {} } = {}) 
 
 export async function makeServer(slug, { owner = `owner-${slug}@example.org`, password = `pw-${slug}-secret` } = {}) {
   const cookie = await siteCookie(owner);
-  const res = await call('/api/site/servers', { method: 'POST', cookie, body: { name: `Server ${slug}`, slug, password, confirm: password } });
+  const res = await call('/api/site/servers', { method: 'POST', cookie, body: { name: `Server ${slug}`, slug, visibility: 'private', password, confirm: password } });
   if (res.status !== 200) throw new Error(`makeServer ${slug}: ${res.status} ${await res.text()}`);
   const row = await env.DIRECTORY.prepare('SELECT id FROM servers WHERE slug = ?').bind(slug).first();
   return { slug, owner, password, id: row.id, cookie };

@@ -159,7 +159,7 @@ export async function handleSite(request, env, url) {
     const slug = typeof r.b.slug === 'string' && r.b.slug.trim() ? r.b.slug.trim().toLowerCase() : slugify(name);
     const bad = slugProblem(slug);
     if (bad) return json({ error: bad, field: 'slug' }, 400);
-    const visibility = r.b.visibility ?? 'private';
+    const visibility = r.b.visibility ?? 'public';
     if (visibility !== 'private' && visibility !== 'public') return json({ error: 'Choose who can see the stats: private or public.', field: 'visibility' }, 400);
     const password = typeof r.b.password === 'string' ? r.b.password : '';
     // a private server needs a password; a public one may have one ready for if it's made private later
@@ -175,8 +175,9 @@ export async function handleSite(request, env, url) {
     const h = await hashPassword(password || crypto.randomUUID() + crypto.randomUUID());
     try {
       await env.DIRECTORY.batch([
-        env.DIRECTORY.prepare('INSERT INTO servers (id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .bind(id, slug, name, h.join_salt, h.join_hash, h.join_iter, password ? 1 : 0, email, now),
+        // a new public server is in search engines from the start (Admin → Server can take it out)
+        env.DIRECTORY.prepare('INSERT INTO servers (id, slug, name, join_salt, join_hash, join_iter, has_password, owner_email, created_at, indexable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, slug, name, h.join_salt, h.join_hash, h.join_iter, password ? 1 : 0, email, now, visibility === 'public' ? 1 : 0),
         env.DIRECTORY.prepare('INSERT INTO wizard (server_id, step, updated_at) VALUES (?, 3, ?)').bind(id, now),
       ]);
     } catch (err) {
@@ -187,7 +188,7 @@ export async function handleSite(request, env, url) {
     // its times are shown in the zone of whoever made it: the one their browser says, or else the one their
     // connection comes from; with neither it's UTC until they pick one (Admin → Server)
     const tz = cleanTz(r.b.tz) || cleanTz(request.cf?.timezone);
-    await tenantStub(env, id).setup({ slug, name, owner: email, settings: { PUBLIC: visibility === 'public' ? '1' : '', ...(tz && { TZ_NAME: tz }), ...(r.b.fresh === true && { DATA_NOTE: '0' }) } });
+    await tenantStub(env, id).setup({ slug, name, owner: email, settings: { PUBLIC: visibility === 'public' ? '1' : '', INDEXABLE: visibility === 'public' ? '1' : '', ...(tz && { TZ_NAME: tz }), ...(r.b.fresh === true && { DATA_NOTE: '0' }) } });
     await saveServer(env, account.id, id);
     return json({ ok: true, server: { slug, name, step: 3, public: visibility === 'public' } });
   }

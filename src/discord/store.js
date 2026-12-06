@@ -14,18 +14,18 @@ export const EVENT_KINDS = ['joins', 'deaths', 'advancements', 'server', 'season
 export const SHARE_KEYS = ['online', 'stats', 'deaths', 'advancements', 'chat', 'joinlink'];
 const now = () => Math.floor(Date.now() / 1000);
 
-// What a server shares until its owner says otherwise: a public server everything but chat (and its join link,
-// which it doesn't need); a private one only who's online.
-export function defaultShare(isPublic) {
-  return { online: true, stats: !!isPublic, deaths: !!isPublic, advancements: !!isPublic, chat: false, joinlink: false };
+// What a server shares until its owner says otherwise: everything, chat included, but a private server's join link
+// (which would let anyone in the Discord in without the password), whether the server is public or private.
+export function defaultShare() {
+  return { online: true, stats: true, deaths: true, advancements: true, chat: true, joinlink: false };
 }
 const DEFAULT_COMMANDS = { on: true, ephemeral: false };
-const DEFAULT_BRIDGE = { say: 'off' }; // off | linked | anyone
+const DEFAULT_BRIDGE = { say: 'linked' }; // off | linked | anyone: on for Discord users who've linked their player
 
 export const DEFAULT_OPTIONS = {
   status: {},
   events: Object.fromEntries(EVENT_KINDS.map((k) => [k, true])),
-  chat: { teams: false },
+  chat: { teams: true },
   digest: { hour: 9 },
 };
 
@@ -65,19 +65,19 @@ export async function clearLink(db) {
   await db.batch([db.prepare('DELETE FROM discord_link'), db.prepare('DELETE FROM discord_feeds')]);
 }
 
-export async function getConfig(db, isPublic) {
+export async function getConfig(db) {
   const { results } = await db.prepare('SELECT key, value FROM discord_config').all();
   const raw = Object.fromEntries(results.map((r) => [r.key, r.value]));
   return {
-    share: parse(raw.share, defaultShare(isPublic)),
+    share: parse(raw.share, defaultShare()),
     commands: parse(raw.commands, DEFAULT_COMMANDS),
     bridge: parse(raw.bridge, DEFAULT_BRIDGE),
   };
 }
 
 // patch: { share?, commands?, bridge? }, each merged over what's there. Unknown keys are dropped.
-export async function setConfig(db, isPublic, patch) {
-  const have = await getConfig(db, isPublic);
+export async function setConfig(db, patch) {
+  const have = await getConfig(db);
   const out = [];
   if (patch.share) {
     const share = { ...have.share };
@@ -100,7 +100,7 @@ export async function setConfig(db, isPublic, patch) {
     const stmt = db.prepare('INSERT INTO discord_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
     await db.batch(out.map(([k, v]) => stmt.bind(k, JSON.stringify(v))));
   }
-  return getConfig(db, isPublic);
+  return getConfig(db);
 }
 
 // Feeds: { feed: { channel_id, webhook_id, webhook_token, options, last_ok, last_error, last_error_at } }.

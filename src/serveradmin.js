@@ -73,7 +73,7 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     // the zone its times are shown in, by location ("America/Los_Angeles"). Only how times read: what's recorded is the same in any zone
     tz: t.settings.TZ_NAME || 'UTC',
     // whether every viewer sees times in their own browser's zone instead, and whether they may pick one in the footer
-    tz_viewer: t.settings.TZ_VIEWER === '1',
+    tz_viewer: t.settings.TZ_VIEWER !== '0',
     tz_pick: t.settings.TZ_PICK !== '0',
     accent: look.accent,
     tab_style: look.tabs,
@@ -161,7 +161,7 @@ export async function handleServerAdmin(t, request, url, who) {
     if (use == null) return bad('Say which of names, activity and combat the teams are used for.', 'team_use');
     patch.TEAM_USE = use;
   }
-  if (has('tz_viewer')) patch.TZ_VIEWER = b.tz_viewer === true || b.tz_viewer === '1' ? '1' : '';
+  if (has('tz_viewer')) patch.TZ_VIEWER = b.tz_viewer === false || b.tz_viewer === '0' ? '0' : '';
   if (has('tz_pick')) patch.TZ_PICK = b.tz_pick === false || b.tz_pick === '0' ? '0' : '';
   if (has('data_note')) patch.DATA_NOTE = b.data_note === false || b.data_note === '0' ? '0' : '';
   if (has('banner')) patch.BANNER = b.banner === true || b.banner === '1' ? '1' : '0';

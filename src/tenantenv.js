@@ -14,7 +14,7 @@
 //   TEAM_SOURCE             where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore
 //                           guilds, 'classes' MMOCore classes (src/teamsync.js)
 //   TEAM_USE                what its teams are used for: names, activity, combat (src/teamsync.js teamUseOf)
-//   TZ_VIEWER               '1' when every viewer sees times in their own browser's zone rather than TZ_NAME
+//   TZ_VIEWER               '0' when every viewer sees times in TZ_NAME rather than their own browser's zone (the default)
 //   TZ_PICK                 '0' when viewers can't pick their own zone in the footer (on unless switched off)
 //   DATA_NOTE               '0' when the leaderboard says the season rather than where the data starts (a server
 //                           new to the world when it was linked: /new's "This is a new server"); else, by default,

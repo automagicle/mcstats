@@ -13,7 +13,7 @@
 // season's roster and teams are kept in step with them here, so everything the dashboard does with teams (names in
 // their colours, the by-team charts, the Combat leaderboard by team) works with them unchanged:
 //   - a group or guild nobody has had a team for gets one, named after it, coloured by the group's prefix (a guild
-//     gets one from a palette), and left out of the Combat scoreboard and chart until an admin shows it there
+//     gets one from a palette), and shown on the Combat scoreboard and chart from the start (an admin can hide it)
 //   - a player whose group or guild changed gets a team_history row for the old one, so what they did before counts
 //     for the team they were on then (as when an admin moves someone)
 //   - a player with no guild (guilds as the source) or class has no team
@@ -172,7 +172,7 @@ export async function syncTeams(env) {
     const name = String(g.name || v).slice(0, 40);
     const color = /^#[0-9a-f]{6}$/i.test(g.color || '') ? g.color.toLowerCase() : paletteFor(id);
     stmts.push(db.prepare(`INSERT OR IGNORE INTO teams (season, id, name, short, color, color_dark, sort, show_bar, show_chart, show_activity)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 1)`).bind(season, id, name, name.slice(0, 20), color, lighter(color), sort++));
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, 1)`).bind(season, id, name, name.slice(0, 20), color, lighter(color), sort++));
   }
   // who's on which: their group's or guild's team; a change keeps the old team in their history
   const onRoster = new Map(roster.map((r) => [r.ign.toLowerCase(), r]));

@@ -142,8 +142,7 @@ export class DiscordRelay extends DurableObject {
     const db = this.env.DB;
     const [feedsRaw, linkRow] = await Promise.all([getFeeds(db), getLink(db)]);
     if (!linkRow || linkRow.broken) return { queued: 0 };
-    const isPublic = (await db.prepare("SELECT value FROM settings WHERE key = 'PUBLIC'").first('value').catch(() => null)) === '1';
-    const config = await getConfig(db, isPublic).catch(() => null);
+    const config = await getConfig(db).catch(() => null);
     const share = config?.share || {};
     // hidden players and other accounts, as the dashboard shows them (src/hidden.js, src/aliases.js)
     const [hidden, aliases] = await db.batch([
