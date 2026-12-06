@@ -3604,9 +3604,11 @@ function renderPlayerName() {
   const team = $('#p-team');
   team.hidden = !r;
   if (r) {
+    // their other name (the IGN when real names are shown, else the real name), when the roster has one that differs
+    const other = nameMode === 'real' ? r.ign : r.name;
     team.replaceChildren(el('span', { class: `team-dot team-${r.team}` }),
       el('span', { class: `team-${r.team}`, text: teamLabel(r.team) }),
-      el('span', { class: 'muted', text: `· ${nameMode === 'real' ? r.ign : r.name}` }),
+      other && other.toLowerCase() !== d.name.toLowerCase() ? el('span', { class: 'muted', text: `· ${other}` }) : null,
       ...extensions('playerTags', d.name, d.gear).flat());
   }
 }
