@@ -336,7 +336,49 @@ describe('pieces', () => {
     expect(back.pixel(10, 10)).toEqual([200, 100, 50, 255]);
   });
 
+  // A fake Mojang for the sprite (src/mcassets.js reads textures out of the game's client jar): its version list, the
+  // version's details and a client jar holding just a grass block side, served in the byte ranges the Worker asks for.
+  // Without it the test downloaded from Mojang, and timed out on a slow network (and failed offline).
+  async function fakeMojang() {
+    const name = new TextEncoder().encode('assets/minecraft/textures/block/grass_block_side.png');
+    // 16×16: four rows of grass on top, dirt below
+    const rgba = new Uint8Array(16 * 16 * 4);
+    for (let i = 0; i < 256; i++) rgba.set(i < 64 ? [90, 160, 50, 255] : [120, 85, 60, 255], i * 4);
+    const data = await png.encodePng(16, 16, rgba);
+    // a zip with that one file, stored (not compressed): its local header and data, the central directory, the end
+    const zip = new Uint8Array(30 + name.length + data.length + 46 + name.length + 22);
+    const v = new DataView(zip.buffer);
+    v.setUint32(0, 0x04034b50, true);
+    v.setUint32(18, data.length, true); v.setUint32(22, data.length, true); v.setUint16(26, name.length, true);
+    zip.set(name, 30); zip.set(data, 30 + name.length);
+    const cd = 30 + name.length + data.length;
+    v.setUint32(cd, 0x02014b50, true);
+    v.setUint32(cd + 20, data.length, true); v.setUint32(cd + 24, data.length, true); v.setUint16(cd + 28, name.length, true);
+    zip.set(name, cd + 46);
+    const end = cd + 46 + name.length;
+    v.setUint32(end, 0x06054b50, true);
+    v.setUint16(end + 8, 1, true); v.setUint16(end + 10, 1, true);
+    v.setUint32(end + 12, 46 + name.length, true); v.setUint32(end + 16, cd, true);
+
+    const version = env.MC_VERSION || '26.2';
+    const meta = 'https://piston-meta.mojang.com/v1/packages/fake/client.json';
+    const jar = 'https://piston-data.mojang.com/v1/objects/fake/client.jar';
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input, init = {}) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.endsWith('/version_manifest_v2.json')) return Response.json({ versions: [{ id: version, url: meta }] });
+      if (url === meta) return Response.json({ downloads: { client: { url: jar } } });
+      if (url !== jar) return inner(input, init);
+      const m = /^bytes=(\d*)-(\d*)$/.exec(new Headers(init.headers).get('Range') || '');
+      if (!m) return new Response(zip);
+      const from = m[1] === '' ? Math.max(0, zip.length - Number(m[2])) : Number(m[1]);
+      const to = m[1] === '' || m[2] === '' ? zip.length - 1 : Math.min(zip.length - 1, Number(m[2]));
+      return new Response(zip.slice(from, to + 1), { status: 206 });
+    });
+  }
+
   it('serves a pixel sprite and a chart', async () => {
+    await fakeMojang();
     const sprite = await SELF.fetch(`${ORIGIN}/api/discord/sprite/mcstats.png`);
     expect(sprite.status).toBe(200);
     expect(sprite.headers.get('Content-Type')).toBe('image/png');
