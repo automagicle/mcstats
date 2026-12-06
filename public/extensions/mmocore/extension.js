@@ -4,7 +4,7 @@
 // works with any classes, professions, attributes and stats a server has made. With it switched on for a server
 // (src/extensions.js, Admin → Server), the dashboard shows:
 //   - on a player's page, under their name: their class and level (and guild); not the class while the WysternCraft
-//     Classes extension is on, which shows its own there
+//     Classes extension is on, which shows its own there, and in place of MMOCore's on the Character card
 //   - beside Combat, their character: level and how far to the next, class, health and mana (or whatever the
 //     class calls it), unspent points, guild, party, quest, the server's own extra stats, and their equipment
 //     as the game's inventory slots, custom items' tooltips included
@@ -180,9 +180,9 @@
 
   /* ---------- under the name: class, level, guild ---------- */
 
-  // The WysternCraft Classes extension is on (its script is only on the page then): its class is shown under the name
-  // instead of MMOCore's, even for a player it has no class for.
-  const otherClasses = () => (window.MCS_EXTENSIONS || []).some((x) => x.id === 'wysternclasses');
+  // The WysternCraft Classes extension, when it's on (its script is only on the page then): its class is shown instead
+  // of MMOCore's, under the name and on the Character card, even for a player it has no class for (then there's none).
+  const otherClasses = () => (window.MCS_EXTENSIONS || []).find((x) => x.id === 'wysternclasses') || null;
 
   function playerBadges(name) {
     const box = el('span', { class: 'rpg-badges' });
@@ -256,6 +256,18 @@
     }));
   }
 
+  // The class beside the level on the Character card: MMOCore's with its icon, or with the WysternCraft Classes extension
+  // on, that plugin's class (in its cyan, no icon), or nothing when they have none there. MMOCore's class still gives
+  // the level cap and the XP bar's colour, since the levels are MMOCore's.
+  function classBlock(cls, gear) {
+    const other = otherClasses();
+    const text = other ? other.classText?.(gear) : cls && classRun(cls);
+    if (!text) return null;
+    return el('div', { class: 'rpg-class' }, other ? null : itemIcon(cls.icon, 32, 'rpg-class-ico'), el('div', {},
+      el('div', { class: 'rpg-class-name' }, ...text),
+      el('div', { class: 'rpg-class-sub', text: 'Class' })));
+  }
+
   function characterCard(name, gear) {
     const box = el('div', { class: 'rpg-char' }, el('div', { class: 'empty', text: 'Loading…' }));
     withProfile(box, name, (data) => {
@@ -273,9 +285,7 @@
           el('span', { class: 'rpg-level-k', text: 'Level' }),
           el('span', { class: 'rpg-level-v', text: level == null ? '–' : num(level, 0) }),
           cls?.max ? el('span', { class: 'rpg-level-max', text: `of ${num(cls.max, 0)}` }) : null),
-        cls ? el('div', { class: 'rpg-class' }, itemIcon(cls.icon, 32, 'rpg-class-ico'), el('div', {},
-          el('div', { class: 'rpg-class-name' }, ...classRun(cls)),
-          el('div', { class: 'rpg-class-sub', text: 'Class' }))) : null);
+        classBlock(cls, gear));
       const atMax = cls?.max && level >= cls.max;
       const xp = p.pct != null || p.next ? el('div', { class: 'rpg-xp' },
         meter(atMax ? 1 : (p.pct ?? (p.next ? p.exp / p.next : 0) * 100) / 100, atMax ? 'Highest level' : `${p.pct ?? 0}% to level ${(level ?? 0) + 1}`, classColor(cls)),

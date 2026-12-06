@@ -341,7 +341,8 @@ WysternCraft Fishing (`.wf-…`) is sea blue-green (`--wf-sea`, a token of its o
 counts are buttons in a joined strip like the player page's tiles, the picked one with a sea-coloured line under it.
 WysternCraft Classes (`.wc-badge`) is a badge under the player's name shaped like MMOCore's and LuckPerms', first on
 the line, its text always Minecraft's aqua `#55ffff` (drawn as the game's colours are: `mcRuns`, so it has the game's
-text shadow on a light page).
+text shadow on a light page). With MMOCore RPG on too, the Character card's class beside the level is this one, in the
+same cyan, without MMOCore's class icon.
 
 Admin → Extensions is a section of its own (`.adm-extension-…`): the extensions' switches in one card, then a card per extension
 headed by its name (15px/700 with a muted "settings"), its settings in a 640px column under 12px/700 uppercase

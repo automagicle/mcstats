@@ -28,6 +28,10 @@ Nothing yet.
 
 ### Website
 
+- **The Character card shows the WysternClasses class instead of MMOCore's** on servers with the WysternCraft Classes
+  extension on: the same cyan as the badge under the name, beside their level. A player with no WysternClasses class
+  has no class there.
+- A player's team line under their name no longer ends in a stray "·" when the roster has no other name for them.
 - **WysternCraft Classes extension: each player's class from the WysternClasses plugin under their name on their
   page**, in cyan. It switches itself on the first time the mod reports classes; on a server with MMOCore too, it shows
   instead of MMOCore's class. (needs mod 2.12.0)
