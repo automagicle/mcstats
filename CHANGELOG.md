@@ -33,6 +33,15 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
   Optional setup step says what each does, which line of the mod's config file turns it off and who can use it, and
   Admin → Server's Mod connection card and the Roles tab say the same without the shorthand.
 
+- **The home page's Liveview example looks like the game.** Its world is ten times the size (a snowy mountain with
+  spruce woods, a birch wood, a lake and a flower meadow round the village; a crimson forest, a soul sand valley and a
+  fortress bridge over a lava sea in the Nether; the whole main island in the End), drawn with the game's smooth
+  lighting, its sky and its torch, crop and lily pad shapes, with textured sheep and pigs. Fly into the nether portal
+  and you go through it. Inventories are the game's own screens, with each player carrying what fits what they do,
+  real stack sizes, worn tools and a 3D player, and following someone shows their hotbar, hearts and hunger.
+- Glass and other see-through blocks show in Liveview inventories again (the game's 26.x models name their textures
+  differently).
+
 ### Mod 2.12.1
 
 The notes in a newly made config file explain web chat and Liveview more clearly. Nothing to change on a running

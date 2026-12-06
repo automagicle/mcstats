@@ -10,7 +10,7 @@
 import { json } from './util.js';
 
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
-const TEXTURE_RE = /^textures\/(item|block|misc|particle|font|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield)|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
+const TEXTURE_RE = /^textures\/(item|block|misc|particle|font|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield|sheep|pig)|gui\/container|gui\/sprites\/container\/slot|gui\/sprites\/hud|gui\/sprites\/hud\/heart|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
 const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 const WEEK = 7 * 86400;
 
@@ -148,6 +148,11 @@ const HOME_ITEMS = new Set([
   'arrow', 'bow', 'cooked_beef', 'cooked_porkchop', 'diamond', 'emerald', 'iron_ingot', 'gold_ingot', 'coal', 'stick', 'wheat',
   'wheat_seeds', 'fishing_rod', 'cod', 'flint_and_steel', 'blaze_rod', 'golden_carrot', 'redstone', 'ender_eye', 'map', 'compass', 'book',
   'netherite_scrap', 'shulker_shell', 'experience_bottle', 'netherite_ingot', 'gunpowder',
+  // what each player in the Liveview example carries for what they do there: building, farming, mining, fishing
+  'torch', 'cobblestone', 'stone', 'oak_planks', 'oak_log', 'birch_log', 'glass', 'stone_bricks', 'crafting_table', 'white_wool', 'bone_meal',
+  'pumpkin', 'hay_block', 'carrot', 'potato', 'baked_potato', 'quartz', 'gold_nugget', 'netherrack', 'soul_sand', 'glowstone_dust', 'cooked_cod',
+  'salmon', 'cooked_salmon', 'string', 'leather', 'lily_pad', 'purpur_block', 'end_stone', 'raw_iron', 'raw_copper', 'raw_gold', 'oak_sapling',
+  'birch_sapling', 'iron_shovel', 'diamond_shovel', 'stone_shovel', 'iron_hoe', 'diamond_hoe', 'cooked_chicken', 'feather', 'name_tag', 'saddle',
 ]);
 // The blocks of the Liveview example's little world: the overworld by the spawn, a corner of the Nether, an End island.
 const HOME_BLOCKS = [
@@ -160,6 +165,9 @@ const HOME_BLOCKS = [
   'netherrack', 'lava_still', 'glowstone', 'magma', 'nether_quartz_ore', 'nether_gold_ore', 'soul_sand', 'nether_bricks', 'crimson_stem',
   'crimson_stem_top', 'nether_wart_block', 'crimson_nylium', 'crimson_nylium_side', 'shroomlight',
   'end_stone', 'end_stone_bricks', 'purpur_block', 'purpur_pillar_top',
+  // added when the example grew: the mountain, the spruce woods, the meadow, the farm's young wheat, the Nether's
+  // valley and fortress, and the saplings in the players' pockets
+  'snow', 'spruce_log_top', 'wheat_stage5', 'basalt_top', 'blackstone_top', 'red_nether_bricks', 'oak_sapling', 'birch_sapling',
 ].join('|');
 // The blocks of the slice of a world along the bottom of the landing page (public/homefoot.js): a meadow, a cabin,
 // caves, a mine and a geode, through a ruined portal into the Nether.
@@ -181,7 +189,10 @@ const HOME_PALETTES = 'trim_palette|(amethyst|copper|diamond|emerald|gold|iron|l
 const HOME_TEXTURE_RE = new RegExp(
   `^textures/(entity/player/(wide|slim)/(${HOME_SKINS})|entity/equipment/humanoid(_leggings)?/(${HOME_ARMOR}|leather_overlay)|misc/enchanted_glint_armor`
   + `|trims/entity/humanoid(_leggings)?/(${HOME_TRIMS})|trims/color_palettes/(${HOME_PALETTES})`
-  + `|block/(flowering_)?azalea_leaves|block/(${HOME_BLOCKS})|block/(${FOOT_BLOCKS})|entity/ghast/ghast|entity/shield/shield_base_nopattern|entity/equipment/wings/elytra|environment/(clouds|celestial/sun|celestial/moon/full_moon))\\.png$`);
+  + `|block/(flowering_)?azalea_leaves|block/(${HOME_BLOCKS})|block/(${FOOT_BLOCKS})|entity/ghast/ghast|entity/shield/shield_base_nopattern|entity/equipment/wings/elytra|environment/(clouds|end_sky|celestial/sun|celestial/moon/full_moon)`
+  // the Liveview example's animals, its inventory screens (the game's own), and what's over the world when you follow someone
+  + `|entity/sheep/sheep(_wool)?|entity/pig/pig_temperate|gui/container/(inventory|generic_54)|gui/sprites/container/slot/(helmet|chestplate|leggings|boots|shield)`
+  + `|gui/sprites/hud/(hotbar|hotbar_selection|heart/(container|full|half)|food_(empty|full|half)|experience_bar_(background|progress)))\\.png$`);
 const HOME_ITEM_TEXTURE_RE = /^textures\/item\/([a-z_]+?)(_overlay|_in_hand)?\.png$/;
 
 // GET /api/mc/… outside any server: only what the landing page uses
@@ -239,7 +250,12 @@ async function resolveModel(version, id) {
     out.light ??= m.gui_light;
     at = m.parent ? local(m.parent) : null;
   }
-  const tex = (v, depth = 0) => (typeof v === 'string' && v.startsWith('#') && depth < 8 ? tex(out.textures[v.slice(1)], depth + 1) : v && local(v));
+  // A texture is a name, '#another' of the model's, or (from 26.x, glass and other see-through blocks) { sprite, force_translucent }.
+  const tex = (v, depth = 0) => {
+    if (v && typeof v === 'object') v = v.sprite;
+    if (typeof v !== 'string') return null;
+    return v.startsWith('#') && depth < 8 ? tex(out.textures[v.slice(1)], depth + 1) : local(v);
+  };
   const textures = Object.fromEntries(Object.entries(out.textures).map(([k, v]) => [k, tex(v)]).filter(([, v]) => v));
   const base = { gui: out.gui, light: out.light === 'front' || out.generated ? 'front' : 'side' };
   if (out.generated || !out.elements) {

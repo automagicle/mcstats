@@ -104,7 +104,8 @@ async function loadSkin(name, uuid, preset) {
 // A w×h×d box textured like the game's model cubes: the net starts at (u, v) on a texW×texH sheet.
 // inflate grows the box without changing its texture (outer layers, armor). mirror flips it left to
 // right (left limbs drawn from the right limb's texture).
-function cube(w, h, d, u, v, texW, texH, inflate = 0, mirror = false) {
+// Exported for the Liveview example's animals (public/homelive.js), whose textures use the same layout.
+export function cube(w, h, d, u, v, texW, texH, inflate = 0, mirror = false) {
   const g = new THREE.BoxGeometry(w + inflate * 2, h + inflate * 2, d + inflate * 2);
   // Each face's corners are pulled a hair inside its pixels: exactly on a pixel border, the GPU can
   // sample the neighbouring pixel of the sheet, which shows as a thin line along the box's edges

@@ -1,13 +1,15 @@
 // The landing page's Liveview example: the World tab of the real thing (public/liveview.js), pointed at a
 // made-up world instead of a server. It looks and works the way Liveview does: click to fly, drag to look,
-// click a player for their inventory, follow them, chat, run /tp, switch dimension, turn on controls.
+// click a player for their inventory, follow them, chat, run /tp, switch dimension, turn on controls. And it
+// looks like the game: its sky, its inventory screens and items, its animals, and the hotbar, hearts and hunger
+// of whoever you follow. Fly into the nether portal and you go through it, as you would in the game.
 //
 // Nothing here talks to a server. The world is public/homeworld.js; the players are the landing page's own
 // (public/home.js), so whoever is online at the top of the page is who walks around here, what's said in
 // the chat log shows in the world's chat, and a death in the log is a death here too. home.js loads this
 // when the section comes near and calls mount(ctx); what it gets back is how it tells the world what happened.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-import { buildModel } from '/player3d.js';
+import { buildModel, cube, mountPlayer } from '/player3d.js';
 import { B, DIMS, blockName, buildPlace, loadAtlas, makeMaterials, rayBlock } from '/homeworld.js';
 
 const TAU = Math.PI * 2;
@@ -30,24 +32,47 @@ const HOMES = {
   minty: { dim: 'nether', at: [29, 26], r: 8, does: ['mined Nether Quartz Ore', 'mined Nether Gold Ore', 'placed Cobblestone'] },
   Saltwater: { dim: 'overworld', at: [30, 62], r: 5, does: ['caught a Cod', 'caught a Salmon', 'cast a Fishing Rod'] },
   oakleaf: { dim: 'nether', at: [21, 26], r: 6, does: ['filled a Bucket with lava', 'mined Netherrack', 'placed Cobblestone'] },
-  nightowl_: { dim: 'end', at: [24, 31], r: 11, does: ['placed a Purpur Block', 'mined End Stone', 'threw an Ender Pearl'] },
+  nightowl_: { dim: 'end', at: [38, 28], r: 13, does: ['placed a Purpur Block', 'mined End Stone', 'threw an Ender Pearl'] },
   Brickhouse: { dim: 'overworld', at: [38, 37], r: 5, does: ['opened a Crafting Table', 'placed Stone Bricks', 'broke a Stone Brick'] },
   dandelion: { dim: 'overworld', at: [57, 25], r: 6, does: ['mined Coal Ore', 'mined Iron Ore', 'mined Stone', 'placed a Torch'] },
   Quartzy: { dim: 'overworld', at: [56, 44], r: 5, does: ['broke Oak Leaves', 'picked up an Oak Sapling', 'lit the portal'] },
 };
-// what else is in their pockets: [item, at least, at most]
-const POCKETS = [['bread', 9, 40], ['arrow', 16, 64], ['cooked_beef', 6, 32], ['diamond', 1, 9], ['iron_ingot', 5, 40], ['coal', 8, 48],
-  ['emerald', 2, 20], ['gold_ingot', 2, 16], ['stick', 4, 30], ['wheat', 6, 30], ['redstone', 8, 40], ['ender_pearl', 1, 8],
-  ['golden_carrot', 4, 24], ['cod', 1, 6], ['book', 1, 5], ['compass', 1, 1], ['map', 1, 1], ['bow', 1, 1], ['fishing_rod', 1, 1],
-  ['flint_and_steel', 1, 1], ['water_bucket', 1, 1], ['golden_apple', 2, 9], ['blaze_rod', 1, 6], ['ender_eye', 1, 4],
-  ['firework_rocket', 12, 64], ['experience_bottle', 4, 32], ['gunpowder', 6, 40], ['netherite_scrap', 1, 3], ['shulker_shell', 1, 4]];
+// What each player carries for what they do here, as a player's inventory really looks: the hotbar after their
+// weapons and tools ([item, count]), then the rest of their pockets, in the order they picked things up.
+const KITS = {
+  Pebble_: { hot: [['torch', 64], ['oak_planks', 64], ['bread', 23], ['glass', 41]],
+    main: [['emerald', 37], ['oak_log', 64], ['oak_log', 29], ['stone_bricks', 64], ['stone_bricks', 18], ['torch', 17], ['crafting_table', 1], ['white_wool', 12], ['iron_ingot', 9], ['book', 2], ['wheat', 14], ['cobblestone', 64], ['stick', 31]] },
+  kestrel: { hot: [['wheat_seeds', 59], ['bone_meal', 23], ['bread', 31], ['iron_hoe', 1]],
+    main: [['wheat', 64], ['wheat', 47], ['pumpkin', 6], ['hay_block', 9], ['carrot', 38], ['potato', 21], ['baked_potato', 12], ['firework_rocket', 44], ['wheat_seeds', 64], ['bone_meal', 8], ['emerald', 6]] },
+  minty: { hot: [['cobblestone', 64], ['torch', 33], ['cooked_porkchop', 18], ['netherrack', 50]],
+    main: [['quartz', 47], ['gold_nugget', 51], ['gold_ingot', 6], ['netherrack', 64], ['soul_sand', 12], ['glowstone_dust', 23], ['raw_gold', 4], ['flint_and_steel', 1], ['cobblestone', 21], ['golden_carrot', 9]] },
+  Saltwater: { hot: [['fishing_rod', 1], ['cooked_cod', 16], ['cod', 23], ['salmon', 9]],
+    main: [['cod', 64], ['salmon', 31], ['string', 14], ['leather', 5], ['book', 3], ['lily_pad', 4], ['name_tag', 1], ['saddle', 1], ['cooked_salmon', 12], ['bow', 1], ['arrow', 36]] },
+  oakleaf: { hot: [['cobblestone', 64], ['torch', 20], ['cooked_beef', 12], ['bucket', 3]],
+    main: [['netherrack', 64], ['netherrack', 64], ['quartz', 22], ['soul_sand', 34], ['gold_nugget', 19], ['blaze_rod', 4], ['lava_bucket', 1], ['glowstone_dust', 11], ['raw_gold', 2], ['flint_and_steel', 1]] },
+  nightowl_: { hot: [['ender_pearl', 16], ['purpur_block', 64], ['golden_carrot', 41], ['end_stone', 47]],
+    main: [['purpur_block', 64], ['purpur_block', 64], ['end_stone', 64], ['shulker_shell', 4], ['ender_eye', 3], ['experience_bottle', 17], ['firework_rocket', 64], ['golden_apple', 3], ['ender_pearl', 9], ['diamond', 5]] },
+  Brickhouse: { hot: [['stone_bricks', 64], ['cobblestone', 64], ['torch', 24], ['bread', 17]],
+    main: [['stone_bricks', 64], ['stone_bricks', 64], ['stone', 64], ['stone', 38], ['oak_planks', 64], ['glass', 32], ['crafting_table', 1], ['oak_log', 16], ['iron_ingot', 14], ['coal', 19]] },
+  dandelion: { hot: [['torch', 64], ['cobblestone', 64], ['cooked_beef', 19], ['water_bucket', 1]],
+    main: [['raw_iron', 27], ['coal', 44], ['raw_copper', 31], ['cobblestone', 64], ['cobblestone', 64], ['diamond', 3], ['iron_ingot', 12], ['raw_gold', 5], ['torch', 13], ['stone_shovel', 1], ['redstone', 22]] },
+  Quartzy: { hot: [['oak_log', 64], ['oak_sapling', 12], ['apple', 7], ['flint_and_steel', 1]],
+    main: [['oak_log', 41], ['birch_log', 37], ['birch_sapling', 9], ['stick', 23], ['oak_planks', 64], ['bread', 12], ['oak_log', 64], ['apple', 3], ['string', 4], ['feather', 6]] },
+};
+const KIT = { hot: [['torch', 32], ['bread', 16], ['cobblestone', 64]], main: [['oak_log', 20], ['coal', 12], ['iron_ingot', 6]] };
+// The game's stack sizes: tools, armor, buckets of something and the like are one to a slot; pearls and empty
+// buckets sixteen; everything else sixty-four.
+const SINGLE = /(_sword|_pickaxe|_axe|_shovel|_hoe|_spear|_helmet|_chestplate|_leggings|_boots|^bow|^fishing_rod|^flint_and_steel|^shears|^water_bucket|^lava_bucket|^totem_of_undying|^saddle|^elytra|^trident|^mace|^shield|^map)$/;
+const stackOf = (id) => (SINGLE.test(id) ? 1 : id === 'ender_pearl' || id === 'bucket' ? 16 : 64);
+// how worn a tool is (the bar under it): tools and weapons have one, nothing else
+const WEARS = /(_sword|_pickaxe|_axe|_shovel|_hoe|_spear|^bow|^fishing_rod|^flint_and_steel|^shears|^trident|^mace)$/;
 const BARRELS = {
   community: [['bread', 32], ['iron_ingot', 17], null, ['coal', 40], ['arrow', 64], ['arrow', 23], null, ['cooked_beef', 12], ['book', 3],
     null, ['wheat', 41], ['wheat_seeds', 20], ['stick', 12], null, null, ['diamond', 2], null, ['apple', 6],
-    ['stone_pickaxe', 1], null, null, ['iron_axe', 1], null, ['cod', 4], null, null, ['emerald', 1]],
+    ['stone_pickaxe', 1, 0.62], null, null, ['iron_axe', 1, 0.35], null, ['cod', 4], null, null, ['emerald', 1]],
   home: [['diamond', 14], ['emerald', 37], ['gold_ingot', 22], ['iron_ingot', 64], ['iron_ingot', 48], ['redstone', 64], ['coal', 64], null, ['ender_pearl', 11],
     ['golden_apple', 5], ['enchanted_golden_apple', 1], null, ['totem_of_undying', 1], ['book', 9], null, ['blaze_rod', 12], ['ender_eye', 7], null,
-    ['diamond_pickaxe', 1], ['bow', 1], ['arrow', 64], ['arrow', 64], null, ['golden_carrot', 64], ['cooked_beef', 40], null, ['map', 1]],
+    ['diamond_pickaxe', 1, 0.08], ['bow', 1, 0.4], ['arrow', 64], ['arrow', 64], null, ['golden_carrot', 64], ['cooked_beef', 40], null, ['map', 1]],
 };
 
 export async function mount(ctx) {
@@ -78,8 +103,8 @@ export async function mount(ctx) {
   }
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9fc3f5);
-  scene.fog = new THREE.Fog(0x9fc3f5, 60, 130);
+  scene.background = new THREE.Color(0xc0d8ff);
+  scene.fog = new THREE.Fog(0xc0d8ff, 96, 200);
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 420);
   camera.rotation.order = 'YXZ';
   // the players are lit like the ones on a player's page, dimmed with the world
@@ -110,9 +135,33 @@ export async function mount(ctx) {
 
   /* ---------------- the sky ---------------- */
 
+  const texLoader = new THREE.TextureLoader();
   const skyRoot = new THREE.Group();
   scene.add(skyRoot);
-  const texLoader = new THREE.TextureLoader();
+  // The game's sky: its blue overhead, paler down to the fog at the horizon, darker below it. Colours are written
+  // as they're shown (the world's shader does the same), so they're Vector3s, not Colors three would convert.
+  const skyUniforms = { top: { value: new THREE.Vector3() }, horizon: { value: new THREE.Vector3() }, below: { value: new THREE.Vector3() } };
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(340, 32, 16), new THREE.ShaderMaterial({
+    uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 below; varying vec3 vDir;
+      void main() { float y = vDir.y; vec3 c = y > 0.0 ? mix(horizon, top, smoothstep(0.0, 0.42, y)) : mix(horizon, below, smoothstep(0.0, 0.2, -y)); gl_FragColor = vec4(c, 1.0); }`,
+  }));
+  dome.renderOrder = -5;
+  skyRoot.add(dome);
+  // the End's sky: its texture on the inside of a box round the camera, darkened as the game draws it
+  const endSky = (() => {
+    const t = texLoader.load('/api/mc/textures/environment/end_sky.png', undefined, undefined, () => {});
+    t.magFilter = t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(12, 12);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(380, 380, 380), new THREE.MeshBasicMaterial({ map: t, color: 0x282828, side: THREE.BackSide, depthWrite: false, fog: false }));
+    m.renderOrder = -5;
+    skyRoot.add(m);
+    return m;
+  })();
   const pixel = (url) => {
     const t = texLoader.load(url, undefined, undefined, () => {});
     t.magFilter = t.minFilter = THREE.NearestFilter;
@@ -151,24 +200,30 @@ export async function mount(ctx) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(768, 768),
       new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     m.rotation.x = -Math.PI / 2;
-    m.position.y = 52;
+    m.position.y = 66;
     m.renderOrder = 1;
     scene.add(m);
     return m;
   })();
   const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
   const rgb = (hex) => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
-  const DAY = rgb(0x9fc3f5), NIGHT = rgb(0x070a16), DUSK = rgb(0xe89a5c);
+  // the plains sky and fog by day, and what they fade to at night; the glow round sunrise and sunset
+  const DAY = rgb(0x78a7ff), DAY_FOG = rgb(0xc0d8ff), NIGHT = rgb(0x000000), NIGHT_FOG = rgb(0x0a0c14), DUSK = rgb(0xf0905a);
   let daylight = 1;
   function paintSky() {
     const a = (time / 24000) * TAU, up = Math.sin(a);
     daylight = place.sky ? clamp(up * 3 + 0.6, 0, 1) : 0;
-    let color = rgb(place.skyColor);
+    let color = rgb(place.fogColor ?? place.skyColor);
     if (place.sky) {
-      color = mix3(NIGHT, DAY, daylight);
       const low = clamp(1 - Math.abs(up) * 3.2, 0, 1); // the sun on the horizon
-      color = mix3(color, DUSK, low * 0.45);
+      color = mix3(mix3(NIGHT_FOG, DAY_FOG, daylight), DUSK, low * 0.5);
+      const top = mix3(NIGHT, DAY, daylight);
+      skyUniforms.top.value.set(...top);
+      skyUniforms.horizon.value.set(...color);
+      skyUniforms.below.value.set(...mix3(color, top, 0.5).map((k) => k * 0.82));
     }
+    dome.visible = !!place.sky;
+    endSky.visible = !!place.endSky;
     scene.background.setRGB(color[0], color[1], color[2], THREE.SRGBColorSpace);
     scene.fog.color.copy(scene.background);
     U.fogColor.value.set(color[0], color[1], color[2]);
@@ -202,10 +257,12 @@ export async function mount(ctx) {
     const w = buildPlace(name, atlas, mats);
     w.group.visible = false;
     scene.add(w.group);
-    w.reveal = reduced() ? 99 : 0;
     places[name] = w;
     return w;
   }
+  // A spot in a place's design (HOMES, the animals) where it is now that the place is bigger: see homeworld.js.
+  const shifted = (w, [x, z]) => [x + w.shift, z + w.shift];
+  const homeIn = (home) => ({ ...home, at: shifted(placeOf(home.dim), home.at) });
   const local = (w, x, y, z) => [x - w.origin[0], y - w.origin[1], z - w.origin[2]];
   function setPlace(name, { keepCamera = false, again = false } = {}) {
     if (place?.id === name && !keepCamera && !again) return;
@@ -268,7 +325,7 @@ export async function mount(ctx) {
   }
   function addActor(p, fresh) {
     if (actors.has(p.name)) return;
-    const home = HOMES[p.name] ?? { dim: 'overworld', at: [43, 41], r: 9, does: ['placed a Torch'] };
+    const home = homeIn(HOMES[p.name] ?? { dim: 'overworld', at: [43, 41], r: 9, does: ['placed a Torch'] });
     const w = placeOf(home.dim);
     // whoever just joined shows up at the spawn and walks off to what they were doing
     const [x, z] = (fresh ? spotNear(w, w.spawn, 2) : spotNear(w, home.at, home.r)) ?? w.spawn;
@@ -304,24 +361,69 @@ export async function mount(ctx) {
     a.dead = 0.001;
     a.health = 0;
   }
-  function mob(kind, dim, at) {
-    const g = new THREE.Group(), legs = [];
-    const mat = (c) => keep(new THREE.MeshLambertMaterial({ color: c }));
-    const box = (bw, bh, bd, x, y, z, m) => { const b = new THREE.Mesh(keep(new THREE.BoxGeometry(bw, bh, bd)), m); b.position.set(x, y, z); g.add(b); return b; };
-    if (kind === 'sheep') {
-      const wool = mat(0xe6e6e0), skin = mat(0xc9ad8f);
-      box(0.72, 0.62, 1.06, 0, 0.82, 0, wool);
-      box(0.42, 0.42, 0.44, 0, 1.06, 0.66, wool);
-      box(0.36, 0.3, 0.1, 0, 1, 0.9, skin);
-      for (const [x, z] of [[-0.22, 0.36], [0.22, 0.36], [-0.22, -0.36], [0.22, -0.36]]) legs.push(box(0.2, 0.52, 0.2, x, 0.26, z, skin));
-    } else {
-      const pink = mat(0xeea19d), nose = mat(0xd98480);
-      box(0.62, 0.5, 1, 0, 0.62, 0, pink);
-      box(0.5, 0.5, 0.48, 0, 0.78, 0.66, pink);
-      box(0.24, 0.18, 0.08, 0, 0.72, 0.93, nose);
-      for (const [x, z] of [[-0.19, 0.34], [0.19, 0.34], [-0.19, -0.34], [0.19, -0.34]]) legs.push(box(0.22, 0.38, 0.22, x, 0.19, z, pink));
+  // The game's animal models (its SheepModel and PigModel: boxes with their texture layout, in pixels, y down from
+  // the head of a 24-pixel-tall box, facing -z), with the game's own textures. Until a texture is in (or if it
+  // doesn't load) the boxes are a plain colour in its place.
+  const MOBS = {
+    sheep: {
+      tex: 'entity/sheep/sheep', over: 'entity/sheep/sheep_wool', color: 0xc9ad8f, overColor: 0xe6e6e0,
+      head: [[0, 6, -8], [-3, -4, -6, 6, 6, 8, 0, 0]], headOver: [-3, -4, -4, 6, 6, 6, 0, 0, 0.6],
+      body: [[0, 5, 2], [-4, -10, -7, 8, 16, 6, 28, 8]], bodyOver: [-4, -10, -7, 8, 16, 6, 28, 8, 1.75],
+      legs: [[-3, 12, 7], [3, 12, 7], [-3, 12, -5], [3, 12, -5]], leg: [-2, 0, -2, 4, 12, 4, 0, 16], legOver: [-2, 0, -2, 4, 6, 4, 0, 16, 0.5],
+    },
+    pig: {
+      tex: 'entity/pig/pig_temperate', color: 0xeea19d,
+      head: [[0, 12, -6], [-4, -4, -8, 8, 8, 8, 0, 0], [-2, 0, -9, 4, 3, 1, 16, 16]],
+      body: [[0, 11, 2], [-5, -10, -7, 10, 16, 8, 28, 8]],
+      legs: [[-3, 18, 7], [3, 18, 7], [-3, 18, -5], [3, 18, -5]], leg: [-2, 0, -2, 4, 6, 4, 0, 16],
+    },
+  };
+  const mobImages = new Map();
+  const mobImage = (path) => {
+    if (!mobImages.has(path)) {
+      mobImages.set(path, new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const t = keep(new THREE.Texture(img));
+          t.magFilter = t.minFilter = THREE.NearestFilter;
+          t.generateMipmaps = false;
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.needsUpdate = true;
+          resolve({ map: t, w: img.naturalWidth, h: img.naturalHeight });
+        };
+        img.onerror = () => resolve(null);
+        img.src = `/api/mc/textures/${path}.png`;
+      }));
     }
+    return mobImages.get(path);
+  };
+  // the model's pixels (y down, facing -z) to the scene's blocks (y up, facing +z): a half turn about x
+  const px = (x, y, z) => new THREE.Vector3(x / 16, -y / 16, -z / 16);
+  function mob(kind, dim, at) {
+    const g = new THREE.Group(), legs = [], spec = MOBS[kind];
+    const part = ([x, y, z], rotX = 0) => { const p = new THREE.Group(); p.position.copy(px(x, y - 24, z)); p.rotation.x = rotX; g.add(p); return p; };
+    // one box on a part, from the corner (x, y, z) w × h × d, its texture at (u, v)
+    const box = (parent, [x, y, z, w, h, d, u, v, grow = 0], skin, color) => {
+      const geo = keep(skin ? cube(w, h, d, u, v, skin.w, skin.h, grow) : new THREE.BoxGeometry(w + grow * 2, h + grow * 2, d + grow * 2));
+      geo.scale(1 / 16, 1 / 16, 1 / 16);
+      const m = new THREE.Mesh(geo, keep(new THREE.MeshLambertMaterial(skin ? { map: skin.map, alphaTest: 0.5, side: THREE.DoubleSide } : { color })));
+      m.position.copy(px(x + w / 2, y + h / 2, z + d / 2));
+      parent.add(m);
+    };
+    Promise.all([mobImage(spec.tex), spec.over ? mobImage(spec.over) : null]).then(([skin, over]) => {
+      const head = part(spec.head[0]), body = part(spec.body[0], Math.PI / 2);
+      for (const b of spec.head.slice(1)) box(head, b, skin, spec.color);
+      box(body, spec.body[1], skin, spec.color);
+      if (spec.over) { box(head, spec.headOver, over, spec.overColor); box(body, spec.bodyOver, over, spec.overColor); }
+      for (const pos of spec.legs) {
+        const leg = part(pos);
+        box(leg, spec.leg, skin, spec.color);
+        if (spec.over) box(leg, spec.legOver, over, spec.overColor);
+        legs.push(leg);
+      }
+    });
     const w = placeOf(dim);
+    at = shifted(w, at);
     const [x, z] = spotNear(w, at, 3) ?? at;
     const m = { kind, dim, home: { at, r: 7 }, x, z, y: standAt(w, x, z), yaw: Math.random() * TAU, state: 'idle', wait: Math.random() * 6, speed: 0.9 + Math.random() * 0.5, phase: 0, group: g, legs };
     g.visible = false;
@@ -329,8 +431,8 @@ export async function mount(ctx) {
     mobs.push(m);
   }
 
-  // while a place's chunks are still coming up out of the ground, whoever stands on one comes up with it
-  const lift = (w, x, z) => (w.reveal < 99 ? w.chunks[Math.floor(z / 16) * Math.ceil(w.sx / 16) + Math.floor(x / 16)]?.position.y ?? 0 : 0);
+  // while a chunk is still coming up out of the ground, whoever stands on it comes up with it
+  const lift = (w, x, z) => w.chunkAt(x, z)?.position.y ?? 0;
 
   // One step of walking about: wait a while, pick somewhere near home, go there a block at a time.
   function wander(a, dt) {
@@ -378,7 +480,7 @@ export async function mount(ctx) {
     a.y = standAt(w, a.x, a.z);
     a.yaw = w.portal.facing;
     a.wait = 0.8;
-    a.home = to === HOMES[a.name]?.dim ? HOMES[a.name] : { dim: to, at: w.spawn, r: 7, does: null };
+    a.home = to === HOMES[a.name]?.dim ? homeIn(HOMES[a.name]) : { dim: to, at: w.spawn, r: 7, does: null };
     a.group.visible = place.id === to;
     addFeed(`${a.name} went through the portal to the ${DIM_NAME[to]}`);
     if (cam.follow === a.name) setPlace(to, { keepCamera: true });
@@ -504,18 +606,56 @@ export async function mount(ctx) {
       if (Math.abs(vel.x) + Math.abs(vel.y) + Math.abs(vel.z) < 0.01) vel.x = vel.y = vel.z = 0;
       cam.x += vel.x * dt; cam.y += vel.y * dt; cam.z += vel.z * dt;
     }
-    // the example's world is small: the camera stays near it (and stops at the edge rather than pushing on it)
+    // the camera stays near the example's world (and stops at its edge rather than pushing on it)
     const pad = place.id === 'nether' ? -1.5 : 26;
     const hold = (k, lo, hi) => { const c = clamp(cam[k], lo, hi); if (c !== cam[k]) { cam[k] = c; vel[k] = 0; } };
     hold('x', -pad, place.sx + pad);
     hold('z', -pad, place.sz + pad);
-    hold('y', 2.5, place.id === 'nether' ? 21 : place.sy + 22);
+    hold('y', 2.5, place.camTop);
     // whatever moved it, the camera never tips past straight up or down, and a bad number puts it back on its tour
     if (![cam.x, cam.y, cam.z, cam.yaw, cam.pitch].every(Number.isFinite)) { vel.x = vel.y = vel.z = 0; cam.yaw = 0; cam.pitch = -0.3; setPlace(place.id, { keepCamera: false, again: true }); }
     cam.pitch = clamp(cam.pitch, -1.55, 1.55);
     cam.yaw = ((cam.yaw % TAU) + TAU) % TAU; // kept to one turn, so it can't wind up over a long visit
     camera.position.set(cam.x, cam.y, cam.z);
     camera.rotation.set(cam.pitch, cam.yaw, 0);
+  }
+
+  /* ---------------- through the nether portal ---------------- */
+
+  // Fly the camera into the portal and, as in the game, the screen swirls purple for a moment and then you're
+  // through: in the Nether by its portal, or back in the overworld by the big oak. Coming out, you stand in front
+  // of the portal facing away from it, and it won't take you back until you've left it and come in again.
+  const swirl = h('div', { class: 'ld-portal', 'aria-hidden': 'true' });
+  stage.append(swirl);
+  const PORTAL_WAIT = 1.6; // seconds in the portal before it takes you (the game waits 4 for a player in survival)
+  let inPortal = 0, portalReady = true, swirlShown = -1;
+  function portal(dt) {
+    const at = place.get(Math.floor(cam.x), Math.floor(cam.y), Math.floor(cam.z)) === B.portal;
+    if (at && portalReady && cam.mode !== 'follow') {
+      inPortal += dt;
+      if (inPortal >= PORTAL_WAIT) throughPortalCam();
+    } else {
+      if (!at) portalReady = true;
+      inPortal = Math.max(0, inPortal - dt * 1.5);
+    }
+    const k = Math.round(clamp(inPortal / PORTAL_WAIT, 0, 1) * 100) / 100;
+    if (k !== swirlShown) { swirlShown = k; swirl.style.opacity = String(k * 0.85); swirl.classList.toggle('on', k > 0); }
+  }
+  function throughPortalCam() {
+    const to = place.id === 'nether' ? 'overworld' : 'nether', from = DIM_NAME[place.id];
+    portalReady = false;
+    inPortal = PORTAL_WAIT * 0.7; // the swirl fades out on the other side
+    setPlace(to, { keepCamera: true });
+    const w = place, p = w.portal, out = Math.sign(p.back[1] - (p.at[2] + 0.5)) || 1;
+    stopFollow(true);
+    cam.mode = 'free';
+    vel.x = vel.y = vel.z = 0;
+    Object.assign(cam, { x: p.at[0] + 1, y: w.groundAt(Math.floor(p.at[0] + 1), Math.floor(p.at[2] + out * 3.5)) + 2.6, z: p.at[2] + 0.5 + out * 3.5 });
+    cam.yaw = out > 0 ? Math.PI : 0;
+    cam.pitch = -0.08;
+    // the chunks round where you come out, at once, so you don't arrive in an empty sky
+    w.pump(60, cam.x, cam.z);
+    addFeed(`You went through the portal from the ${from} to the ${DIM_NAME[to]}`);
   }
 
   /* ---------------- what the pointer is on ---------------- */
@@ -661,40 +801,66 @@ export async function mount(ctx) {
     for (const c of seed) s = (Math.imul(s, 31) + c.charCodeAt(0)) >>> 0;
     return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
   };
-  const item = (id, n = 1, more = {}) => ({ id, n, enchants: [], ...more });
+  const item = (id, n = 1, more = {}) => ({ id, n: Math.min(n, stackOf(id)), enchants: [], ...more });
+  // A player's inventory: their armor, their weapons and tools first on the hotbar (each a little worn), what they
+  // carry for their work after them, and the rest in their pockets with the odd gap, as a real one fills up.
   function invOf(a) {
     if (a.inv) return a.inv;
-    const gear = ctx.gearOf(a.p), r = seeded(a.name);
-    const armor = ['head', 'chest', 'legs', 'feet'].map((slot) => (gear.armor[slot] ? item(gear.armor[slot].id, 1, { glint: gear.armor[slot].glint, enchants: gear.armor[slot].enchants ?? (gear.armor[slot].glint ? ['Protection IV', 'Unbreaking III'] : []) }) : null));
+    const gear = ctx.gearOf(a.p), r = seeded(a.name), kit = KITS[a.name] ?? KIT;
+    const armor = ['head', 'chest', 'legs', 'feet'].map((slot) => (gear.armor[slot] ? item(gear.armor[slot].id, 1, { glint: gear.armor[slot].glint, enchants: gear.armor[slot].enchants ?? (gear.armor[slot].glint ? ['Protection IV', 'Unbreaking III'] : []), dmg: r() * 0.3 }) : null));
     const hot = Array(9).fill(null), main = Array(27).fill(null);
-    gear.carry.forEach((it, i) => { hot[i] = { ...it, n: 1 }; });
-    const pockets = [...POCKETS].sort(() => r() - 0.5).slice(0, 9 + Math.floor(r() * 6)).map(([id, lo, hi]) => item(id, lo + Math.floor(r() * (hi - lo + 1))));
-    let k = gear.carry.length;
-    for (const it of pockets.splice(0, 3 + Math.floor(r() * 3))) hot[k++] = it;
-    for (const it of pockets) { let at; do at = Math.floor(r() * 27); while (main[at]); main[at] = it; }
+    const tools = gear.carry.slice(0, 5).map((it) => ({ ...it, n: 1, dmg: WEARS.test(it.id) ? 0.04 + r() * 0.5 : 0 }));
+    tools.forEach((it, i) => { hot[i] = it; });
+    const have = new Set(tools.map((it) => it.id));
+    const rest = [];
+    let k = tools.length;
+    for (const [id, n] of kit.hot) {
+      if (have.has(id) && stackOf(id) === 1) continue;
+      const it = item(id, n, WEARS.test(id) ? { dmg: 0.05 + r() * 0.4 } : {});
+      if (k < 9) hot[k++] = it; else rest.push(it);
+    }
+    let at = 0;
+    for (const [id, n] of [...rest.map((it) => [it.id, it.n]), ...kit.main]) {
+      if (at >= 27) break;
+      main[at] = item(id, n, WEARS.test(id) ? { dmg: 0.1 + r() * 0.5 } : {});
+      at += r() < 0.22 ? 2 : 1;
+    }
     const off = gear.offhand && !gear.offhand.special ? [item(gear.offhand.id, gear.offhand.n ?? 1)] : [null];
     return (a.inv = { armor, off, main, hot, craft: Array(5).fill(null) });
   }
   const barrelStore = new Map();
   const barrelOf = (b) => {
-    if (!barrelStore.has(b)) barrelStore.set(b, BARRELS[b.kind].map((x) => (x ? item(x[0], x[1]) : null)));
+    if (!barrelStore.has(b)) barrelStore.set(b, BARRELS[b.kind].map((x) => (x ? item(x[0], x[1], x[2] ? { dmg: x[2] } : {}) : null)));
     return barrelStore.get(b);
   };
   const emptyInv = { main: Array(27).fill(null), hot: Array(9).fill(null) };
 
+  // Items are drawn as the game draws them in a slot (public/mcicons.js: flat items as their texture, blocks as a
+  // little lit cube); until that's ready, or if it can't be, the item's flat texture.
+  let icons = null;
+  const iconOf = (id) => (icons ??= import('/mcicons.js').catch(() => null)).then((m) => m?.itemIcon(id) ?? null).catch(() => null);
+  const itemNode = (it) => {
+    const img = h('img', { class: 'ld-item', alt: '', draggable: 'false' });
+    const glint = it.glint ? h('span', { class: 'ld-glint' }) : null;
+    const show = (src) => {
+      img.src = src;
+      if (glint) glint.style.webkitMaskImage = glint.style.maskImage = `url(${src})`;
+    };
+    img.addEventListener('error', () => { img.style.visibility = 'hidden'; });
+    iconOf(it.id).then((url) => show(url || `/api/mc/textures/item/${it.id}.png`));
+    // the durability bar, as the game draws it under a worn tool: green when new, through yellow to red
+    const wear = it.dmg > 0 ? h('span', { class: 'ld-dur' }, h('span', { style: `width:${Math.round((1 - it.dmg) * 13) * 2}px;background:hsl(${Math.round((1 - it.dmg) * 120)},100%,50%)` })) : null;
+    return [img, glint, wear, it.n > 1 ? h('span', { class: 'ld-count', text: String(it.n) }) : null];
+  };
+  // empty armor and offhand slots show the outline of what goes there
+  const ghost = (what) => h('img', { class: 'ld-item ld-ghost', alt: '', draggable: 'false', src: `/api/mc/textures/gui/sprites/container/slot/${what}.png` });
+
   let screen = null, held = null;
   const heldEl = h('div', { class: 'mc-held', hidden: true });
   document.body.append(heldEl);
-  const itemNode = (it) => {
-    const img = h('img', { class: 'ld-item', alt: '', draggable: 'false', src: `/api/mc/textures/item/${it.id}.png` });
-    img.addEventListener('error', () => { img.style.visibility = 'hidden'; });
-    return [img,
-      it.glint ? h('span', { class: 'ld-glint', style: `-webkit-mask-image:url(/api/mc/textures/item/${it.id}.png);mask-image:url(/api/mc/textures/item/${it.id}.png)` }) : null,
-      it.n > 1 ? h('span', { class: 'ld-count', text: String(it.n) }) : null];
-  };
-  function slot(store, i, gx, gy, { only = false } = {}) {
+  function slot(store, i, gx, gy, { only = false, empty = null } = {}) {
     const it = store[i];
-    const el = h('div', { class: `ld-slot${held && held.store === store && held.i === i ? ' held-from' : ''}`, style: `left:${(gx - 1) * 2}px;top:${(gy - 1) * 2}px` }, it ? itemNode(it) : null);
+    const el = h('div', { class: `ld-slot${held && held.store === store && held.i === i ? ' held-from' : ''}`, style: `left:${(gx - 1) * 2}px;top:${(gy - 1) * 2}px` }, it ? itemNode(it) : empty ? ghost(empty) : null);
     if (it && !held) ctx.itemTip(el, it);
     el.addEventListener('click', () => {
       if (!controlsOn) return;
@@ -719,16 +885,13 @@ export async function mount(ctx) {
     return el;
   }
   addEventListener('pointermove', (e) => { if (held) heldEl.style.transform = `translate(${e.clientX - 16}px, ${e.clientY - 16}px)`; }, { passive: true });
+  // The player in the black box, in 3D, turning to follow the pointer as the game's does (public/player3d.js). Made
+  // once when the screen opens and kept while it's repainted; given back when it closes.
   function doll(a) {
-    const c = h('canvas', { class: 'ld-doll', width: '16', height: '32' }), g = c.getContext('2d');
-    const spec = ctx.specOf(a.p), img = new Image();
-    img.onload = () => {
-      const arm = spec.skin.slim ? 3 : 4;
-      for (const [sx, sy, sw, sh, dx, dy] of [[8, 8, 8, 8, 4, 0], [20, 20, 8, 12, 4, 8], [44, 20, arm, 12, 4 - arm, 8], [36, 52, arm, 12, 12, 8],
-        [4, 20, 4, 12, 4, 20], [20, 52, 4, 12, 8, 20], [40, 8, 8, 8, 4, 0], [20, 36, 8, 12, 4, 8], [4, 36, 4, 12, 4, 20], [4, 52, 4, 12, 8, 20]]) g.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh);
-    };
-    img.src = `/api/mc/textures/${spec.skin.path}.png`;
-    return c;
+    const box = h('div', { class: 'ld-dollbox' });
+    const spec = { ...ctx.specOf(a.p), signal: undefined };
+    screen.doll = mountPlayer(box, spec).catch(() => null);
+    return box;
   }
   function paintScreen() {
     if (!screen) return;
@@ -736,28 +899,28 @@ export async function mount(ctx) {
       h('span', { class: `screen-mode${controlsOn ? ' on' : ''}`, text: controlsOn ? 'Editing: click a stack, then where it goes' : 'Looking only' }),
       controlsOn ? null : h('button', { type: 'button', class: 'btn', text: 'Turn on controls', onclick: () => setControls(true) }),
       h('span', { class: 'screen-who', text: screen.actor ? `${screen.actor.name}’s inventory` : screen.barrel.name }));
-    const gui = h('div', { class: `mc-screen ld-gui${controlsOn ? ' editing' : ''}` });
+    // the game's own screen: inventory.png for a player, the top of generic_54.png (three rows) over its bottom for the barrel
+    const gui = h('div', { class: `mc-screen ld-gui ${screen.actor ? 'ld-inv' : 'ld-chest'}${controlsOn ? ' editing' : ''}` });
     const label = (text, gx, gy) => gui.append(h('span', { class: 'ld-label', style: `left:${gx * 2}px;top:${gy * 2}px`, text }));
     const grid = (store, gx, gy, rows, from = 0) => {
       for (let r = 0; r < rows; r++) for (let c = 0; c < 9; c++) gui.append(slot(store, from + r * 9 + c, gx + c * 18, gy + r * 18));
     };
     if (screen.actor) {
       const inv = invOf(screen.actor);
-      gui.style.height = '332px';
-      inv.armor.forEach((_, i) => gui.append(slot(inv.armor, i, 8, 8 + i * 18, { only: true })));
-      gui.append(h('div', { class: 'ld-dollbox' }, doll(screen.actor)), slot(inv.off, 0, 77, 62, { only: true }));
+      ['helmet', 'chestplate', 'leggings', 'boots'].forEach((what, i) => gui.append(slot(inv.armor, i, 8, 8 + i * 18, { only: true, empty: what })));
+      gui.append(screen.dollBox ??= doll(screen.actor), slot(inv.off, 0, 77, 62, { only: true, empty: 'shield' }));
       label('Crafting', 97, 8);
       for (let i = 0; i < 4; i++) gui.append(slot(inv.craft, i, 98 + (i % 2) * 18, 18 + Math.floor(i / 2) * 18));
-      gui.append(h('span', { class: 'ld-arrow', 'aria-hidden': 'true' }), slot(inv.craft, 4, 154, 28, { only: true }));
+      gui.append(slot(inv.craft, 4, 154, 28, { only: true }));
       grid(inv.main, 8, 84, 3);
       grid(inv.hot, 8, 142, 1);
     } else {
-      gui.style.height = '336px';
+      gui.append(h('div', { class: 'ld-gui-top' }), h('div', { class: 'ld-gui-bottom' }));
       label('Barrel', 8, 6);
       grid(barrelOf(screen.barrel), 8, 18, 3);
       label('Inventory', 8, 74);
-      grid(emptyInv.main, 8, 86, 3);
-      grid(emptyInv.hot, 8, 144, 1);
+      grid(emptyInv.main, 8, 85, 3);
+      grid(emptyInv.hot, 8, 143, 1);
     }
     const close = h('button', { type: 'button', class: 'lv-screen-close', 'aria-label': 'Close', title: 'Close (Esc)', text: '×', onclick: closeScreen });
     gui.append(close);
@@ -767,23 +930,51 @@ export async function mount(ctx) {
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     closePops();
     toggleSide(false);
+    if (screen) closeScreen(false);
     screen = what;
     $('screen').hidden = false;
     paintScreen();
     $('screen-host').querySelector('.lv-screen-close').focus({ preventScroll: true });
     addFeed(what.actor ? `You opened ${what.actor.name}’s inventory` : `You opened the ${what.barrel.name}`);
   }
-  function closeScreen() {
+  function closeScreen(refocus = true) {
     if (!screen) return;
+    screen.doll?.then((d) => d?.dispose());
     screen = null; held = null;
     heldEl.hidden = true;
     ctx.hideTip();
     $('screen').hidden = true;
-    canvas.focus({ preventScroll: true });
+    if (refocus) canvas.focus({ preventScroll: true });
   }
   $('screen').addEventListener('pointerdown', (e) => { if (e.target === $('screen')) closeScreen(); });
   const nearest = () => [...actors.values()].filter((a) => a.dim === place.id && !a.dead)
     .sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z))[0];
+
+  /* ---------------- the hotbar, hearts and hunger of whoever you follow ---------------- */
+
+  // Seeing through a player's eyes (Follow), the bottom of the view is what the game shows them: their hotbar with
+  // the slot they're holding, their health and hunger, and their experience bar and level.
+  const hud = h('div', { class: 'ld-hud', 'aria-hidden': 'true', hidden: true });
+  stage.append(hud);
+  let hudSig = '';
+  function paintHud() {
+    const a = cam.follow && cam.view === 'first' ? actors.get(cam.follow) : null;
+    hud.hidden = !a || !!screen;
+    if (hud.hidden) { hudSig = ''; return; }
+    const inv = invOf(a), level = 8 + (a.name.length * 7) % 31, xp = ((a.name.charCodeAt(0) * 13) % 90) / 100 + 0.05;
+    const sig = `${a.name}|${a.health}|${a.food}|${inv.hot.map((it) => (it ? `${it.id}:${it.n}` : '')).join(',')}`;
+    if (sig === hudSig) return;
+    hudSig = sig;
+    const icons2 = (n, full, half, empty) => Array.from({ length: 10 }, (_, i) => h('span', { class: `ld-ico ${empty}` },
+      n >= (i + 1) * 2 ? h('span', { class: `ld-ico ${full}` }) : n === i * 2 + 1 ? h('span', { class: `ld-ico ${half}` }) : null));
+    hud.replaceChildren(
+      h('div', { class: 'ld-hud-row' },
+        h('div', { class: 'ld-hearts' }, ...icons2(a.health, 'heart-full', 'heart-half', 'heart-box')),
+        h('div', { class: 'ld-food' }, ...icons2(a.food, 'food-full', 'food-half', 'food-empty'))),
+      h('div', { class: 'ld-xp' }, h('span', { style: `width:${Math.round(xp * 182) * 2}px` }), h('b', { text: String(level) })),
+      h('div', { class: 'ld-hotbar' }, h('span', { class: 'ld-hotbar-sel' }),
+        ...inv.hot.map((it, i) => h('span', { class: 'ld-hot', style: `left:${(2 + i * 20) * 2}px` }, it ? itemNode(it) : null))));
+  }
 
   /* ---------------- the players menu, and the list under the world ---------------- */
 
@@ -1054,18 +1245,15 @@ export async function mount(ctx) {
     time = (time + dt * 20) % 24000;
     atlas.tick(dt);
     paintSky();
-    // chunks come up out of the ground from the middle outwards, the first time a place is seen
-    if (place.reveal < 99) {
-      place.reveal += dt;
-      let done = true;
-      for (const c of place.chunks) {
-        const k = clamp((place.reveal - c.userData.ring * 0.22) / 0.7, 0, 1), e = 1 - (1 - k) ** 3;
-        c.position.y = (e - 1) * 22;
-        c.visible = k > 0;
-        if (k < 1) done = false;
-      }
-      if (done) place.reveal = 99;
+    // Chunks are made a few at a time, nearest the camera first (more while there are few round it), and each
+    // comes up out of the ground as it arrives, the way the game's do as it loads them.
+    if (place.left) place.pump(place.group.children.length < 24 ? 28 : 7, cam.x, cam.z);
+    for (const c of place.group.children) {
+      if (c.userData.rise >= 1) continue;
+      const k = c.userData.rise = reduced() ? 1 : Math.min(1, c.userData.rise + dt / 0.6);
+      c.position.y = ((1 - (1 - k) ** 3) - 1) * 18;
     }
+    portal(dt);
     for (const a of actors.values()) animate(a, dt, t);
     for (const m of mobs) animateMob(m, dt);
     moveCamera(dt);
@@ -1083,12 +1271,13 @@ export async function mount(ctx) {
       $('hud-more').textContent = DIM_NAME[place.id] + (now - speedShown < 2000 ? `, flying at ${settings.speed} blocks a second` : '');
       if ($('settings').hidden === false && document.activeElement?.id !== 'ld-set-time') syncTime();
       watchNudge(now);
+      paintHud();
     }
   }
   const wake = () => { if (!raf && shown && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   new IntersectionObserver(([e]) => {
     shown = e.isIntersecting;
-    if (shown && !seen) { seen = true; place.reveal = reduced() ? 99 : 0; }
+    if (shown && !seen) seen = true;
     wake();
   }, { rootMargin: '80px' }).observe(stage);
   document.addEventListener('visibilitychange', wake);

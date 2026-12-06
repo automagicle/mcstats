@@ -3187,22 +3187,64 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .ld-chat:not(.open) .ld-line:nth-last-child(n + 11) { display: none; }
 /* no list of keys beside the screen here, so the screen sits in the middle */
 .ld-stage .lv-screen-wrap > div { grid-template-columns: 352px; grid-template-areas: "bar" "screen"; }
-/* the game's inventory screen, drawn here: 2 CSS pixels to each of the game's */
-.ld-gui { width: 352px; background: #c6c6c6; box-shadow: inset 4px 4px 0 #fff, inset -4px -4px 0 #555, 0 0 0 2px #000; }
-.ld-gui.editing { box-shadow: inset 4px 4px 0 #fff, inset -4px -4px 0 #555, 0 0 0 2px #000, 0 0 0 4px var(--warning); }
+/* the game's inventory screens, its own textures (inventory.png, and generic_54.png's top over its bottom for the
+   barrel), 2 CSS pixels to each of the game's; the slots, labels and the player are laid over them where the game puts them */
+.ld-gui { width: 352px; height: 332px; background: #c6c6c6; image-rendering: pixelated; }
+.ld-gui.ld-inv { background: #c6c6c6 url(/api/mc/textures/gui/container/inventory.png) 0 0 / 512px 512px no-repeat; }
+.ld-gui.ld-chest { height: 334px; }
+.ld-gui-top, .ld-gui-bottom { position: absolute; left: 0; width: 352px; background: url(/api/mc/textures/gui/container/generic_54.png) 0 0 / 512px 512px no-repeat; }
+.ld-gui-top { top: 0; height: 142px; }
+.ld-gui-bottom { top: 142px; height: 192px; background-position: 0 -252px; }
+.ld-gui.editing { outline: 4px solid var(--warning); outline-offset: 2px; }
 .ld-gui.editing .ld-slot { cursor: pointer; }
-.ld-slot { position: absolute; width: 36px; height: 36px; background: #8b8b8b; box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #fff; outline: none; }
+.ld-slot { position: absolute; width: 36px; height: 36px; outline: none; }
 .ld-slot:hover::after, .ld-slot:focus-visible::after { content: ''; position: absolute; inset: 2px; background: rgba(255, 255, 255, 0.5); pointer-events: none; }
 .ld-item, .ld-glint { position: absolute; left: 2px; top: 2px; width: 32px; height: 32px; image-rendering: pixelated; pointer-events: none; }
+.ld-ghost { opacity: 1; }
 .ld-glint { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; opacity: 0.5;
   background: linear-gradient(115deg, transparent 38%, #b98cff 48%, #8a5cf0 52%, transparent 62%) 0 0 / 300% 300%; animation: ld-glint 4s linear infinite; }
 @keyframes ld-glint { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-.ld-count { position: absolute; right: 1px; bottom: -2px; z-index: 1; font: 400 20px/1 var(--px-20); color: #fff; text-shadow: 2px 2px 0 #3f3f3f; pointer-events: none; }
-.ld-slot.held-from .ld-item, .ld-slot.held-from .ld-glint, .ld-slot.held-from .ld-count { opacity: 0.3; }
-.ld-label { position: absolute; font: 400 20px/1 var(--px-20); color: #404040; }
-.ld-dollbox { position: absolute; left: 50px; top: 14px; width: 102px; height: 144px; display: grid; place-items: center; background: #000; box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #fff; }
-.ld-doll { width: 56px; height: 112px; image-rendering: pixelated; }
-.ld-arrow { position: absolute; left: 270px; top: 60px; width: 32px; height: 28px; background: #8b8b8b; clip-path: polygon(0 36%, 56% 36%, 56% 0, 100% 50%, 56% 100%, 56% 64%, 0 64%); }
+@media (prefers-reduced-motion: reduce) { .ld-glint { animation: none; background-position: 50% 0; } }
+/* a worn tool's durability: a black bar 13 pixels wide under the item, its colour from green to red */
+.ld-dur { position: absolute; left: 6px; top: 28px; width: 26px; height: 4px; background: #000; pointer-events: none; z-index: 1; }
+.ld-dur > span { display: block; height: 2px; }
+.ld-count { position: absolute; right: 1px; bottom: -2px; z-index: 2; font: 400 20px/1 var(--px-20); color: #fff; text-shadow: 2px 2px 0 #3f3f3f; pointer-events: none; }
+.ld-slot.held-from .ld-item, .ld-slot.held-from .ld-glint, .ld-slot.held-from .ld-count, .ld-slot.held-from .ld-dur { opacity: 0.3; }
+.ld-label { position: absolute; z-index: 1; font: 400 20px/1 var(--px-20); color: #404040; }
+/* the black box the player stands in: (26, 8) to (75, 78) on the texture */
+.ld-dollbox { position: absolute; left: 52px; top: 16px; width: 98px; height: 140px; overflow: hidden; }
+.ld-dollbox .p-model-canvas { cursor: default; }
+
+/* going through the portal: the portal's own texture over the view, swirling */
+.ld-portal { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; visibility: hidden; image-rendering: pixelated;
+  background: url(/api/mc/textures/block/nether_portal.png) 0 0 / 100% 3200% no-repeat; animation: ld-portal 1.6s steps(31) infinite; }
+.ld-portal.on { visibility: visible; }
+@keyframes ld-portal { to { background-position-y: 100%; } }
+@media (prefers-reduced-motion: reduce) { .ld-portal { animation: none; } }
+
+/* what the game shows at the bottom of a player's view, 2 CSS pixels to each of its own */
+.ld-hud { position: absolute; left: 50%; bottom: 6px; z-index: 1; width: 364px; height: 84px; transform: translateX(-50%); pointer-events: none; image-rendering: pixelated; }
+.ld-hud[hidden] { display: none; }
+.ld-hotbar { position: absolute; left: 0; bottom: 0; width: 364px; height: 44px; background: url(/api/mc/textures/gui/sprites/hud/hotbar.png) 0 0 / 100% 100%; }
+.ld-hotbar-sel { position: absolute; left: -2px; top: -2px; width: 48px; height: 46px; background: url(/api/mc/textures/gui/sprites/hud/hotbar_selection.png) 0 0 / 100% 100%; }
+.ld-hot { position: absolute; top: 4px; width: 36px; height: 36px; }
+.ld-xp { position: absolute; left: 0; bottom: 48px; width: 364px; height: 10px; background: url(/api/mc/textures/gui/sprites/hud/experience_bar_background.png) 0 0 / 100% 100%; }
+.ld-xp > span { position: absolute; left: 0; top: 0; height: 10px; background: url(/api/mc/textures/gui/sprites/hud/experience_bar_progress.png) 0 0 / 364px 10px no-repeat; }
+.ld-xp > b { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); font: 400 20px/1 var(--px-20); color: #80ff20;
+  text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000; }
+.ld-hud-row { position: absolute; left: 0; right: 0; bottom: 60px; height: 18px; display: flex; justify-content: space-between; }
+.ld-hearts, .ld-food { display: flex; }
+.ld-food { flex-direction: row-reverse; }
+.ld-ico { position: relative; display: block; width: 18px; height: 18px; margin-right: -2px; background: 0 0 / 18px 18px no-repeat; }
+.ld-food .ld-ico { margin: 0 0 0 -2px; }
+.ld-ico > .ld-ico { position: absolute; inset: 0; margin: 0; }
+.heart-box { background-image: url(/api/mc/textures/gui/sprites/hud/heart/container.png); }
+.heart-full { background-image: url(/api/mc/textures/gui/sprites/hud/heart/full.png); }
+.heart-half { background-image: url(/api/mc/textures/gui/sprites/hud/heart/half.png); }
+.food-empty { background-image: url(/api/mc/textures/gui/sprites/hud/food_empty.png); }
+.food-full { background-image: url(/api/mc/textures/gui/sprites/hud/food_full.png); }
+.food-half { background-image: url(/api/mc/textures/gui/sprites/hud/food_half.png); }
+@media (max-width: 640px) { .ld-hud { transform: translateX(-50%) scale(0.7); transform-origin: 50% 100%; } }
 .home .mc-held { left: 0; top: 0; }
 .home .mc-held .ld-item, .home .mc-held .ld-glint { left: 0; top: 0; }
 .home .mc-held[hidden] { display: none; }
