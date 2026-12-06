@@ -32,6 +32,10 @@ Nothing yet.
   extension on: the same cyan as the badge under the name, beside their level. A player with no WysternClasses class
   has no class there.
 - A player's team line under their name no longer ends in a stray "·" when the roster has no other name for them.
+- **Times in each viewer's own time zone, and a Time zone menu in the footer.** Admin → Server can show every
+  visitor times in the zone their browser is set to. A second setting, on unless switched off, puts a menu in the
+  footer for visitors to pick a zone themselves: the server's, their own or any place. The footer names the place
+  with its clock's name ("Vancouver (PDT)"), which reads clearer now that British Columbia keeps daylight time all year.
 - **WysternCraft Classes extension: each player's class from the WysternClasses plugin under their name on their
   page**, in cyan. It switches itself on the first time the mod reports classes; on a server with MMOCore too, it shows
   instead of MMOCore's class. (needs mod 2.12.0)

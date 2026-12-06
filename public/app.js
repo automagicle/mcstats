@@ -77,6 +77,36 @@ function setTz(tz) {
   hourCache.clear();
 }
 
+// Whose clock the page reads in. The server's zone (TZ_NAME) unless its admins show every viewer their own
+// (TZ_VIEWER) and, unless they've switched it off (TZ_PICK), whatever this viewer picked in the footer. The pick is
+// kept in this browser for every server: 'server' the server's zone, 'auto' this browser's own, or a zone by place
+// ("Europe/London"); nothing picked means as the server says.
+const TZ_KEY = 'mcs-tz';
+let serverTz = 'UTC';
+const canPickTz = () => MCS.tz_pick !== false && !DUMMY;
+function tzPick() {
+  if (!canPickTz()) return '';
+  try { return localStorage.getItem(TZ_KEY) || ''; } catch { return ''; }
+}
+const knownTz = (tz) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } };
+const ownTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
+function viewTz(server) {
+  serverTz = server || 'UTC';
+  const pick = tzPick(), mine = ownTz();
+  if (pick === 'server') return serverTz;
+  if (pick === 'auto') return mine || serverTz;
+  if (pick && knownTz(pick)) return pick;
+  return MCS.tz_viewer && mine ? mine : serverTz;
+}
+// "Vancouver (PDT)": the zone's place and what its clocks are called right now (they change with daylight time,
+// and some places, like British Columbia since 2026, keep daylight time all year).
+function tzName(tz) {
+  const place = tz === 'UTC' ? 'UTC' : tz.slice(tz.lastIndexOf('/') + 1).replace(/_/g, ' ');
+  let abbr = '';
+  try { abbr = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date()).find((x) => x.type === 'timeZoneName')?.value || ''; } catch { /* unknown */ }
+  return abbr && abbr !== place ? `${place} (${abbr})` : place;
+}
+
 function formatter(opts) {
   const key = JSON.stringify(opts);
   let f = fmtCache.get(key);
@@ -2428,8 +2458,6 @@ function renderLive() {
   // on a phone the status is cut short beside the server's name, so the whole of it is a hover away
   if (!live.title) live.title = text.textContent;
 
-  const zone = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'short' })
-    .formatToParts(new Date()).find((x) => x.type === 'timeZoneName')?.value || TZ;
   // The footer is drawn again every minute; the season picker beside it is made once and left alone, so it
   // doesn't close under someone who has it open.
   const foot = $('#foot');
@@ -2440,18 +2468,44 @@ function renderLive() {
     foot.append(el('div', { class: 'foot-brand' },
       el('a', { class: 'foot-mark', href: SITE_LINK, 'aria-label': 'mcstats.live' }, el('span', { class: 'logo', 'aria-hidden': 'true' }), 'mcstats'),
       el('a', { class: 'foot-own', href: SITE_LINK, text: 'Track your own server at mcstats.live' })));
-    foot.append(el('span', { class: 'foot-info', id: 'foot-info' }));
+    // the time zone: a menu when viewers may pick their own (made once, like the season menu), else just its name
+    foot.append(el('span', { class: 'foot-info' }, canPickTz() ? tzPicker() : el('span', { id: 'foot-tz' }), el('span', { id: 'foot-info' })));
     const picker = seasonPicker();
     if (picker) foot.append(picker);
   }
+  const tzNote = $('#foot-tz');
+  if (tzNote) tzNote.textContent = `Times in ${tzName(TZ)}`;
   $('#foot-info').replaceChildren(
-    `Times in ${zone}`
-      + (archived() ? ` · Season ${SEASON} archive` : last ? ` · updated ${fmt(last.ts, { hour: 'numeric', minute: '2-digit' })}` : '')
+    (archived() ? ` · Season ${SEASON} archive` : last ? ` · updated ${fmt(last.ts, { hour: 'numeric', minute: '2-digit' })}` : '')
       + (DUMMY ? ' · sample data' : ''),
     ...(site.admin ? [' · ', el('a', { href: '#/admin', text: 'Admin' })] : []),
     // for whoever runs a server and came looking: said plainly, so players know it isn't for them
     ' · ', el('a', { href: '/mod', text: 'Server owners: get the mod' }));
   renderSeasonNote();
+}
+
+// The footer's time zone menu, for a server that lets viewers pick: the server's own zone, this browser's, and
+// every other place by region. The pick is kept in this browser (tzPick) and the page loads again in it.
+function tzPicker() {
+  const mine = ownTz(), pick = tzPick();
+  const select = el('select', { class: 'tile-select foot-tz-select', 'aria-label': 'Time zone' },
+    el('option', { value: 'server', text: `Server’s: ${tzName(serverTz)}` }),
+    ...(mine ? [el('option', { value: 'auto', text: `Mine: ${tzName(mine)}` })] : []));
+  const regions = tzRegions(serverTz, ...(mine ? [mine] : []), ...(pick.includes('/') ? [pick] : []));
+  for (const [region, zones] of Object.entries(regions)) {
+    select.append(el('optgroup', { label: region }, ...zones.map((z) => el('option', { value: z, text: region === 'UTC' ? 'UTC' : tzLabel(z.slice(region.length + 1)) }))));
+  }
+  // what's shown now: a place picked by hand, else the server's or this browser's (as picked, or as the server says)
+  select.value = pick && pick !== 'server' && pick !== 'auto' ? pick : pick || (TZ === serverTz ? 'server' : 'auto');
+  if (!select.value) select.value = 'server';
+  // a place picked by hand reads with its clock's name too, like the two at the top
+  else if (select.value.includes('/') || select.value === 'UTC') select.selectedOptions[0].textContent = tzName(select.value);
+  select.addEventListener('change', () => {
+    try { localStorage.setItem(TZ_KEY, select.value); } catch { /* private browsing: just this once */ }
+    // every day, hour and range on the page moves with it: load it again in the new zone
+    location.reload();
+  });
+  return el('label', { class: 'foot-tz' }, el('span', { text: 'Time zone:' }), select);
 }
 
 // Switching seasons: a menu at the far end of the footer, away from its links, so it takes two deliberate
@@ -3243,7 +3297,7 @@ async function loadStatus() {
     clockStop = season.end - 1; // its end is the next season's first moment
     document.body.classList.add('archived');
   }
-  setTz(state.status.tz);
+  setTz(viewTz(state.status.tz));
   POLL = state.status.poll_seconds;
   state.dataStart = state.status.data_start;
   if (!state.rangesChosen) {
@@ -7566,7 +7620,7 @@ const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, extensions: [...d.extensions],
-  tz: d.tz || 'UTC', data_note: d.data_note !== false,
+  tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false,
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
   about: d.about || '', banner: d.banner || '', icon: undefined, layout: fullLayout(d.layout) });
 // The extensions' settings (src/extensions.js) that are set differently from what's saved, on extensions the server keeps.
@@ -7613,6 +7667,8 @@ function srvChanges() {
   if (f.indexable !== !!d.indexable) out.push(f.indexable ? 'Search engines: may list its pages in search results' : 'Search engines: asked not to list its pages');
   if (f.password) out.push(d.has_password ? 'A new join password (everyone who joined with the old one joins again)' : 'A join password');
   if (f.tz !== (d.tz || 'UTC')) out.push(`Time zone: ${tzLabel(d.tz || 'UTC')} → ${tzLabel(f.tz)} (how times read; nothing recorded changes)`);
+  if (f.tz_viewer !== !!d.tz_viewer) out.push(f.tz_viewer ? 'Times: in each viewer’s own time zone' : 'Times: in the server’s time zone');
+  if (f.tz_pick !== (d.tz_pick !== false)) out.push(f.tz_pick ? 'Viewers can pick their own time zone' : 'Viewers can’t pick their own time zone');
   if (f.data_note !== (d.data_note !== false)) out.push(f.data_note ? 'Leaderboard: says where the data starts when a range reaches back before it' : 'Leaderboard: names the season, as for a new server');
   if (f.about.trim() !== (d.about || '')) out.push(f.about.trim() ? (d.about ? 'A new description' : 'A description') : 'No description');
   if (f.icon !== undefined) out.push(f.icon ? (d.icon ? 'A new icon' : 'An icon') : 'Remove the icon');
@@ -7662,6 +7718,8 @@ async function srvSave() {
   if (f.indexable !== !!d.indexable) body.indexable = f.indexable;
   if (f.password) Object.assign(body, { password: f.password, confirm: f.confirm });
   if (f.tz !== (d.tz || 'UTC')) body.tz = f.tz;
+  if (f.tz_viewer !== !!d.tz_viewer) body.tz_viewer = f.tz_viewer;
+  if (f.tz_pick !== (d.tz_pick !== false)) body.tz_pick = f.tz_pick;
   if (f.data_note !== (d.data_note !== false)) body.data_note = f.data_note;
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
@@ -7696,7 +7754,7 @@ async function srvSave() {
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
     if (r.moved) { srv.draft = null; location.href = `${r.moved}#/admin/server`; return; }
     // extensions and their settings change what the page itself draws (a tab, its name): the same
-    if (body.name || body.extensions || body.tz || body.extension_options) { srv.draft = null; location.reload(); return; }
+    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
     srv.data = r;
     srv.draft = srvDraftFrom(r);
     toast('Saved');
@@ -8082,6 +8140,18 @@ function renderServerAdmin(focusKey) {
   const tzField = field('Time zone', el('div', { class: 'srv-row srv-tz' }, regionBox, placeBox, useMine),
     `${there ? `It’s ${there.time} there now (${there.offset}). ` : ''}Times and days on every page are shown in it. Changing it loses nothing.${there?.odd ? ' This zone isn’t a whole number of hours from UTC, so hours and days on the charts sit up to 45 minutes off.' : ''}`, 'tz');
 
+  // whether each viewer sees times in their own zone, and whether they may pick one in the footer
+  const check = (key, label) => {
+    const box = el('input', { type: 'checkbox', 'data-fk': `srv:${key}` });
+    box.checked = f[key];
+    box.addEventListener('change', () => { f[key] = box.checked; redraw(`srv:${key}`); });
+    return el('label', { class: 'srv-check' }, box, el('span', { text: label }));
+  };
+  const tzViewerField = field('Viewers’ time', check('tz_viewer', 'Show times in each viewer’s own time zone'),
+    'Each visitor sees times and days in the zone their browser is set to, instead of the one above.', 'tz_viewer');
+  const tzPickField = field('Choosing a zone', check('tz_pick', 'Let viewers pick their own time zone'),
+    'The footer then has a Time zone menu: the server’s zone, their own (found from their browser) or any place. Their pick is kept in their browser.', 'tz_pick');
+
   /* ---- name and address ---- */
   const slugBox = text('slug', { type: 'text', maxlength: '32', spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', 'aria-label': 'Address',
     disabled: owner && !d.slug_locked ? null : '' });
@@ -8118,7 +8188,7 @@ function renderServerAdmin(focusKey) {
     field('Name', text('name', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': 'Name' }), 'Shown at the top of its pages and in emails.', 'name'),
     iconField,
     field('Description', el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), 'Shown under the name at the top of the Activity page (whether that header shows is on Layout & UI). Plain text; a line break starts a new line.', 'about'),
-    tzField,
+    tzField, tzViewerField, tzPickField,
     field('Address', el('div', { class: 'wiz-url srv-url' }, el('span', { class: 'wiz-url-host', text: `${location.host}/` }), slugBox),
       d.slug_locked || ownerOnly || '3 to 32 lowercase letters, digits and dashes. Changing it moves the server: old links stop working, and everyone joins again at the new address.', 'slug'));
 

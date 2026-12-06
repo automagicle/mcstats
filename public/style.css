@@ -541,6 +541,9 @@ tr.link:hover td { background: var(--hover); }
 /* the season menu sits at the far end, apart from the footer's links */
 .foot-season { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 .foot-season-select { margin-left: 0; width: auto; font-size: inherit; color: var(--ink-2); field-sizing: content; }
+/* the time zone menu at the start of the footer's line, when viewers may pick their own */
+.foot-tz { display: inline-flex; align-items: center; gap: 6px; margin-right: 2px; }
+.foot-tz-select { margin-left: 0; width: auto; max-width: 240px; font-size: inherit; color: var(--ink-2); field-sizing: content; }
 .foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .foot a:hover { color: var(--ink); }
 /* mcstats.live's mark at the start of the footer, its line underneath */

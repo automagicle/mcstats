@@ -1105,7 +1105,9 @@ connections; the page reconnects by itself.
 - **Liveview** (admins): see [Liveview](#liveview).
 - **Theme**: dark by default on every device; the switch at the top picks light or dark and the choice is
   remembered in the browser.
-- Times are shown in each server's `TZ_NAME` setting (UTC until it's set).
+- Times are shown in each server's `TZ_NAME` setting (UTC until it's set), or in each viewer's own browser zone
+  when `TZ_VIEWER` is on. Unless `TZ_PICK` is switched off, the footer has a Time zone menu where viewers pick the
+  server's zone, their own or any place; the pick is kept in their browser (`localStorage` `mcs-tz`) for every server.
 
 ## Notes
 

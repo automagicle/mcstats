@@ -34,7 +34,7 @@ const ADDRESS_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
 const MINUTE = 60_000;
 
 // Settings anyone with access may see (the page and /new show them). The rest stay inside.
-const PUBLIC_SETTINGS = ['TZ_NAME', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE'];
+const PUBLIC_SETTINGS = ['TZ_NAME', 'TZ_VIEWER', 'TZ_PICK', 'CURRENT_SEASON', 'CHAT_RESETS', 'PUBLIC', 'INDEXABLE', 'ACCENT', 'TAB_STYLE', 'DATA_NOTE', 'TEAM_SOURCE', 'TEAM_USE'];
 
 export class Tenant extends DurableObject {
   constructor(ctx, env) {
@@ -382,6 +382,12 @@ export class Tenant extends DurableObject {
         const tz = v ? cleanTz(v) : '';
         if (tz == null) return { error: 'That isn’t a time zone (e.g. Europe/London).' };
         clean[k] = tz;
+      } else if (k === 'TZ_VIEWER') {
+        // '1': every viewer sees times in their own zone; '' (as it comes): in TZ_NAME
+        clean[k] = v === '1' ? '1' : '';
+      } else if (k === 'TZ_PICK') {
+        // '0': viewers can't pick their own zone in the footer; '' (as it comes): they can
+        clean[k] = v === '0' ? '0' : '';
       } else if (k === 'DATA_NOTE') {
         // '0': the leaderboard names the season; '' (as it comes): it says where the data starts
         clean[k] = v === '0' ? '0' : '';

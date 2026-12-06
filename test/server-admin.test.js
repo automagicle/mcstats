@@ -105,6 +105,23 @@ describe('who can change what', () => {
     expect((await settings(a, await invite(a, 'tz-member@example.org', 'member'), { tz: 'Europe/London' })).status).toBe(403);
   });
 
+  it('an admin shows times in each viewer’s own zone, and lets viewers pick theirs (on unless switched off)', async () => {
+    const a = await makeServer('sa-tz-viewer');
+    const admin = await invite(a, 'tzv-helper@example.org', 'admin');
+    const page = async () => (await call(`/${a.slug}`, { cookie: admin })).text();
+    const got = await (await settings(a, admin)).json();
+    expect([got.tz_viewer, got.tz_pick]).toEqual([false, true]);
+    expect(await page()).toContain('"tz_viewer":false,"tz_pick":true');
+
+    const ok = await settings(a, admin, { tz_viewer: true, tz_pick: false });
+    expect(ok.status).toBe(200);
+    const saved = await ok.json();
+    expect([saved.tz_viewer, saved.tz_pick]).toEqual([true, false]);
+    expect(await page()).toContain('"tz_viewer":true,"tz_pick":false');
+    // members can't
+    expect((await settings(a, await invite(a, 'tzv-member@example.org', 'member'), { tz_viewer: false })).status).toBe(403);
+  });
+
   it('owners switch extensions on, only the operators switch Egg SMP, and only that server’s page then loads them', async () => {
     const a = await makeServer('sa-extension-a');
     const b = await makeServer('sa-extension-b');

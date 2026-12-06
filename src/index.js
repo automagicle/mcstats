@@ -250,6 +250,8 @@ async function server(request, env, url, ctx, slug, rest) {
     layout: layoutOf(g.settings), about: g.settings.ABOUT || '',
     icon: g.settings.ICON_AT ? `/${row.slug}/api/icon?v=${g.settings.ICON_AT}` : null,
     banner: g.settings.BANNER || '',
+    // times in each viewer's own zone rather than the server's, and whether viewers may pick a zone in the footer
+    tz_viewer: g.settings.TZ_VIEWER === '1', tz_pick: g.settings.TZ_PICK !== '0',
     // whether a leaderboard range reaching back before the data says where it starts, rather than the season
     data_note: g.settings.DATA_NOTE !== '0',
     // where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore guilds, 'classes' MMOCore
