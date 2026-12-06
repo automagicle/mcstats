@@ -8957,9 +8957,9 @@ function renderRoles() {
   };
   const serverCell = (u) => {
     if (!d.linked) return d.lv_off
-      ? el('span', { class: 'muted', text: 'Liveview off', title: 'Liveview is switched off in the mod’s config on the server: set liveview=true in mcstats-chat.properties' })
+      ? el('span', { class: 'muted', text: 'Liveview off', title: 'Liveview is turned off in the mod’s config file on the Minecraft server. Change liveview=false to true in mcstats-chat.properties to turn it on.' })
       : d.chat_off
-      ? el('span', { class: 'muted', text: 'web chat off', title: 'The server’s admin turned web chat off (web_chat=false in the mod’s config), and its mod needs 2.8.0 or newer for Liveview to work without it' })
+      ? el('span', { class: 'muted', text: 'web chat off', title: 'Web chat is turned off in the mod’s config file (web_chat=false). This mod is older than 2.8.0, so Liveview can’t work until web chat is on again or the mod is updated.' })
       : el('span', { class: 'muted', text: 'server off' });
     if (u.server === 'control') return el('span', { class: 'role-server control', text: 'Watch and control', title: 'The Minecraft server lets this account watch and use controls' });
     if (u.server === 'viewer') return el('span', { class: 'role-server', text: 'Watch', title: 'The Minecraft server lets this account watch' });
@@ -9972,11 +9972,11 @@ function renderAdmin() {
 
     // the live link
     const live = !l ? row(null, 'Live link', 'couldn’t be checked')
-      : l.linked && l.off ? row(true, 'Live link connected, web chat off', 'web_chat=false in the mod’s config: Liveview works, but messages from here can’t reach the game until it’s set to true')
+      : l.linked && l.off ? row(true, 'Live link connected, web chat off', 'Liveview works. Messages from this site don’t reach the game, because the mod’s config file says web_chat=false. Change it to true to turn web chat on.')
       : l.linked ? row(true, 'Live link connected', `web chat and Liveview${l.connected_ago != null ? ` · connected ${secs(l.connected_ago)} ago` : ''} · last heard ${secs(l.heard_ago)} ago`)
-      : l.off && newer(version) ? row(false, 'Live link closed', 'web chat is off and Liveview is off in the mod’s config (web_chat=false, liveview=false), so it isn’t needed: uploads still work. Set liveview=true for Liveview, web_chat=true for chat from here')
-      : l.off ? row(false, 'Live link closed', `web_chat=false in the mod’s config: uploads still work, but messages can’t reach the game, and Liveview needs mod 2.8.0 or newer${version ? ` (it runs ${version})` : ''}`)
-      : row(false, 'Live link not connected', arriving ? 'uploads arrive, but web chat and Liveview wait until the mod reconnects (it retries by itself)' : 'web chat and Liveview wait until the mod reconnects');
+      : l.off && newer(version) ? row(false, 'Live link closed', 'Web chat and Liveview are both turned off in the mod’s config file (web_chat=false and liveview=false), so the link isn’t needed. Chat and stats still arrive. Change either line to true to turn it back on.')
+      : l.off ? row(false, 'Live link closed', `Web chat is turned off in the mod’s config file (web_chat=false). Chat and stats still arrive, but messages from this site can’t reach the game. Liveview needs mod 2.8.0 or newer to work with web chat off${version ? ` (this server runs ${version})` : ''}.`)
+      : row(false, 'Live link not connected', arriving ? 'Chat and stats arrive, but web chat and Liveview wait until the mod reconnects. It retries by itself.' : 'Web chat and Liveview wait until the mod reconnects.');
 
     const result = el('div', { class: 'adm-link-result', role: 'status' }, ...(admin.linkResult || []));
     const test = button('Test connection', async () => {
@@ -9991,8 +9991,8 @@ function renderAdmin() {
         else line(false, `Uploads: nothing from the mod in 30 seconds${t.uploads.last_at ? ` (the last was ${sinceTs(t.uploads.last_at)} ago)` : ''}.`);
         const ln = t.link;
         if (t.probe.ok) line(true, `Live link: the mod answered in ${t.probe.ms} ms${ln?.off ? ' (web chat is off, Liveview works)' : ''}. Nothing was shown in game.`);
-        else if (ln?.off && newer(ln?.last_version)) line(null, 'Live link: closed, because web chat and Liveview are both off in the mod’s config. That’s fine if you don’t use them.');
-        else if (ln?.off) line(false, 'Live link: closed, because web chat is off and this mod is older than 2.8.0.');
+        else if (ln?.off && newer(ln?.last_version)) line(null, 'Live link: closed, because web chat and Liveview are both turned off in the mod’s config file. That’s fine if you don’t use them.');
+        else if (ln?.off) line(false, 'Live link: closed, because web chat is turned off in the mod’s config file and this mod is older than 2.8.0. Update the mod to use Liveview with web chat off.');
         else line(false, `Live link: no answer (${t.probe.why}).`);
         if (t.server_up === true) line(true, 'Server: online, by its status check.');
         else if (t.server_up === false) line(false, 'Server: offline, by its status check.');

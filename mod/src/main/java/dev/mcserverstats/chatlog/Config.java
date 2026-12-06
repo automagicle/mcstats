@@ -22,8 +22,9 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 	static final String DEFAULT_URL = "https://mcstats.live/api/ingest/chat";
 
 	private static final String TEMPLATE = """
-			# mcstats chat log: sends this server's public chat to your mcstats dashboard.
-			# Saved changes are picked up within a few seconds; no restart needed.
+			# mcstats: sends this server's chat and stats to its page on mcstats.live.
+			# Saved changes are picked up within a few seconds; no restart needed. Updating the mod
+			# keeps this file as it is.
 
 			# This server's key, from the dashboard's setup page (/new, "Connect the mod"). It starts with mcs_
 			# and is shown once; making a new one there stops the old one at once.
@@ -32,17 +33,19 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 			# Also log joins, leaves, deaths and advancements.
 			system_messages=true
 
-			# Show chat sent from the dashboard in game, as "[Web] <name> message". Only players whose
-			# login email is on the dashboard's roster can send. Liveview works either way.
+			# Web chat: people on your server's mcstats page can send messages into the game, where they
+			# show as "[Web] Name: message". Who may send is set on the page's Admin tab, under Roles.
+			# true = on, false = off. Liveview works either way.
 			web_chat=true
 
-			# Liveview: lets the dashboard's admins watch the world from its Liveview tab. Nobody can watch until
-			# an operator makes the viewer key in game (/liveview key viewer) and an admin enters it on the
-			# dashboard.
+			# Liveview: admins can watch the world in 3D from the page's Liveview tab.
+			# Nobody can watch until an operator runs /liveview key viewer in game and an admin
+			# types that key into the Liveview tab. true = on, false = off.
 			liveview=true
 
-			# Also let admins who entered the control key (/liveview key control) run commands as the server
-			# console and move items in containers, from the dashboard.
+			# Liveview controls: admins who also enter the control key (/liveview key control) can run
+			# console commands and move items in chests from the website. Give that key only to people
+			# you'd make an operator. true = on, false = off (watching still works).
 			liveview_control=true
 
 			# How much of the world a viewer is sent: chunks around the camera (2-12), chunks kept ready around

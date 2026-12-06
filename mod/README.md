@@ -54,10 +54,11 @@ checked again every 6 hours; all the reading happens on a background thread, and
 that's done. Pictures and models go by their SHA-1, and only the ones the dashboard says it lacks are uploaded, to
 `/api/ingest/pack` next to the chat url (same token).
 **RPG stats** (2.5.0 or newer, Paper only): see [RPG stats](#rpg-stats-paper) below.
-**Web chat** (1.3.0 or newer): players signed in to the dashboard with a roster email can type in the Chat log. The mod
+**Web chat** (1.3.0 or newer): people signed in to the dashboard who may chat there (Admin → Roles) can type in the
+Chat log, as the player their account is linked to. The mod
 keeps one WebSocket open to `/api/ingest/link` next to the chat url (same token, no extra setup) and
 shows each message to everyone as `[Web] <name> message`, the name in its team's colors. It's logged like other chat,
-with a "web" tag on the dashboard. Admins (emails listed as admins on the dashboard's roster) show as `[Web] [Admin] message`, the tag in yellow. If the server isn't connected, the dashboard says so and nothing is queued.
+with a "web" tag on the dashboard. Accounts set to chat as Admin show as `[Web] [Admin] message`, the tag in yellow. If the server isn't connected, the dashboard says so and nothing is queued.
 **Messages sent to everyone one by one** (1.8.0 or newer): some mods announce things by sending each player the message
 themselves (where a combat logger logged out, say) rather than as a broadcast, so the log never saw them. A system
 message that reaches every player on in the same tick is now logged as a server message, like a broadcast. With one
@@ -77,7 +78,8 @@ game are never recorded or sent anywhere.
 From 1.6.1 the mod's answers can no longer get lost behind a ping, and a message the server was too busy to show within
 4 seconds is dropped rather than shown after the sender was told it failed. If no answer comes in time, the dashboard keeps
 the message as "sending…" and watches the log for it before saying it failed.
-Set `web_chat=false` to turn it off.
+It's on from the start. To turn it off, set `web_chat=false` in the config file and save; the mod notices within a few
+seconds, and the dashboard tells people web chat was turned off on the server.
 **Liveview** (2.0.0 or newer): see [Liveview](#liveview) below.
 **/mcstats menus** (2.2.0 or newer): see [In-game menus](#in-game-menus-mcstats) below.
 **Never recorded:** private messages (`/msg`, `/tell`, `/w`, `/teammsg`) and commands. Let players know chat is logged.
@@ -91,7 +93,7 @@ Minecraft server ── mod queues each message ──► every few seconds, one
                                                   server's own Durable Object checks it and stores the rows
 Dashboard ◄────────── /<server>/api/chat ◄─────── read by that server's Chat log page
 
-Dashboard ── POST /<server>/api/chat/send ────► Worker checks the signed-in email is on the roster
+Dashboard ── POST /<server>/api/chat/send ────► Worker checks the signed-in account may chat here
                                      ──► that server's link object ──► the mod's WebSocket (/api/ingest/link)
                                      ──► mod shows "[Web] <name> …" in game, answers ok, logs it as chat
 ```
@@ -440,9 +442,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.12.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.12.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.12.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.12.1+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.12.1+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.12.1+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

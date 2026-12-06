@@ -21,6 +21,16 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.12.1 (2026-12-06)
+
+### Changed
+
+- **Clearer notes in a new config file.** The comments above `web_chat`, `liveview` and `liveview_control` in
+  `mcstats-chat.properties` now say in plain words what each one does, who can use it and that `true` is on and
+  `false` is off. The `web_chat` note no longer says senders need a roster email: who may send is set on the
+  dashboard's Admin → Roles. Only a file the mod makes from now on has the new notes; an existing file is left as it
+  is, and nothing in it needs changing.
+
 ## 2.12.0 (2026-12-05)
 
 ### Added

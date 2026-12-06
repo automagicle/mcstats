@@ -2987,6 +2987,7 @@ button.wiz-step-btn:hover { background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { .wiz-dot { animation: none; } }
 .wiz-tips { margin-top: 14px; font-size: 14px; color: var(--ink-2); }
 .wiz-tips ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.wiz-list { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--ink-2); }
 
 @media (max-width: 800px) {
   .wiz { grid-template-columns: minmax(0, 1fr); gap: 12px; }

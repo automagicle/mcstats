@@ -29,6 +29,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
   to put behind it: the icon's own art blown up (like the partner banners), the accent color, or a night purple.
 - The home page's buttons, at the top and the bottom, are now View a linked server, Link a new server (the main
   one, in the middle) and Download the mod. The join page is called View a linked server.
+- Web chat and Liveview are explained in plain words where you set them up: a new section in the new-server setup's
+  Optional setup step says what each does, which line of the mod's config file turns it off and who can use it, and
+  Admin → Server's Mod connection card and the Roles tab say the same without the shorthand.
+
+### Mod 2.12.1
+
+The notes in a newly made config file explain web chat and Liveview more clearly. Nothing to change on a running
+server. [Details](mod/CHANGELOG.md#2121-2026-12-06)
 
 ## 2026-12-05 · mod 2.12.0
 

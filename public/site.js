@@ -1234,8 +1234,28 @@
       });
     });
 
+    // Web chat and Liveview are switched on and off in the mod's own file on the Minecraft server, not here, so
+    // this says where that file is and which line does what. The file is named for the edition picked earlier.
+    const code = (text) => h('code', { text });
+    const PAPER_FILE = 'plugins/mcstats/mcstats-chat.properties', MOD_FILE = 'config/mcstats-chat.properties';
+    const file = W.edition === 'paper' ? [code(PAPER_FILE)]
+      : W.edition === 'fabric' || W.edition === 'forge' ? [code(MOD_FILE)]
+      : [code(PAPER_FILE), ' (Paper) or ', code(MOD_FILE), ' (Fabric and Forge)'];
+    const live = h('div', {},
+      h('p', { class: 'site-sub' }, 'Both are on from the start. To turn one off, open ', ...file,
+        ' on the Minecraft server, change its line from ', code('true'), ' to ', code('false'),
+        ' and save. The mod notices within a few seconds, with no restart, and updating the mod keeps what you set.'),
+      h('ul', { class: 'wiz-list' },
+        h('li', {}, h('strong', { text: 'Web chat ' }), code('web_chat'), ': people on your server’s page can send messages into the game, where they show as ',
+          code('[Web] Name: message'), '. Who may send is on the Admin page, under Roles.'),
+        h('li', {}, h('strong', { text: 'Liveview ' }), code('liveview'), ': admins can watch the world in 3D from the Liveview tab. Nobody can watch until an operator runs ',
+          code('/liveview key viewer'), ' in game and an admin types that key into the Liveview tab.'),
+        h('li', {}, h('strong', { text: 'Liveview controls ' }), code('liveview_control'), ': admins who also enter the control key (',
+          code('/liveview key control'), ') can run console commands and move items in chests from the website. Give that key only to people you’d make an operator.')));
+
     frame('Optional setup', 'All of this can be changed later here, from “Your servers”.',
       form,
+      h('h2', { class: 'site-h2', text: 'Web chat and Liveview' }), live,
       h('h2', { class: 'site-h2', text: 'Invite admins' }), invite,
       h('h2', { class: 'site-h2', text: 'Roster, teams and chat rules' }),
       h('p', { class: 'site-sub', text: 'Who’s on which team, players’ real names, hidden players and which chat lines to leave out are on the server’s own Admin page, once you’ve opened it (the last step).' }),
