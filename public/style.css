@@ -2051,7 +2051,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .adm-color { width: 34px; height: 28px; padding: 0; border: 1px solid var(--edge); background: none; cursor: pointer; }
 .adm-table .adm-short { max-width: 110px; }
 .adm-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
-.adm-check { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.adm-check { display: inline-flex; align-items: center; gap: 9px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .adm-count { font-size: 12px; }
 .adm-team-add { margin-top: 10px; }
 .adm-team-add .adm-input { flex: 0 1 240px; }
@@ -3043,7 +3043,8 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-title { font: inherit; letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
 /* the line under the title sits on the sky with no shadow: larger than body text, at regular weight, a step greyer than the title */
 .home-lede { margin: 0 auto 28px; font-size: 19px; font-weight: 400; line-height: 1.45; color: color-mix(in srgb, var(--ink) 62%, var(--ink-2)); max-width: 44ch; text-wrap: balance; }
-.home-ctas { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.home-ctas { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.home-ctas-row { display: flex; gap: 12px 14px; justify-content: center; flex-wrap: wrap; }
 .home-cta { padding: 9px 20px; font-size: 14px; text-decoration: none; }
 
 /* the dashboard, framed like a window, straight on the page */
@@ -3308,7 +3309,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
    colours whatever the theme, like the footer's world, so its words are always light on dark. */
 .home-partners { padding-top: 100px; }
 .home-partner {
-  position: relative; isolation: isolate; display: flex; align-items: center; gap: 28px; min-height: 280px; padding: 32px 36px;
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 28px; min-height: 0; padding: 22px 30px;
   overflow: hidden; color: #fff; text-decoration: none; background: #1a1030;
   --pc: #2a1a48; box-shadow: var(--pixel), var(--lift); transition: transform 0.16s steps(2, end), box-shadow 0.16s steps(2, end);
 }
@@ -3318,16 +3319,16 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
     var(--art) 50% 38% / cover no-repeat;
   image-rendering: pixelated; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.home-partner-icon { flex: none; width: 128px; height: 128px; image-rendering: pixelated; box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
-.home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 60ch; }
-.home-partner-name { margin: 0; font: 400 52px/0.95 var(--px-40); letter-spacing: 0.01em; text-shadow: 4px 4px 0 #000; }
-.home-partner-about { margin: 0; font-size: 15.5px; line-height: 1.55; color: #ddd3f2; }
+.home-partner-icon { flex: none; width: 104px; height: 104px; image-rendering: pixelated; box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45); }
+.home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 90ch; }
+.home-partner-name { margin: 0; font: 400 44px/0.95 var(--px-40); letter-spacing: 0.01em; text-shadow: 3px 3px 0 #000; }
+.home-partner-about { margin: 0; font-size: 15px; line-height: 1.45; color: #ddd3f2; }
 /* the addresses to join from, Java and Eagler (the browser client), each with its label */
 .home-partner-ips { display: flex; flex-wrap: wrap; gap: 8px 12px; cursor: text; }
 .home-partner-ip { display: inline-flex; align-items: baseline; gap: 8px; padding: 5px 10px; background: rgba(0, 0, 0, 0.35); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18); font-size: 13.5px; }
 .home-partner-ip > span { color: #b9a9dc; }
 .home-partner-ip code { font: 600 14px/1.2 var(--font); color: #fff; overflow-wrap: anywhere; }
-.home-partner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 6px; }
+.home-partner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 2px; }
 /* the listing on eaglercraft.com: a second, plainer link */
 .home-partner-more { font-size: 14.5px; font-weight: 600; color: #ddd3f2; text-decoration: underline; text-underline-offset: 3px; }
 .home-partner-more:hover { color: #fff; }
@@ -3396,18 +3397,33 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .site .btn-primary, .site .btn-primary:hover:not(:disabled) { --pc: var(--edge); background: var(--raise); color: var(--ink); box-shadow: var(--frame); filter: none; }
 .site .btn-primary:hover:not(:disabled) { background: var(--surface-2); }
 .home-cta { padding: 9px 21px; font-size: 15.5px; font-weight: 650; letter-spacing: 0.005em; }
-/* three in a row: "Link a new server" in the middle is the main call, a size up; the two beside it a step down */
-.home-ctas { align-items: center; }
-.home-cta-main { padding: 11px 26px; font-size: 17px; }
+/* "Link a new server" is the main call, a size up, with the two smaller ones in a line under it */
+.home-cta-main { padding: 12px 28px; font-size: 17px; }
 .home-cta-side { padding: 7px 16px; font-size: 14px; font-weight: 600; }
-/* on a phone the main call goes first, on a row of its own, with the two smaller ones under it */
-@media (max-width: 600px) { .home-cta-main { order: -1; flex-basis: 100%; max-width: 280px; margin: 0 calc((100% - 280px) / 2); } }
 /* a shade lighter than the dashboard's raised buttons in the dark theme, so the main calls stand out a little more */
 :root[data-theme="dark"] .home-cta, :root[data-theme="dark"] .site .home-cta.btn-primary { --pc: color-mix(in srgb, var(--raise) 88%, #fff); background: color-mix(in srgb, var(--raise) 88%, #fff); }
 :root[data-theme="dark"] .home-cta:hover, :root[data-theme="dark"] .site .home-cta.btn-primary:hover:not(:disabled) { --pc: color-mix(in srgb, var(--raise) 80%, #fff); background: color-mix(in srgb, var(--raise) 80%, #fff); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .home-cta { --pc: color-mix(in srgb, var(--raise) 88%, #fff); background: color-mix(in srgb, var(--raise) 88%, #fff); }
   :root:not([data-theme="light"]) .home-cta:hover { --pc: color-mix(in srgb, var(--raise) 80%, #fff); background: color-mix(in srgb, var(--raise) 80%, #fff); }
+}
+/* The main call: a lighter face than the other buttons, a pixel frame a few shades off its face (cut corners, like a
+   block), and its shadow one 2px step down and right (--drop sits just outside the frame). */
+.site .home-cta.home-cta-main, .site .home-cta.home-cta-main:hover:not(:disabled) {
+  --pc: color-mix(in srgb, var(--ink) 22%, var(--raise));
+  background: color-mix(in srgb, var(--raise) 55%, #fff); box-shadow: var(--pixel), var(--drop);
+}
+.site .home-cta.home-cta-main:hover:not(:disabled) { background: color-mix(in srgb, var(--raise) 40%, #fff); }
+.site .home-cta.home-cta-main:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: var(--pixel); }
+:root[data-theme="dark"] .site .home-cta.home-cta-main, :root[data-theme="dark"] .site .home-cta.home-cta-main:hover:not(:disabled) {
+  --pc: color-mix(in srgb, var(--ink) 28%, var(--raise)); background: color-mix(in srgb, var(--raise) 78%, #fff);
+}
+:root[data-theme="dark"] .site .home-cta.home-cta-main:hover:not(:disabled) { background: color-mix(in srgb, var(--raise) 70%, #fff); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .site .home-cta.home-cta-main, :root:not([data-theme="light"]) .site .home-cta.home-cta-main:hover:not(:disabled) {
+    --pc: color-mix(in srgb, var(--ink) 28%, var(--raise)); background: color-mix(in srgb, var(--raise) 78%, #fff);
+  }
+  :root:not([data-theme="light"]) .site .home-cta.home-cta-main:hover:not(:disabled) { background: color-mix(in srgb, var(--raise) 70%, #fff); }
 }
 /* the last call on the page gets a little more weight than the sections above it: a slightly larger title with a deeper
    shadow, and the line under it a touch larger and brighter */
@@ -3569,8 +3585,10 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
    The plain card (data-bg="") has none. .about-demo is the small picture of each in that admin field. */
 .about-art { display: none; position: absolute; inset: 0; z-index: -1; image-rendering: pixelated; }
 .about-card[data-bg="art"], .about-card[data-bg="accent"], .about-card[data-bg="night"] {
-  min-height: 220px; padding: 28px 32px; color: #fff; background: #1a1030;
+  min-height: 132px; padding: 18px 28px; gap: 22px; color: #fff; background: #1a1030;
 }
+/* a short strip rather than a poster: a smaller icon, and the words spread wide so they take fewer lines */
+.about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-icon { width: 92px; height: 92px; }
 :is(.about-card, .about-demo):is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-art { display: block; }
 :is(.about-card, .about-demo)[data-bg="art"] .about-art {
   background: linear-gradient(90deg, rgba(18, 8, 34, 0.94) 0%, rgba(18, 8, 34, 0.86) 52%, rgba(18, 8, 34, 0.3) 80%, rgba(18, 8, 34, 0.05)),
@@ -3585,8 +3603,8 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 .about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-icon {
   box-shadow: -3px 0 0 #fff, 3px 0 0 #fff, 0 -3px 0 #fff, 0 3px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.45);
 }
-.about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-name { font-size: 52px; line-height: 0.95; text-shadow: 4px 4px 0 #000; }
-.about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-desc { margin-top: 10px; color: #ddd3f2; }
+.about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-name { font-size: 42px; line-height: 0.95; text-shadow: 3px 3px 0 #000; }
+.about-card:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) .about-desc { margin-top: 6px; font-size: 14px; line-height: 1.4; max-width: 100ch; color: #ddd3f2; }
 .about-demo { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 8px; height: 48px; margin-bottom: 6px; padding: 0 10px;
   background: var(--surface); box-shadow: var(--frame); color: var(--ink); }
 .about-demo:is([data-bg="art"], [data-bg="accent"], [data-bg="night"]) { background: #1a1030; color: #fff; box-shadow: none; }
@@ -3863,5 +3881,9 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
 @media (max-width: 640px) { .dsc-feed { grid-template-columns: 1fr; } .dsc-feed-state { text-align: left; } }
 
 /* Admin → Server: a checkbox that can't be used right now (the search engines one, while the server is private) */
+/* a checkbox and what it does: room between them (the box's pixel edge reaches 2px out), the box level with the
+   first line when the words wrap */
+.srv-check { display: inline-flex; align-items: flex-start; gap: 11px; cursor: pointer; }
+.srv-check > input[type="checkbox"] { margin-top: 3px; }
 .srv-check-off { color: var(--muted); cursor: not-allowed; }
 .srv-check-off input { cursor: not-allowed; }

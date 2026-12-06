@@ -22,7 +22,17 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-06 · mod 2.12.1
+
 ### Website
+
+- **The home page's main button stands on its own:** Link a new server on top, a shade lighter with a pixel frame
+  and a one-step shadow, and View a linked server and Download the mod in a line under it.
+- The header at the top of Activity, when it has a backdrop, is a shorter strip (about 60% of the height), and the
+  home page's partner banner is shorter too.
+- Checkboxes in Admin have more room between the box and its words.
 
 - The home page has an Our partners section near the bottom: a banner for WysternCraft that opens its stats page.
 - The header at the top of Activity shows the server's icon twice as big, and Admin → Layout & UI has a Header backdrop
