@@ -22,14 +22,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-### Website
-
-- The home page's Our partners section ends with an open spot for the next server, with how to reach us about it:
-  our Discord name and email.
+Nothing yet.
 
 ## 2026-12-06 · mod 2.12.1, 2.13.0
 
 ### Website
+
+- The home page's Our partners section ends with an open spot for the next server, with how to reach us about it:
+  our Discord name and email.
 
 - **The home page's main button stands on its own:** Link a new server on top, a shade lighter with a pixel frame
   and a one-step shadow, and View a linked server and Download the mod in a line under it.
