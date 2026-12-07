@@ -67,6 +67,10 @@ Nothing yet.
   player in that player's skin, needs mod 2.13.0). Old skins' solid hat layers no longer cover a head's face, and a
   block worn as a hat (a sea lantern) now shows on the 3D model.
 
+- **Each armor trim shows its own pattern** in the Character card's equipment slots (Coast, Sentry, Wild, …), in its
+  material's colors, instead of the one shape the game uses for every pattern. The shapes are from the Visual: Armor
+  Trims resource pack by Thanos (CC BY-SA 4.0).
+
 ### Mod 2.13.0
 
 Sends the skin the server gives each player and the name on a worn player head, so the dashboard draws them as the

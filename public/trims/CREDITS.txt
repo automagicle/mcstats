@@ -1,0 +1,14 @@
+Armor trim patterns for inventory icons
+
+The pictures in this folder come from "Visual: Armor Trims" 4.2 by Thanos
+(https://modrinth.com/resourcepack/visual-armor-trims), licensed under the
+Creative Commons Attribution-ShareAlike 4.0 International licence
+(https://creativecommons.org/licenses/by-sa/4.0/). They are used unchanged,
+only moved to new paths:
+
+  items/<piece>_trim/<pattern>.png   from assets/minecraft/textures/trims/items/<piece>_trim/minecraft/<pattern>.png
+  item/<armor>/<pattern>.png         from assets/minecraft/textures/item/<armor>/trim/minecraft/<pattern>.png
+
+They are drawn in the trim palette's grey keys; the dashboard (public/mcicons.js)
+swaps those for the trim material's colors, as the game does. These pictures stay
+under CC BY-SA 4.0; the rest of mcstats is not affected by that licence.

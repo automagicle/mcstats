@@ -3688,12 +3688,12 @@ const ADV = { scale: 2, dx: 28, dy: 27, box: 26, pad: 9 };
 const adv = { key: null, tab: recall('advTab') || null, data: null };
 const advTexture = (path) => `${BASE}/api/mc/textures/${path}.png`;
 let mcIcons = null;
-// icon: { id, model?, dye?, trim?: { palette }, skull?, skullName? }; resolves once the picture is in (true) or it couldn't be drawn and is gone (false).
+// icon: { id, model?, dye?, trim?: { pattern, palette }, skull?, skullName? }; resolves once the picture is in (true) or it couldn't be drawn and is gone (false).
 function setItemIcon(img, icon) {
   mcIcons ??= import('/mcicons.js');
   // a player head's skin: its own, or (a head that only names its player) that player's, as the game looks it up
   const skin = icon.skull ? `${BASE}/api/skull/${icon.skull}` : icon.skullName ? `${BASE}/api/skin/${icon.skullName}` : undefined;
-  const opts = { dye: icon.dye, trim: icon.trim?.palette, skin };
+  const opts = { dye: icon.dye, trim: icon.trim, skin };
   return mcIcons.then((m) => m.itemIcon(icon.model || icon.id, opts).then((url) => url || (icon.model ? m.itemIcon(icon.id, opts) : null)))
     .then((url) => { if (url) img.src = url; else img.remove(); return !!url; })
     .catch(() => { img.remove(); return false; });

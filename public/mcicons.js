@@ -3,7 +3,7 @@
 //
 // What to draw comes from /api/mc/item/<id>.json (the game's own item and model files, with parents
 // folded in) and the textures from /api/mc/textures/…; three.js is only loaded for 3D items.
-// Loaded on demand by app.js: itemIcon(id, { dye?, trim?, skin? }) -> Promise<data URL | null> (a 64×64 picture: one slot).
+// Loaded on demand by app.js: itemIcon(id, { dye?, trim?: { pattern, palette }, skin? }) -> Promise<data URL | null> (a 64×64 picture: one slot).
 
 // under this server's address: images don't go through public/tenant.js's fetch
 const TEX = (path) => `${window.MCS?.base ?? ''}/api/mc/textures/${path}.png`;
@@ -17,7 +17,7 @@ function loadImage(path) {
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
-      img.src = path.startsWith('/') ? path : TEX(path); // an address of its own: a player head's skin
+      img.src = path.startsWith('/') ? path : TEX(path); // an address of its own: a player head's skin, a trim's shape
     }));
   }
   return images.get(path);
@@ -313,17 +313,26 @@ async function drawFlat(def, top = null) {
 
 /* ---------- armor trims ---------- */
 
-// A trimmed piece of armor is drawn with one more layer on top: trims/items/<piece>_trim, whose grey keys
-// (trims/color_palettes/trim_palette) are swapped for its material's colors. That palette is the one the mod
-// reports (gear.js), which is already the darker one on armor of the trim's own material, as the game draws it.
-// Every pattern looks the same in a slot: only the color tells trims apart there.
+// A trimmed piece of armor is drawn with one more layer on top, whose grey keys (trims/color_palettes/trim_palette)
+// are swapped for its material's colors. That palette is the one the mod reports (gear.js), which is already the
+// darker one on armor of the trim's own material, as the game draws it. The game draws every pattern the same shape
+// in a slot (trims/items/<piece>_trim), so the shape here is each pattern's own, from the Visual: Armor Trims
+// resource pack (public/trims/CREDITS.txt): one per piece, and for netherite and turtle helmets and netherite boots,
+// whose pictures have another outline, one of their own. A pattern it doesn't have (a data pack's) keeps the game's.
 const TRIM_PIECE = /(?:^|_)(helmet|chestplate|leggings|boots)$/;
+const TRIM_PATTERNS = new Set(['bolt', 'coast', 'dune', 'eye', 'flow', 'host', 'raiser', 'rib', 'sentry', 'shaper', 'silence',
+  'snout', 'spire', 'tide', 'vex', 'ward', 'wayfinder', 'wild']);
+const TRIM_OWN_OUTLINE = new Set(['netherite_helmet', 'netherite_boots', 'turtle_helmet']);
+const trimShape = (id, piece, pattern) => {
+  if (!TRIM_PATTERNS.has(pattern)) return `trims/items/${piece}_trim`;
+  return TRIM_OWN_OUTLINE.has(id) ? `/trims/item/${id}/${pattern}.png` : `/trims/items/${piece}_trim/${pattern}.png`;
+};
 const trims = new Map();
-function trimLayer(piece, palette) {
-  const key = `${piece}/${palette}`;
+function trimLayer(shape, palette) {
+  const key = `${shape}|${palette}`;
   if (!trims.has(key)) {
     trims.set(key, Promise.all([
-      loadImage(`trims/items/${piece}_trim`),
+      loadImage(shape),
       loadImage('trims/color_palettes/trim_palette'),
       loadImage(`trims/color_palettes/${palette}`),
     ]).then(([pattern, keys, colors]) => {
@@ -368,23 +377,23 @@ function dyed(def, dye) {
 }
 
 // The item as its inventory icon: a data URL, or null if it can't be drawn. dye (0xRRGGBB) colors a dyeable
-// item (leather armor) as the game does; trim (a trim's palette: "gold", "diamond_darker"…) draws a piece of
-// armor's trim on it; skin (this server's /api/skull/<hash> or /api/skin/<name>) is a player head's skin.
+// item (leather armor) as the game does; trim ({ pattern, palette }, as gear reports it: "coast", "diamond_darker")
+// draws a piece of armor's trim on it, in its pattern's shape; skin (this server's /api/skull/<hash> or /api/skin/<name>) is a player head's skin.
 const SKIN_RE = /^(\/[a-z0-9-]{1,64})?\/api\/(skull\/[0-9a-f]{16,80}|skin\/[A-Za-z0-9_]{1,16})$/;
 export function itemIcon(id, { dye, trim, skin } = {}) {
   id = String(id).replace(/^minecraft:/, '');
   if (!ID_RE.test(id)) return Promise.resolve(null);
   if (!Number.isInteger(dye) || dye < 0 || dye > 0xffffff) dye = null;
-  const piece = typeof trim === 'string' && ID_RE.test(trim) ? TRIM_PIECE.exec(id)?.[1] : null;
-  if (!piece) trim = null;
+  const piece = ID_RE.test(trim?.palette || '') ? TRIM_PIECE.exec(id)?.[1] : null;
+  trim = piece ? { palette: trim.palette, shape: trimShape(id, piece, String(trim.pattern || '').replace(/^minecraft:/, '')) } : null;
   if (id !== 'player_head' || !SKIN_RE.test(skin || '')) skin = null;
-  const key = `${id}${dye == null ? '' : `#${dye}`}${trim ? `~${trim}` : ''}${skin ? `@${skin}` : ''}`;
+  const key = `${id}${dye == null ? '' : `#${dye}`}${trim ? `~${trim.shape}~${trim.palette}` : ''}${skin ? `@${skin}` : ''}`;
   if (!icons.has(key)) {
     icons.set(key, itemDef(id).then(async (raw) => {
       if (!raw?.parts?.length) return null;
       let def = dyed(raw, dye);
       if (skin) def = { ...def, parts: def.parts.map((p) => (p.special ? { ...p, special: { ...p.special, skin } } : p)) };
-      if (def.parts.every((p) => p.layers)) return drawFlat(def, trim ? await trimLayer(piece, trim) : null);
+      if (def.parts.every((p) => p.layers)) return drawFlat(def, trim ? await trimLayer(trim.shape, trim.palette) : null);
       const job = queue.then(() => draw3d(def));
       queue = job.catch(() => null);
       return job;

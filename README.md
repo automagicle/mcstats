@@ -1067,7 +1067,10 @@ connections; the page reconnects by itself.
   earned or not, except hidden ones, which appear once earned as in the game. The tree and progress come from the server
   mod (1.6.0 or newer; the card stays hidden until the mod has sent the tree). Icons are drawn in the browser from the
   game's own item models and textures (`public/mcicons.js`, through `/api/mc/item/<id>.json` and `/api/mc/textures/…`),
-  so blocks, chests, skulls and beds look as they do in an inventory.
+  so blocks, chests, skulls and beds look as they do in an inventory. Trimmed armor shows its trim in its material's
+  colors and in its own pattern's shape (the game draws every pattern alike in a slot): the shapes come from the
+  Visual: Armor Trims resource pack by Thanos, CC BY-SA 4.0, served from `public/trims/` (credits in
+  `public/trims/CREDITS.txt`).
 - **Player cards**: clicking a player's name or head (in the chat log, the online chips, who was online) opens a small card:
   their name as chat shows it, online or last seen, messages and time played today, time played this week, a little
   graph of when they're usually on (the last two weeks, by hour), and a button to their page. The leaderboard still
