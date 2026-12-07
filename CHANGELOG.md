@@ -71,6 +71,10 @@ Nothing yet.
   material's colors, instead of the one shape the game uses for every pattern. The shapes are from the Visual: Armor
   Trims resource pack by Thanos (CC BY-SA 4.0).
 
+- **Enchanted armor keeps its color.** The enchantment shimmer on equipment slots and the 3D model is drawn at the
+  game's own default strength and speed (it was nearly twice as bright), so dark red leather no longer turns magenta
+  or brown and trim patterns stay easy to see on the model. Armor's shimmer on the model has the game's broad bands.
+
 ### Mod 2.13.0
 
 Sends the skin the server gives each player and the name on a worn player head, so the dashboard draws them as the

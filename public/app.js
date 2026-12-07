@@ -3700,7 +3700,8 @@ function setItemIcon(img, icon) {
 }
 
 // The game's enchantment shimmer on an item's picture in a slot, as its item renderer draws it: the glint texture
-// at 8 times the item's size, turned 10°, drifting across (one way every 13.75 s, the other every 3.75 s), only
+// at 8 times the item's size, turned 10°, drifting across at the default Glint Speed (one way every 27.5 s, the other
+// every 7.5 s), only
 // where the picture is (masked by it) and added to its colors. The game blends the glint with itself as it adds
 // it (SRC_COLOR, ONE), so it's squared here once, to match. It shows once the picture is in, and goes if it never comes.
 const GLINT_TEX = `${BASE}/api/mc/textures/misc/enchanted_glint_item.png`;
@@ -3714,9 +3715,11 @@ function glintPicture() {
       g.drawImage(img, 0, 0);
       const data = g.getImageData(0, 0, c.width, c.height);
       const d = data.data;
+      // the game's shader scales the glint by the Glint Strength setting (0.75 unless a player changes it) before the
+      // blend squares it: (0.75 c)². At full strength it drowned dark colors (dark red leather looked magenta).
       for (let i = 0; i < d.length; i += 4) {
         const a = d[i + 3] / 255; // a transparent pixel adds nothing
-        for (let k = 0; k < 3; k++) d[i + k] = (d[i + k] * d[i + k] * a) / 255;
+        for (let k = 0; k < 3; k++) d[i + k] = (0.5625 * d[i + k] * d[i + k] * a) / 255;
         d[i + 3] = 255;
       }
       g.putImageData(data, 0, 0);

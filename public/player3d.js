@@ -272,6 +272,12 @@ async function armorTexture(item, layer) {
 /* ---------- the enchantment shimmer ---------- */
 
 let glintImage = null;
+// The game's glint on a model (armor, a held item, a head): one layer of its glint texture, its coordinates scaled,
+// turned 10° and drifting at the default Glint Speed (0.5: across in 27.5 s one way, 7.5 s the other), scaled by the
+// default Glint Strength (0.75) and added to what's under it after the blend squares it (SRC_COLOR, ONE). The sum is
+// made with the colors as they show (sRGB), as the game does: the glint texture is read as linear here, so it's
+// turned back first, and the result goes straight into the picture.
+const ARMOR_GLINT = new THREE.Vector2(0.16, 0.16); // the game's scale for armor's glint, over its whole texture
 function glintMaterial(map, glint, scale) {
   return new THREE.ShaderMaterial({
     uniforms: { map: { value: map }, glint: { value: glint }, time: { value: 0 }, scale: { value: scale } },
@@ -281,10 +287,9 @@ function glintMaterial(map, glint, scale) {
       void main() {
         if (texture2D(map, vUv).a < 0.5) discard;
         vec2 p = vUv * scale;
-        vec2 a = vec2(p.x * 0.985 + p.y * 0.17, p.y * 0.985 - p.x * 0.17) + vec2(time * 0.11, 0.0);
-        vec2 b = vec2(p.x * 0.94 - p.y * 0.34, p.y * 0.94 + p.x * 0.34) - vec2(time * 0.07, 0.0);
-        vec3 c = texture2D(glint, a).rgb + texture2D(glint, b).rgb;
-        gl_FragColor = vec4(c * 0.55, 1.0);
+        vec2 q = vec2(p.x * 0.9848 - p.y * 0.1736, p.x * 0.1736 + p.y * 0.9848) + vec2(-time / 27.5, time / 7.5);
+        vec3 c = 0.75 * pow(texture2D(glint, q).rgb, vec3(1.0 / 2.2));
+        gl_FragColor = vec4(c * c, 1.0);
       }`,
     transparent: true,
     blending: THREE.AdditiveBlending,
@@ -737,7 +742,7 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
     if (!c || cancelled()) return;
     const tex = keep(pixelTexture(c));
     const mat = material(tex);
-    const gmat = item.glint && glintTex ? keep(glintMaterial(tex, glintTex, new THREE.Vector2(2, 1))) : null;
+    const gmat = item.glint && glintTex ? keep(glintMaterial(tex, glintTex, ARMOR_GLINT)) : null;
     if (gmat) glints.push(gmat);
     for (const [name, w, h, d, u, v, inflate, mirror] of boxes) {
       // (a pack's armor drawn bigger than 64×32 is read by proportion: the boxes are laid out on a 64-wide sheet)
@@ -761,7 +766,7 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
     if (img && !cancelled()) {
       const tex = keep(pixelTexture(img));
       const mat = material(tex);
-      const gmat = chest.glint && glintTex ? keep(glintMaterial(tex, glintTex, new THREE.Vector2(2, 1))) : null;
+      const gmat = chest.glint && glintTex ? keep(glintMaterial(tex, glintTex, ARMOR_GLINT)) : null;
       if (gmat) glints.push(gmat);
       const TILT = Math.PI / 12;
       for (const side of [1, -1]) { // their left wing, then the right (the same picture, mirrored)
