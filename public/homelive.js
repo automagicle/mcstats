@@ -841,10 +841,16 @@ export async function mount(ctx) {
   const iconOf = (id) => (icons ??= import('/mcicons.js').catch(() => null)).then((m) => m?.itemIcon(id) ?? null).catch(() => null);
   const itemNode = (it) => {
     const img = h('img', { class: 'ld-item', alt: '', draggable: 'false' });
-    const glint = it.glint ? h('span', { class: 'ld-glint' }) : null;
+    // the game's shimmer, drawn as the dashboard's slots draw it (style.css .item-glint, mcicons.js itemGlint)
+    const glint = it.glint ? h('span', { class: 'item-glint ld-glint' }) : null;
     const show = (src) => {
       img.src = src;
-      if (glint) glint.style.webkitMaskImage = glint.style.maskImage = `url(${src})`;
+      if (glint) {
+        glint.style.webkitMaskImage = glint.style.maskImage = `url(${src})`;
+        (icons ??= import('/mcicons.js').catch(() => null)).then((m) => m?.itemGlint()).then((url) => {
+          if (url) { glint.style.setProperty('--glint', `url("${url}")`); glint.classList.add('on'); }
+        }).catch(() => {});
+      }
     };
     img.addEventListener('error', () => { img.style.visibility = 'hidden'; });
     iconOf(it.id).then((url) => show(url || `/api/mc/textures/item/${it.id}.png`));

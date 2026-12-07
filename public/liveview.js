@@ -17,6 +17,7 @@
 //              on with the button at the top.
 // Watching never changes the world.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+import { glintPattern } from '/mcicons.js';
 
 // ---------- shared state (the 3D engine below reads these) ----------
 const players = new Map();
@@ -1757,6 +1758,7 @@ function iconUrl(canvasEl) {
 
 // ---------- slots, tooltips and container screens, at the game's own layout ----------
 const GUI = 2;
+let slotGlint = null; // the glint picture for slots, made once from the server's glint texture
 function mcSlot(slot, x, y, { selected = false } = {}) {
   const el = document.createElement('div');
   el.className = 'mc-slot' + (selected ? ' sel' : '');
@@ -1770,12 +1772,13 @@ function mcSlot(slot, x, y, { selected = false } = {}) {
     c.getContext('2d').drawImage(icon, 0, 0);
     el.append(c);
     if (slot.foil && files.images.get('glint')) {
+      // the game's shimmer, as the dashboard draws it (style.css .item-glint): its strength, size, turn and speed
       const g = document.createElement('div');
-      g.className = 'glint';
+      g.className = 'item-glint on';
       const url = 'url(' + iconUrl(icon) + ')';
       g.style.webkitMaskImage = url; g.style.maskImage = url;
-      g.style.backgroundImage = 'url(' + files.images.get('glint').src + ')';
-      g.style.backgroundSize = (64 * GUI) + 'px';
+      slotGlint ??= 'url(' + glintPattern(files.images.get('glint')) + ')';
+      g.style.setProperty('--glint', slotGlint);
       el.append(g);
     }
   } else {

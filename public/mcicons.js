@@ -404,3 +404,31 @@ export function itemIcon(id, { dye, trim, skin } = {}) {
   }
   return icons.get(key);
 }
+
+/* ---------- the enchantment glint in a slot ---------- */
+
+// The glint texture as it adds to an enchanted item in a slot: the game's shader scales it by the Glint Strength
+// setting (0.75 unless a player changes it) and the blend squares it (SRC_COLOR, ONE), so each pixel adds (0.75 c)².
+// From a loaded picture of the glint (misc/enchanted_glint_item): a data URL, to be drawn with mix-blend-mode
+// plus-lighter, masked to the item (style.css .item-glint, which sizes, turns and moves it as the game does).
+export function glintPattern(img) {
+  const c = canvas(img.naturalWidth || img.width, img.naturalHeight || img.height);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, c.width, c.height);
+  const d = data.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3] / 255; // a transparent pixel adds nothing
+    for (let k = 0; k < 3; k++) d[i + k] = (0.5625 * d[i + k] * d[i + k] * a) / 255;
+    d[i + 3] = 255;
+  }
+  ctx.putImageData(data, 0, 0);
+  return c.toDataURL();
+}
+
+// The same, from the game's own glint texture for this server's version: a promise of a data URL, or null.
+let glintUrl = null;
+export function itemGlint() {
+  glintUrl ??= loadImage('misc/enchanted_glint_item').then((img) => (img ? glintPattern(img) : null));
+  return glintUrl;
+}

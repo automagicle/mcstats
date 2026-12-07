@@ -74,6 +74,7 @@ Nothing yet.
 - **Enchanted armor keeps its color.** The enchantment shimmer on equipment slots and the 3D model is drawn at the
   game's own default strength and speed (it was nearly twice as bright), so dark red leather no longer turns magenta
   or brown and trim patterns stay easy to see on the model. Armor's shimmer on the model has the game's broad bands.
+  Liveview's inventories and the home page's Liveview example draw the same shimmer as the game too.
 
 ### Mod 2.13.0
 

@@ -2371,9 +2371,6 @@ a.pcb-who:hover { text-decoration: underline; }
 .mc-slot { position: absolute; image-rendering: pixelated; }
 .mc-slot:hover::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.5); pointer-events: none; }
 .mc-slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
-.mc-slot .glint { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: plus-lighter; opacity: 0.8; background-repeat: repeat;
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; animation: lv-glint 6s linear infinite; }
-@keyframes lv-glint { from { background-position: 0 0; } to { background-position: 256px 128px; } }
 .mc-slot .dura { position: absolute; background: #000; pointer-events: none; }
 .mc-slot .dura i { position: absolute; left: 0; top: 0; bottom: 50%; }
 .mc-slot.sel::before { content: ''; position: absolute; inset: -2px; z-index: 1; border: 2px solid #fff; pointer-events: none; }
@@ -2419,7 +2416,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .mc-screen.editing { box-shadow: 0 0 0 2px var(--warning); }
 .mc-screen.editing .mc-slot { cursor: pointer; }
 /* the slot a held stack came from: it is still there until it is put down, so it shows faintly */
-.mc-slot.held-from canvas, .mc-slot.held-from .glint { opacity: 0.3; }
+.mc-slot.held-from canvas, .mc-slot.held-from .item-glint { opacity: 0.3; }
 .mc-slot.dragging::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.35); pointer-events: none; }
 /* the stack on the cursor, like the game's carried item */
 .mc-held { position: fixed; z-index: 81; width: 32px; height: 32px; pointer-events: none; image-rendering: pixelated; }
@@ -2507,7 +2504,6 @@ a.pcb-who:hover { text-decoration: underline; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lv-lock-bar, .lv-meter i, .lv-chat canvas { transition: none; }
-  .mc-slot .glint { animation: none; }
 }
 
 /* admin: roles (super admins) */
@@ -3202,10 +3198,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .ld-slot:hover::after, .ld-slot:focus-visible::after { content: ''; position: absolute; inset: 2px; background: rgba(255, 255, 255, 0.5); pointer-events: none; }
 .ld-item, .ld-glint { position: absolute; left: 2px; top: 2px; width: 32px; height: 32px; image-rendering: pixelated; pointer-events: none; }
 .ld-ghost { opacity: 1; }
-.ld-glint { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; opacity: 0.5;
-  background: linear-gradient(115deg, transparent 38%, #b98cff 48%, #8a5cf0 52%, transparent 62%) 0 0 / 300% 300%; animation: ld-glint 4s linear infinite; }
-@keyframes ld-glint { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-@media (prefers-reduced-motion: reduce) { .ld-glint { animation: none; background-position: 50% 0; } }
+/* .ld-glint is also .item-glint: the game's shimmer, as the dashboard's slots draw it; placed over the item here */
 /* a worn tool's durability: a black bar 13 pixels wide under the item, its colour from green to red */
 .ld-dur { position: absolute; left: 6px; top: 28px; width: 26px; height: 4px; background: #000; pointer-events: none; z-index: 1; }
 .ld-dur > span { display: block; height: 2px; }
@@ -3263,7 +3256,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
   .ld-prow small { grid-column: 2 / -1; grid-row: 2; }
   .ld-line { font-size: 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .ld-glint { animation: none; } .ld-line { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ld-line { transition: none; } }
 
 /* ---- scrolling ----
    The link for the section in view is marked by a line that slides along the bar to it. And, where motion is
