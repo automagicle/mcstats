@@ -47,6 +47,7 @@ public/liveview.js      Liveview's page (three.js)
 public/style.css        every page's CSS (tokens and components: DESIGN.md)
 public/ui.js, site.js   shared helpers and the site pages (/join, /new, /account, /servers)
 public/index.html + home.js, home3d.js, player3d.js, homelive.js, homeworld.js, homefoot.js   the landing page
+public/homesky.js       the landing page's sky (day and night), also behind /join, which wears its footer too
 public/site-analytics.*  the operators' analytics page (the .js is served only to operators)
 public/extensions/<id>/     extensions: extension.js/.css for the page, optional server.js bundled into the Worker
 public/downloads/       released mod jars (counted by the Worker, so not in run_worker_first's exclusions)

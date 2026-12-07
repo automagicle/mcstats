@@ -272,7 +272,7 @@ lines up.
 
 ## Landing page
 
-The home page (`/`, [public/index.html](public/index.html), [public/home.js](public/home.js),
+The home page (`/`, [public/index.html](public/index.html), [public/home.js](public/home.js), [public/homesky.js](public/homesky.js),
 [public/home3d.js](public/home3d.js)) introduces mcstats with its own dashboard, not with paragraphs. Each server's
 stats stay at `/<server>`. Nothing on it calls a server; the only requests are the game textures its example
 players wear (`/api/mc/`, the few `src/mcassets.js` allows without a sign-in).
@@ -299,6 +299,10 @@ has is a bug.
   in game colours with tooltips), the message box, which adds your line and gets a reply, and the who's-online bar.
 - **More**: three panels: Busiest times (the real `.weekgrid`), Fights (the real sortable `.cb-table`, updated as
   deaths happen in the chat), and the join form. Then a closing call to action, and a footer of grass over dirt.
+- **Our partners**: a banner per server in its own art, then a dashed open spot for the next one. Its chips (the
+  banner's addresses, our Discord name and email) copy on a click: they lift a shade when pointed at, and a small
+  "Copied" label (`.copied`: `--surface`, frame + lift, a `--good` pixel tick) rises a step over the chip and fades.
+  The email chip also opens the mail app; the address is copied either way, for browsers with no mail app.
 - Clicking a player anywhere opens the dashboard's player card (`.pcard`).
 
 What is different here and nowhere else:
@@ -312,6 +316,21 @@ What is different here and nowhere else:
   steps down by the window's.
 - Left out on purpose: number odometers, the chart's slide and pinch zoom, and the cards a first look doesn't need
   (advancements, the daily activity bars, the chat log's own graph).
+
+## Joining a server (/join)
+
+Search sends many people to `/join` first, so it wears the landing page's dress rather than a bare form: the landing
+page's top bar (its section links and **Link a new server**), its sky behind the whole page
+([public/homesky.js](public/homesky.js), the same day and night), and its footer world along the bottom. The form is
+one `.site-card` (`.join-card`, 460px) floating in the sky, so it has the floating layer's shadow (frame + lift)
+instead of a panel's; its button runs the width of the card.
+
+- **Two steps**: the server's name, then its password only if it needs one. The steps slide in 14px from the side
+  they go to (0.28s), and the password step shows the server set into the card (`.join-server`: `--surface-2`, cut
+  corners, the name as typed over the address it makes, a quiet **Change**).
+- **Back** (`.join-back`, a plain `.btn` with a 5×5 pixel arrow) sits to the left of the card, above it under 760px.
+  On the password step it goes back to the name; on the name, to the page before when that was ours, else it says
+  **Home**.
 
 ## Site analytics
 

@@ -29,7 +29,13 @@ Nothing yet.
 ### Website
 
 - The home page's Our partners section ends with an open spot for the next server, with how to reach us about it:
-  our Discord name and email.
+  our Discord name and email. Click either one (or a partner's server address) to copy it; the email still opens
+  your mail app where there is one.
+- A plainer line under the home page's title: "Track your Minecraft server's players, chat and fights."
+- Joining a server asks for its name first, and for the password only if it needs one: a public server, or one your
+  account is a member of, opens straight away.
+- The join page wears the home page's header, its day and night sky and its footer world, with a Back button beside
+  the form.
 
 - **The home page's main button stands on its own:** Link a new server on top, a shade lighter with a pixel frame
   and a one-step shadow, and View a linked server and Download the mod in a line under it.

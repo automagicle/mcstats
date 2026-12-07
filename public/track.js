@@ -6,7 +6,7 @@
 //   login          signing in worked                                     method ('password', 'google')
 //   sign_up        a new account was made                                method ('email_code', 'email_link', 'google')
 //   password_reset an existing account set a new password                method
-//   server_join    the join form let someone in                          method
+//   server_join    the join form let someone in                          method ('password', 'no_password')
 //   server_create  a server was made on /new                             server_visibility
 //
 // The last five also carry the cta, ui_location and from_page of the last link clicked in this tab (or 'direct'), so

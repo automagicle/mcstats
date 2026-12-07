@@ -3018,7 +3018,7 @@ html:has(body.home) { scroll-behavior: smooth; scroll-padding-top: calc(var(--to
 html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 
 /* the sky behind the hero: a day and a night gradient, cross-faded when the theme changes, with the
-   clouds, sun, moon, stars and rain on a canvas above (public/home.js). It runs on under the top of the
+   clouds, sun, moon, stars and rain on a canvas above (public/homesky.js; /join has the same sky). It runs on under the top of the
    example below and the whole of it (rain included) fades out into the page there, so there's no edge
    where the sky stops. */
 .home-hero { --sky-under: 220px; }
@@ -3316,19 +3316,23 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-partner-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 90ch; }
 .home-partner-name { margin: 0; font: 400 44px/0.95 var(--px-40); letter-spacing: 0.01em; text-shadow: 3px 3px 0 #000; }
 .home-partner-about { margin: 0; font-size: 15px; line-height: 1.45; color: #ddd3f2; }
-/* the addresses to join from, Java and Eagler (the browser client), each with its label */
-.home-partner-ips { display: flex; flex-wrap: wrap; gap: 8px 12px; cursor: text; }
-.home-partner-ip { display: inline-flex; align-items: baseline; gap: 8px; padding: 5px 10px; background: rgba(0, 0, 0, 0.35); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18); font-size: 13.5px; }
+/* the addresses to join from, Java and Eagler (the browser client), each with its label; a click copies one */
+.home-partner-ips { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.home-partner-ip { position: relative; display: inline-flex; align-items: baseline; gap: 8px; padding: 5px 10px; border: 0; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer;
+  color: inherit; background: rgba(0, 0, 0, 0.35); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18); }
+.home-partner-ip:hover { background: rgba(0, 0, 0, 0.5); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4); }
+.home-partner-ip:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
 .home-partner-ip > span { color: #b9a9dc; }
-.home-partner-ip code { font: 600 14px/1.2 var(--font); color: #fff; overflow-wrap: anywhere; }
-.home-partner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 2px; }
+.home-partner-ip code { padding: 0; background: none; font: 600 14px/1.2 var(--font); color: #fff; overflow-wrap: anywhere; }
+.home-partner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 10px; }
 /* the listing on eaglercraft.com: a second, plainer link */
 .home-partner-more { font-size: 14.5px; font-weight: 600; color: #ddd3f2; text-decoration: underline; text-underline-offset: 3px; }
 .home-partner-more:hover { color: #fff; }
 .home-partner-more:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
 /* the banner's one way in: only the button itself rises and lights up when pointed at, not the whole banner */
-.home-partner-go { display: inline-block; padding: 7px 16px; font-size: 14.5px; font-weight: 650; color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.12); box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff; transition: transform 0.16s steps(2, end); }
-.home-partner-go:hover, .home-partner-go:focus-visible { background: #fff; color: #1a1030; transform: translate(-2px, -2px); }
+.home-partner-go { display: inline-block; padding: 7px 16px; font-size: 14.5px; font-weight: 650; color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.12); box-shadow: -2px 0 0 #fff, 2px 0 0 #fff, 0 -2px 0 #fff, 0 2px 0 #fff; }
+/* it rises one step up and left, at once (a single pixel's jump, not a slide) */
+.home-partner-go:hover, .home-partner-go:focus-visible { background: #fff; color: #1a1030; transform: translate(-1px, -1px); }
 .home-partner-go:active { transform: none; }
 .home-partner-go:focus-visible { outline: 3px solid var(--series-1); outline-offset: 4px; }
 /* Under the last banner, the place the next one would take, still empty: the same strip and icon square, drawn as a
@@ -3350,16 +3354,33 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-partner-open-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .home-partner-open h3 { margin: 0; font: 400 32px/1 var(--px-30); text-wrap: balance; }
 .home-partner-open p { margin: 0; max-width: 62ch; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
-/* the two ways to reach us, each with its mark and its name; the Discord name selects whole on a click, to copy */
+/* the two ways to reach us, each a chip with its mark and its name: a click copies the name (the email one also opens
+   the mail app). Pointed at, it lifts a shade, like a player badge */
 .home-partner-reach { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 4px 0 0; padding: 0; list-style: none; }
-.home-partner-reach li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 12px 6px 10px; background: var(--surface); --pc: var(--edge); box-shadow: var(--pixel); font-size: 13.5px; }
+.home-partner-reach li { display: flex; min-width: 0; }
+.home-partner-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 12px 6px 10px; border: 0; font: inherit; font-size: 13.5px;
+  color: var(--ink); text-align: left; text-decoration: none; cursor: pointer; background: var(--surface); --pc: var(--edge); box-shadow: var(--pixel);
+}
+.home-partner-chip:hover { background: color-mix(in srgb, var(--surface) 82%, var(--ink)); }
+.home-partner-chip:active { background: color-mix(in srgb, var(--surface) 74%, var(--ink)); }
+.home-partner-chip:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
 .home-partner-reach svg { flex: none; color: var(--ink-2); }
 .home-partner-via { color: var(--muted); }
-.home-partner-reach code, .home-partner-reach a { font: 600 14px/1.2 var(--font); color: var(--ink); overflow-wrap: anywhere; }
-.home-partner-reach code { padding: 0; background: none; user-select: all; cursor: text; }
-.home-partner-reach a { text-decoration: underline; text-underline-offset: 3px; }
-.home-partner-reach a:hover { color: var(--series-1); }
-.home-partner-reach a:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
+.home-partner-chip code { padding: 0; background: none; font: 600 14px/1.2 var(--font); color: var(--ink); overflow-wrap: anywhere; }
+/* "Copied", over the chip that was clicked: a floating label that pops up a step and fades after a moment */
+.copied {
+  position: absolute; left: 50%; bottom: calc(100% + 10px); z-index: 5; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
+  font: 600 12.5px/1.2 var(--font); color: var(--ink); white-space: nowrap; pointer-events: none;
+  background: var(--surface); box-shadow: var(--frame), var(--lift); transform: translateX(-50%);
+  animation: copied-in 0.18s steps(2, end) both;
+}
+.copied svg { color: var(--good); }
+.copied-not { color: var(--ink-2); }
+.copied.out { opacity: 0; transition: opacity 0.18s ease-out; }
+@keyframes copied-in { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .copied { animation: none; } .copied.out { transition: none; } }
+.copy-scratch { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 @media (max-width: 600px) {
   .home-partner-open { flex-direction: column; align-items: flex-start; gap: 16px; padding: 22px 20px 24px; }
   .home-partner-slot { width: 64px; height: 64px; font-size: 40px; }
@@ -3370,7 +3391,7 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
   .home-partner-icon { width: 96px; height: 96px; }
   .home-partner-name { font-size: 40px; text-shadow: 3px 3px 0 #000; }
 }
-@media (prefers-reduced-motion: reduce) { .home-partner-go { transition: none; } .home-partner-go:hover, .home-partner-go:focus-visible { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .home-partner-go:hover, .home-partner-go:focus-visible { transform: none; } }
 
 .home-end { padding: 104px 0 92px; text-align: center; }
 /* Once the world along the bottom is drawn (public/homefoot.js), the footer comes up under this section: the heading
@@ -3477,7 +3498,8 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
   padding: 44px max(16px, calc((100% - 1120px) / 2)) 20px; text-shadow: 2px 2px 0 #1a1a1a;
   background: linear-gradient(rgba(6, 4, 4, 0), rgba(6, 4, 4, 0.24) 45%, rgba(6, 4, 4, 0.36));
 }
-.home-foot-brand { color: #fff; }
+/* down 2px, so the wordmark sits on the same line as the links beside it (its box is a pixel face's, taller than theirs) */
+.home-foot-brand { position: relative; top: 2px; color: #fff; }
 .home-foot-by { color: #fff; }
 /* two short lines rather than one long one, so it takes little of the row */
 .home-foot-copy { line-height: 1.35; white-space: nowrap; }
@@ -3486,6 +3508,53 @@ body.site { --title-shadow: color-mix(in srgb, var(--ink) 20%, transparent); }
   .home-titlewrap { font: 400 50px/1 var(--px-50); }
   .home-hero { padding-top: 56px; }
 }
+
+/* ---------------- /join: a server's name, then its password, in the game's sky ----------------
+   Search sends a lot of people here first, so it wears the front page's dress: its header (the sections and "Link a
+   new server"), its sky (public/homesky.js) and its footer world (public/homefoot.js). The form is a panel floating
+   in the sky, so it has the floating layer's shadow (frame + lift) rather than a panel's. The two steps (public/site.js)
+   slide in from the side they go to. */
+body.site-scene { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the window */
+.site-scene .top-right { margin-left: auto; }
+.site-scene .top-right .btn { text-decoration: none; }
+/* tall enough that the footer's world only peeks in at the bottom, and its links are a scroll away */
+.join-scene { position: relative; isolation: isolate; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; min-height: calc(100vh - 260px); min-height: calc(100dvh - 260px); --sky-under: 150px; }
+/* a little above the middle of the sky */
+.join-main { width: 100%; padding: 24px 16px 120px; }
+.join-stage { position: relative; max-width: 460px; margin: 0 auto; }
+.site-card.join-card { max-width: none; margin: 0; padding: 22px 24px 24px; box-shadow: var(--frame), var(--lift); }
+.join-card .site-sub { margin-bottom: 18px; }
+.join-card .site-go { justify-self: stretch; padding: 9px 18px; font-size: 14.5px; }
+.join-card .site-more { margin-top: 16px; }
+.join-note { margin-bottom: 10px; }
+.join-step { animation: join-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.join-step.back { animation-name: join-in-back; }
+@keyframes join-in { from { opacity: 0; transform: translateX(14px); } }
+@keyframes join-in-back { from { opacity: 0; transform: translateX(-14px); } }
+/* Back (or Home, for someone who landed here): beside the panel on a wide screen, above it on a narrow one */
+.join-back { position: absolute; top: 0; right: calc(100% + 28px); display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 12px; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.join-back-arrow { display: flex; color: var(--ink-2); transition: transform 0.12s steps(2, end); }
+.join-back:hover .join-back-arrow { color: var(--ink); transform: translateX(-2px); }
+.join-back:focus-visible { outline: 2px solid var(--series-1); outline-offset: 3px; }
+/* the server being joined, on the password step: set into the panel, its name as typed and the address it makes */
+.join-server { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 7px 6px 7px 10px; background: var(--surface-2); --pc: var(--surface-2); box-shadow: var(--pixel); }
+.join-server .logo { flex: none; width: 20px; height: 20px; }
+.join-server-text { display: grid; flex: 1; min-width: 0; }
+.join-server-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.join-server-text strong { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.join-server-text span { font-size: 12.5px; color: var(--muted); }
+.join-change { flex: none; }
+/* the server's name, for password managers only */
+.join-user { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+@media (max-width: 760px) {
+  .join-back { position: static; margin: 0 0 16px; }
+  .join-main { padding: 28px 16px 56px; }
+}
+@media (max-width: 600px) {
+  .site-card.join-card { padding: 18px 16px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .join-step { animation: none; } .join-back-arrow { transition: none; } }
 
 /* /new: the address with its free-or-taken line, and the private-or-public choice */
 .wiz-url { display: flex; align-items: stretch; background: var(--surface-2); border: 1px solid var(--edge); }

@@ -209,6 +209,14 @@ async function server(request, env, url, ctx, slug, rest) {
   const { who, account } = proved;
 
   if (rest === '/api/mine') return mine(request, env, url, row, stub, proved);
+  // GET /<server>/api/can-view: whether this browser may look at the server already (it's public, the account is a
+  // member, or it joined before), so /join can go straight there instead of asking for the password. Anyone else
+  // gets the same 401 as for a server that doesn't exist, so it tells nobody which private servers there are.
+  if (rest === '/api/can-view') {
+    if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+    const g = await stub.gate(who);
+    return g.who ? json({ ok: true, url: serverPath(row.slug) }) : json({ error: 'unauthorized' }, 401);
+  }
   // Admin → Discord talks to Discord and the directory, so it's answered here (src/discord/admin.js)
   if (rest === '/api/admin/discord') return discordAdmin(request, env, url, row, stub, who, uploadOrigin(env, url));
   if (isApi && !HERE(rest)) {

@@ -714,7 +714,10 @@ Two things, separately:
 
 - **Looking**: the server's join password, on `/join`, or its **join link** (`src/joinlink.js`). Either gives a
   cookie for that server's pages, good for 30 days or until the owner changes the password. An owner can make a
-  server public instead. No account needed. A join link is `/<server>/join/<token>`: opening it sets the cookie and
+  server public instead. No account needed. `/join` asks for the server's name first and the password only if it's
+  needed: after the name it asks `GET /<server>/api/can-view` (src/index.js), which says yes when this browser may
+  already look (a public server, an account that's a member, joined before) and goes straight there. Anyone else gets
+  the same 401 as for a server that doesn't exist, so the password step never says whether the server is real. A join link is `/<server>/join/<token>`: opening it sets the cookie and
   goes on to `/<server>`, so the token doesn't stay in the address bar. A server has one link at a time; the token
   is kept as it is (not hashed) in the server's own object so admins can copy it again, and a link that no longer
   works leads to `/join`, which says so.
@@ -940,7 +943,7 @@ started, never who: no email, server name, server address, key or file name goes
 | `login` | signing in works | `method` (`password`, `google`) |
 | `sign_up` | an account is made (the code or the emailed link, then a password; or Google) | `method` (`email_code`, `email_link`, `google`) |
 | `password_reset` | an existing account sets a new password the same way | `method` |
-| `server_join` | the join form lets someone in | `method` (`password`) |
+| `server_join` | the join form lets someone in | `method` (`password`, or `no_password` when the server's name was enough) |
 | `server_create` | a server is made on `/new` | `server_visibility` (`public`, `private`) |
 
 - **`ui_location`** is where the link was: a `data-where` on it or around it (`private_card` and `page_end` on the

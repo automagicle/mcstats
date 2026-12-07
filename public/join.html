@@ -46,16 +46,25 @@
   <script src="/ui.js" defer></script>
   <script src="/site.js" defer></script>
   <script src="/visit.js" defer></script>
+  <script src="/homesky.js" defer></script>
+  <script type="module" src="/homefoot.js"></script>
 </head>
-<body class="site" data-page="join">
+<body class="site site-scene" data-page="join">
   <header class="top">
     <div class="top-left">
       <a class="brand" href="/">
         <span class="logo" aria-hidden="true"></span>
         <span>mcstats</span>
       </a>
+      <!-- the front page's sections, so someone who lands here first can see what mcstats does -->
+      <nav class="home-nav" aria-label="What mcstats does">
+        <a href="/#players">Player pages</a>
+        <a href="/#chat">Chat log</a>
+        <a href="/#liveview">Liveview</a>
+      </nav>
     </div>
     <div class="top-right">
+      <a class="btn btn-primary" href="/new">Link a new server</a>
       <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode">
         <span class="theme-knob"></span>
         <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg>
@@ -63,8 +72,26 @@
       </button>
     </div>
   </header>
-  <main id="site-main" class="site-main">
-    <section class="card site-card"><p class="site-sub">Loading…</p></section>
-  </main>
+  <!-- the form stands in the game's sky, as the front page's title does (public/homesky.js); the world along the
+       bottom is the front page's footer (public/homefoot.js) -->
+  <div class="join-scene">
+    <div class="home-sky" aria-hidden="true"><canvas></canvas></div>
+    <main id="site-main" class="site-main join-main">
+      <section class="card site-card join-card"><p class="site-sub">Loading…</p></section>
+    </main>
+  </div>
+
+  <footer class="home-foot">
+    <!-- a slice down through a world, overworld into the Nether, drawn with the game's textures (public/homefoot.js) -->
+    <div class="home-foot-world" aria-hidden="true"><canvas></canvas></div>
+    <div class="home-foot-in">
+    <span class="home-foot-brand"><span class="logo" aria-hidden="true"></span>mcstats</span>
+    <span><a class="home-foot-by" href="/mod">Download the mod</a></span>
+    <span><a class="home-foot-by" href="/terms">Terms</a> · <a class="home-foot-by" href="/privacy">Privacy</a></span>
+    <span>By <a class="home-foot-by" href="https://emptyconsole.com">Empty Console</a></span>
+    <span class="home-foot-copy">© 2026 Empty Console.<br>All Rights Reserved.</span>
+    <span>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</span>
+    </div>
+  </footer>
 </body>
 </html>
