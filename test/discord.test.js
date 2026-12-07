@@ -456,7 +456,7 @@ describe('pieces', () => {
       for (let i = 0; i < px.length; i += 4) px.set([...rgb, 255], i);
       return new Response(await png.encodePng(64, 64, px), { headers: { 'Content-Type': 'image/png' } });
     };
-    const uuid = '0123456789abcdef0123456789abcdef';
+    const uuid = '0123456789ab4def8123456789abcdef'; // version 4: a Mojang account
     const asked = [];
     const inner = globalThis.fetch;
     vi.stubGlobal('fetch', async (input, init) => {

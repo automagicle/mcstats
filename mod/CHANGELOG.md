@@ -21,6 +21,16 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.13.0 (2026-12-06)
+
+### Added
+
+- **Players' own skins on the dashboard.** Each player's report now includes the skin your server gives them, so
+  their 3D model on the dashboard shows that skin instead of looking their name up at Mojang. On an offline-mode
+  server, or one with a skin plugin, players no longer show up as Steve.
+- **Player heads that only name a player.** A worn head that names its player but has no skin in it is now drawn
+  in that player's skin on the dashboard, as the game draws it.
+
 ## 2.12.1 (2026-12-06)
 
 ### Changed

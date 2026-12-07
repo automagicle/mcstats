@@ -7,7 +7,7 @@
 // and armor (an RPG server's swords, hats and sets) come from the server's own resource pack: an item's `look`
 // names pack files (/api/pack/<sha1>, src/pack.js) for its pictures, its 3D model or its armor textures, and a
 // player head's `skull` its skin (/api/skull/<id>).
-// Loaded on demand by app.js: mountPlayer(container, { name, uuid?, armor, mainhand?, offhand?, aura?, auraAlways?, signal? })
+// Loaded on demand by app.js: mountPlayer(container, { name, uuid?, own?, armor, mainhand?, offhand?, aura?, auraAlways?, signal? })
 // -> { dispose() }. Items are as the server mod reports them (see src/gear.js).
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
@@ -53,12 +53,17 @@ function pixelTexture(source) {
 // The skin as the game prepares it: a 64×64 sheet whose base layer is fully opaque (only the outer
 // layer has see-through pixels). Old 64×32 skins keep their size; their left limbs mirror the right.
 // preset: one of the game's own skins ({ path: 'entity/player/slim/alex', slim: true }) instead of the player's.
-async function loadSkin(name, uuid, preset) {
+// own: the skin the server itself gives them ({ hash, slim? }, from the mod's gear report, mod 2.13.0): what other
+// players see, a skin plugin's included, so it comes before a lookup by name.
+async function loadSkin(name, uuid, preset, own) {
   let model = 'classic';
   let img = null;
   if (preset) {
     img = await loadImage(TEX(preset.path));
     model = preset.slim ? 'slim' : 'classic';
+  } else if (own?.hash && /^[0-9a-f]{16,80}$/.test(own.hash)
+    && (img = await loadImage(`${window.MCS?.base ?? ''}/api/skull/${own.hash}`))) {
+    model = own.slim ? 'slim' : 'classic';
   } else try {
     const res = await fetch(`/api/skin/${encodeURIComponent(name)}${uuid ? `?uuid=${uuid}` : ''}`);
     if (res.ok) {
@@ -71,6 +76,12 @@ async function loadSkin(name, uuid, preset) {
     img = await loadImage(TEX('entity/player/wide/steve'));
     model = 'classic';
   }
+  return prepareSkin(img, model);
+}
+
+// A skin picture as the game prepares it once downloaded (see loadSkin); model is classic, slim or unknown. Player
+// heads' skins go through it too, so an old skin's solid hat layer doesn't cover the face.
+function prepareSkin(img, model = 'classic') {
   const c = canvas(64, img.height);
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0);
@@ -647,7 +658,7 @@ async function makeAura(scene, look, keep) {
 export async function buildModel(spec, keep, cancelled = () => spec.signal?.aborted) {
   const glints = [];
   const [skin, glintImg] = await Promise.all([
-    loadSkin(spec.name, spec.uuid, spec.skin),
+    loadSkin(spec.name, spec.uuid, spec.skin, spec.own),
     glintImage ??= loadImage(TEX('misc/enchanted_glint_armor')),
   ]);
   const glintTex = glintImg ? keep(pixelTexture(glintImg)) : null;
@@ -799,6 +810,21 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
     }
     return null;
   };
+  // A block as an item: the game's own block model (/api/mc/item/<id>.json, its boxes and textures), in the shape
+  // customItem gives. null for a flat item.
+  const blockItem = async (item) => {
+    const id = ID_RE.test(item?.model || '') ? item.model : item?.id;
+    if (!ID_RE.test(id || '')) return null;
+    const def = await fetch(`/api/mc/item/${id}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const part = def?.parts?.find((p) => p.elements);
+    if (!part) return null;
+    const ref = (t) => (part.textures?.[String(t).replace(/^#/, '')] ? `mc:${part.textures[String(t).replace(/^#/, '')]}` : null);
+    const elements = part.elements.map((e) => ({
+      ...e, faces: Object.fromEntries(Object.entries(e.faces || {}).map(([side, f]) => [side, { ...f, texture: ref(f.texture) }])),
+    }));
+    const node = await modelGroup({ elements });
+    return node ? { node, size: 16, display: null, solid: true } : null;
+  };
   const itemHolder = async (item, arm) => {
     if (item?.special === 'shield') return shieldHolder(item, arm);
     const right = arm === 'rightArm';
@@ -881,8 +907,13 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
     };
     let skullImg = null, skullH = 64;
     if (hat.skull && /^[0-9a-f]{16,80}$/.test(hat.skull)) skullImg = await loadImage(`${window.MCS?.base ?? ''}/api/skull/${hat.skull}`);
-    else if (hat.id === 'player_head' && !hat.look) skullImg = await loadImage(TEX('entity/player/wide/steve'));
+    // a head that only names its player: the game looks the name up, and so does this
+    else if (hat.id === 'player_head' && /^[A-Za-z0-9_]{1,16}$/.test(hat.skullName || '')) {
+      skullImg = await loadImage(`${window.MCS?.base ?? ''}/api/skin/${hat.skullName}`) ?? await loadImage(TEX('entity/player/wide/steve'));
+    } else if (hat.id === 'player_head' && !hat.look) skullImg = await loadImage(TEX('entity/player/wide/steve'));
     else if (SKULLS[hat.id]) { skullImg = await loadImage(TEX(SKULLS[hat.id][0])); skullH = SKULLS[hat.id][2]; }
+    // a skin (not a mob's texture) as the game prepares it: an old one's solid hat layer left out
+    if (skullImg && (hat.skull || hat.skullName) && skullImg.width === 64 && (skullImg.height === 64 || skullImg.height === 32)) skullImg = prepareSkin(skullImg).canvas;
     if (skullImg && !cancelled()) {
       const mat = material(keep(pixelTexture(skullImg)));
       const h = skullImg.height === 32 ? 32 : skullH;
@@ -891,8 +922,9 @@ export async function buildModel(spec, keep, cancelled = () => spec.signal?.abor
         m.userData.slot = 'head';
         parts.head.add(m);
       }
-    } else if (hat.look && !cancelled()) {
-      const custom = await customItem(hat, 'head');
+    } else if (!cancelled()) {
+      // a custom hat from the resource pack, or a block worn as one (a sea lantern, a carved pumpkin): the game's own model
+      const custom = hat.look ? await customItem(hat, 'head') : await blockItem(hat);
       if (custom && !cancelled()) {
         const holder = new THREE.Group();
         holder.matrixAutoUpdate = false;

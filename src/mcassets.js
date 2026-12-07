@@ -10,7 +10,7 @@
 import { json } from './util.js';
 
 const MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
-const TEXTURE_RE = /^textures\/(item|block|misc|particle|font|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield|sheep|pig)|gui\/container|gui\/sprites\/container\/slot|gui\/sprites\/hud|gui\/sprites\/hud\/heart|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
+const TEXTURE_RE = /^textures\/(item|block|misc|particle|font|gui\/sprites\/advancements|gui\/advancements\/backgrounds|entity|entity\/(chest|bed|ghast|skeleton|zombie|creeper|piglin|enderdragon|decorated_pot|banner|shield|sheep|pig)|gui\/container|gui\/sprites\/container\/slot|gui\/sprites\/hud|gui\/sprites\/hud\/heart|entity\/player\/(wide|slim)|entity\/equipment\/humanoid(_leggings)?|entity\/equipment\/wings|trims\/entity\/humanoid(_leggings)?|trims\/items|trims\/color_palettes|environment|environment\/celestial|environment\/celestial\/moon)\/[a-z0-9_]{1,64}\.png$/;
 const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 const WEEK = 7 * 86400;
 
@@ -324,9 +324,9 @@ async function profileId(name) {
   return undefined; // couldn't tell
 }
 
-// GET /api/skin/<name>[?uuid=…]: the player's current skin. The uuid (from the server mod, so it's
-// Mojang's) saves a lookup; otherwise it's looked up by name, since the server's player list may use
-// made-up UUIDs. X-Skin-Model is slim (3-pixel arms), classic, or unknown (when it had to come
+// GET /api/skin/<name>[?uuid=…]: the player's current skin. A Mojang account's uuid (from the server mod) saves a
+// lookup; any other uuid is an offline-mode one (a server that doesn't check accounts makes them from the name), so
+// the skin is looked up by name. X-Skin-Model is slim (3-pixel arms), classic, or unknown (when it had to come
 // from minotar.net because Mojang was busy). Players without a skin of their own get the default one.
 // The game's default skin, for players without one of their own (or not known to Mojang).
 async function defaultSkin(env) {
@@ -355,11 +355,13 @@ async function fetchPng(url) {
 // name may be null for callers that only have a uuid (the Discord bot's faces): then there's no fallback by name.
 export async function serveSkin(env, name, uuid) {
   if (name != null && !NAME_RE.test(name)) return json({ error: 'bad name' }, 400);
-  const known = /^[0-9a-f]{32}$/.test(uuid || '') ? uuid : null;
-  if (!known && name == null) return json({ error: 'bad uuid' }, 400);
+  // Mojang's accounts have version-4 (random) uuids; an offline-mode server's are version 3 (from the name), and
+  // Mojang and the mirrors know nothing of those: asked by one, a mirror answers with its default skin.
+  const known = /^[0-9a-f]{12}4[0-9a-f]{19}$/.test(uuid || '') ? uuid : null;
+  if (!known && name == null) return /^[0-9a-f]{32}$/.test(uuid || '') ? defaultSkin(env) : json({ error: 'bad uuid' }, 400);
   try {
-    // skin2/: entries under skin/ may hold a wrong skin from the old fallback by a placeholder name
-    const res = await cached(`skin2/${known || name.toLowerCase()}`, 3600, async () => {
+    // skin3/: entries under skin2/ may hold a mirror's default skin, asked for by an offline-mode uuid
+    const res = await cached(`skin3/${known || name.toLowerCase()}`, 3600, async () => {
       const id = known ?? await profileId(name);
       if (id === null) return defaultSkin(env);
       if (id) {

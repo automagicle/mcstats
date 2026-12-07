@@ -51,6 +51,8 @@ final class GearReporter {
 			"ARMOR", "CONSUMABLE", "MATERIAL", "MISCELLANEOUS", "GEM_STONE", "SKIN", "BLOCK", "ACCESSORY");
 	// A player head's skin: the texture's hash at the end of its textures.minecraft.net address.
 	private static final Pattern SKIN_HASH = Pattern.compile("[0-9a-f]{16,80}");
+	// A name a player head may carry: a Mojang account's.
+	private static final Pattern OWNER = Pattern.compile("[A-Za-z0-9_]{1,16}");
 
 	// Where custom items' looks come from (the server's resource pack); set by ChatLogMod, null until then.
 	static volatile PackLooks looks;
@@ -119,6 +121,11 @@ final class GearReporter {
 		}
 		out.add("items", items);
 
+		// The skin the server gives them, from their own game profile: what other players see, a skin plugin's
+		// included. The dashboard's 3D model wears it; an offline-mode server's players have none at Mojang to look up.
+		JsonObject skin = skinOf(ItemData.properties(player.getGameProfile()));
+		if (skin != null) out.add("skin", skin);
+
 		JsonObject egg = eggState(player);
 		if (egg != null) out.add("egg", egg);
 
@@ -168,7 +175,7 @@ final class GearReporter {
 		return item(stack, false);
 	}
 
-	// { id, n?, glint?, model?, egg?, name?, tip?, mmo?, skull?, asset?, trim?: { pattern, palette }, dye?, look? }
+	// { id, n?, glint?, model?, egg?, name?, tip?, mmo?, skull?, skullName?, asset?, trim?: { pattern, palette }, dye?, look? }
 	// worn: it's in an armor slot, which always gets its tooltip.
 	static JsonObject item(ItemStack stack, boolean worn) {
 		JsonObject o = new JsonObject();
@@ -194,6 +201,11 @@ final class GearReporter {
 		if (mmo != null) o.add("mmo", mmo);
 		String skull = skull(stack);
 		if (skull != null) o.addProperty("skull", skull);
+		else if (stack.getItem() == Items.PLAYER_HEAD) {
+			// a head with only its player's name: the dashboard looks the skin up by it, as the game does
+			String owner = ItemData.headName(stack);
+			if (owner != null && OWNER.matcher(owner).matches()) o.addProperty("skullName", owner);
+		}
 
 		// Armor: which texture set it wears, its trim (pattern and the palette for this armor), its dye.
 		String asset = ItemData.equipmentAsset(stack);
@@ -235,23 +247,36 @@ final class GearReporter {
 		return mmo != null && !MMO_NOT_HELD.contains(mmo.get("type").getAsString());
 	}
 
-	// A player head's skin, as the hash at the end of its texture address (textures.SKIN.url in the profile's
-	// "textures" property, which is base64 JSON), so the dashboard can draw the head as it looks in game.
+	// A player head's skin, as the hash at the end of its texture address, so the dashboard can draw the head as it
+	// looks in game.
 	private static String skull(ItemStack stack) {
 		if (stack.getItem() != Items.PLAYER_HEAD) return null;
-		PropertyMap properties = ItemData.headProperties(stack);
+		JsonObject skin = skinOf(ItemData.headProperties(stack));
+		return skin == null ? null : skin.get("hash").getAsString();
+	}
+
+	// The skin in a profile's "textures" property (base64 JSON; textures.SKIN.url and its metadata.model) as
+	// { hash, slim? }: the hash at the end of its textures.minecraft.net address, and whether it has 3-pixel arms.
+	// null when there's none.
+	private static JsonObject skinOf(PropertyMap properties) {
 		if (properties == null) return null;
 		try {
 			for (Property p : properties.get("textures")) {
 				String json = new String(Base64.getDecoder().decode(ItemData.value(p).trim()), StandardCharsets.UTF_8);
-				String url = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("textures")
-						.getAsJsonObject("SKIN").get("url").getAsString();
+				JsonObject skin = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("textures").getAsJsonObject("SKIN");
+				if (skin == null || !skin.has("url")) continue;
+				String url = skin.get("url").getAsString();
 				String hash = url.substring(url.lastIndexOf('/') + 1).toLowerCase(java.util.Locale.ROOT);
 				Matcher m = SKIN_HASH.matcher(hash);
-				if (m.matches()) return hash;
+				if (!m.matches()) continue;
+				JsonObject out = new JsonObject();
+				out.addProperty("hash", hash);
+				JsonObject meta = skin.has("metadata") && skin.get("metadata").isJsonObject() ? skin.getAsJsonObject("metadata") : null;
+				if (meta != null && meta.has("model") && "slim".equals(meta.get("model").getAsString())) out.addProperty("slim", true);
+				return out;
 			}
 		} catch (RuntimeException e) {
-			// a head with a damaged or unusual texture property: drawn as a plain head
+			// a damaged or unusual texture property: no skin, as before
 		}
 		return null;
 	}

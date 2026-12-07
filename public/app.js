@@ -3688,10 +3688,12 @@ const ADV = { scale: 2, dx: 28, dy: 27, box: 26, pad: 9 };
 const adv = { key: null, tab: recall('advTab') || null, data: null };
 const advTexture = (path) => `${BASE}/api/mc/textures/${path}.png`;
 let mcIcons = null;
-// icon: { id, model?, dye? }; resolves once the picture is in (true) or it couldn't be drawn and is gone (false).
+// icon: { id, model?, dye?, trim?: { palette }, skull?, skullName? }; resolves once the picture is in (true) or it couldn't be drawn and is gone (false).
 function setItemIcon(img, icon) {
   mcIcons ??= import('/mcicons.js');
-  const opts = { dye: icon.dye };
+  // a player head's skin: its own, or (a head that only names its player) that player's, as the game looks it up
+  const skin = icon.skull ? `${BASE}/api/skull/${icon.skull}` : icon.skullName ? `${BASE}/api/skin/${icon.skullName}` : undefined;
+  const opts = { dye: icon.dye, trim: icon.trim?.palette, skin };
   return mcIcons.then((m) => m.itemIcon(icon.model || icon.id, opts).then((url) => url || (icon.model ? m.itemIcon(icon.id, opts) : null)))
     .then((url) => { if (url) img.src = url; else img.remove(); return !!url; })
     .catch(() => { img.remove(); return false; });
@@ -3968,6 +3970,7 @@ function renderPlayerModel(name, gear) {
   const spec = {
     name,
     uuid: gear?.uuid ? gear.uuid.replace(/-/g, '') : null,
+    own: gear?.skin || null, // the skin the server gives them (mod 2.13.0), before Mojang's by name
     armor: gear?.armor || {},
     // what they chose in game (/mcstats, mod 2.2.0) comes before an extension's
     offhand: gear?.display?.offhand ?? extra.offhand ?? null,

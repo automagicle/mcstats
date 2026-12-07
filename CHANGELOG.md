@@ -24,7 +24,7 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
-## 2026-12-06 · mod 2.12.1
+## 2026-12-06 · mod 2.12.1, 2.13.0
 
 ### Website
 
@@ -58,6 +58,19 @@ Nothing yet.
   everything shared, chat included (not a private server's join link), the Full bridge setup is the one offered first,
   and `/say` works for Discord users who've linked their player. Discord choices a server already saved stay as they
   were; viewers' own time zone comes on for every server (an admin who wants the server's zone switches it off again).
+
+- **Players look like themselves.** On an offline-mode server, player pages showed everyone as Steve; their skins are
+  now looked up by name. With mod 2.13.0 the model wears the skin the server itself gives them, a skin plugin's
+  included (needs mod 2.13.0).
+- **Equipment shows as in the game.** The Character card's equipment slots draw armor trims in their material's
+  colors on top of leather's dye, and player heads as the game's 3D head in their skin (a head that only names a
+  player in that player's skin, needs mod 2.13.0). Old skins' solid hat layers no longer cover a head's face, and a
+  block worn as a hat (a sea lantern) now shows on the 3D model.
+
+### Mod 2.13.0
+
+Sends the skin the server gives each player and the name on a worn player head, so the dashboard draws them as the
+game does. [Details](mod/CHANGELOG.md#2130-2026-12-06)
 
 ### Mod 2.12.1
 

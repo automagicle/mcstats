@@ -3,7 +3,7 @@
 //
 // What to draw comes from /api/mc/item/<id>.json (the game's own item and model files, with parents
 // folded in) and the textures from /api/mc/textures/…; three.js is only loaded for 3D items.
-// Loaded on demand by app.js: itemIcon(id, { dye? }) -> Promise<data URL | null> (a 64×64 picture: one slot).
+// Loaded on demand by app.js: itemIcon(id, { dye?, trim?, skin? }) -> Promise<data URL | null> (a 64×64 picture: one slot).
 
 // under this server's address: images don't go through public/tenant.js's fetch
 const TEX = (path) => `${window.MCS?.base ?? ''}/api/mc/textures/${path}.png`;
@@ -17,7 +17,7 @@ function loadImage(path) {
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
-      img.src = TEX(path);
+      img.src = path.startsWith('/') ? path : TEX(path); // an address of its own: a player head's skin
     }));
   }
   return images.get(path);
@@ -42,6 +42,22 @@ function frame(img, tint, whole = false) {
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'destination-in'; // multiply filled the see-through parts too
     ctx.drawImage(img, 0, 0, w, h, 0, 0, w, h);
+  }
+  return c;
+}
+
+// A skin as a 64×64 sheet: an old 64×32 one keeps its top half where it is (all a head needs). As the game prepares
+// an old skin, its hat layer counts only if some of it is see-through: otherwise it's leftover paint (Notch's skin
+// has it solid black) and would cover the face.
+function skinSheet(img) {
+  const c = canvas(64, 64);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, 64, Math.round(64 * img.naturalHeight / img.naturalWidth));
+  if (img.naturalHeight * 2 === img.naturalWidth) {
+    const hat = ctx.getImageData(32, 0, 32, 16);
+    let solid = true;
+    for (let i = 3; i < hat.data.length && solid; i += 4) if (hat.data[i] < 128) solid = false;
+    if (solid) ctx.clearRect(32, 0, 32, 16);
   }
   return c;
 }
@@ -100,9 +116,13 @@ const SPECIAL = {
       ] },
       { at: [0, -7.986666 + 4 * 0.75, -8 * 0.75], scale: 0.75, boxes: [[176, 65, -6, 0, -16, 12, 4, 16]] },
     ]]
+    : s.kind === 'player' ? SPECIAL.player_head(s)
     : [{ skeleton: 'entity/skeleton/skeleton', wither_skeleton: 'entity/skeleton/wither_skeleton', zombie: 'entity/zombie/zombie',
       creeper: 'entity/creeper/creeper', piglin: 'entity/piglin/piglin' }[s.kind] || 'entity/skeleton/skeleton',
     64, s.kind === 'zombie' || s.kind === 'piglin' ? 64 : 32, [{ boxes: [[0, 0, -4, -8, -4, 8, 8, 8]] }]]),
+  // A player head (26.x names it on its own; before, a head of kind "player"): its skin's head with the hat layer
+  // a little bigger around it. s.skin is the head's own skin (itemIcon's skin), else the game's default.
+  player_head: (s) => [s.skin || 'entity/player/wide/steve', 64, 64, [{ boxes: [[0, 0, -4, -8, -4, 8, 8, 8], [32, 0, -4, -8, -4, 8, 8, 8, 0.25]] }]],
 };
 
 // A decorated pot, as a model: the body's sides and the neck come from two textures.
@@ -215,9 +235,10 @@ async function draw3d(def) {
     }
   };
 
-  // A box of an entity model, with the game's texture layout for boxes.
-  const addBox = (texture, tw, th, [u, v, x, y, z, w, h, d], matrix) => {
-    const x1 = x + w, y1 = y + h, z1 = z + d;
+  // A box of an entity model, with the game's texture layout for boxes. g grows it on every side without changing
+  // its texture (a player head's hat layer).
+  const addBox = (texture, tw, th, [u, v, x0, y0, z0, w, h, d, g = 0], matrix) => {
+    const x = x0 - g, y = y0 - g, z = z0 - g, x1 = x0 + w + g, y1 = y0 + h + g, z1 = z0 + d + g;
     const c = { a: [x, y, z], b: [x1, y, z], c: [x1, y1, z], d: [x, y1, z], e: [x, y, z1], f: [x1, y, z1], g: [x1, y1, z1], h: [x, y1, z1] };
     const face = (corners, ua, va, ub, vb) => quad(texture, corners,
       [[ub / tw, va / th], [ua / tw, va / th], [ua / tw, vb / th], [ub / tw, vb / th]], matrix, 0xffffff);
@@ -250,7 +271,7 @@ async function draw3d(def) {
   for (const [path, data] of byTexture) {
     const img = await loadImage(path);
     if (!img) continue;
-    const map = new THREE.CanvasTexture(frame(img, null, path.startsWith('entity/')));
+    const map = new THREE.CanvasTexture(path.startsWith('/') ? skinSheet(img) : frame(img, null, path.startsWith('entity/')));
     map.magFilter = THREE.NearestFilter;
     map.minFilter = THREE.NearestFilter;
     map.generateMipmaps = false;
@@ -273,7 +294,7 @@ async function draw3d(def) {
 
 /* ---------- flat items ---------- */
 
-async function drawFlat(def) {
+async function drawFlat(def, top = null) {
   const out = canvas(SIZE, SIZE);
   const ctx = out.getContext('2d');
   ctx.imageSmoothingEnabled = false;
@@ -286,7 +307,55 @@ async function drawFlat(def) {
       drawn = true;
     }
   }
+  if (drawn && top) ctx.drawImage(top, 0, 0, SIZE, SIZE);
   return drawn ? out : null;
+}
+
+/* ---------- armor trims ---------- */
+
+// A trimmed piece of armor is drawn with one more layer on top: trims/items/<piece>_trim, whose grey keys
+// (trims/color_palettes/trim_palette) are swapped for its material's colors. That palette is the one the mod
+// reports (gear.js), which is already the darker one on armor of the trim's own material, as the game draws it.
+// Every pattern looks the same in a slot: only the color tells trims apart there.
+const TRIM_PIECE = /(?:^|_)(helmet|chestplate|leggings|boots)$/;
+const trims = new Map();
+function trimLayer(piece, palette) {
+  const key = `${piece}/${palette}`;
+  if (!trims.has(key)) {
+    trims.set(key, Promise.all([
+      loadImage(`trims/items/${piece}_trim`),
+      loadImage('trims/color_palettes/trim_palette'),
+      loadImage(`trims/color_palettes/${palette}`),
+    ]).then(([pattern, keys, colors]) => {
+      if (!pattern || !keys || !colors) return null;
+      const read = (img) => {
+        const ctx = canvas(img.naturalWidth, img.naturalHeight).getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, img.naturalWidth, img.naturalHeight);
+      };
+      const k = read(keys).data, p = read(colors).data, n = Math.min(keys.naturalWidth, colors.naturalWidth);
+      const swap = new Map();
+      for (let i = 0; i < n; i++) swap.set((k[i * 4] << 16) | (k[i * 4 + 1] << 8) | k[i * 4 + 2], [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]);
+      const out = read(pattern);
+      const d = out.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (!d[i + 3]) continue;
+        let rgb = swap.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+        if (!rgb) { // not one of the keys: the nearest by brightness
+          let best = Infinity;
+          for (let j = 0; j < n; j++) {
+            const diff = Math.abs(k[j * 4] - d[i]);
+            if (diff < best) { best = diff; rgb = [p[j * 4], p[j * 4 + 1], p[j * 4 + 2]]; }
+          }
+        }
+        [d[i], d[i + 1], d[i + 2]] = rgb;
+      }
+      const c = canvas(out.width, out.height);
+      c.getContext('2d').putImageData(out, 0, 0);
+      return c;
+    }));
+  }
+  return trims.get(key);
 }
 
 const icons = new Map();
@@ -299,17 +368,23 @@ function dyed(def, dye) {
 }
 
 // The item as its inventory icon: a data URL, or null if it can't be drawn. dye (0xRRGGBB) colors a dyeable
-// item (leather armor) as the game does.
-export function itemIcon(id, { dye } = {}) {
+// item (leather armor) as the game does; trim (a trim's palette: "gold", "diamond_darker"…) draws a piece of
+// armor's trim on it; skin (this server's /api/skull/<hash> or /api/skin/<name>) is a player head's skin.
+const SKIN_RE = /^(\/[a-z0-9-]{1,64})?\/api\/(skull\/[0-9a-f]{16,80}|skin\/[A-Za-z0-9_]{1,16})$/;
+export function itemIcon(id, { dye, trim, skin } = {}) {
   id = String(id).replace(/^minecraft:/, '');
   if (!ID_RE.test(id)) return Promise.resolve(null);
   if (!Number.isInteger(dye) || dye < 0 || dye > 0xffffff) dye = null;
-  const key = dye == null ? id : `${id}#${dye}`;
+  const piece = typeof trim === 'string' && ID_RE.test(trim) ? TRIM_PIECE.exec(id)?.[1] : null;
+  if (!piece) trim = null;
+  if (id !== 'player_head' || !SKIN_RE.test(skin || '')) skin = null;
+  const key = `${id}${dye == null ? '' : `#${dye}`}${trim ? `~${trim}` : ''}${skin ? `@${skin}` : ''}`;
   if (!icons.has(key)) {
-    icons.set(key, itemDef(id).then((raw) => {
+    icons.set(key, itemDef(id).then(async (raw) => {
       if (!raw?.parts?.length) return null;
-      const def = dyed(raw, dye);
-      if (def.parts.every((p) => p.layers)) return drawFlat(def);
+      let def = dyed(raw, dye);
+      if (skin) def = { ...def, parts: def.parts.map((p) => (p.special ? { ...p, special: { ...p.special, skin } } : p)) };
+      if (def.parts.every((p) => p.layers)) return drawFlat(def, trim ? await trimLayer(piece, trim) : null);
       const job = queue.then(() => draw3d(def));
       queue = job.catch(() => null);
       return job;

@@ -207,7 +207,7 @@
   const loadImage = (src) => new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
 
   // An item's picture for its slot: the pack's own (layers drawn over each other, the first frame of an
-  // animated one), a player head's face, or the game's own model.
+  // animated one), or the game's own model (dyed, trimmed, a player head in its skin).
   async function slotPicture(img, it) {
     if (it.look?.layers?.length) {
       const pics = (await Promise.all(it.look.layers.map((r) => loadImage(PACK(r))))).filter(Boolean);
@@ -221,19 +221,9 @@
         return;
       }
     }
-    if (it.skull) {
-      const skin = await loadImage(`${BASE}/api/skull/${it.skull}`);
-      if (skin) {
-        const c = Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
-        const g = c.getContext('2d');
-        g.drawImage(skin, 8, 8, 8, 8, 0, 0, 8, 8);
-        g.drawImage(skin, 40, 8, 8, 8, 0, 0, 8, 8);
-        img.src = c.toDataURL();
-        return;
-      }
-    }
-    // leather in its dye, as the game draws it in a slot
-    setItemIcon(img, { id: it.id, model: it.model, dye: it.dye });
+    // the game's own picture: leather in its dye, a trim in its material's colors, a player head in its skin (its own,
+    // or the player it names, mod 2.13.0), as the game draws them in a slot
+    setItemIcon(img, { id: it.id, model: it.model, dye: it.dye, trim: it.trim, skull: it.skull, skullName: it.skullName });
   }
 
   // Their equipment as the game's inventory slots, on the page's backdrop for game screens; each item's

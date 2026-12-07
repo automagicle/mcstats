@@ -305,6 +305,31 @@ public final class ItemData {
 		//#endif
 	}
 
+	// The name a player head carries (its player's, when it was given for a name or comes from an offline-mode server,
+	// with no skin in it: the game then looks the skin up by that name), or null.
+	public static String headName(ItemStack stack) {
+		//#if MC >= 1.20.5
+		var profile = stack.get(DataComponents.PROFILE);
+		return profile == null ? null : profile.name().orElse(null);
+		//#else
+		//$$ CompoundTag tag = stack.getTag();
+		//$$ if (tag == null) return null;
+		//$$ if (tag.contains("SkullOwner", 8)) return tag.getString("SkullOwner");
+		//$$ if (!tag.contains("SkullOwner", 10)) return null;
+		//$$ var profile = net.minecraft.nbt.NbtUtils.readGameProfile(tag.getCompound("SkullOwner"));
+		//$$ return profile == null ? null : profile.getName();
+		//#endif
+	}
+
+	// A game profile's properties (a record's accessor from authlib 7, Minecraft 1.21.9), or null.
+	public static PropertyMap properties(com.mojang.authlib.GameProfile profile) {
+		//#if MC >= 1.21.9
+		return profile == null ? null : profile.properties();
+		//#else
+		//$$ return profile == null ? null : profile.getProperties();
+		//#endif
+	}
+
 	// A property's value (a record from authlib 5, Minecraft 1.20.2).
 	public static String value(Property property) {
 		//#if MC >= 1.20.2

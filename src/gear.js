@@ -13,17 +13,20 @@ const MAX_ITEMS = 40;
 const ID_RE = /^[a-z0-9_.:/-]{1,64}$/;
 const PALETTE_RE = /^[a-z0-9_]{1,32}$/;
 const NAME_RE = /^[A-Za-z0-9_.]{1,20}$/;
+const OWNER_RE = /^[A-Za-z0-9_]{1,16}$/; // a Mojang account's name
 // The particles a player may pick in game (/mcstats view → Your Profile, mod 2.2.0); public/app.js draws each.
 export const PARTICLES = ['flame', 'heart', 'end_rod', 'enchant', 'portal', 'firework', 'happy_villager', 'snowflake',
   'crit', 'electric_spark', 'sculk_soul', 'crimson_spore', 'small_gust', 'nautilus', 'smoke', 'ash', 'composter'];
 
 const clean = (s, max) => s.replace(/[\u0000-\u001f\u007f]|§[0-9a-fk-or]/gi, '').trim().slice(0, max);
 
-// { id, n?, glint?, model?, egg?, name?, tip?, asset?, trim?: { pattern, palette }, dye?, mmo?, skull?, look? } or null
+// { id, n?, glint?, model?, egg?, name?, tip?, asset?, trim?: { pattern, palette }, dye?, mmo?, skull?, skullName?, look? } or null
 // tip: a weapon or tool's tooltip as the game shows it (mod 1.9.0), lines of { t, c?, i? } as in chat; from mod
 //   2.5.0 armor and any named or MMOItems item have one too
 // mmo: an MMOItems item's { type, id, tier? } (mod 2.5.0)
 // skull: the skin a player head shows (src/pack.js), look: how the server's resource pack draws it (src/pack.js)
+// skullName: whose head it is, for a head that names its player but carries no skin (mod 2.13.0): the game looks
+//   that name up, so the dashboard does too (/api/skin/<name>)
 const MMO_RE = /^[A-Z0-9_\-:]{1,48}$/;
 function cleanItem(it) {
   if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !ID_RE.test(it.id)) return null;
@@ -48,6 +51,7 @@ function cleanItem(it) {
   }
   const skull = cleanSkull(it.skull);
   if (skull) out.skull = skull;
+  else if (it.id === 'player_head' && typeof it.skullName === 'string' && OWNER_RE.test(it.skullName)) out.skullName = it.skullName;
   const look = cleanLook(it.look);
   if (look) out.look = look;
   return out;
@@ -60,6 +64,11 @@ function cleanReport(p) {
     if (it) armor[slot] = it;
   }
   const out = { armor };
+  // The skin the server gives them (mod 2.13.0): the hash of its textures.minecraft.net address, from their own game
+  // profile, so it's the skin other players see, a skin plugin's included (an offline-mode server's players have
+  // none at Mojang). slim: 3-pixel arms.
+  const skin = cleanSkull(p.skin?.hash);
+  if (skin) out.skin = { hash: skin, ...(p.skin.slim === true && { slim: true }) };
   for (const hand of ['mainhand', 'offhand']) {
     const it = cleanItem(p[hand]);
     if (it) out[hand] = it;

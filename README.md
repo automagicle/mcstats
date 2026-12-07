@@ -1053,7 +1053,12 @@ connections; the page reconnects by itself.
   the model's hand. Gear comes from the server mod (1.2.0 or newer); until a player has been on with it, the model
   shows just their skin and roster egg. Armor and item textures are read on demand from Mojang's official game client
   for `MC_VERSION` (in `wrangler.jsonc`; set it to the server's version) by `/api/mc/…`, so none of Mojang's files are in
-  this repository; skins come from Mojang through `/api/skin/<name>`. Drawn with three.js, loaded only on player pages.
+  this repository. The skin is the one the server gives them (mod 2.13.0 sends its hash from their game profile, so a
+  skin plugin's or an offline-mode server's skin shows as in game, through `/api/skull/<hash>`); with an older mod it
+  comes from Mojang through `/api/skin/<name>`, by uuid only for a real Mojang account's (version 4) uuid and otherwise
+  by name, since an offline-mode server's uuids mean nothing to Mojang. A head worn on the head is drawn in its skin
+  (or, mod 2.13.0, the skin of the player it names), and a block worn there (a sea lantern) as the game's block model.
+  Drawn with three.js, loaded only on player pages.
 - **Advancements**: the last card on a player's page is the game's advancements screen for that player: a tab per
   category (Minecraft, Nether, The End, Adventure, Husbandry, plus any a data pack adds) with how many they have, and the
   tree laid out exactly where the game puts each advancement, with the game's frames (gold once earned), connecting
