@@ -22,7 +22,10 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Website
+
+- The home page's Our partners section ends with an open spot for the next server, with how to reach us about it:
+  our Discord name and email.
 
 ## 2026-12-06 · mod 2.12.1, 2.13.0
 

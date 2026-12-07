@@ -3331,7 +3331,39 @@ html:has(body.home) { overflow-x: clip; } /* the sky is as wide as the window */
 .home-partner-go:hover, .home-partner-go:focus-visible { background: #fff; color: #1a1030; transform: translate(-2px, -2px); }
 .home-partner-go:active { transform: none; }
 .home-partner-go:focus-visible { outline: 3px solid var(--series-1); outline-offset: 4px; }
+/* Under the last banner, the place the next one would take, still empty: the same strip and icon square, drawn as a
+   dashed outline with nothing in it, in the page's own colours (so it follows the theme, unlike the banners). The
+   dashes are 8px squares-and-gaps painted as four background strips, since a CSS dashed border isn't pixel-even. */
+.home-partner-open {
+  --dash: var(--axis); display: flex; align-items: center; gap: 28px; margin-top: 26px; padding: 22px 30px;
+  background:
+    repeating-linear-gradient(90deg, var(--dash) 0 8px, transparent 8px 16px) 0 0 / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, var(--dash) 0 8px, transparent 8px 16px) 0 100% / 100% 2px no-repeat,
+    repeating-linear-gradient(0deg, var(--dash) 0 8px, transparent 8px 16px) 0 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(0deg, var(--dash) 0 8px, transparent 8px 16px) 100% 0 / 2px 100% no-repeat;
+}
+/* where the server's icon would go */
+.home-partner-slot {
+  flex: none; display: grid; place-items: center; width: 104px; height: 104px; font: 400 56px/1 var(--px-40); color: var(--axis);
+  box-shadow: inset 0 0 0 2px var(--axis);
+}
+.home-partner-open-text { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.home-partner-open h3 { margin: 0; font: 400 32px/1 var(--px-30); text-wrap: balance; }
+.home-partner-open p { margin: 0; max-width: 62ch; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+/* the two ways to reach us, each with its mark and its name; the Discord name selects whole on a click, to copy */
+.home-partner-reach { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 4px 0 0; padding: 0; list-style: none; }
+.home-partner-reach li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 12px 6px 10px; background: var(--surface); --pc: var(--edge); box-shadow: var(--pixel); font-size: 13.5px; }
+.home-partner-reach svg { flex: none; color: var(--ink-2); }
+.home-partner-via { color: var(--muted); }
+.home-partner-reach code, .home-partner-reach a { font: 600 14px/1.2 var(--font); color: var(--ink); overflow-wrap: anywhere; }
+.home-partner-reach code { padding: 0; background: none; user-select: all; cursor: text; }
+.home-partner-reach a { text-decoration: underline; text-underline-offset: 3px; }
+.home-partner-reach a:hover { color: var(--series-1); }
+.home-partner-reach a:focus-visible { outline: 3px solid var(--series-1); outline-offset: 3px; }
 @media (max-width: 600px) {
+  .home-partner-open { flex-direction: column; align-items: flex-start; gap: 16px; padding: 22px 20px 24px; }
+  .home-partner-slot { width: 64px; height: 64px; font-size: 40px; }
+  .home-partner-open h3 { font-size: 28px; }
   .home-partners { padding-top: 68px; }
   .home-partner { flex-direction: column; align-items: flex-start; gap: 18px; min-height: 0; padding: 24px 20px 26px; }
   .home-partner-art { background: linear-gradient(180deg, rgba(18, 8, 34, 0.35), rgba(18, 8, 34, 0.9) 55%), var(--art) 50% 30% / cover no-repeat; }
