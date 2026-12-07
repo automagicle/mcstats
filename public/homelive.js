@@ -269,6 +269,7 @@ export async function mount(ctx) {
     if (place) place.group.visible = false;
     place = placeOf(name);
     place.group.visible = true;
+    if (place.clouds) clouds.position.y = place.clouds; // the same height in the game wherever the place's ground is
     scene.fog.near = U.fogNear.value = place.fog[0];
     scene.fog.far = U.fogFar.value = place.fog[1];
     for (const b of $('dims').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.dim === name));

@@ -79,6 +79,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
   or brown and trim patterns stay easy to see on the model. Armor's shimmer on the model has the game's broad bands.
   Liveview's inventories and the home page's Liveview example draw the same shimmer as the game too.
 
+- **The home page's Liveview example has an underground.** Fly below the Overworld's surface and there are 48 layers
+  of rock as the game makes them: granite, diorite, andesite, gravel and dirt patches; deepslate and tuff near the
+  bedrock; ore veins at their own depths (diamonds deep, emeralds under the mountain); caves, tunnels and flooded
+  aquifers, with lava at the bottom; dripstone caves, lush caves with glowing vines, amethyst geodes and someone's
+  strip mine with rails and torches.
+
 ### Mod 2.13.0
 
 Sends the skin the server gives each player and the name on a worn player head, so the dashboard draws them as the

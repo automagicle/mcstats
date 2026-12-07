@@ -45,7 +45,7 @@ def('gravel', 'gravel');
 def('sand', 'sand');
 def('clay', 'clay');
 def('snow', 'snow', { label: 'Snow Block' });
-def('deepslate', 'deepslate');
+def('deepslate', col('deepslate_top', 'deepslate'));
 def('bedrock', 'bedrock');
 def('coal_ore', 'coal_ore');
 def('iron_ore', 'iron_ore');
@@ -116,6 +116,33 @@ def('end_stone', 'end_stone');
 def('end_stone_bricks', 'end_stone_bricks');
 def('purpur', 'purpur_block', { label: 'Purpur Block' });
 def('purpur_pillar', col('purpur_pillar_top', 'purpur_block'));
+// Under the overworld (underground below): the rest of the game's rock, its ores in deepslate, and its caves.
+// Added at the end, so the ids above stay as they were.
+def('tuff', 'tuff');
+def('gold_ore', 'gold_ore');
+def('redstone_ore', 'redstone_ore');
+def('lapis_ore', 'lapis_ore', { label: 'Lapis Lazuli Ore' });
+def('emerald_ore', 'emerald_ore');
+def('deepslate_coal_ore', 'deepslate_coal_ore');
+def('deepslate_iron_ore', 'deepslate_iron_ore');
+def('deepslate_copper_ore', 'deepslate_copper_ore');
+def('deepslate_gold_ore', 'deepslate_gold_ore');
+def('deepslate_redstone_ore', 'deepslate_redstone_ore');
+def('deepslate_lapis_ore', 'deepslate_lapis_ore', { label: 'Deepslate Lapis Lazuli Ore' });
+def('dripstone_block', 'dripstone_block');
+def('dripstone_down', 'pointed_dripstone_down_frustum', { kind: 'cross', label: 'Pointed Dripstone' });
+def('dripstone_down_tip', 'pointed_dripstone_down_tip', { kind: 'cross', label: 'Pointed Dripstone' });
+def('dripstone_up', 'pointed_dripstone_up_frustum', { kind: 'cross', label: 'Pointed Dripstone' });
+def('dripstone_up_tip', 'pointed_dripstone_up_tip', { kind: 'cross', label: 'Pointed Dripstone' });
+def('moss_block', 'moss_block');
+def('cave_vines', 'cave_vines_plant', { kind: 'cross', label: 'Cave Vines' });
+def('cave_vines_lit', 'cave_vines_lit', { kind: 'cross', light: 14, label: 'Cave Vines' });
+def('amethyst_block', 'amethyst_block', { label: 'Block of Amethyst' });
+def('budding_amethyst', 'budding_amethyst');
+def('calcite', 'calcite');
+def('smooth_basalt', 'smooth_basalt');
+def('amethyst_cluster', 'amethyst_cluster', { kind: 'cross', light: 5 });
+def('rail', 'rail', { kind: 'flat' });
 
 const opaque = (id) => DEFS[id].kind === 'solid';
 const plant = (id) => { const k = DEFS[id].kind; return k === 'cross' || k === 'crop' || k === 'torch' || k === 'flat'; };
@@ -259,6 +286,40 @@ function noise(x, z, seed) {
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const seq = (seed) => { let s = seed; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); };
+// Smooth 3D noise over a box (0 to 1, mostly near 0.5): random values on a lattice of cx × cy × cz blocks, blended
+// between them. The lattice is made once, so reading it a few million times (caves, blobs of rock) stays quick.
+function field(sx, sy, sz, cx, cy, cz, seed) {
+  const nx = Math.ceil(sx / cx) + 2, ny = Math.ceil(sy / cy) + 2, nz = Math.ceil(sz / cz) + 2;
+  const v = new Float32Array(nx * ny * nz);
+  for (let i = 0; i < v.length; i++) v[i] = hash2(i, seed, seed);
+  const at = (x, y, z) => {
+    const fx = x / cx, fy = y / cy, fz = z / cz;
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), z0 = Math.floor(fz);
+    const tx = smooth(fx - x0), ty = smooth(fy - y0), tz = smooth(fz - z0);
+    const i = (y0 * nz + z0) * nx + x0, j = i + nx * nz;
+    const a = v[i] + (v[i + 1] - v[i]) * tx, b = v[i + nx] + (v[i + nx + 1] - v[i + nx]) * tx;
+    const c = v[j] + (v[j + 1] - v[j]) * tx, d = v[j + nx] + (v[j + nx + 1] - v[j + nx]) * tx;
+    const lo = a + (b - a) * tz, hi = c + (d - c) * tz;
+    return lo + (hi - lo) * ty;
+  };
+  // A whole column at once (x and z fixed): blended across x and z once for each lattice height, then only up the
+  // column, which is what the underground's loops need.
+  const ys = new Float32Array(ny);
+  at.column = (x, z, out) => {
+    const fx = x / cx, fz = z / cz, x0 = Math.floor(fx), z0 = Math.floor(fz), tx = smooth(fx - x0), tz = smooth(fz - z0);
+    for (let j = 0; j < ny; j++) {
+      const i = (j * nz + z0) * nx + x0;
+      const a = v[i] + (v[i + 1] - v[i]) * tx, b = v[i + nx] + (v[i + nx + 1] - v[i + nx]) * tx;
+      ys[j] = a + (b - a) * tz;
+    }
+    for (let y = 0; y < out.length; y++) {
+      const fy = y / cy, j = Math.floor(fy), t = smooth(fy - j);
+      out[y] = ys[j] + (ys[j + 1] - ys[j]) * t;
+    }
+    return out;
+  };
+  return at;
+}
 
 class Place {
   constructor(sx, sy, sz, shift = 0) {
@@ -518,11 +579,204 @@ function overworld() {
       else if (v2 < 0.165) w.set(x, g + 1, z, B.oxeye_daisy);
     }
   }
-  return Object.assign(w, {
+  // everything above stands on DEEP more blocks of rock, with the game's caves and ores in it (underground below)
+  const deep = underground(w, { peak: PEAK, mine: [20 + O, 46 + O] });
+  return Object.assign(deep, {
     name: 'Overworld', sky: true, ambient: 0, fog: [96, 200], skyColor: 0x78a7ff, fogColor: 0xc0d8ff,
-    origin: [88 - O, 50, -378 - O], // what the corner of the box is called in the game's coordinates
-    spawn: [43.5 + O, 40.5 + O], centre: [42 + O, 17, 42 + O], orbit: [27, 13], camTop: 92,
+    origin: [88 - O, 50 - DEEP, -378 - O], // what the corner of the box is called in the game's coordinates
+    spawn: [43.5 + O, 40.5 + O], centre: [42 + O, 17 + DEEP, 42 + O], orbit: [27, 13], camTop: 92 + DEEP, clouds: 66 + DEEP,
+    portal: { ...w.portal, at: [w.portal.at[0], w.portal.at[1] + DEEP, w.portal.at[2]] },
   });
+}
+
+/* ---------------- under the overworld ---------------- */
+
+// The overworld above is drawn with its surface about 15 blocks over the bottom of its box. Here it's lifted DEEP
+// blocks, onto rock made the way the game makes it: stone with blobs of andesite, granite, diorite, gravel and dirt,
+// deepslate and tuff below the game's y 8 (fading in from y 8 to 0) over a ragged floor of bedrock; ores in veins,
+// each at the heights the game puts it (diamonds and redstone deep, coal high, emeralds only in the mountain); and
+// caves: big caverns and long winding tunnels that stay a few blocks under the ground, lava pooled at the bottom,
+// some flooded (with walls of stone where the water stops, as the game's aquifers have), a dripstone cave and a lush
+// cave with moss and glowing cave vines, two amethyst geodes, and a player's strip mine with rails and torches.
+// Everything is from the same seeds, so the world is the same on every visit.
+const DEEP = 48;
+function underground(top, { peak, mine }) {
+  const { sx, sz } = top, sy = top.sy + DEEP, layer = sx * sz;
+  const w = new Place(sx, sy, sz, top.shift);
+  w.blocks.set(top.blocks, DEEP * layer);
+  w.blocked.set(top.blocked);
+  for (let i = 0; i < layer; i++) w.ground[i] = top.ground[i] < 0 ? -1 : top.ground[i] + DEEP;
+  w.barrels = top.barrels.map((b) => ({ ...b, y: b.y + DEEP }));
+  const OY = 50 - DEEP; // the game's y at the bottom of the box
+  const ROCK = new Set([B.stone, B.andesite, B.granite, B.diorite, B.deepslate, B.tuff]);
+  const OLD = new Set([B.stone, B.andesite, B.granite, B.diorite, B.deepslate, B.bedrock, B.coal_ore, B.iron_ore, B.copper_ore,
+    B.diamond_ore, B.deepslate_diamond_ore]);
+  const blobA = field(sx, sy, sz, 7, 4, 7, 51), blobB = field(sx, sy, sz, 7, 4, 7, 52);
+
+  // the rock: everything below the dirt (the old stone, with its ores, is made again here). Deepslate fades in over
+  // the game's y 14 to 6 rather than 8 to 0, so the bottom of the box (the game's y 2) shows the deepslate layer.
+  const { blocks } = w;
+  const colA = new Float32Array(sy), colB = new Float32Array(sy);
+  const rock = (x, y, z) => {
+    if (y === 0 || (y < 5 && hash3(x, y, z, 31) * 5 < 5 - y)) return B.bedrock;
+    const gy = y + OY, a = colA[y];
+    if (gy < 6 || (gy < 14 && hash3(x, y, z, 32) * 8 < 14 - gy)) return a > 0.7 ? B.tuff : B.deepslate;
+    if (a > 0.74) return B.andesite;
+    if (a < 0.26) return B.granite;
+    if (gy < 12) return B.stone;
+    const b = colB[y];
+    if (b > 0.75) return B.diorite;
+    if (b < 0.25) return gy > 40 && b < 0.22 ? B.dirt : B.gravel;
+    return B.stone;
+  };
+  const surface = new Int16Array(layer); // the ground's height in each column
+  for (let z = 0; z < sz; z++) {
+    for (let x = 0; x < sx; x++) {
+      surface[z * sx + x] = w.ground[z * sx + x];
+      blobA.column(x, z, colA);
+      blobB.column(x, z, colB);
+      for (let y = 0, at = z * sx + x; y < sy && (y < DEEP || OLD.has(blocks[at])); y++, at += layer) blocks[at] = rock(x, y, z);
+    }
+  }
+  // ores, in veins: [ore, in deepslate, veins per 16 × 16 blocks, blocks in a vein, lowest and highest game y]
+  const r = seq(901);
+  const ORES = [
+    [B.coal_ore, B.deepslate_coal_ore, 16, 12, 0, 130], [B.iron_ore, B.deepslate_iron_ore, 12, 8, -24, 80],
+    [B.copper_ore, B.deepslate_copper_ore, 6, 10, -16, 112], [B.gold_ore, B.deepslate_gold_ore, 3, 8, -64, 32],
+    [B.redstone_ore, B.deepslate_redstone_ore, 5, 7, -64, 15], [B.lapis_ore, B.deepslate_lapis_ore, 2.5, 6, -32, 32],
+    [B.diamond_ore, B.deepslate_diamond_ore, 1.6, 5, -64, 16],
+  ];
+  const STEP = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const vein = (x, y, z, size, ore, deep) => {
+    for (let k = 0; k < size; k++) {
+      const s = w.get(x, y, z);
+      if (ROCK.has(s)) w.set(x, y, z, s === B.deepslate || s === B.tuff ? deep : ore);
+      const [dx, dy, dz] = STEP[Math.floor(r() * 6)];
+      x += dx; y += dy; z += dz;
+    }
+  };
+  for (const [ore, deep, per, size, lo, hi] of ORES) {
+    const from = Math.max(lo, OY + 1) - OY, to = Math.min(hi, OY + sy) - OY;
+    for (let i = Math.round(per * layer / 256); i > 0; i--) {
+      vein(Math.floor(r() * sx), Math.floor(from + ((r() + r()) / 2) * (to - from)), Math.floor(r() * sz), size, ore, deep);
+    }
+  }
+  for (let i = 0; i < 160; i++) { // emeralds: one at a time, in the mountain
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 40, x = Math.round(peak[0] + Math.cos(a) * d), z = Math.round(peak[1] + Math.sin(a) * d);
+    const y = 6 + Math.floor(r() * Math.max(1, surface[z * sx + x] - 10));
+    if (ROCK.has(w.get(x, y, z))) w.set(x, y, z, B.emerald_ore);
+  }
+
+  // caves: caverns where one noise is high (bigger the deeper they are), tunnels where two others are both near
+  // their middle, never closer than 6 blocks to the ground (9 under water)
+  const cheese = field(sx, sy, sz, 22, 11, 22, 61), tunA = field(sx, sy, sz, 18, 9, 18, 62), tunB = field(sx, sy, sz, 18, 9, 18, 63);
+  const aquifer = field(sx, sy, sz, 44, 22, 44, 64);
+  const FLOOD = 0.64, WATER_TOP = 34; // flooded where the aquifer noise is above FLOOD, up to this height
+  const carved = new Uint8Array(sx * sy * sz);
+  const colC = new Float32Array(sy), colTA = new Float32Array(sy), colTB = new Float32Array(sy), colQ = new Float32Array(sy);
+  for (let z = 0; z < sz; z++) {
+    for (let x = 0; x < sx; x++) {
+      const g = surface[z * sx + x];
+      if (g < 0) continue;
+      const wet = w.get(x, g + 1, z) === B.water;
+      const ceil = g - (wet ? 9 : 6);
+      cheese.column(x, z, colC); tunA.column(x, z, colTA); tunB.column(x, z, colTB); aquifer.column(x, z, colQ);
+      for (let y = 1, at = layer + z * sx + x; y <= ceil; y++, at += layer) {
+        const gy = y + OY;
+        let hole = colC[y] > 0.7 - 0.06 * clamp((30 - gy) / 30, 0, 1);
+        if (!hole) {
+          const a = colTA[y] - 0.5;
+          if (a * a >= 0.0016) continue;
+          const b = colTB[y] - 0.5;
+          hole = a * a + b * b < 0.0016;
+        }
+        if (!hole) continue;
+        const q = colQ[y];
+        if (q > FLOOD - 0.02 && q <= FLOOD) continue; // the stone wall round a flooded part
+        blocks[at] = q > FLOOD ? (y <= WATER_TOP ? B.water : 0) : y <= 6 ? B.lava : 0;
+        carved[at] = 1;
+      }
+    }
+  }
+
+  // what grows in two of the caves: dripstone in one part of the map, moss and cave vines in another
+  const drip = (x, z) => noise(x / 34, z / 34, 71) > 0.66, lush = (x, z) => noise(x / 34, z / 34, 72) > 0.67;
+  const solid = (x, y, z) => DEFS[w.get(x, y, z)].kind === 'solid';
+  for (let z = 1; z < sz - 1; z++) {
+    for (let x = 1; x < sx - 1; x++) {
+      const d = drip(x, z), l = !d && lush(x, z);
+      if (!d && !l) continue;
+      for (let y = 2, at = 2 * layer + z * sx + x; y < sy - 2; y++, at += layer) {
+        if (!carved[at] || blocks[at] !== 0) continue;
+        if (d) {
+          for (const [dx, dy, dz] of STEP) if (ROCK.has(w.get(x + dx, y + dy, z + dz)) && hash3(x + dx, y + dy, z + dz, 73) < 0.8) w.set(x + dx, y + dy, z + dz, B.dripstone_block);
+          const h = hash3(x, y, z, 74);
+          if (solid(x, y + 1, z) && h < 0.2) { // hanging from the ceiling, 1 to 3 long
+            const len = 1 + Math.floor(hash3(x, y, z, 75) * 3);
+            let k = 0;
+            while (k < len && w.get(x, y - k, z) === 0 && w.get(x, y - k - 1, z) === 0) k++;
+            for (let i = 0; i < k; i++) w.set(x, y - i, z, i === k - 1 ? B.dripstone_down_tip : B.dripstone_down);
+          } else if (solid(x, y - 1, z) && h > 0.86) { // rising from the floor, 1 or 2 high
+            const len = 1 + Math.floor(hash3(x, y, z, 76) * 2);
+            let k = 0;
+            while (k < len && w.get(x, y + k, z) === 0 && w.get(x, y + k + 1, z) === 0) k++;
+            for (let i = 0; i < k; i++) w.set(x, y + i, z, i === k - 1 ? B.dripstone_up_tip : B.dripstone_up);
+          }
+        } else {
+          if (ROCK.has(w.get(x, y - 1, z))) w.set(x, y - 1, z, B.moss_block);
+          if (ROCK.has(w.get(x, y + 1, z)) || w.get(x, y + 1, z) === B.moss_block) {
+            w.set(x, y + 1, z, B.moss_block);
+            if (hash3(x, y, z, 77) < 0.22) { // cave vines, some with glow berries
+              const len = 1 + Math.floor(hash3(x, y, z, 78) * 5);
+              for (let i = 0; i < len && w.get(x, y - i, z) === 0 && w.get(x, y - i - 1, z) === 0; i++) {
+                w.set(x, y - i, z, hash3(x, y - i, z, 79) < 0.3 ? B.cave_vines_lit : B.cave_vines);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // two amethyst geodes: smooth basalt, calcite and amethyst round a hollow lined with clusters
+  for (let n = 0; n < 2; n++) {
+    const cx = 40 + Math.floor(r() * (sx - 80)), cz = 40 + Math.floor(r() * (sz - 80));
+    const cy = 12 + Math.floor(r() * 12);
+    for (let dy = -6; dy <= 6; dy++) for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) {
+      const x = cx + dx, y = cy + dy, z = cz + dz;
+      const d = Math.hypot(dx, dy * 1.1, dz) + (hash3(x, y, z, 81) - 0.5) * 0.7;
+      if (d > 5.6 || !w.inside(x, y, z)) continue;
+      w.set(x, y, z, d <= 2.7 ? 0 : d <= 3.7 ? (hash3(x, y, z, 82) < 0.12 ? B.budding_amethyst : B.amethyst_block) : d <= 4.6 ? B.calcite : B.smooth_basalt);
+    }
+    for (let dy = -3; dy <= 3; dy++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+      const x = cx + dx, y = cy + dy, z = cz + dz;
+      if (w.get(x, y, z) === 0 && Math.hypot(dx, dy, dz) <= 2.8 && solid(x, y - 1, z) && hash3(x, y, z, 83) < 0.45) w.set(x, y, z, B.amethyst_cluster);
+    }
+  }
+
+  // a player's strip mine at diamond level: a main tunnel two wide with a rail and a torch every 8 blocks, and a
+  // branch off each side every 4 blocks; floors filled where it crosses a cave, water and lava walled off
+  const [mx, mz] = mine, my = 11 - OY; // the game's y 11
+  const dig = (x, y, z) => {
+    for (const [dx, dy, dz] of STEP) {
+      const id = w.get(x + dx, y + dy, z + dz);
+      if (id === B.water || id === B.lava) w.set(x + dx, y + dy, z + dz, B.cobblestone);
+    }
+    w.set(x, y, z, 0);
+  };
+  const floor = (x, z) => { if (!solid(x, my - 1, z)) w.set(x, my - 1, z, B.cobblestone); };
+  for (let x = mx; x < mx + 64; x++) {
+    for (const z of [mz, mz + 1]) { floor(x, z); dig(x, my, z); dig(x, my + 1, z); }
+    w.set(x, my, mz, B.rail);
+    if ((x - mx) % 8 === 4) w.set(x, my, mz + 1, B.torch);
+    if ((x - mx) % 4 === 2) {
+      for (const [z0, dz] of [[mz - 1, -1], [mz + 2, 1]]) {
+        for (let i = 0; i < 11; i++) { const z = z0 + i * dz; floor(x, z); dig(x, my, z); dig(x, my + 1, z); }
+        w.set(x, my, z0 + 10 * dz, B.torch);
+      }
+    }
+  }
+  return w;
 }
 
 /* ---------------- the Nether ---------------- */

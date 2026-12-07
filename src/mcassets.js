@@ -168,6 +168,8 @@ const HOME_BLOCKS = [
   // added when the example grew: the mountain, the spruce woods, the meadow, the farm's young wheat, the Nether's
   // valley and fortress, and the saplings in the players' pockets
   'snow', 'spruce_log_top', 'wheat_stage5', 'basalt_top', 'blackstone_top', 'red_nether_bricks', 'oak_sapling', 'birch_sapling',
+  // the rock and caves under the overworld (the rest are the footer's: FOOT_BLOCKS)
+  'deepslate_top', 'deepslate_copper_ore', 'emerald_ore',
 ].join('|');
 // The blocks of the slice of a world along the bottom of the landing page (public/homefoot.js): a meadow, a cabin,
 // caves, a mine and a geode, through a ruined portal into the Nether.
