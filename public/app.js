@@ -553,6 +553,8 @@ const LAYOUT_PAGES = {
       ['commands', 'In-game commands', 'rows', true],
     ],
     tiles: [['online', 'Online now'], ['peak', 'Peak today'], ['played', 'Total played'], ['seen', 'Players seen']],
+    // who's online as name chips, or (names off) just their heads, with the name and time on hover
+    toggles: { now: [['names', 'Names', true]] },
   },
   player: {
     name: 'Player', href: null,
@@ -2582,6 +2584,21 @@ function makeChip(p) {
     el('span', { class: 'since', text: `since ${fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' })}` })
   ), p.uuid, p.name);
   chip.addEventListener('focus', () => prefetchPlayer(p.uuid));
+  // with names off (Right now's Show names, Admin → Layout & UI) it's just the head: its name and since-when on hover,
+  // read off the chip so they're whatever it says now
+  const headsOnly = () => !!chip.closest('[data-hide~="names"]');
+  const tipRows = () => {
+    const name = chip.querySelector('.chip-name');
+    return [{ node: el('div', { class: 'row' }, el('span', { class: 'tv', style: name.style.color ? `color:${name.style.color}` : null, text: name.textContent }),
+      el('span', { class: 'tl', text: chip.querySelector('.since').textContent })) }];
+  };
+  const show = (e) => { if (headsOnly()) showTip(e.clientX, e.clientY, tipRows()); };
+  chip.addEventListener('pointerenter', show);
+  chip.addEventListener('pointermove', show);
+  chip.addEventListener('pointerleave', hideTip);
+  chip.addEventListener('focus', () => { if (headsOnly()) { const r = chip.getBoundingClientRect(); showTip(r.left, r.top, tipRows()); } });
+  chip.addEventListener('blur', hideTip);
+  chip.addEventListener('click', hideTip);
   return chip;
 }
 
@@ -3273,7 +3290,7 @@ async function loadLeaderboard() {
         el('div', { class: `bar${rosterOf(p.name) ? ` team-${rosterOf(p.name).team}` : ''}`, style: `width:${Math.max(1, (p.secs / top) * 100)}%` })
       ),
       el('td', { class: 'num', text: dur(p.secs) }),
-      el('td', { class: 'num muted hide-sm', text: onNow.has(p.uuid) ? 'online' : ago(p.last_seen) })
+      onNow.has(p.uuid) ? el('td', { class: 'num hide-sm lb-on', text: 'online' }) : el('td', { class: 'num muted hide-sm', text: ago(p.last_seen) })
     );
     tr.addEventListener('click', (e) => { if (e.target !== link) location.hash = `#/player/${p.uuid}`; });
     tr.addEventListener('pointerenter', () => prefetchPlayer(p.uuid));

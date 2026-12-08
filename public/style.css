@@ -322,6 +322,15 @@ main {
 .chip:hover { --pc: color-mix(in srgb, var(--raise) 82%, var(--ink) 18%); background: var(--pc); }
 .chip img { width: 24px; height: 24px; image-rendering: pixelated; }
 .chip .since { color: var(--muted); font-weight: 400; }
+/* Right now with Show names off (Admin → Layout & UI): just the heads, a size up from a chip, wrapping; the name and
+   since-when are on hover (and still read out by screen readers) */
+[data-sec="now"][data-hide~="names"] .chips { gap: 10px; }
+[data-sec="now"][data-hide~="names"] .chip { padding: 0; gap: 0; background: none; box-shadow: none; transition: transform 0.12s steps(2, end); }
+[data-sec="now"][data-hide~="names"] .chip:hover, [data-sec="now"][data-hide~="names"] .chip:focus-visible { background: none; transform: translateY(-2px); }
+[data-sec="now"][data-hide~="names"] .chip img { width: 36px; height: 36px; box-shadow: var(--drop-sm); }
+[data-sec="now"][data-hide~="names"] .chip :is(.chip-name, .since) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-sec="now"][data-hide~="names"] .chip.collapsed { margin-right: -10px; }
+@media (prefers-reduced-motion: reduce) { [data-sec="now"][data-hide~="names"] .chip { transition: none; } }
 
 .card {
   background: var(--surface);
@@ -1590,6 +1599,8 @@ body.archived .chat-card .chat-scroll { padding-bottom: 0; }
 .pfind-real { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pfind-meta { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pfind-on { color: var(--good); font-weight: 600; }
+/* the leaderboard's Last seen for someone on now: green, like the player search */
+.lb-on { color: var(--good); font-weight: 600; }
 .pfind-pop mark { background: color-mix(in srgb, var(--warning) 45%, transparent); color: inherit; }
 /* where the bar is tight the box is its magnifier alone; on a phone the list spans the bar's width */
 @media (max-width: 1100px) { .pfind-label, .pfind-kbd { display: none; } .pfind-btn { padding: 0 8px; } }

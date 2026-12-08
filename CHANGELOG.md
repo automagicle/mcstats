@@ -24,6 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-08
+
+### Website
+
+- **Who's online can be just their heads.** Admin → Layout & UI → Right now has a Names switch: off, the row shows
+  each player's head a size bigger, and pointing at one shows their name and since when.
+- The Activity leaderboard's Last seen says "online" in green, as the player search does.
+
 ## 2026-12-06 · mod 2.12.1, 2.13.0
 
 ### Website
