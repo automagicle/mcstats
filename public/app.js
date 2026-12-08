@@ -2584,9 +2584,9 @@ function makeChip(p) {
     el('span', { class: 'since', text: `since ${fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' })}` })
   ), p.uuid, p.name);
   chip.addEventListener('focus', () => prefetchPlayer(p.uuid));
-  // with names off (Right now's Show names, Admin → Layout & UI) it's just the head: its name and since-when on hover,
-  // read off the chip so they're whatever it says now
-  const headsOnly = () => !!chip.closest('[data-hide~="names"]');
+  // shown as just the head (Show heads above the list) it has its name and since-when on hover, read off the chip so
+  // they're whatever it says now
+  const headsOnly = () => !!chip.closest('.chips.heads');
   const tipRows = () => {
     const name = chip.querySelector('.chip-name');
     return [{ node: el('div', { class: 'row' }, el('span', { class: 'tv', style: name.style.color ? `color:${name.style.color}` : null, text: name.textContent }),
@@ -2646,9 +2646,32 @@ function syncChips(list, players, bg = '--surface') {
   }
 }
 
+// Who's online as name chips or just heads: each viewer's own pick (Show heads, kept in this browser for every
+// server), else what the server's admins chose (Admin → Layout & UI → Right now → Names).
+const HEADS_KEY = 'mcs-heads';
+function headsOn() {
+  let v = null;
+  try { v = localStorage.getItem(HEADS_KEY); } catch { /* private browsing */ }
+  return v === '1' || (v !== '0' && !!$('[data-sec="now"]')?.dataset.hide?.split(' ').includes('names'));
+}
+function applyHeads() {
+  const on = headsOn();
+  $('#online-list').classList.toggle('heads', on);
+  $('#heads-pick').checked = on;
+  syncLeaderboardFade($('#online-scroll'));
+}
+$('#heads-pick').addEventListener('change', (e) => {
+  try { localStorage.setItem(HEADS_KEY, e.target.checked ? '1' : '0'); } catch { /* just this page, then */ }
+  applyHeads();
+});
+$('#online-scroll').addEventListener('scroll', (e) => syncLeaderboardFade(e.currentTarget), { passive: true });
+
 function renderOnlineChips() {
   const now = onlineNow();
-  syncChips($('#online-list'), archived() ? [] : now.online);
+  const list = archived() ? [] : now.online;
+  $('#now-online').hidden = !list.length;
+  syncChips($('#online-list'), list);
+  applyHeads();
   const warn = $('#sample-warning');
   const last = state.status.last;
   // (with the live list working, the mod is installed and its list is complete)

@@ -28,8 +28,10 @@ Nothing yet.
 
 ### Website
 
-- **Who's online can be just their heads.** Admin → Layout & UI → Right now has a Names switch: off, the row shows
-  each player's head a size bigger, and pointing at one shows their name and since when.
+- **Who's online can be just their heads.** An "Online now" heading over the list has a Show heads checkbox for
+  each visitor to pick (kept in their browser); pointing at a head shows the name and since when. Admins pick what
+  visitors see at first under Admin → Layout & UI → Right now → Names. Past three and a half rows the list scrolls,
+  fading out like the leaderboards.
 - The Activity leaderboard's Last seen says "online" in green, as the player search does.
 - The top bar's "18 online" no longer gets cut short to "18 onli…" when the server has extra tabs.
 

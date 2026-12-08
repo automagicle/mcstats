@@ -325,15 +325,15 @@ main {
 .chip:hover { --pc: color-mix(in srgb, var(--raise) 82%, var(--ink) 18%); background: var(--pc); }
 .chip img { width: 24px; height: 24px; image-rendering: pixelated; }
 .chip .since { color: var(--muted); font-weight: 400; }
-/* Right now with Show names off (Admin → Layout & UI): just the heads, a size up from a chip, wrapping; the name and
+/* Who's online as just heads (Show heads above the list): about a chip's height, spaced a little wider; the name and
    since-when are on hover (and still read out by screen readers) */
-[data-sec="now"][data-hide~="names"] .chips { gap: 10px; }
-[data-sec="now"][data-hide~="names"] .chip { padding: 0; gap: 0; background: none; box-shadow: none; transition: transform 0.12s steps(2, end); }
-[data-sec="now"][data-hide~="names"] .chip:hover, [data-sec="now"][data-hide~="names"] .chip:focus-visible { background: none; transform: translateY(-2px); }
-[data-sec="now"][data-hide~="names"] .chip img { width: 36px; height: 36px; box-shadow: var(--drop-sm); }
-[data-sec="now"][data-hide~="names"] .chip :is(.chip-name, .since) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-[data-sec="now"][data-hide~="names"] .chip.collapsed { margin-right: -10px; }
-@media (prefers-reduced-motion: reduce) { [data-sec="now"][data-hide~="names"] .chip { transition: none; } }
+.chips.heads { gap: 12px 14px; }
+.chips.heads .chip { padding: 0; gap: 0; background: none; box-shadow: none; transition: transform 0.12s steps(2, end); }
+.chips.heads .chip:hover, .chips.heads .chip:focus-visible { background: none; transform: translateY(-2px); }
+.chips.heads .chip img { width: 28px; height: 28px; box-shadow: var(--drop-sm); }
+.chips.heads .chip :is(.chip-name, .since) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.chips.heads .chip.collapsed { margin-right: -14px; }
+@media (prefers-reduced-motion: reduce) { .chips.heads .chip { transition: none; } }
 
 .card {
   background: var(--surface);
@@ -2211,10 +2211,20 @@ a.pcb-who:hover { text-decoration: underline; }
 /* the four numbers and, under them, everyone who's on right now */
 .now { display: grid; gap: 1px; margin: 0 0 14px; background: var(--edge); box-shadow: var(--frame); }
 .now > .tiles { margin: 0; box-shadow: none; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); }
-.now > .chips { margin: 0; padding: 12px 16px 14px; background: var(--surface); }
+.now > .now-online { padding: 10px 16px 12px; background: var(--surface); }
+.now-online[hidden] { display: none; }
+/* a small heading over the list, with each viewer's Show heads beside it */
+.now-online-head { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+.now-online-k { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.now-heads { color: var(--muted); }
+/* three rows and half of a fourth, then it scrolls like the leaderboards (a thin bar, the last part row fading out);
+   the padding keeps the chips' pixel edges and shadows from being clipped */
+.now-online-scroll { max-height: 152px; padding: 2px 6px 4px 2px; margin: -2px -6px -4px -2px; }
+.now-online-scroll:has(.chips.heads) { max-height: 140px; }
+.now-online-scroll .chips { margin: 0; }
 @media (max-width: 800px) {
   .now > .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .now > .chips { padding: 10px 12px 12px; }
+  .now > .now-online { padding: 10px 12px 12px; }
 }
 
 
