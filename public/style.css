@@ -221,8 +221,9 @@ a { color: inherit; }
 .top .live { flex: 0 1 auto; }
 /* where the bar is tight the status is its square alone; the words are its tooltip */
 @media (max-width: 1100px) and (min-width: 861px) { .top .live #live-text { display: none; } }
-/* room for "88 online" whole: the server's name is cut short before a two-digit count is */
-@media (min-width: 1101px) { .top .live { min-width: 7.4em; } }
+/* the count is never cut short ("18 onli…"): it keeps the width of its words, and the space after it, before the
+   tabs, gives up 4px so the server's name loses only a few */
+@media (min-width: 1101px) { .top .live { flex-shrink: 0; } .top .top-left { gap: 14px; } }
 .live {
   display: inline-flex;
   align-items: center;
