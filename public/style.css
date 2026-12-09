@@ -402,6 +402,8 @@ main {
 .axis-text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .gridline { stroke: var(--grid); stroke-width: 1; }
 .baseline { stroke: var(--axis); stroke-width: 1; }
+/* a line chart's lines are stretched while paging changes the scale (morphAxis); their width stays */
+.series path { vector-effect: non-scaling-stroke; }
 .line-1 { fill: none; stroke: var(--series-1); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
 .area-1 { fill: var(--series-1); opacity: 0.16; }
 .line-2 { fill: none; stroke: var(--series-2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }

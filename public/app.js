@@ -1413,7 +1413,9 @@ function slideIn(root, old, shift) {
 
 // When a slide changes the y scale, the gridlines glide from where their values sat on the old
 // scale to the new one (a 10 line moves from the top to the middle when the peak doubles).
-// Lines only on the old scale fade out; lines only on the new one fade in.
+// Lines only on the old scale fade out; lines only on the new one fade in. A line chart's own lines
+// (.series) stretch with them, the old drawing's to the new scale and the new one's from the old, so
+// where the two drawings meet mid-slide their lines join up instead of stepping.
 function morphAxis(old, cur, opts) {
   const a = old.querySelector(':scope > .yaxis'), b = cur.querySelector(':scope > .yaxis');
   if (!a || !b) return;
@@ -1422,6 +1424,15 @@ function morphAxis(old, cur, opts) {
   if (oldMax === newMax || Number(old.dataset.ph) !== ph) return;
   const yOld = (v) => top + ph - (v / oldMax) * ph;
   const yNew = (v) => top + ph - (v / newMax) * ph;
+  const stretch = (svg, from, to) => {
+    const g = svg.querySelector('.slide .series');
+    if (!g) return;
+    g.style.transformOrigin = `0 ${top + ph}px`; // the baseline stays put
+    g.style.transformBox = 'view-box';
+    g.animate([{ transform: `scaleY(${from})` }, { transform: `scaleY(${to})` }], opts);
+  };
+  stretch(old, 1, oldMax / newMax);
+  stretch(cur, newMax / oldMax, 1);
   const ticks = (g) => [...g.querySelectorAll('.ytick')];
   const newVals = new Set(ticks(b).map((t) => t.dataset.v));
   const oldVals = new Set(ticks(a).map((t) => t.dataset.v));
@@ -1523,6 +1534,20 @@ function noDataBlock(svg, parent, id, x0, x1, top, height, { label = true, text 
 
 /* ---------- line chart with crosshair ---------- */
 
+// The players-online scale: the smallest of 0-10, 0-15, 0-20, 0-30, 0-40, 0-60, 0-80, 0-100, 0-150 …
+// (gridlines every 5, 5, 5, 10, 10, 20, 20, 25, 50 …) that the most online fits, allowing it to
+// reach 10% past the top gridline. The plot always has that 10% of headroom above the top line, so a
+// peak of 21 keeps 0-20 rather than doubling the scale to 0-40, and the chart looks the same either way.
+const SCALE_HEADROOM = 1.1;
+function onlineScale(vmax) {
+  for (let decade = 10; ; decade *= 10) {
+    for (const [m, per] of [[1, decade >= 100 ? 4 : 2], [1.5, 3], [2, 4], [3, 3], [4, 4], [6, 3], [8, 4]]) {
+      const ymax = m * decade;
+      if (vmax <= ymax * SCALE_HEADROOM) return { ymax, ystep: ymax / per, ytop: ymax * SCALE_HEADROOM };
+    }
+  }
+}
+
 function niceStep(raw) {
   const p = 10 ** Math.floor(Math.log10(raw));
   const f = raw / p;
@@ -1539,8 +1564,9 @@ function lineTarget(opts) {
   for (const s of opts.series) for (const p of s.pts) if (p.v > vmax && p.t >= lo && p.t <= hi) vmax = p.v;
   let ystep = niceStep(Math.max(1, Math.max(vmax, 4) / (opts.ticks || 4)));
   let ymax = Math.max(4, Math.ceil(vmax / ystep) * ystep);
-  if (opts.yScale) ({ ymax, ystep } = opts.yScale(vmax));
-  return { from: opts.from, to: opts.to, ymax, ystep, vals: opts.series.map((s) => s.pts.map((p) => p.v)) };
+  let ytop = ymax;
+  if (opts.yScale) ({ ymax, ystep, ytop = ymax } = opts.yScale(vmax));
+  return { from: opts.from, to: opts.to, ymax, ystep, ytop, vals: opts.series.map((s) => s.pts.map((p) => p.v)) };
 }
 
 // opts: { key, from, to, step, series: [{ name, cls, color, area, pts: [{t, v, down}] }], fmtValue, fmtTime,
@@ -1577,15 +1603,19 @@ function renderLineChart(root, opts, { animate = false, slide = 0 } = {}) {
     from: lerp(start.from, target.from, e),
     to: lerp(start.to, target.to, e),
     ymax: lerp(start.ymax, target.ymax, e),
+    ytop: lerp(start.ytop ?? start.ymax, target.ytop ?? target.ymax, e),
     ystep: e < 0.5 ? start.ystep : target.ystep,
     vals: target.vals.map((vs, k) => vs.map((v, i) => lerp(start.vals[k][i], v, e))),
   }));
 }
 
+// f.ymax is the top gridline; f.ytop, when given, is the top of the plot, a little above it, so a
+// line can peak a bit past the top gridline without the scale jumping (see onlineScale).
 function drawLineChart(root, opts, f) {
   root.replaceChildren();
   const { step, series } = opts;
   const { from, to, ymax, ystep } = f;
+  const ytop = f.ytop ?? ymax;
   const pts0 = series[0].pts;
   if (!pts0.some((p) => p.t >= from - step && p.t <= to + step)) {
     root.append(el('div', { class: 'empty-chart', text: 'No data in this range yet' }));
@@ -1600,7 +1630,7 @@ function drawLineChart(root, opts, f) {
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
 
   const x = (t) => m.l + ((t - from) / (to - from)) * pw;
-  const y = (v) => m.t + ph - (v / ymax) * ph;
+  const y = (v) => m.t + ph - (v / ytop) * ph;
 
   const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Players online over time' });
 
@@ -1612,7 +1642,7 @@ function drawLineChart(root, opts, f) {
   svg.append(yaxis, bodyClip);
   svg.dataset.top = m.t;
   svg.dataset.ph = ph;
-  svg.dataset.ymax = ymax;
+  svg.dataset.ymax = ytop; // what morphAxis places the gridlines by
   for (let v = 0; v <= ymax + 1e-9; v += ystep) {
     const tick = sv('g', { class: 'ytick' });
     tick.dataset.v = v;
@@ -1681,6 +1711,9 @@ function drawLineChart(root, opts, f) {
     return d;
   };
 
+  // the lines and their shading, in a group of their own that morphAxis can stretch while paging
+  const lines = sv('g', { class: 'series' });
+  plot.append(lines);
   series.forEach((s, k) => {
     const vals = f.vals[k];
     let line = '', area = '', segStart = null, prev = null;
@@ -1702,9 +1735,9 @@ function drawLineChart(root, opts, f) {
       prev = p;
     });
     closeArea();
-    if (s.area) plot.append(sv('path', { d: area, class: `area-${s.areaCls || s.cls}` }));
-    if (s.band != null) plot.append(sv('path', { d: bandPath(s.pts, vals, f.vals[s.band]), class: `area-${s.areaCls || s.cls}` }));
-    plot.append(sv('path', { d: line, class: `line-${s.cls}` }));
+    if (s.area) lines.append(sv('path', { d: area, class: `area-${s.areaCls || s.cls}` }));
+    if (s.band != null) lines.append(sv('path', { d: bandPath(s.pts, vals, f.vals[s.band]), class: `area-${s.areaCls || s.cls}` }));
+    lines.append(sv('path', { d: line, class: `line-${s.cls}` }));
   });
 
   // crosshair + tooltip
@@ -3138,11 +3171,7 @@ async function loadTimeline(slide = 0) {
     opts.fmtTick = (v) => `${v}%`;
     opts.fmtValue = (v) => `${Math.round(v)}%`;
   } else {
-    // up to the most online in the range, in steps of 5, never less than 0-10 so the scale stays steady
-    opts.yScale = (vmax) => {
-      const ymax = Math.max(10, Math.ceil(vmax / 5) * 5);
-      return { ymax, ystep: ymax <= 20 ? 5 : niceStep(ymax / 4) };
-    };
+    opts.yScale = onlineScale;
   }
   renderLineChart($('#timeline'), opts, { animate: live(), slide });
   if ($('#timeline').matches(':hover')) preloadTimeline(); // being read or scrolled: have the next stretch ready

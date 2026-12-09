@@ -72,6 +72,15 @@
   const MIDNIGHT = new Date();
   MIDNIGHT.setHours(0, 0, 0, 0);
   const mod = (n, m) => ((n % m) + m) % m;
+  // The players-online scale, a copy of onlineScale in app.js (which this page doesn't load).
+  function onlineScale(vmax) {
+    for (let decade = 10; ; decade *= 10) {
+      for (const [m, per] of [[1, decade >= 100 ? 4 : 2], [1.5, 3], [2, 4], [3, 3], [4, 4], [6, 3], [8, 4]]) {
+        const ymax = m * decade;
+        if (vmax <= ymax * 1.1) return { ymax, ystep: ymax / per, ytop: ymax * 1.1 };
+      }
+    }
+  }
   const at = (t) => new Date(MIDNIGHT.getFullYear(), MIDNIGHT.getMonth(), MIDNIGHT.getDate() + Math.floor(t / DAY), 0, mod(t, DAY));
   const hourOf = (t) => Math.floor(mod(t, DAY) / 60);
   const dowOf = (t) => at(t).getDay();
@@ -679,18 +688,19 @@
     const m = { l: 30, r: 10, t: 10, b: 24 };
     root.plotBox = { l: m.l, r: m.r }; // for paging and pinch zoom
     const pw = W - m.l - m.r, ph = H - m.t - m.b;
-    // up to the most online in the range, in steps of 5, never less than 0-10 so the scale stays steady
+    // the same scale as the dashboard's (onlineScale in app.js): 0-10, 0-15, 0-20, 0-30 … with 10% of
+    // headroom above the top gridline, so a peak just past it doesn't double the scale
     let vmax = 0;
     for (const s of series) for (const p of s.pts) if (p.v > vmax && p.t >= from - step && p.t <= to + step) vmax = p.v;
-    const ymax = Math.max(10, Math.ceil(vmax / 5) * 5);
+    const { ymax, ystep, ytop } = onlineScale(vmax);
     const n2 = (v) => Math.round(v * 100) / 100;
-    const x = (t) => n2(m.l + ((t - from) / (to - from)) * pw), y = (v) => n2(m.t + ph - (v / ymax) * ph);
+    const x = (t) => n2(m.l + ((t - from) / (to - from)) * pw), y = (v) => n2(m.t + ph - (v / ytop) * ph);
     const text = (attrs, s) => { const t = sv('text', { class: 'axis-text', ...attrs }); t.textContent = s; return t; };
     const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Players online over time' });
     const yaxis = sv('g', { class: 'yaxis' }), body = sv('g', { class: 'slide' });
     svg.append(yaxis, sv('g', { class: 'slide-clip' }, body)); // clipped to the plot while a slide is under way
 
-    for (let v = 0; v <= ymax; v += 5) {
+    for (let v = 0; v <= ymax; v += ystep) {
       if (v > 0) yaxis.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gridline' }));
       yaxis.append(text({ x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, v));
     }
