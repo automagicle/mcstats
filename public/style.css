@@ -1379,6 +1379,7 @@ a.msg-name:hover { text-decoration: underline; }
 .pc-name { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .pc-status { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
 .pc-dot { width: 7px; height: 7px; background: var(--good); }
+.pc-on { color: var(--good); font-weight: 600; }
 .pc-note { margin-top: 12px; color: var(--muted); }
 .pc-note.loading { animation: loading-pulse 1.2s ease-in-out infinite; }
 .pc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 14px 0 12px; }

@@ -5707,17 +5707,18 @@ function renderCard({ name, uuid, chatInfo, player, error }) {
         ...nameParts(display, name || '…')),
       el('div', { class: 'pc-status', id: 'pc-status' })));
   const kids = [headRow];
+  // The line under the name, the same everywhere: "Online since 3:59 PM" while they're on (from the live list, as the
+  // chips have it, so it's right even when their sessions were fetched a minute ago), else "Last seen 12m ago".
+  const status = headRow.querySelector('.pc-status');
+  const on = !archived() && uuid ? onlineNow().online.find((o) => o.uuid === uuid) : null;
+  if (on) status.append(el('span', {}, el('span', { class: 'pc-on', text: 'Online' }), ` since ${clock(on.start_ts)}`));
+  else if (player) status.textContent = player.sessions.length ? `Last seen ${ago(player.sessions.at(-1)[1])}` : 'Not seen yet';
   if (error) {
     kids.push(el('div', { class: 'pc-note', text: error }));
   } else if (!player) {
     kids.push(el('div', { class: 'pc-note loading', text: 'Loading…' }));
   } else {
     const sessions = player.sessions.map(([s, e]) => [s, e + player.poll_seconds]);
-    const lastTs = state.status?.last?.ts;
-    const online = !archived() && lastTs != null && player.sessions.length && player.sessions.at(-1)[1] === lastTs;
-    const status = headRow.querySelector('.pc-status');
-    if (online) status.append(el('span', { class: 'pc-dot' }), `Online since ${clock(player.sessions.at(-1)[0])}`);
-    else status.textContent = player.sessions.length ? `Last seen ${ago(player.sessions.at(-1)[1])}` : 'Not seen yet';
     const now = nowSec();
     kids.push(
       archived()

@@ -34,6 +34,8 @@ Nothing yet.
   fading out like the leaderboards.
 - The Activity leaderboard's Last seen says "online" in green, as the player search does.
 - Checkboxes across the site are a size smaller, a little closer to their words.
+- A player's card (click a name) always says "Online since 3:59 PM", with Online in green, while they're on, and
+  "Last seen 12m ago" when they aren't. Before, someone online could show as last seen just now.
 - The top bar's "18 online" no longer gets cut short to "18 onli…" when the server has extra tabs.
 
 ## 2026-12-06 · mod 2.12.1, 2.13.0
