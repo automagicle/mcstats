@@ -2584,7 +2584,7 @@ function makeChip(p) {
     el('span', { class: 'since', text: `since ${fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' })}` })
   ), p.uuid, p.name);
   chip.addEventListener('focus', () => prefetchPlayer(p.uuid));
-  // shown as just the head (Show heads above the list) it has its name and since-when on hover, read off the chip so
+  // shown as just the head (Heads above the list) it has its name and since-when on hover, read off the chip so
   // they're whatever it says now
   const headsOnly = () => !!chip.closest('.chips.heads');
   const tipRows = () => {
@@ -2646,7 +2646,7 @@ function syncChips(list, players, bg = '--surface') {
   }
 }
 
-// Who's online as name chips or just heads: each viewer's own pick (Show heads, kept in this browser for every
+// Who's online as name chips or just heads: each viewer's own pick (Heads, kept in this browser for every
 // server), else what the server's admins chose (Admin → Layout & UI → Right now → Names).
 const HEADS_KEY = 'mcs-heads';
 function headsOn() {

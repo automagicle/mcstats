@@ -325,7 +325,7 @@ main {
 .chip:hover { --pc: color-mix(in srgb, var(--raise) 82%, var(--ink) 18%); background: var(--pc); }
 .chip img { width: 24px; height: 24px; image-rendering: pixelated; }
 .chip .since { color: var(--muted); font-weight: 400; }
-/* Who's online as just heads (Show heads above the list): about a chip's height, spaced a little wider; the name and
+/* Who's online as just heads (Heads above the list): about a chip's height, spaced a little wider; the name and
    since-when are on hover (and still read out by screen readers) */
 .chips.heads { gap: 12px 14px; }
 .chips.heads .chip { padding: 0; gap: 0; background: none; box-shadow: none; transition: transform 0.12s steps(2, end); }
@@ -2065,7 +2065,7 @@ a.pcb-who:hover { text-decoration: underline; }
 .adm-color { width: 34px; height: 28px; padding: 0; border: 1px solid var(--edge); background: none; cursor: pointer; }
 .adm-table .adm-short { max-width: 110px; }
 .adm-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
-.adm-check { display: inline-flex; align-items: center; gap: 9px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.adm-check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .adm-count { font-size: 12px; }
 .adm-team-add { margin-top: 10px; }
 .adm-team-add .adm-input { flex: 0 1 240px; }
@@ -2213,15 +2213,19 @@ a.pcb-who:hover { text-decoration: underline; }
 .now > .tiles { margin: 0; box-shadow: none; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); }
 .now > .now-online { padding: 10px 16px 12px; background: var(--surface); }
 .now-online[hidden] { display: none; }
-/* a small heading over the list, with each viewer's Show heads beside it */
+/* a small heading over the list, with each viewer's Heads beside it */
 .now-online-head { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
 .now-online-k { font-size: 13px; font-weight: 500; color: var(--ink-2); }
 .now-heads { color: var(--muted); }
+/* this one keeps the larger box it had before the site's checkboxes went down a size */
+.now-heads input[type="checkbox"] { width: 16px; height: 16px; }
 /* three rows and half of a fourth, then it scrolls like the leaderboards (a thin bar, the last part row fading out);
    the padding keeps the chips' pixel edges and shadows from being clipped */
 .now-online-scroll { max-height: 152px; padding: 2px 6px 4px 2px; margin: -2px -6px -4px -2px; }
 .now-online-scroll:has(.chips.heads) { max-height: 140px; }
 .now-online-scroll .chips { margin: 0; }
+.now-online-scroll > .lb-fade { display: none; }
+.now-online-scroll:not(.lb-end) { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
 @media (max-width: 800px) {
   .now > .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .now > .now-online { padding: 10px 12px 12px; }
@@ -2532,7 +2536,7 @@ a.pcb-who:hover { text-decoration: underline; }
 
 /* admin: roles (super admins) */
 .role-table th.role-box, .role-table td.role-box { width: 1%; padding: 4px 10px; text-align: center; white-space: nowrap; }
-.role-table td.role-box input { width: 16px; height: 16px; margin: 0; vertical-align: middle; cursor: pointer; }
+.role-table td.role-box input { width: 14px; height: 14px; margin: 0; vertical-align: middle; cursor: pointer; }
 .role-table td.role-box input:disabled { cursor: default; }
 .role-who { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 0; }
 .role-sub { font-size: 12px; }
@@ -2614,7 +2618,7 @@ select.tile-select,
 .mc-select.tile-select { border: 0; background-color: transparent; color: inherit; }
 input[type="checkbox"] {
   appearance: none; -webkit-appearance: none;
-  width: 16px; height: 16px; margin: 0; flex: none; vertical-align: -3px; cursor: pointer; border-radius: 0;
+  width: 14px; height: 14px; margin: 0; flex: none; vertical-align: -2px; cursor: pointer; border-radius: 0;
   --pc: var(--surface);
   background: var(--surface) center / 11px 9px no-repeat; image-rendering: pixelated;
   box-shadow: var(--pixel), inset 2px 2px 0 color-mix(in srgb, var(--ink) 18%, transparent), inset -2px -2px 0 color-mix(in srgb, var(--raise) 70%, transparent);
@@ -3815,7 +3819,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 /* Admin → Teams → Use teams for */
 .adm-uses { display: grid; gap: 10px; }
 .adm-use { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-.adm-use input { margin-top: 3px; }
+.adm-use input { margin-top: 4px; }
 .adm-use-text { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .adm-use-text .muted { font-size: 12.5px; line-height: 1.4; }
 .adm-seg-n { margin-left: 5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -4001,7 +4005,7 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 /* Admin → Server: a checkbox that can't be used right now (the search engines one, while the server is private) */
 /* a checkbox and what it does: room between them (the box's pixel edge reaches 2px out), the box level with the
    first line when the words wrap */
-.srv-check { display: inline-flex; align-items: flex-start; gap: 11px; cursor: pointer; }
-.srv-check > input[type="checkbox"] { margin-top: 3px; }
+.srv-check { display: inline-flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.srv-check > input[type="checkbox"] { margin-top: 4px; }
 .srv-check-off { color: var(--muted); cursor: not-allowed; }
 .srv-check-off input { cursor: not-allowed; }
