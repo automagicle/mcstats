@@ -2712,6 +2712,11 @@ function renderTiles() {
   $('#t-week-label').textContent = week ? 'Played this week' : 'Total played';
   setCounter($('#t-week'), fmtHours(minutes / 60), minutes, animate);
   setCounter($('#t-players'), st.players_total.toLocaleString(), st.players_total, animate);
+  // a server that was running before it was linked (Admin → Server → Before the data) counts players from when
+  // mcstats started recording, not from the season's start: say so
+  $('#t-players-sub').textContent = MCS.data_note !== false && state.dataStart
+    ? `since ${fmt(state.dataStart, { month: 'short', day: 'numeric', ...(fmt(state.dataStart, { year: 'numeric' }) !== fmt(nowSec(), { year: 'numeric' }) && { year: 'numeric' }) })}`
+    : 'this season';
 }
 
 // The played tile's period: 'all' (the default) or '7d'. A finished season has no menu, only its total.
