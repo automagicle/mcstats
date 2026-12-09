@@ -28,6 +28,7 @@ Nothing yet.
 
 ### Website
 
+- Chat log's players graph: the same finer scales with room for a peak just past the top line, never more than four labels (0-5-10-15, 0-10-20-30, 0-20-40 …), instead of jumping from 0-20 to 0-40.
 - Players online chart: more scales to pick from (0-15, 0-30, 0-40, 0-60 …), and a peak just past the top line keeps the scale (21 stays on 0-20 instead of jumping to 0-40). Paging back and forth, the lines stretch to the new scale along with the gridlines.
 - **Who's online can be just their heads.** An "Online now" heading over the list has a Heads checkbox for
   each visitor to pick (kept in their browser); pointing at a head shows the name and since when. Admins pick what

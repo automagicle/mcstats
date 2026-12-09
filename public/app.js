@@ -1548,6 +1548,16 @@ function onlineScale(vmax) {
   }
 }
 
+// The chat tab's smaller graph: the same idea with at most four labels (0 and three more), so
+// 0-2-4, 0-2-4-6, 0-4-8, 0-5-10, 0-5-10-15, 0-10-20, 0-10-20-30, 0-20-40, 0-20-40-60, 0-40-80 …
+function chatScale(vmax) {
+  const fit = (ymax, per) => vmax <= ymax * SCALE_HEADROOM && { ymax, ystep: ymax / per, ytop: ymax * SCALE_HEADROOM };
+  for (const [ymax, per] of [[4, 2], [6, 3], [8, 2]]) { const s = fit(ymax, per); if (s) return s; }
+  for (let decade = 10; ; decade *= 10) {
+    for (const [m, per] of [[1, 2], [1.5, 3], [2, 2], [3, 3], [4, 2], [6, 3], [8, 2]]) { const s = fit(m * decade, per); if (s) return s; }
+  }
+}
+
 function niceStep(raw) {
   const p = 10 ** Math.floor(Math.log10(raw));
   const f = raw / p;
@@ -5420,7 +5430,7 @@ async function loadChatGraph(slide = 0) {
     loadChatGraph.slideTimer = setTimeout(() => cursor.classList.remove('sliding'), SLIDE_MS);
   }
   renderLineChart($('#chat-chart'), {
-    key: windowKey(w), from, to, step: POLL, ticks: 2, dataStart: chartStart(), whoAt,
+    key: windowKey(w), from, to, step: POLL, yScale: chatScale, dataStart: chartStart(), whoAt,
     series: [{ name: 'online', cls: '1', color: 'var(--series-1)', area: true, pts: rows.map(([t, up, v]) => ({ t, v, down: !up })) }],
     fmtValue: (v) => `${v} ${v === 1 ? 'player' : 'players'}`,
     fmtTime: (t) => `${fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · click to read`,
