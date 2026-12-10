@@ -22,6 +22,10 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-09 · mod 2.14.0, 2.15.0, 2.15.1
+
 ### Mod 2.15.1
 
 - `auto_restart=when_empty` now restarts Fabric and Forge servers too, which pause once they're empty and stopped
