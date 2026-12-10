@@ -453,7 +453,8 @@ in a big guild isn't left sitting in the channel.
 | Command | Does |
 | --- | --- |
 | `/mcstats setup server: code:` | Link this guild (Way 2), then open the wizard. When already linked, it just opens the wizard. |
-| `/mcstats status` | The link, each feed and its channel, whether the bot can post there (missing permissions named), the queue, last post, last error, whether the mod is connected and its version. A **Send test** button posts a test to each feed. |
+| `/mcstats status` | The link, each feed and its channel, whether the bot can post there (missing permissions named), the queue, last post, last error, whether the mod is connected and its version. A **Send test** button posts a test to each feed. When a newer mod is out it has the dashboard's update notice (`modUpdateNotice` in src/admin.js, worded in src/discord/render.js): the server updating itself, the new version waiting for a restart, or what to download (a **Download** button for the server's software) and why the server couldn't do it itself, with **What changed**. |
+| `/mcstats help` | For everyone; people with Manage Server also get a line about a mod update while there's something for them to do. |
 | `/mcstats unlink` | Asks first (a confirm button), then unlinks. |
 
 Feeds and channels are chosen in the wizard or on the dashboard, not with more commands. A form is easier than

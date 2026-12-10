@@ -6,6 +6,7 @@ import { accountCookie, call, chatEvent, makeServer, newKey, ORIGIN, upload } fr
 import { _test as png } from '../src/discord/head.js';
 import { esc } from '../src/discord/text.js';
 import { channelPermissions, INSTALL_PERMISSIONS, P } from '../src/discord/api.js';
+import { MOD } from '../src/modinfo.gen.js';
 
 const APP = '100000000000000001';
 const PRIVATE_KEY = 'MC4CAQAwBQYDK2VwBCIEIFtMUFaKacdBHJufo8j9ze9Ymie1HYP7XW9kpXi9rNMa';
@@ -214,6 +215,46 @@ describe('commands', () => {
     const top = await answer(await slash(ga, 'top'));
     expect(top.data.flags).toBeUndefined();
     expect(text(top)).toContain('Playtime');
+  });
+
+  // the dashboard's update notice (src/admin.js modUpdateNotice): all of it in /mcstats status, and a line in
+  // /mcstats help for people with Manage Server while there's something for them to do
+  it('/mcstats status says when the server mod has an update, and how it’s going', async () => {
+    const s = await makeServer('dc-modupdate');
+    const g = newGuild();
+    await linkWithCode(s, g);
+    const key = await newKey(s);
+    expect((await upload(key, null, { path: '/api/ingest/online', body: { players: [] } })).status).toBe(200);
+    const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': `mcstats-chat/2.0.0 (Minecraft ${MOD.minecraft_built})` } });
+    expect(res.status).toBe(101);
+    const sock = res.webSocket;
+    const got = [];
+    sock.addEventListener('message', (e) => { try { got.push(JSON.parse(e.data)); } catch { /* pong */ } });
+    sock.accept();
+    for (let i = 0; i < 50 && !got.some((m) => m.type === 'web'); i++) await new Promise((r) => setTimeout(r, 10));
+
+    const status = await answer(await sub(g, 'status'));
+    expect(status.data.flags).toBe(64);
+    expect(text(status)).toContain(`The server runs mcstats 2.0.0; ${MOD.version} is out`);
+    expect(text(status)).toContain('last time it needs doing by hand');
+    const buttons = status.data.components.flatMap((r) => r.components);
+    const site = new URL(buttons.find((b) => b.label === 'What changed').url);
+    expect(`${site.pathname}${site.hash}`).toBe(`/${s.slug}#/admin/mod`);
+    expect(buttons.find((b) => b.label === 'Download for Fabric')?.url).toBe(`${site.origin}/downloads/${MOD.jar}`);
+    expect(text(await answer(await sub(g, 'help')))).toContain('`/mcstats status` says how to update it');
+    expect(text(await answer(await sub(g, 'help', [], '0')))).not.toContain('says how to update it');
+
+    // once the mod has the new jar in place, there's nothing to download and nothing for help to mention
+    sock.send(JSON.stringify({ type: 'update_state', state: 'staged', version: MOD.version, restart: 'when_empty' }));
+    let t = '';
+    for (let i = 0; i < 50 && !t.includes('is downloaded'); i++) {
+      t = text(await answer(await sub(g, 'status')));
+      if (!t.includes('is downloaded')) await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(t).toContain(`mcstats ${MOD.version} is downloaded and in place of 2.0.0`);
+    expect(t).toContain('which the mod does by itself once nobody has been on for 5 minutes');
+    expect(text(await answer(await sub(g, 'help')))).not.toContain('says how to update it');
+    sock.close();
   });
 
   it('autocomplete offers this server’s players', async () => {

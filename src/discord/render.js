@@ -4,6 +4,7 @@
 import { barChartUrl, lineChartUrl } from './chart.js';
 import { EM } from './emoji.js';
 import { clip, color, dur, esc, hours, nameMd, plural, stamp } from './text.js';
+import { compareVersions } from '../modupdate.js';
 
 export const NO_PINGS = { parse: [] };
 export const LINK = 5; // button style: a link
@@ -410,5 +411,61 @@ export function helpEmbed(srv, em = EM) {
     color: embedColor(srv),
     url: srv.page,
     thumbnail: { url: spriteUrl(srv, 'mcstats') },
+  };
+}
+
+// A newer server mod, for /mcstats status: the dashboard's update notice (public/app.js renderModUpdate and Admin →
+// Mod and commands) in Discord's words. `u` is modUpdateNotice() from src/admin.js; its `auto` says how the mod's
+// update of itself is going: 'soon' (a mod from 2.15.0 is left a few minutes to do it), 'live', 'staged',
+// 'downloading', 'failed', 'manual' or 'off'. Returns { lines, buttons, act }: act is whether an admin has
+// something to do (download a jar or restart for an urgent one), which /mcstats help mentions.
+const EDITION_WORDS = {
+  fabric: { name: 'Fabric', folder: 'mods' },
+  paper: { name: 'Paper', folder: 'plugins' },
+  forge: { name: 'Forge', folder: 'mods' },
+};
+export function modUpdateNotice(srv, u) {
+  if (!u) return null;
+  const a = u.auto || null;
+  const origin = originOf(srv);
+  const changed = linkButton('What changed', `${srv.page}#/admin/mod`);
+  const head = `${u.urgent ? '**Urgent mod update.** ' : '**Mod update.** '}`;
+  if (a?.state === 'soon') {
+    return { act: false, buttons: [changed], lines: [`⬆️ ${head}mcstats ${u.latest} is out. The server updates its mod (${u.current}) itself within a few minutes, without a restart: nothing to do.`] };
+  }
+  if (a?.state === 'live') {
+    return { act: false, buttons: [changed], lines: [`⬆️ ${head}The server is starting mcstats ${u.latest} in place of ${u.current}, without a restart.`] };
+  }
+  if (a?.state === 'staged') {
+    const itself = a.restart === 'when_empty';
+    return {
+      act: !!u.urgent && !itself,
+      buttons: [changed],
+      lines: [`⬆️ ${head}mcstats ${u.latest} is downloaded and in place of ${u.current}. It starts the next time the Minecraft server restarts`
+        + (itself ? ', which the mod does by itself once nobody has been on for 5 minutes.'
+          : u.urgent ? '. It fixes something serious, so restart soon.' : '; nothing else to do.')
+        + (a.note ? ` It couldn’t start without a restart: ${esc(a.note)}.` : '')],
+    };
+  }
+  const why = a?.state === 'downloading' ? ' The server is downloading it to update itself; to do it by hand instead:'
+    : a?.state === 'failed' ? ` The server couldn’t update itself${a.error ? ` (${esc(clip(a.error, 200))})` : ''} and tries again later. To update it by hand:`
+      : a?.state === 'manual' ? ` The server can’t update itself${a.error ? ` (${esc(clip(a.error, 200))})` : ''}. To update it:`
+        : a?.state === 'off' ? ' Updating itself is off on this server (`auto_update=false` in mcstats-chat.properties). To update it:'
+          : ' To update it:';
+  const ed = EDITION_WORDS[u.edition];
+  const how = ed && u.jar_url
+    ? `download **${esc(u.jar)}** (for ${ed.name}), put it in the server’s \`${ed.folder}\` folder in place of the old mcstats jar, and restart the server. The config file stays as it is.`
+    : 'download the jar for the server’s software (Paper’s goes in the `plugins` folder, Fabric’s and Forge’s in `mods`), put it in place of the old mcstats jar, and restart the server.';
+  const jars = ed && u.jar_url ? [linkButton(`Download for ${ed.name}`, `${origin}${u.jar_url}`)]
+    : Object.entries(u.jars || {}).filter(([e, j]) => EDITION_WORDS[e] && j?.url).map(([e, j]) => linkButton(`For ${EDITION_WORDS[e].name}`, `${origin}${j.url}`));
+  return {
+    act: true,
+    buttons: [...jars, changed],
+    lines: [
+      `${u.urgent ? '⚠️' : '⬆️'} ${head}The server runs mcstats ${u.current}; ${u.latest} is out${u.behind > 1 ? ` (${u.behind} releases newer)` : ''}`
+        + `${u.urgent ? ' and fixes something serious, so update it soon.' : '.'}${why} ${how}`,
+      ...(u.urgent && u.urgent_why?.length ? [`Why it’s urgent: ${esc(clip(u.urgent_why.join(' · '), 300))}`] : []),
+      ...(!a && compareVersions(u.current, '2.14.0') < 0 ? ['From 2.14.0 on, the mod downloads new versions itself and starts them, most of them without a restart, so this is the last time it needs doing by hand.'] : []),
+    ],
   };
 }

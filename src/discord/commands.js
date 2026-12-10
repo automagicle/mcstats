@@ -12,7 +12,7 @@ import {
   advancementTotals, closest, combatTotals, isName, lastHours, leaderboard, onlineNow, PERIOD_WORDS, playerCard, recentDeaths, suggestNames, teamsOf,
 } from './data.js';
 import {
-  deathsEmbed, helpEmbed, linkButton, onlineEmbed, onlineFaces, playerButtons, playerEmbed, row, seenEmbed, serverEmbed, topButtons, topEmbed,
+  deathsEmbed, helpEmbed, linkButton, modUpdateNotice, onlineEmbed, onlineFaces, playerButtons, playerEmbed, row, seenEmbed, serverEmbed, topButtons, topEmbed,
 } from './render.js';
 import { EM, loadEmojis } from './emoji.js';
 import { clip, esc, hours, nameMd, stamp } from './text.js';
@@ -22,6 +22,7 @@ import { applyPreset, FEED_WORDS, guildInfo, suggestChannels, unlink } from './s
 import { relayOf } from './relay.js';
 import { serverBySlug, SLUG_RE } from '../directory.js';
 import { ADMIN_SUBCOMMANDS } from './definitions.js';
+import { modUpdateNotice as modUpdateFor } from '../admin.js';
 
 const say = (content, extra = {}) => ({ content, ...extra });
 const private_ = (content, extra = {}) => ({ content, ephemeral: true, ...extra });
@@ -177,9 +178,15 @@ export function atLeast(version, want) {
 // ---------- /mcstats ----------
 
 const MCSTATS = {
-  async help({ srv, em = EM }) {
+  async help({ srv, perms, em = EM }) {
     if (!srv) return private_(`${em.mcstats} **mcstats.live** brings a Minecraft server’s stats into Discord.\n\n${NOT_LINKED}`);
-    return { embeds: [helpEmbed(srv, em)], ephemeral: true };
+    // people with Manage Server hear about a mod update they have to do something about; /mcstats status has it all
+    let heads = null;
+    if (hasManage(perms) && srv.hasMod) {
+      const u = modUpdateFor(srv.env, await linkStatus(srv.env).catch(() => null));
+      if (modUpdateNotice(srv, u)?.act) heads = `${u.urgent ? '⚠️ **Urgent:** the' : '⬆️ The'} Minecraft server runs mcstats ${u.current}, and ${u.latest} is out. \`/mcstats status\` says how to update it.`;
+    }
+    return { ...(heads ? { content: heads } : {}), embeds: [helpEmbed(srv, em)], ephemeral: true };
   },
 
   async connect({ env, srv, user, origin }) {
@@ -241,6 +248,9 @@ const MCSTATS = {
     lines.push(mod?.off ? `${em.status_down} The Minecraft server’s admin has turned web chat off (\`web_chat=false\` in the mod’s config): chat and deaths still come, but \`/say\` can’t reach the game.`
       : mod?.linked ? `${em.emerald} The Minecraft server’s mod is connected (${esc(mod.version || 'unknown version')}).`
       : srv.hasMod ? `${em.status_down} The Minecraft server’s mod isn’t connected right now: no chat, deaths or \`/say\` until it is.` : `${em.status_unknown} The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.`);
+    // a newer mod than the server runs: the dashboard's update notice (src/admin.js modUpdateNotice)
+    const update = srv.hasMod ? modUpdateNotice(srv, modUpdateFor(srv.env, mod)) : null;
+    if (update) lines.push(...update.lines);
     lines.push('');
     if (!Object.keys(feeds).length) lines.push('No feeds: only commands. `/mcstats setup` picks some.');
     for (const [feed, f] of Object.entries(feeds)) {
@@ -257,7 +267,10 @@ const MCSTATS = {
     const s = srv.config.share;
     lines.push('', `Shared: ${['online', 'stats', 'deaths', 'advancements', 'chat'].filter((k) => s[k]).join(', ')}. Commands answer ${srv.config.commands.ephemeral ? 'only whoever asked' : 'in the channel'}. \`/say\`: ${srv.config.bridge.say}.`);
     return private_(clip(lines.join('\n'), 2000), {
-      components: Object.keys(feeds).length ? [row({ type: 2, style: 2, label: 'Send a test to each feed', custom_id: 'status:v1:test' }, linkButton('Admin → Discord', `${srv.page}#/admin/discord`))] : [],
+      components: [
+        ...(Object.keys(feeds).length ? [row({ type: 2, style: 2, label: 'Send a test to each feed', custom_id: 'status:v1:test' }, linkButton('Admin → Discord', `${srv.page}#/admin/discord`))] : []),
+        ...(update ? [row(...update.buttons.slice(0, 5))] : []),
+      ],
     });
   },
 

@@ -24,6 +24,14 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-10
+
+### Discord bot
+
+- `/mcstats status` says when the server's mod has an update, the way the dashboard does: whether the server is
+  updating itself, has the new version waiting for a restart, or needs it done by hand, with the jar to download and
+  what changed. `/mcstats help` mentions it to people with Manage Server while there's something for them to do.
+
 ## 2026-12-09 · mod 2.14.0, 2.15.0, 2.15.1
 
 ### Mod 2.15.1

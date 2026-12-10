@@ -115,6 +115,15 @@ export function updatingItself(env, link, u, now = Date.now()) {
 // (updatingItself), otherwise how its update of itself is going (autoState).
 const autoField = (env, link, u) => (updatingItself(env, link, u) ? { state: 'soon', version: u.latest } : autoState(link, u));
 
+// The mod update admins are told about, as the dashboard has it (modUpdate with the edition the server needs, and
+// autoField), for the Discord bot's /mcstats status (src/discord/commands.js). Null when the mod is up to date or
+// its version isn't known. `link` is linkStatus(env).
+export function modUpdateNotice(env, link) {
+  const ed = modEdition(env, link);
+  const u = modUpdate(link?.last_version, undefined, link?.minecraft, ed.edition);
+  return u && { ...u, from: ed.from, software: ed.software, auto: autoField(env, link, u) };
+}
+
 // GET /api/me: who's signed in and what they may do (the page shows or hides things by it).
 //   super  may use the Roles tab and the owner-and-admin things (src/roles.js canManage)
 //   owner  may make owners (this server's owners, and the site's super admins)
