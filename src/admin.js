@@ -73,12 +73,15 @@ export async function modQuiet(env, link, ed = modEdition(env, link)) {
 // error } as it last said, or null when it hasn't said (a mod older than 2.14.0, or one that isn't connected) or it
 // was about an older release than the newest.
 //   state  'off' (auto_update=false in its config), 'downloading', 'staged' (in place; starts at the next restart),
-//          'failed' (it will try again later; error says why), 'manual' (it can't replace its own jar on this server)
+//          'live' (mod 2.15.0: starting now, without a restart), 'failed' (it will try again later; error says why),
+//          'manual' (it can't replace its own jar on this server)
+//   note   why a staged one waits for a restart (mod 2.15.0); restart: 'when_empty' when the mod restarts the server
+//          for it once nobody's on (auto_restart=when_empty)
 export function autoState(link, u) {
   const a = link?.auto_update;
   if (!a || !u) return null;
   if (a.state !== 'off' && a.state !== 'manual' && a.version !== u.latest) return null;
-  return { state: a.state, version: a.version, error: a.error ?? null };
+  return { state: a.state, version: a.version, error: a.error ?? null, note: a.note ?? null, restart: a.restart ?? null };
 }
 
 // GET /api/me: who's signed in and what they may do (the page shows or hides things by it).

@@ -5,13 +5,13 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import dev.mcserverstats.shell.Shell;
+import dev.mcserverstats.shell.WhisperSuggestions;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
 
-import dev.mcserverstats.chatlog.ChatLogMod;
-import dev.mcserverstats.compat.Platform;
-import dev.mcserverstats.liveview.mc.AssetEnvironment;
 //#if MC >= 1.20.6
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 //#endif
@@ -22,15 +22,16 @@ import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-// The Paper plugin: the same mcstats as the Fabric mod (ChatLogMod and everything under it), started from
-// Paper's plugin life cycle and fed Bukkit's events (PaperEvents). What the Fabric mod's mixins do comes from
+// The Paper plugin: the same mcstats as the Fabric mod (the core, Shell.core()), started from Paper's plugin life
+// cycle and fed Bukkit's events (PaperEvents). Part of the shell (2.15.0): it never names one of the core's classes,
+// so a newer core can take over while the server runs. What the Fabric mod's mixins do comes from
 // Bukkit's events too, or from watching what the server sends players (NetworkTap); the one thing Paper can't
 // do without a mixin, keeping mobs near a Liveview camera from despawning, is left out.
 //
 // The shared code calls the game directly, as on Fabric. That ties each jar to the Minecraft versions it was built
 // for (its mcstats.json): on any other, it says which to download and stays off.
 public final class PaperPlugin extends JavaPlugin {
-	private ChatLogMod mod;
+	private boolean on; // mcstats is running (not on a jar for another Minecraft version)
 	private PaperEvents events;
 	private NetworkTap tap;
 	private boolean started;
@@ -48,24 +49,26 @@ public final class PaperPlugin extends JavaPlugin {
 			return;
 		}
 		String folder = "plugins/" + getDataFolder().getName() + "/";
-		Platform.set("Paper", folder, "plugins/");
 		// the jar in plugins/, for updating itself (2.14.0); were Paper running a remapped copy, it would be the one
 		// of the same name in plugins/ that counts
 		java.nio.file.Path jar = getFile().toPath();
 		if (jar.getParent() != null && jar.getParent().getFileName() != null && jar.getParent().getFileName().toString().startsWith(".")) {
 			jar = getDataFolder().toPath().getParent().resolve(jar.getFileName());
 		}
-		Platform.jar(jar);
-		// Paper has no mods that add blocks, so Liveview's textures are the game's own.
-		AssetEnvironment.set(minecraft, List::of);
+		// Paper has no mods that add blocks, so Liveview's textures are the game's own (no mod roots).
+		Shell.platform("Paper", folder, "plugins/", getDataFolder().toPath(), getPluginMeta().getVersion(), minecraft, jar);
 		// Players' RPG stats (MMOCore and the owner's own placeholders), when PlaceholderAPI is installed (2.5.0).
-		Platform.rpg(new RpgReader(getDataFolder().toPath(), getDataFolder().getParentFile().toPath()));
+		Shell.rpg(new RpgReader(getDataFolder().toPath(), getDataFolder().getParentFile().toPath()));
+		// auto_restart=when_empty (2.15.0): Paper's own restart, which runs spigot.yml's restart-script when there is
+		// one, and otherwise stops the server
+		Shell.restarter(s -> Bukkit.spigot().restart());
+		Shell.start();
+		on = true;
 
 		MinecraftServer server = MinecraftServer.getServer();
-		mod = new ChatLogMod(getDataFolder().toPath(), getPluginMeta().getVersion(), minecraft);
-		mod.starting(server);
-		tap = new NetworkTap(mod);
-		events = new PaperEvents(this, mod, tap);
+		Shell.core().starting(server);
+		tap = new NetworkTap();
+		events = new PaperEvents(this, tap);
 		getServer().getPluginManager().registerEvents(events, this);
 
 		// The commands are built at start and again on /minecraft:reload; Paper hands over the game's own dispatcher,
@@ -75,11 +78,7 @@ public final class PaperPlugin extends JavaPlugin {
 			getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
 				@SuppressWarnings("unchecked")
 				CommandDispatcher<CommandSourceStack> dispatcher = (CommandDispatcher<CommandSourceStack>) (Object) event.registrar().getDispatcher();
-				try {
-					mod.registerCommands(dispatcher);
-				} catch (RuntimeException e) {
-					ChatLogMod.LOG.error("Couldn't add the /mcstats and /liveview commands", e);
-				}
+				Shell.registerCommands(dispatcher);
 			});
 		} catch (NoSuchFieldError | NoClassDefFoundError e) {
 			// Paper 1.20.5, which this jar also runs on, came just before the command event
@@ -98,30 +97,30 @@ public final class PaperPlugin extends JavaPlugin {
 		Bukkit.getScheduler().runTask(this, () -> {
 			started = true;
 			events.started();
-			mod.started(server);
+			Shell.core().started(server);
 			whisperSuggestions(server);
 			for (Player p : Bukkit.getOnlinePlayers()) tap.attach(((CraftPlayer) p).getHandle());
 		});
-		ChatLogMod.LOG.info("mcstats {} for Paper {} is on; its files are in {}", getPluginMeta().getVersion(), minecraft, folder);
+		Shell.LOG.info("mcstats {} for Paper {} is on; its files are in {}", getPluginMeta().getVersion(), minecraft, folder);
 	}
 
 	@Override
 	public void onDisable() {
-		if (mod == null) return;
+		if (!on) return;
 		MinecraftServer server = MinecraftServer.getServer();
 		try {
 			if (tap != null) tap.detachAll();
 		} catch (RuntimeException e) {
-			ChatLogMod.LOG.debug("Couldn't stop watching what players are sent", e);
+			Shell.LOG.debug("Couldn't stop watching what players are sent", e);
 		}
 		// Paper turns plugins off as it stops, before it saves the worlds: stopping and stopped together.
 		if (started) {
-			mod.stopping(server);
-			mod.stopped(server);
+			Shell.core().stopping(server);
+			Shell.core().stopped(server);
 		}
-		mod = null;
+		on = false;
 		started = false;
-		Platform.rpg(null);
+		Shell.rpg(null);
 	}
 
 	// /msg's name suggestions get the players who are on the dashboard, as CommandsMixin does on Fabric. Paper's
@@ -129,7 +128,7 @@ public final class PaperPlugin extends JavaPlugin {
 	// game's own one once it's built: at start and after each /minecraft:reload (PaperEvents), then sends players
 	// the new tree.
 	void whisperSuggestions(MinecraftServer server) {
-		dev.mcserverstats.chatlog.WhisperSuggestions.apply(server.getCommands().getDispatcher());
+		WhisperSuggestions.apply(server.getCommands().getDispatcher());
 		for (net.minecraft.server.level.ServerPlayer p : server.getPlayerList().getPlayers()) server.getCommands().sendCommands(p);
 	}
 
@@ -141,15 +140,15 @@ public final class PaperPlugin extends JavaPlugin {
 		//$$ // the 1.20.6 jar on Paper 1.20.5: the field is there at run time, but not in 1.20.6's own code
 		//$$ try {
 		//$$ 	Object commands = MinecraftServer.class.getField("vanillaCommandDispatcher").get(server);
-		//$$ 	mod.registerCommands(((net.minecraft.commands.Commands) commands).getDispatcher());
+		//$$ 	Shell.registerCommands(((net.minecraft.commands.Commands) commands).getDispatcher());
 		//$$ } catch (ReflectiveOperationException | RuntimeException e) {
-		//$$ 	ChatLogMod.LOG.error("Couldn't add the /mcstats and /liveview commands", e);
+		//$$ 	Shell.LOG.error("Couldn't add the /mcstats and /liveview commands", e);
 		//$$ }
 		//#elseif MC < 1.20.5
 		//$$ try {
-		//$$ 	mod.registerCommands(server.vanillaCommandDispatcher.getDispatcher());
+		//$$ 	Shell.registerCommands(server.vanillaCommandDispatcher.getDispatcher());
 		//$$ } catch (RuntimeException e) {
-		//$$ 	ChatLogMod.LOG.error("Couldn't add the /mcstats and /liveview commands", e);
+		//$$ 	Shell.LOG.error("Couldn't add the /mcstats and /liveview commands", e);
 		//$$ }
 		//#endif
 	}

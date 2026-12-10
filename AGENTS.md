@@ -155,6 +155,11 @@ The Worker injects only the extensions a server has switched on, so other server
   preprocessor (`//#if PAPER`, `//#if FABRIC`, `//#if FORGE`, `//#if MC >= 1.20.5`). Version differences go in
   `dev.mcserverstats.compat` (`Compat`, and `ItemData` for item components vs. NBT) or `mod/versions/renames.txt`.
   A change to shared code means rebuilding every edition; mixin targets are strings, so check them with javap.
+- The mod is a **shell** and a **core** (mod/README.md → Updating itself) so a newer version can start without a
+  restart. The shell (`dev.mcserverstats.shell`, `src/fabric`, `src/paper`, `src/forge`, `src/mixin`) reaches the
+  rest only through `Shell.core()` and must never name a core class: add a method to `Core` (and `CoreMain`) instead.
+  Changing the shell package means bumping `Shell.API` if the core depends on it, then
+  `node scripts/mod-info.mjs --accept-shell`; `npm test` fails until then.
 - `npm run build:mod` builds and copies released jars into `public/downloads/`. Build folders are gitignored.
 - The mod is versioned with semver; the website isn't (see Versions and the changelog). A mod release bumps
   `version` in mod/gradle.properties, adds an entry to mod/CHANGELOG.md, and adds a summary to CHANGELOG.md. Then

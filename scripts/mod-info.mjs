@@ -168,11 +168,62 @@ export function modInfo() {
   };
 }
 
+// ---------- the shell and the core (mod 2.15.0, mod/README.md → Updating itself) ----------
+// The shell (the shell package, the Fabric, Paper and Forge code, the mixins) stays as the server started it, while a
+// newer core can take over (Shell.live). So the shell may never name one of the core's classes (it would keep that
+// version's for good), and a core only takes over from a shell with the same Shell.API: any change to the shell
+// package needs either a new Shell.API (the core depends on it) or an entry in mod/shell-api.txt saying it doesn't.
+const SHELL_DIR = 'mod/src/main/java/dev/mcserverstats/shell';
+const SHELL_CODE = [SHELL_DIR, 'mod/src/fabric', 'mod/src/paper', 'mod/src/forge', 'mod/src/mixin'];
+const CORE_NAME = /\bdev\.mcserverstats\.(?:chatlog|compat|liveview)\.(?!mixin\b|mc\.mixin\b)[\w.]*/g;
+const javaFiles = (dir) => {
+  const out = [];
+  const walk = (d) => { for (const f of readdirSync(join(root, d), { withFileTypes: true })) { if (f.isDirectory()) walk(`${d}/${f.name}`); else if (f.name.endsWith('.java')) out.push(`${d}/${f.name}`); } };
+  if (existsSync(join(root, dir))) walk(dir);
+  return out.sort();
+};
+// Each place the shell names a core class ("file: name"), comments aside ("//$$" lines are code, for other versions).
+// A name in a string is allowed: that's how Shell finds the core (CORE_MAIN), through whichever loader it's given.
+export function shellReachesCore() {
+  const found = [];
+  for (const file of SHELL_CODE.flatMap(javaFiles)) {
+    const code = read(file).replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/\/\/(?!\$\$).*$/, '')).join('\n').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
+    for (const m of code.matchAll(CORE_NAME)) found.push(`${file}: ${m[0]}`);
+  }
+  return found;
+}
+// Shell.API and a hash of the shell package, as mod/shell-api.txt records them ("<api> <sha256>").
+export function shellApi() {
+  const api = Number(/static final int API = (\d+);/.exec(read(`${SHELL_DIR}/Shell.java`))?.[1]);
+  const hash = createHash('sha256');
+  for (const f of javaFiles(SHELL_DIR)) hash.update(`${f}\n${read(f)}\n`);
+  return { api, sha256: hash.digest('hex') };
+}
+
 const text = `// Written by scripts/mod-info.mjs from mod/ — don't edit; run \`node scripts/mod-info.mjs\`.\nexport const MOD = ${JSON.stringify(modInfo(), null, 2)};\n`;
 if (process.argv.includes('--print')) process.stdout.write(text);
+else if (process.argv.includes('--accept-shell')) {
+  // the shell package changed in a way no core depends on (or Shell.API was just bumped): record it
+  const { api, sha256 } = shellApi();
+  writeFileSync(join(root, 'mod/shell-api.txt'), `${api} ${sha256}\n`);
+  console.log(`mod/shell-api.txt: Shell.API ${api}`);
+}
 else if (process.argv.includes('--check')) {
   if (readFileSync(join(root, 'src/modinfo.gen.js'), 'utf8') !== text) {
     console.error('src/modinfo.gen.js is out of date: run node scripts/mod-info.mjs');
+    process.exit(1);
+  }
+  const reach = shellReachesCore();
+  if (reach.length) {
+    console.error(`The shell names the core's classes, which a newer core couldn't replace. Go through Shell.core() instead:\n  ${reach.join('\n  ')}`);
+    process.exit(1);
+  }
+  const now = shellApi();
+  const [api, sha256] = (existsSync(join(root, 'mod/shell-api.txt')) ? read('mod/shell-api.txt') : '').trim().split(/\s+/);
+  if (Number(api) !== now.api || sha256 !== now.sha256) {
+    console.error(`The shell package (${SHELL_DIR}) changed since mod/shell-api.txt was written. If the core depends on the change, `
+      + 'bump Shell.API (a jar with another API waits for a restart instead of taking over); either way, then run '
+      + 'node scripts/mod-info.mjs --accept-shell');
     process.exit(1);
   }
 }

@@ -144,13 +144,22 @@ describe('the mod updating itself (mod 2.14.0)', () => {
     expect((await admin()).auto).toBe(null);
 
     sock.send(JSON.stringify({ type: 'update_state', state: 'staged', version: MOD.version }));
-    expect((await until((a) => a.auto)).auto).toEqual({ state: 'staged', version: MOD.version, error: null });
+    expect((await until((a) => a.auto)).auto).toEqual({ state: 'staged', version: MOD.version, error: null, note: null, restart: null });
     const me = await (await call(`/${s.slug}/api/me`, { cookie: s.cookie })).json();
     expect(me.mod_update.auto).toMatchObject({ state: 'staged' });
 
     // a failure says why; a state it doesn't know is ignored
     sock.send(JSON.stringify({ type: 'update_state', state: 'failed', version: MOD.version, error: 'the download timed out' }));
-    expect((await until((a) => a.auto?.state === 'failed')).auto).toEqual({ state: 'failed', version: MOD.version, error: 'the download timed out' });
+    expect((await until((a) => a.auto?.state === 'failed')).auto).toEqual({ state: 'failed', version: MOD.version, error: 'the download timed out', note: null, restart: null });
+    // 2.15.0: waiting for a restart says why, and whether the mod restarts the server itself; or it's starting now
+    sock.send(JSON.stringify({ type: 'update_state', state: 'staged', version: MOD.version, note: 'this update changes how mcstats hooks into the game, so it needs a restart', restart: 'when_empty' }));
+    expect((await until((a) => a.auto?.state === 'staged')).auto).toEqual({
+      state: 'staged', version: MOD.version, error: null, note: 'this update changes how mcstats hooks into the game, so it needs a restart', restart: 'when_empty',
+    });
+    sock.send(JSON.stringify({ type: 'update_state', state: 'live', version: MOD.version, restart: 'always' }));
+    expect((await until((a) => a.auto?.state === 'live')).auto).toMatchObject({ state: 'live', restart: null, note: null });
+    sock.send(JSON.stringify({ type: 'update_state', state: 'failed', version: MOD.version, error: 'the download timed out' }));
+    await until((a) => a.auto?.state === 'failed');
     sock.send(JSON.stringify({ type: 'update_state', state: 'pwned', version: MOD.version }));
     await new Promise((r) => setTimeout(r, 50));
     expect((await admin()).auto.state).toBe('failed');

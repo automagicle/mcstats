@@ -1,4 +1,4 @@
-package dev.mcserverstats.chatlog;
+package dev.mcserverstats.shell;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -25,7 +25,8 @@ import net.minecraft.network.chat.Component;
 // makes the game ask the server instead (the way it does for some vanilla commands): the answer is what
 // the game would have suggested (names in game, @-selectors) plus the website's names. Whisper
 // handling itself is unchanged; this only adds suggestions. Applied each time the commands are built
-// (at start and on /reload), by CommandsMixin.
+// (at start and on /reload), by CommandsMixin. It's the shell's (2.15.0): the suggestions stay in the game's tree
+// while a newer core takes over, so they ask whichever core is running.
 public final class WhisperSuggestions {
 	private static final Component WEB = Component.literal("<web>").withStyle(ChatFormatting.GRAY);
 
@@ -43,7 +44,7 @@ public final class WhisperSuggestions {
 				remove(msg, "targets");
 				msg.addChild(replacement);
 			} catch (ReflectiveOperationException | RuntimeException e) {
-				ChatLogMod.LOG.warn("Couldn't add website players to /msg suggestions; whispers still work", e);
+				Shell.LOG.warn("Couldn't add website players to /msg suggestions; whispers still work", e);
 			}
 		}
 	}
@@ -55,7 +56,7 @@ public final class WhisperSuggestions {
 			SuggestionsBuilder web = new SuggestionsBuilder(builder.getInput(), builder.getStart());
 			String typed = builder.getRemainingLowerCase();
 			if (!typed.startsWith("@")) {
-				for (String name : ChatLogMod.webOnlyPlayers()) {
+				for (String name : Shell.core().webOnlyPlayers()) {
 					if (name.toLowerCase().startsWith(typed)) web.suggest(name, WEB);
 				}
 			}

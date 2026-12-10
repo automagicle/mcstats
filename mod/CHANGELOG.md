@@ -21,6 +21,25 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.15.0 (2026-12-09)
+
+### Added
+
+- **Updates start without a restart.** Once the mod has downloaded a newer version, it starts it straight away while
+  the server runs: players stay on, and the website's connection and any Liveview viewers reconnect within a few
+  seconds. Operators online see "Now running …". The few updates that change how mcstats hooks into the game itself
+  still need a restart, and the dashboard says so. Set `update_without_restart=false` in `mcstats-chat.properties` to
+  keep every update for the next restart instead.
+- **`auto_restart=when_empty`.** For an update that needs a restart, the mod can restart the server itself once nobody
+  has been on for 5 minutes. Only turn this on if something starts your server again after it stops (your host's
+  automatic restart, a restart loop in your start script, Docker's restart policy, or Paper's `restart-script`);
+  otherwise the server stays off. It's off unless you add the line.
+
+### Changed
+
+- Going from 2.14.0 to 2.15.0 still takes one restart, as 2.14.0 can't start a new version while it runs. After that,
+  updates start by themselves.
+
 ## 2.14.0 (2026-12-09)
 
 ### Added

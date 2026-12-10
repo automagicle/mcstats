@@ -5,14 +5,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-import dev.mcserverstats.chatlog.ChatLogMod;
-import dev.mcserverstats.compat.Platform;
-import dev.mcserverstats.liveview.LiveviewMod;
-import dev.mcserverstats.liveview.LogOnce;
-import dev.mcserverstats.liveview.mc.ActionHooks;
-import dev.mcserverstats.liveview.mc.AssetEnvironment;
+import dev.mcserverstats.shell.Shell;
+
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
@@ -39,10 +36,11 @@ import net.minecraftforge.fml.loading.FMLLoader;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
-// The Forge mod: hands Forge's events to the shared code (ChatLogMod, and Liveview through it), the way FabricEntry
-// hands over Fabric API's. The four mixins shared with Fabric (chatlog.mixin, liveview.mc.mixin) call ChatLogMod's
-// and Liveview's static hooks themselves; Forge has no event for a chat or system message once it's been sent, so
-// PlayerListMixin (forge.mixin) calls chatMessage, commandMessage and gameMessage here instead.
+// The Forge mod: hands Forge's events to the running mcstats (Shell.core(): the chat log and Liveview), the way
+// FabricEntry hands over Fabric API's. The four mixins shared with Fabric (chatlog.mixin, liveview.mc.mixin) call it
+// themselves; Forge has no event for a chat or system message once it's been sent, so PlayerListMixin (forge.mixin)
+// calls chatMessage, commandMessage and gameMessage here instead. Part of the shell (2.15.0): it never names one of
+// the core's classes, and asks Shell.core() at each event, so a newer core can take over while the server runs.
 //
 // It only runs on a dedicated server, like the Fabric mod ("environment": "server"): in single player it stays off.
 @Mod("mcstats_chat")
@@ -50,67 +48,59 @@ public final class ForgeEntry {
 	// Mods whose files aren't textures Liveview should pack.
 	private static final Set<String> SKIP = Set.of("minecraft", "forge", "mcstats_chat");
 
-	private static volatile ChatLogMod mod;
-	private static volatile ActionHooks actions;
+	// Whether mcstats is on: only on a dedicated server.
+	private static volatile boolean on;
 
 	public ForgeEntry() {
 		if (!FMLEnvironment.dist.isDedicatedServer()) {
-			ChatLogMod.LOG.info("mcstats is a server mod; it stays off in single player");
+			Shell.LOG.info("mcstats is a server mod; it stays off in single player");
 			return;
 		}
 		Path dir = FMLPaths.CONFIGDIR.get();
 		String version = modContainer("mcstats_chat")
 				.map(c -> c.getModInfo().getVersion().toString()).orElse("dev");
 		String minecraft = FMLLoader.versionInfo().mcVersion();
-		Platform.set("Forge", "config/", "mods/");
-		Platform.jar(ownJar());
-		AssetEnvironment.set(minecraft, ForgeEntry::modRoots);
-
-		ChatLogMod chat = new ChatLogMod(dir, version, minecraft);
-		LiveviewMod liveview = chat.liveview();
-		ActionHooks hooks = liveview.actions();
-		mod = chat;
-		actions = hooks;
-		Events.register(chat, hooks);
+		Shell.platform("Forge", "config/", "mods/", dir, version, minecraft, ownJar());
+		Shell.modRoots(ForgeEntry::modRoots);
+		Shell.start();
+		on = true;
+		Events.register();
 	}
 
 	/* ---------- called by PlayerListMixin, once a message has gone out to everyone ---------- */
 
 	public static void chatMessage(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound params) {
-		ChatLogMod m = mod;
-		if (m == null) return;
+		if (!on) return;
 		try {
-			actions.chat(message, sender, params);
-			m.chat(sender, params.name(), message.decoratedContent().getString());
+			Shell.core().liveChat(message, sender, params);
+			Shell.core().chat(sender, params.name(), message.decoratedContent().getString());
 		} catch (RuntimeException e) {
-			LogOnce.warn("forge-chat", "mcstats couldn't read a chat message", e);
+			Shell.warnOnce("forge-chat", "mcstats couldn't read a chat message", e);
 		}
 	}
 
 	// /say and /me. Other command messages (like /teammsg) only go to some players, so they're skipped.
 	public static void commandMessage(PlayerChatMessage message, CommandSourceStack source, ChatType.Bound params) {
-		ChatLogMod m = mod;
-		if (m == null) return;
+		if (!on) return;
 		try {
 			ServerPlayer player = source.getPlayer();
-			actions.commandMessage(message, player, params);
+			Shell.core().liveCommandMessage(message, player, params);
 			String kind = ChatTypes.kind(params);
 			if (kind == null) return;
-			m.sayCommand(kind, player, source.getTextName(), params.name(), message.decoratedContent().getString());
+			Shell.core().sayCommand(kind, player, source.getTextName(), params.name(), message.decoratedContent().getString());
 		} catch (RuntimeException e) {
-			LogOnce.warn("forge-command-message", "mcstats couldn't read a /say or /me", e);
+			Shell.warnOnce("forge-command-message", "mcstats couldn't read a /say or /me", e);
 		}
 	}
 
 	public static void gameMessage(Component message, boolean overlay) {
-		ChatLogMod m = mod;
-		if (m == null) return;
+		if (!on) return;
 		try {
-			actions.gameMessage(message, overlay);
+			Shell.core().liveGameMessage(message, overlay);
 			MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-			if (server != null) m.gameMessage(server, message, overlay);
+			if (server != null) Shell.core().gameMessage(server, message, overlay);
 		} catch (RuntimeException e) {
-			LogOnce.warn("forge-game-message", "mcstats couldn't read a server message", e);
+			Shell.warnOnce("forge-game-message", "mcstats couldn't read a server message", e);
 		}
 	}
 
@@ -121,7 +111,7 @@ public final class ForgeEntry {
 				if (info.getMods().stream().anyMatch(m -> m.getModId().equals("mcstats_chat"))) return info.getFile().getFilePath();
 			}
 		} catch (Throwable t) {
-			ChatLogMod.LOG.debug("Couldn't tell which jar mcstats was loaded from", t);
+			Shell.LOG.debug("Couldn't tell which jar mcstats was loaded from", t);
 		}
 		return null;
 	}
@@ -130,8 +120,8 @@ public final class ForgeEntry {
 	 * The root of every installed mod's jar except Minecraft, Forge and this one, for Liveview to find modded blocks'
 	 * textures in. Each jar is opened as a zip file system, the way Liveview reads the client jar.
 	 */
-	private static List<AssetEnvironment.ModRoot> modRoots() {
-		List<AssetEnvironment.ModRoot> roots = new ArrayList<>();
+	private static List<Map.Entry<String, Path>> modRoots() {
+		List<Map.Entry<String, Path>> roots = new ArrayList<>();
 		try {
 			for (var info : modFiles()) {
 				Path file = info.getFile().getFilePath();
@@ -139,13 +129,13 @@ public final class ForgeEntry {
 				String id = info.getMods().isEmpty() ? file.getFileName().toString() : info.getMods().get(0).getModId();
 				if (SKIP.contains(id)) continue;
 				try {
-					roots.add(new AssetEnvironment.ModRoot(id, FileSystems.newFileSystem(file).getPath("/")));
+					roots.add(Map.entry(id, FileSystems.newFileSystem(file).getPath("/")));
 				} catch (Exception e) {
-					LogOnce.warn("mod-root-" + id, "Liveview could not open " + file.getFileName() + "; its blocks will look plain", e);
+					Shell.warnOnce("mod-root-" + id, "Liveview could not open " + file.getFileName() + "; its blocks will look plain", e);
 				}
 			}
 		} catch (Throwable thrown) {
-			LogOnce.warn("mod-roots", "Liveview could not list mod jars; only vanilla assets will load", thrown);
+			Shell.warnOnce("mod-roots", "Liveview could not list mod jars; only vanilla assets will load", thrown);
 		}
 		return roots;
 	}
@@ -172,84 +162,84 @@ public final class ForgeEntry {
 		private Events() {
 		}
 
-		static void register(ChatLogMod mod, ActionHooks actions) {
+		static void register() {
 			//#if MC >= 1.21.6
 			// Forge 56 (1.21.6) and newer: EventBus 7, a bus on each event. A monitor listener is told whether
 			// something cancelled the event, and comes after every other.
 			BlockEvent.BreakEvent.BUS.addListener((e, cancelled) -> {
-				if (!cancelled && e.getLevel() instanceof Level level) actions.blockBroken(level, e.getPlayer(), e.getPos(), e.getState());
+				if (!cancelled && e.getLevel() instanceof Level level) Shell.core().liveBlockBroken(level, e.getPlayer(), e.getPos(), e.getState());
 			});
 			LivingDeathEvent.BUS.addListener((e, cancelled) -> {
-				if (!cancelled) actions.died(e.getEntity(), e.getSource());
+				if (!cancelled) Shell.core().liveDied(e.getEntity(), e.getSource());
 			});
 			PlayerEvent.PlayerLoggedInEvent.BUS.addListener(e -> {
 				if (e.getEntity() instanceof ServerPlayer p) {
-					actions.joined(p);
-					mod.joined(p);
+					Shell.core().liveJoined(p);
+					Shell.core().joined(p);
 				}
 			});
 			PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(e -> {
-				if (e.getEntity() instanceof ServerPlayer p) actions.left(p);
+				if (e.getEntity() instanceof ServerPlayer p) Shell.core().liveLeft(p);
 			});
 			AttackEntityEvent.BUS.addListener((e, cancelled) -> {
-				if (!cancelled) actions.attacked(e.getEntity(), e.getEntity().level(), e.getTarget());
+				if (!cancelled) Shell.core().liveAttacked(e.getEntity(), e.getEntity().level(), e.getTarget());
 			});
 			PlayerInteractEvent.RightClickItem.BUS.addListener((e, cancelled) -> {
-				if (!cancelled) actions.usedItem(e.getEntity(), e.getLevel(), e.getHand());
+				if (!cancelled) Shell.core().liveUsedItem(e.getEntity(), e.getLevel(), e.getHand());
 			});
 			PlayerInteractEvent.RightClickBlock.BUS.addListener((e, cancelled) -> {
-				if (!cancelled) actions.usedBlock(e.getEntity(), e.getLevel(), e.getHitVec());
+				if (!cancelled) Shell.core().liveUsedBlock(e.getEntity(), e.getLevel(), e.getHitVec());
 			});
 
-			RegisterCommandsEvent.BUS.addListener(e -> mod.registerCommands(e.getDispatcher()));
-			ServerStartingEvent.BUS.addListener(e -> mod.starting(e.getServer()));
-			ServerStartedEvent.BUS.addListener(e -> mod.started(e.getServer()));
-			ServerStoppingEvent.BUS.addListener(e -> mod.stopping(e.getServer()));
-			ServerStoppedEvent.BUS.addListener(e -> mod.stopped(e.getServer()));
+			RegisterCommandsEvent.BUS.addListener(e -> Shell.registerCommands(e.getDispatcher()));
+			ServerStartingEvent.BUS.addListener(e -> Shell.core().starting(e.getServer()));
+			ServerStartedEvent.BUS.addListener(e -> Shell.core().started(e.getServer()));
+			ServerStoppingEvent.BUS.addListener(e -> Shell.core().stopping(e.getServer()));
+			ServerStoppedEvent.BUS.addListener(e -> Shell.core().stopped(e.getServer()));
 			// after /reload, once for everyone (with no player); a player joining sends one for just them
 			OnDatapackSyncEvent.BUS.addListener(e -> {
 				MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-				if (e.getPlayer() == null && server != null) mod.dataPacksReloaded(server);
+				if (e.getPlayer() == null && server != null) Shell.core().dataPacksReloaded(server);
 			});
 			TickEvent.ServerTickEvent.Post.BUS.addListener(e -> {
 				MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-				if (server != null) mod.tick(server);
+				if (server != null) Shell.core().tick(server);
 			});
 			//#else
 			//$$ var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
 			//$$ // Liveview's action feed first, then the chat log's own: the order FabricEntry registers them in.
 			//$$ bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false, BlockEvent.BreakEvent.class, e -> {
-			//$$ 	if (e.getLevel() instanceof Level level) actions.blockBroken(level, e.getPlayer(), e.getPos(), e.getState());
+			//$$ 	if (e.getLevel() instanceof Level level) Shell.core().liveBlockBroken(level, e.getPlayer(), e.getPos(), e.getState());
 			//$$ });
 			//$$ bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false, LivingDeathEvent.class,
-			//$$ 		e -> actions.died(e.getEntity(), e.getSource()));
+			//$$ 		e -> Shell.core().liveDied(e.getEntity(), e.getSource()));
 			//$$ bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
 			//$$ 	if (e.getEntity() instanceof ServerPlayer p) {
-			//$$ 		actions.joined(p);
-			//$$ 		mod.joined(p);
+			//$$ 		Shell.core().liveJoined(p);
+			//$$ 		Shell.core().joined(p);
 			//$$ 	}
 			//$$ });
 			//$$ bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
-			//$$ 	if (e.getEntity() instanceof ServerPlayer p) actions.left(p);
+			//$$ 	if (e.getEntity() instanceof ServerPlayer p) Shell.core().liveLeft(p);
 			//$$ });
-			//$$ bus.addListener((AttackEntityEvent e) -> actions.attacked(e.getEntity(), e.getEntity().level(), e.getTarget()));
-			//$$ bus.addListener((PlayerInteractEvent.RightClickItem e) -> actions.usedItem(e.getEntity(), e.getLevel(), e.getHand()));
-			//$$ bus.addListener((PlayerInteractEvent.RightClickBlock e) -> actions.usedBlock(e.getEntity(), e.getLevel(), e.getHitVec()));
+			//$$ bus.addListener((AttackEntityEvent e) -> Shell.core().liveAttacked(e.getEntity(), e.getEntity().level(), e.getTarget()));
+			//$$ bus.addListener((PlayerInteractEvent.RightClickItem e) -> Shell.core().liveUsedItem(e.getEntity(), e.getLevel(), e.getHand()));
+			//$$ bus.addListener((PlayerInteractEvent.RightClickBlock e) -> Shell.core().liveUsedBlock(e.getEntity(), e.getLevel(), e.getHitVec()));
 			//$$
-			//$$ bus.addListener((RegisterCommandsEvent e) -> mod.registerCommands(e.getDispatcher()));
-			//$$ bus.addListener((ServerStartingEvent e) -> mod.starting(e.getServer()));
-			//$$ bus.addListener((ServerStartedEvent e) -> mod.started(e.getServer()));
-			//$$ bus.addListener((ServerStoppingEvent e) -> mod.stopping(e.getServer()));
-			//$$ bus.addListener((ServerStoppedEvent e) -> mod.stopped(e.getServer()));
+			//$$ bus.addListener((RegisterCommandsEvent e) -> Shell.registerCommands(e.getDispatcher()));
+			//$$ bus.addListener((ServerStartingEvent e) -> Shell.core().starting(e.getServer()));
+			//$$ bus.addListener((ServerStartedEvent e) -> Shell.core().started(e.getServer()));
+			//$$ bus.addListener((ServerStoppingEvent e) -> Shell.core().stopping(e.getServer()));
+			//$$ bus.addListener((ServerStoppedEvent e) -> Shell.core().stopped(e.getServer()));
 			//$$ // after /reload, once for everyone (with no player); a player joining sends one for just them
 			//$$ bus.addListener((OnDatapackSyncEvent e) -> {
 			//$$ 	MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-			//$$ 	if (e.getPlayer() == null && server != null) mod.dataPacksReloaded(server);
+			//$$ 	if (e.getPlayer() == null && server != null) Shell.core().dataPacksReloaded(server);
 			//$$ });
 			//$$ bus.addListener((TickEvent.ServerTickEvent e) -> {
 			//$$ 	if (e.phase != TickEvent.Phase.END) return;
 			//$$ 	MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-			//$$ 	if (server != null) mod.tick(server);
+			//$$ 	if (server != null) Shell.core().tick(server);
 			//$$ });
 			//#endif
 		}

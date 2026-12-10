@@ -14,6 +14,7 @@ import dev.mcserverstats.liveview.LiveviewMod;
 import dev.mcserverstats.liveview.relay.RelayLink;
 import com.mojang.brigadier.CommandDispatcher;
 import dev.mcserverstats.compat.Platform;
+import dev.mcserverstats.shell.Shell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -45,9 +46,10 @@ import org.slf4j.LoggerFactory;
 // carrying (GearReporter) and their advancements (AdvancementReporter), for their dashboard page,
 // shows chat sent from the dashboard in game (WebChatLink), and reports who's online (OnlineReporter).
 //
-// Nothing here knows which loader it runs on: the Fabric mod (dev.mcserverstats.fabric.FabricEntry) and the
-// Paper plugin (dev.mcserverstats.paper.PaperPlugin) each make one of these and call its methods from their
-// own events, in the order each method's comment gives.
+// Nothing here knows which loader it runs on. It's part of the core (2.15.0, dev.mcserverstats.shell.Shell): CoreMain
+// makes one, and the Fabric mod, the Paper plugin and the Forge mod call its methods from their own events through
+// Shell.core(), in the order each method's comment gives. A newer core can take over while the server runs (detach,
+// then the new one's attach).
 public final class ChatLogMod {
 	public static final Logger LOG = LoggerFactory.getLogger("mcstats-chat");
 
@@ -55,6 +57,7 @@ public final class ChatLogMod {
 	private static final Pattern PLAYER_NAME = Pattern.compile("[A-Za-z0-9_.]{1,20}");
 
 	private final Path dir;
+	private final String version; // this mod's
 	private final Uploader uploader;
 	private final WebChatLink link;
 	private final LiveviewMod liveview;
@@ -78,6 +81,7 @@ public final class ChatLogMod {
 	// for it; so does the platform when it isn't Fabric ("… (Minecraft 26.2) Paper"), for the same reason.
 	public ChatLogMod(Path dir, String version, String minecraft) {
 		this.dir = dir;
+		this.version = version;
 		String agent = "mcstats-chat/" + version + " (Minecraft " + minecraft + ")"
 				+ (Platform.name().equals("Fabric") ? "" : " " + Platform.name());
 		uploader = new Uploader(dir.resolve("mcstats-chat.properties"), dir.resolve("mcstats-chat-pending.json"), agent);
@@ -109,7 +113,10 @@ public final class ChatLogMod {
 		});
 		instance = this;
 		// a newer version, downloaded and put in place of this jar when the dashboard offers it (2.14.0)
-		updater = new AutoUpdater(Platform.jar(), version, agent, uploader::config, st -> link.tell(st.json()), this::updateReady);
+		// only a core starting with the server clears the jar's folder: after an update was put in place, the .jar.old
+		// there is the one the shell is still running from
+		updater = new AutoUpdater(version, agent, uploader::config, Shell::jar, Shell.staged(), Shell.bundled() && Shell.staged() == null, Shell::staged,
+				st -> link.tell(st.json()), this::updateReady);
 
 		// Liveview (dev.mcserverstats.liveview): the dashboard's admins watching the world. It has its own
 		// connection for the view, opened only while someone watches; what it needs from this side is the
@@ -197,11 +204,49 @@ public final class ChatLogMod {
 
 	// Once it has stopped (Fabric SERVER_STOPPED; Paper: onDisable, after stopping).
 	public void stopped(MinecraftServer s) {
-		uploader.stop();
+		uploader.stop(true);
 		updater.stop();
 		packLooks.stop();
 		this.server = null;
 		current = null;
+	}
+
+	// A newer mcstats is taking over while the server runs (2.15.0, Shell.live): everything stops as at a server stop,
+	// except that nothing says the server stopped, everyone on stays online, and what's waiting to be sent is saved
+	// at once for the newer one to send (it reads the same file), so the server isn't held up. mcstats menus open
+	// are closed, as they belong to this version.
+	public void detach(MinecraftServer s) {
+		for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+			if (p.containerMenu instanceof ChestGui) p.closeContainer();
+		}
+		liveview.stopping(s);
+		link.stop();
+		uploader.stop(false);
+		updater.stop();
+		packLooks.stop();
+		this.server = null;
+		if (current == s) current = null;
+		if (instance == this) instance = null;
+	}
+
+	// This version takes over on a server that's already running (Shell.live): what starting and started do, without
+	// saying the server started. Operators online are told.
+	public void attach(MinecraftServer s) {
+		liveview.starting(s);
+		liveview.started(s, dir);
+		this.server = s;
+		current = s;
+		uploader.start();
+		packLooks.started(s);
+		link.start();
+		advancements.sendTree(s);
+		notice.started();
+		MutableComponent msg = Component.empty()
+				.append(Component.literal("[mcstats] ").withStyle(ChatFormatting.GRAY))
+				.append(Component.literal("Now running " + version + ", started without a restart.").withStyle(ChatFormatting.GREEN));
+		for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+			if (dev.mcserverstats.compat.Compat.admins().test(p.createCommandSourceStack())) unlogged(msg, () -> p.sendSystemMessage(msg));
+		}
 	}
 
 	// The commands are being built (at start and on /reload).
@@ -226,6 +271,36 @@ public final class ChatLogMod {
 		advancements.tick(s);
 		notice.tick(s);
 		logSentToEveryone(s);
+		if (++restartTick >= 20) {
+			restartTick = 0;
+			restartWhenEmpty(s);
+		}
+	}
+
+	// auto_restart=when_empty (2.15.0): with a newer version in place that needs a restart to start, restart once
+	// nobody has been on for this long.
+	private static final long EMPTY_FOR_MS = 5 * 60_000L;
+	private int restartTick;
+	private long emptySince;
+	private boolean restarting;
+
+	private void restartWhenEmpty(MinecraftServer s) {
+		String staged = Shell.staged();
+		if (restarting || staged == null || staged.equals(version) || !uploader.config().autoRestart()
+				|| !s.getPlayerList().getPlayers().isEmpty()) {
+			emptySince = 0;
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (emptySince == 0) {
+			emptySince = now;
+			return;
+		}
+		if (now - emptySince < EMPTY_FOR_MS) return;
+		restarting = true;
+		LOG.warn("Restarting the server to start mcstats {}: nobody has been on for {} minutes (auto_restart=when_empty in {}mcstats-chat.properties)",
+				staged, EMPTY_FOR_MS / 60_000, Platform.configFolder());
+		Shell.restart(s);
 	}
 
 	// Data packs were reloaded (/reload), which can change the advancements.
@@ -445,7 +520,9 @@ public final class ChatLogMod {
 		String latest = str(m, "latest");
 		boolean urgent = m.has("urgent") && m.get("urgent").getAsBoolean();
 		boolean auto = m.has("auto") && Platform.jar() != null && uploader.config().autoUpdate();
-		String how = auto ? "Downloading it; it starts with the next restart." : "Download it from the dashboard: " + jarUrl(m);
+		String how = !auto ? "Download it from the dashboard: " + jarUrl(m)
+				: uploader.config().updateWithoutRestart() ? "Downloading it, to start it without a restart if it can."
+				: "Downloading it; it starts with the next restart.";
 		if (urgent) LOG.warn("An urgent mcstats update is out: {} (this server runs {}). {}", latest, str(m, "current"), how);
 		else LOG.info("A newer mcstats is out: {} (this server runs {}). {}", latest, str(m, "current"), how);
 		MinecraftServer s = server;
@@ -454,12 +531,23 @@ public final class ChatLogMod {
 		});
 	}
 
-	// The newer version is in place of this jar (AutoUpdater, on its own thread): operators online hear it now.
-	private void updateReady(String version) {
+	// The newer version is in place of this jar (AutoUpdater, on its own thread). From 2.15.0 it takes over now
+	// (Shell.live) unless update_without_restart=false or the update changes the shell, in which case it waits for the
+	// next restart (which auto_restart=when_empty can do) and operators online hear so. What to tell the dashboard.
+	private AutoUpdater.State updateReady(String next) {
 		MinecraftServer s = server;
+		Config c = uploader.config();
+		String note;
+		if (!c.updateWithoutRestart()) note = "starting updates without a restart is off (update_without_restart=false)";
+		else if (s == null) note = "the server was stopping";
+		else {
+			note = Shell.live(s, Shell.jar(), next);
+			if (note == null) return new AutoUpdater.State("live", next, null, null, null);
+		}
 		if (s != null) s.execute(() -> {
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) tellUpdate(p);
 		});
+		return new AutoUpdater.State("staged", next, null, note, c.autoRestart() ? "when_empty" : null);
 	}
 
 	// Tells an operator (permission level 3, like /liveview key) about the newer mod, if there is one: what to
@@ -485,7 +573,8 @@ public final class ChatLogMod {
 		msg.append(Component.literal("\n  "));
 		if (ready) {
 			msg.append(Component.literal(WebChatLink.clean(str(m, "latest")) + " is downloaded and in place. It starts the next time the server restarts"
-					+ (urgent ? "; restart soon." : ".")).withStyle(ChatFormatting.GRAY));
+					+ (uploader.config().autoRestart() ? ", which it does by itself once nobody's been on for 5 minutes."
+							: urgent ? "; restart soon." : ".")).withStyle(ChatFormatting.GRAY));
 			unlogged(msg, () -> p.sendSystemMessage(msg));
 			return;
 		}

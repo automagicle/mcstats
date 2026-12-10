@@ -1,6 +1,6 @@
 package dev.mcserverstats.liveview.mc.mixin;
 
-import dev.mcserverstats.liveview.mc.ParticleTap;
+import dev.mcserverstats.shell.Shell;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
@@ -44,7 +44,7 @@ public abstract class ServerLevelMixin {
 	//$$ 		double x, double y, double z, int count, double dx, double dy, double dz, double speed,
 	//$$ 		CallbackInfoReturnable<Integer> info) {
 	//#endif
-		ParticleTap.onParticles((ServerLevel) (Object) this, options, x, y, z, count, dx, dy, dz, speed);
+		Shell.core().particles((ServerLevel) (Object) this, options, x, y, z, count, dx, dy, dz, speed);
 	}
 
 	/**
@@ -101,13 +101,13 @@ public abstract class ServerLevelMixin {
 	//$$ 		double x, double y, double z, float power, boolean fire, Level.ExplosionInteraction interaction,
 	//$$ 		CallbackInfoReturnable<?> info) {
 	//#endif
-		ParticleTap.onExplosion((ServerLevel) (Object) this, x, y, z, power, interaction != Level.ExplosionInteraction.NONE);
+		Shell.core().explosion((ServerLevel) (Object) this, x, y, z, power, interaction != Level.ExplosionInteraction.NONE);
 	}
 
 	/** Entity events the client turns into particles (60: a mob's death poof, 3: a snowball or egg breaking). */
 	@Inject(method = "broadcastEntityEvent(Lnet/minecraft/world/entity/Entity;B)V", at = @At("HEAD"))
 	private void liveview$entityEvent(Entity entity, byte event, CallbackInfo info) {
-		ParticleTap.onEntityEvent((ServerLevel) (Object) this, entity, event);
+		Shell.core().entityEvent((ServerLevel) (Object) this, entity, event);
 	}
 
 	//#if MC >= 1.21.5
@@ -117,6 +117,6 @@ public abstract class ServerLevelMixin {
 	//$$ @Inject(method = "levelEvent(Lnet/minecraft/world/entity/player/Player;ILnet/minecraft/core/BlockPos;I)V", at = @At("HEAD"))
 	//$$ private void liveview$levelEvent(net.minecraft.world.entity.player.Player entity, int type, BlockPos pos, int data, CallbackInfo info) {
 	//#endif
-		ParticleTap.onLevelEvent((ServerLevel) (Object) this, type, pos, data);
+		Shell.core().levelEvent((ServerLevel) (Object) this, type, pos, data);
 	}
 }

@@ -2,8 +2,8 @@
 export const MOD = {
   "id": "mcstats_chat",
   "name": "mcstats",
-  "version": "2.14.0",
-  "jar": "mcstats-chat-2.14.0+mc26.2.jar",
+  "version": "2.15.0",
+  "jar": "mcstats-chat-2.15.0+mc26.2.jar",
   "environment": "server",
   "minecraft": "~26.2",
   "minecraft_built": "26.2",
@@ -11,6 +11,412 @@ export const MOD = {
   "loader_built": "0.20.1",
   "java": ">=25",
   "downloads": [
+    {
+      "file": "mcstats-chat-2.15.0+mc26.3.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": "~26.3",
+      "label": "26.3.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc26.3.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "26.3",
+      "label": "26.3",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.3"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc26.3.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "26.3",
+      "label": "26.3",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.3"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc26.2.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": "~26.2",
+      "label": "26.2.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc26.2.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "26.2",
+      "label": "26.2",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.2"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc26.2.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "26.2",
+      "label": "26.2",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.2"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc26.1.2.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": ">=26.1.1 <=26.1.2",
+      "label": "26.1.1–26.1.2",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.1.2"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc26.1.2.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": ">=26.1 <26.2",
+      "label": "26.1.x",
+      "java": ">=25",
+      "loader": ">=0.18.4"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc26.1.2.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": ">=26.1 <=26.1.2",
+      "label": "26.1–26.1.2",
+      "java": ">=25",
+      "loader": null,
+      "built": "26.1.2"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.21.11.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": "1.21.11",
+      "label": "1.21.11",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.21.11.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "1.21.11",
+      "label": "1.21.11",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.11"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.21.11.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "1.21.11",
+      "label": "1.21.11",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.11"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.21.10.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": ">=1.21.9 <=1.21.10",
+      "label": "1.21.9–1.21.10",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.21.10.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": ">=1.21.9 <=1.21.10",
+      "label": "1.21.9–1.21.10",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.10"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.21.10.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": ">=1.21.9 <=1.21.10",
+      "label": "1.21.9–1.21.10",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.10"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.21.8.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": ">=1.21.6 <=1.21.8",
+      "label": "1.21.6–1.21.8",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.21.8.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": ">=1.21.6 <=1.21.8",
+      "label": "1.21.6–1.21.8",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.8"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.21.8.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": ">=1.21.6 <=1.21.8",
+      "label": "1.21.6–1.21.8",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.8"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.21.5.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": "1.21.5",
+      "label": "1.21.5",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.21.5.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "1.21.5",
+      "label": "1.21.5",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.5"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.21.5.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "1.21.5",
+      "label": "1.21.5",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.5"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.21.4.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": "1.21.4",
+      "label": "1.21.4",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.21.4.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "1.21.4",
+      "label": "1.21.4",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.4"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.21.4.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "1.21.4",
+      "label": "1.21.4",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.4"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.21.3.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "1.21.3",
+      "label": "1.21.3",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.3"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.21.3.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "1.21.3",
+      "label": "1.21.3",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.3"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.21.3.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": ">=1.21.2 <=1.21.3",
+      "label": "1.21.2–1.21.3",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.21.1.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": ">=1.21 <=1.21.1",
+      "label": "1.21–1.21.1",
+      "java": ">=21",
+      "loader": ">=0.16.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.21.1.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": ">=1.21 <=1.21.1",
+      "label": "1.21–1.21.1",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.1"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.21.1.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": ">=1.21 <=1.21.1",
+      "label": "1.21–1.21.1",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.21.1"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.20.6.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "1.20.6",
+      "label": "1.20.6",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.20.6"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.20.6.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": ">=1.20.5 <=1.20.6",
+      "label": "1.20.5–1.20.6",
+      "java": ">=21",
+      "loader": ">=0.15.0"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.20.6.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": ">=1.20.5 <=1.20.6",
+      "label": "1.20.5–1.20.6",
+      "java": ">=21",
+      "loader": null,
+      "built": "1.20.6"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.20.4.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "1.20.4",
+      "label": "1.20.4",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.4"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.20.4.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": ">=1.20.3 <=1.20.4",
+      "label": "1.20.3–1.20.4",
+      "java": ">=17",
+      "loader": ">=0.15.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.20.4.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": ">=1.20.3 <=1.20.4",
+      "label": "1.20.3–1.20.4",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.4"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.20.2.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": "1.20.2",
+      "label": "1.20.2",
+      "java": ">=17",
+      "loader": ">=0.15.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.20.2.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "1.20.2",
+      "label": "1.20.2",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.2"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.20.2.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "1.20.2",
+      "label": "1.20.2",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.2"
+    },
+    {
+      "file": "mcstats-chat-2.15.0+mc1.20.1.jar",
+      "edition": "fabric",
+      "version": "2.15.0",
+      "minecraft": "1.20.1",
+      "label": "1.20.1",
+      "java": ">=17",
+      "loader": ">=0.15.0"
+    },
+    {
+      "file": "mcstats-forge-2.15.0+mc1.20.1.jar",
+      "edition": "forge",
+      "version": "2.15.0",
+      "minecraft": "1.20.1",
+      "label": "1.20.1",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.1"
+    },
+    {
+      "file": "mcstats-paper-2.15.0+mc1.20.1.jar",
+      "edition": "paper",
+      "version": "2.15.0",
+      "minecraft": "1.20.1",
+      "label": "1.20.1",
+      "java": ">=17",
+      "loader": null,
+      "built": "1.20.1"
+    },
     {
       "file": "mcstats-chat-2.14.0+mc26.3.jar",
       "edition": "fabric",
@@ -7668,173 +8074,173 @@ export const MOD = {
     }
   ],
   "hashes": {
-    "mcstats-chat-2.14.0+mc26.3.jar": {
-      "sha256": "1d1695dcb24d51d61818dd11179217a287b965d6a98093c05169cc112b9e1fc5",
-      "size": 1048769
+    "mcstats-chat-2.15.0+mc26.3.jar": {
+      "sha256": "69a72f5f9e1db40a253aa63875d139f41900306bf22b99bb7941ada17539ee39",
+      "size": 1066039
     },
-    "mcstats-forge-2.14.0+mc26.3.jar": {
-      "sha256": "dedf266169e883d69eb0eecab2325f76b46eaf6abab774ea125ee21149b9c1b7",
-      "size": 574808
+    "mcstats-forge-2.15.0+mc26.3.jar": {
+      "sha256": "f12e2d5e76cd2be9b85a21b722d9b9f7cb800b5988d8e8bb00cc8452ed85f23b",
+      "size": 591858
     },
-    "mcstats-paper-2.14.0+mc26.3.jar": {
-      "sha256": "db2b6c4223b2a1e913519846776f9b7ac5a53003c3d0ad1faef22618cd6e9310",
-      "size": 609890
+    "mcstats-paper-2.15.0+mc26.3.jar": {
+      "sha256": "cffc5276f9af688dc6cfe8ae6bde2b54b4c9c1753af91a900a1af4da550adbe3",
+      "size": 626941
     },
-    "mcstats-chat-2.14.0+mc26.2.jar": {
-      "sha256": "50983782eeacdcaa0105298ffef38d6e9b794c3220298972d9a3a0526d9c5efd",
-      "size": 1036877
+    "mcstats-chat-2.15.0+mc26.2.jar": {
+      "sha256": "c1ee777557afbd8dc5245523f95199664e99e3ab6fb36f7d039969e4f89c51b0",
+      "size": 1054148
     },
-    "mcstats-forge-2.14.0+mc26.2.jar": {
-      "sha256": "8b636d96a528db7c11171fd609e0e8209e634c2bd9dc8d324ebfce52ecb6ab59",
-      "size": 574891
+    "mcstats-forge-2.15.0+mc26.2.jar": {
+      "sha256": "af4dfb93d4538c9bd8c4fcad2c7c963c7e23189134b23ec2f2b2a82032146393",
+      "size": 591941
     },
-    "mcstats-paper-2.14.0+mc26.2.jar": {
-      "sha256": "4df92453774b31195a02a71b3d143fdc56c5405b3eff44749c4354fdd60d1a66",
-      "size": 609982
+    "mcstats-paper-2.15.0+mc26.2.jar": {
+      "sha256": "75893fe580148e5879d9e18b73bc8c8437126e1be2627d530ed18e506e652588",
+      "size": 627030
     },
-    "mcstats-paper-2.14.0+mc26.1.2.jar": {
-      "sha256": "32b88e6c0c08ce9a4ed15b1cfb371e4335c51961d3c3b7aca6c31b33aecf77c9",
-      "size": 609944
+    "mcstats-paper-2.15.0+mc26.1.2.jar": {
+      "sha256": "adaaf45034183254468846c8768f1d1f76268f678052ff30ce8be6e5ca8b6d74",
+      "size": 626993
     },
-    "mcstats-chat-2.14.0+mc26.1.2.jar": {
-      "sha256": "71b404b510635c0685ee6cafddb0ce4a597b5a08f3e71e7227c8a407b57359c0",
-      "size": 1032033
+    "mcstats-chat-2.15.0+mc26.1.2.jar": {
+      "sha256": "b60f74fa7344c36b7f68e60e146a150dbe6aa0e8bcb48249f142ba4d06d220b8",
+      "size": 1049304
     },
-    "mcstats-forge-2.14.0+mc26.1.2.jar": {
-      "sha256": "12207e3a84a44e07a1dab392875bbdd2c3589635a5c010c5212a465745bc5ecb",
-      "size": 574855
+    "mcstats-forge-2.15.0+mc26.1.2.jar": {
+      "sha256": "dc9659ef0a0dc8310eeb9c528ac1a1fd49c89037699a042285e32799098d90b2",
+      "size": 591907
     },
-    "mcstats-chat-2.14.0+mc1.21.11.jar": {
-      "sha256": "4e94fa15be49b6dcc3219298788d392e001c831dc3ef0b6a5f8fe5f45035d208",
-      "size": 1065556
+    "mcstats-chat-2.15.0+mc1.21.11.jar": {
+      "sha256": "d9781388325a92122aeb6a62cb5351e11ed613e338455e203c845191f2bb9975",
+      "size": 1083112
     },
-    "mcstats-forge-2.14.0+mc1.21.11.jar": {
-      "sha256": "d71dc570aa0acb3922e7aefbdb0387ba4d06b2f52ad653308ba44980625f50da",
-      "size": 578844
+    "mcstats-forge-2.15.0+mc1.21.11.jar": {
+      "sha256": "e26e460c798b121792798ce976401f0449f9e7b1dda9a689ebbb9b355066af06",
+      "size": 596359
     },
-    "mcstats-paper-2.14.0+mc1.21.11.jar": {
-      "sha256": "e826394b43dbccdee350e037d8f0d3817e6a7dddc1864ff7b10751ce5b248b5d",
-      "size": 609202
+    "mcstats-paper-2.15.0+mc1.21.11.jar": {
+      "sha256": "7dc37000917433bb3d21a9fae971888ef63d970107afc3e299e16b72a21ed743",
+      "size": 626278
     },
-    "mcstats-chat-2.14.0+mc1.21.10.jar": {
-      "sha256": "a3dac155d6968d455c4dddb500b309220532f14ba146f460f036a9edba1b69e4",
-      "size": 1038308
+    "mcstats-chat-2.15.0+mc1.21.10.jar": {
+      "sha256": "05f4d6ef7428242eb964a02762d8f9e0e1e88d8ed69dd53faa684678042ea1f0",
+      "size": 1055862
     },
-    "mcstats-forge-2.14.0+mc1.21.10.jar": {
-      "sha256": "6a7d36d5d28891a1886cba92964c6dba5c309e95011f7512bf8b08270c95e4bf",
-      "size": 578804
+    "mcstats-forge-2.15.0+mc1.21.10.jar": {
+      "sha256": "b7ad3bfa65de0c0fec8dd4841e517e938a26b9e8e9c20bcb49ee14878e25730e",
+      "size": 596319
     },
-    "mcstats-paper-2.14.0+mc1.21.10.jar": {
-      "sha256": "c8492cf9d68156f6c1a621ce04c182cba92ee28a6faed807053d807d206f7bf9",
-      "size": 609150
+    "mcstats-paper-2.15.0+mc1.21.10.jar": {
+      "sha256": "1870a26e58ece6cc4f1315113aaddfbb8ab3ceac4b6d0a124a4ab07cbdcdc49d",
+      "size": 626225
     },
-    "mcstats-chat-2.14.0+mc1.21.8.jar": {
-      "sha256": "d8c58689b01a00b870076c7991596aed0f86053b0165a7181711296d448c3660",
-      "size": 1035853
+    "mcstats-chat-2.15.0+mc1.21.8.jar": {
+      "sha256": "3732eb599ab849c208bd647f589a0e829e344e44739c427ce0ef2cf6ec97449f",
+      "size": 1053402
     },
-    "mcstats-forge-2.14.0+mc1.21.8.jar": {
-      "sha256": "9c065b21686964a76daec43a8f43cce153272a4ba9ac9cafa2f71232a63eaa3c",
-      "size": 578554
+    "mcstats-forge-2.15.0+mc1.21.8.jar": {
+      "sha256": "ceb1e52219006045e2170c680237322d4e9142f6d2f3a7247bad26d36c38da35",
+      "size": 596063
     },
-    "mcstats-paper-2.14.0+mc1.21.8.jar": {
-      "sha256": "c14fa825182da6589fc601e1007d18237ad83571ea4d1bd87bf5e13fe3383cc0",
-      "size": 608980
+    "mcstats-paper-2.15.0+mc1.21.8.jar": {
+      "sha256": "a1013e469f95967683aef6d3f3ceceae14a4b850520917ca45aae02fadea4e9b",
+      "size": 626055
     },
-    "mcstats-chat-2.14.0+mc1.21.5.jar": {
-      "sha256": "9435e047cadb7841d91d7fb3fb1cd14a6bcfc9159dc7d02aeaece2b9e760dad9",
-      "size": 1013902
+    "mcstats-chat-2.15.0+mc1.21.5.jar": {
+      "sha256": "0ab0a5c78aa87e2cb40f7282692c16bfa4ec7e322ff0d5a5d108b1a48628ef9d",
+      "size": 1031453
     },
-    "mcstats-forge-2.14.0+mc1.21.5.jar": {
-      "sha256": "797966e869b0195b4ce3579e9043359b3846d7ae1024b14cccc9719524d0b97f",
-      "size": 578688
+    "mcstats-forge-2.15.0+mc1.21.5.jar": {
+      "sha256": "d00d5b5b5d0c2c6661baa577d206964527e41677703daac05ec24f96d8c7d9db",
+      "size": 596199
     },
-    "mcstats-paper-2.14.0+mc1.21.5.jar": {
-      "sha256": "84bd60e118251a6d6ad603fbd9289c760f7c95018aeb1856eb314118e54ad37a",
-      "size": 609242
+    "mcstats-paper-2.15.0+mc1.21.5.jar": {
+      "sha256": "e4befe10976ef5b8aae1c9166ccaedca19727d64b32ee4a8ecf757bc2ba6ec27",
+      "size": 626314
     },
-    "mcstats-chat-2.14.0+mc1.21.4.jar": {
-      "sha256": "b3632f30bfdd234d703fb8f03514fe5e1327525868e7a623f47114b265428ba5",
-      "size": 1015516
+    "mcstats-chat-2.15.0+mc1.21.4.jar": {
+      "sha256": "9b5797297ba660f40b0994bb52b0c5b1e1794e7bc04b7e0b98ea64f32b6bdf8f",
+      "size": 1032964
     },
-    "mcstats-forge-2.14.0+mc1.21.4.jar": {
-      "sha256": "8646a5984cf4809232d9f15760aff550058d4056caee30c1aa963c7f9fbe8f46",
-      "size": 577409
+    "mcstats-forge-2.15.0+mc1.21.4.jar": {
+      "sha256": "3eb1bbabdcbf2c61ff89d1d9bf46e0debf3f6905af371af36b77104458be6139",
+      "size": 594924
     },
-    "mcstats-paper-2.14.0+mc1.21.4.jar": {
-      "sha256": "f540b3c4ef0547656a2626b05b8bc082418cba1a33d6764159c8ade0d0ecb66c",
-      "size": 607948
+    "mcstats-paper-2.15.0+mc1.21.4.jar": {
+      "sha256": "7f555a8b8e95ba021d6ff49fd4913023a55b94ef8489fbb17b7f5e1dd13c1eab",
+      "size": 625020
     },
-    "mcstats-forge-2.14.0+mc1.21.3.jar": {
-      "sha256": "b408751b7e28ad690356f52c3e0740552076540c06be98171ac64edb0b473236",
-      "size": 577168
+    "mcstats-forge-2.15.0+mc1.21.3.jar": {
+      "sha256": "6ede3536b3cca9ecb604aad529742540d3d40927daa14311684a75b6a4a34530",
+      "size": 594685
     },
-    "mcstats-paper-2.14.0+mc1.21.3.jar": {
-      "sha256": "c290a1717fe3fb9da93bd522de9527627a6c907d682ab9caf4c78b65e518be80",
-      "size": 607760
+    "mcstats-paper-2.15.0+mc1.21.3.jar": {
+      "sha256": "0602ec3a649366480b67eedd94a4a5d662c8ed461be4d724be55df9b1c161679",
+      "size": 624832
     },
-    "mcstats-chat-2.14.0+mc1.21.3.jar": {
-      "sha256": "d20b80d52551d7c88486169696df13af1c26ecd0f17b36a7da68a78aaa23cc3b",
-      "size": 1017815
+    "mcstats-chat-2.15.0+mc1.21.3.jar": {
+      "sha256": "0f0580e59bf556043d4a53497604c5f8669bc94b6803f39abbde5287248304d4",
+      "size": 1035267
     },
-    "mcstats-chat-2.14.0+mc1.21.1.jar": {
-      "sha256": "96e8b735067b2dabab1b601a3eb8422ba87a7f6c638b5e23c61beb8429eac38e",
-      "size": 1032163
+    "mcstats-chat-2.15.0+mc1.21.1.jar": {
+      "sha256": "77a990ab9e0e0d63f20c507417218a1daa8a80ad291d47470a10f320dd42163c",
+      "size": 1049615
     },
-    "mcstats-forge-2.14.0+mc1.21.1.jar": {
-      "sha256": "95c046aaa7160a5e9a72120bba7873258894145691972c0abf394c21137b441e",
-      "size": 577249
+    "mcstats-forge-2.15.0+mc1.21.1.jar": {
+      "sha256": "21aa5a60eb2435eb1206dbdaf7ca11dfe19f17ec96acea1f4785763b448f7a57",
+      "size": 594763
     },
-    "mcstats-paper-2.14.0+mc1.21.1.jar": {
-      "sha256": "d929ac6e93d5dd346849be15bbb1222873fa15853bff0a7c1aa0371a3045a6b2",
-      "size": 607815
+    "mcstats-paper-2.15.0+mc1.21.1.jar": {
+      "sha256": "7a6b264a89ce358224ae4c33e61dbfda1bca0e62742f80c628acdad0c889a074",
+      "size": 624887
     },
-    "mcstats-forge-2.14.0+mc1.20.6.jar": {
-      "sha256": "f432a868d8be111d9d6a7a64a909df7203427e1fe71241f0fd0055ae36e47175",
-      "size": 577271
+    "mcstats-forge-2.15.0+mc1.20.6.jar": {
+      "sha256": "0561dff9faefb2b5880e695e09ad4c3a939468349310bd40bf5cc444d9be7155",
+      "size": 594785
     },
-    "mcstats-chat-2.14.0+mc1.20.6.jar": {
-      "sha256": "2be4fcde35c1a37012eb5b2f0af4bb830db19337551f41625549862659d54be3",
-      "size": 1021982
+    "mcstats-chat-2.15.0+mc1.20.6.jar": {
+      "sha256": "5032469e29e17c254acce3f166f9466d34627aba34ca90181318cb11c9ea2329",
+      "size": 1039432
     },
-    "mcstats-paper-2.14.0+mc1.20.6.jar": {
-      "sha256": "a1afa30619d6ad38e1b953adcc5b60d46220011d7432805170c7360c0d13b44a",
-      "size": 607999
+    "mcstats-paper-2.15.0+mc1.20.6.jar": {
+      "sha256": "8fdafe841df5b2253f35fa0688c10308a83bdb0288080cae98747ea2d7b4ae09",
+      "size": 625117
     },
-    "mcstats-paper-2.14.0+mc1.20.4.jar": {
-      "sha256": "31ea8a7c0831307a0720be189c8124d9bafff4fbc6d9358286754c3a25d414c2",
-      "size": 616887
+    "mcstats-paper-2.15.0+mc1.20.4.jar": {
+      "sha256": "5f440126e0b30344c6285942c6212e40623a6093a6481be5226c3732a6accce6",
+      "size": 634725
     },
-    "mcstats-chat-2.14.0+mc1.20.4.jar": {
-      "sha256": "1f4507fa0f69db3896228525ac634e39095aa8abbeb56d9f0918893c4db47ada",
-      "size": 1024206
+    "mcstats-chat-2.15.0+mc1.20.4.jar": {
+      "sha256": "e04896af0268b0c82520661f0912baeb5f3141de857aaab4a830effa07cfe66d",
+      "size": 1041679
     },
-    "mcstats-forge-2.14.0+mc1.20.4.jar": {
-      "sha256": "5ebc6c9d3659ba55fdc23988a68a97c37176eff73b74dfafba50d32693b4d79e",
-      "size": 577948
+    "mcstats-forge-2.15.0+mc1.20.4.jar": {
+      "sha256": "6e8c90b108aea50e21b6c2fc8588314ea71e2432f1aa4c59a6510d40c2cfd260",
+      "size": 595510
     },
-    "mcstats-chat-2.14.0+mc1.20.2.jar": {
-      "sha256": "025268d256a7ce6bf72f2518bf1082ddcac50bcdcead5c553ba01f68c3a8e5f2",
-      "size": 1013388
+    "mcstats-chat-2.15.0+mc1.20.2.jar": {
+      "sha256": "dff12c290651746d90f34db82e7155153629239e555ecb2d4ff954fbaf67cf2d",
+      "size": 1030868
     },
-    "mcstats-forge-2.14.0+mc1.20.2.jar": {
-      "sha256": "2a6c5c8f46104d6684dd5cd79ada0edbb3a55d09fca16f4f0f681b5856c77226",
-      "size": 577856
+    "mcstats-forge-2.15.0+mc1.20.2.jar": {
+      "sha256": "f63c033f63a3965e8923f377bf283a66b28f656084fa6b3ca612b24397481a7e",
+      "size": 595424
     },
-    "mcstats-paper-2.14.0+mc1.20.2.jar": {
-      "sha256": "fa4623554fef63d92f59bea8d0ade29854cf425faca4fb0eec197a65e5159801",
-      "size": 617056
+    "mcstats-paper-2.15.0+mc1.20.2.jar": {
+      "sha256": "0bcff36f45754a5d99ecd9b6227da251468d36d3106238e7e1564a1c0abce57b",
+      "size": 634915
     },
-    "mcstats-chat-2.14.0+mc1.20.1.jar": {
-      "sha256": "9d6f9f683cf1ab73e86b89dd177590d1fbd553252bab81d5da9e67034a705c38",
-      "size": 957951
+    "mcstats-chat-2.15.0+mc1.20.1.jar": {
+      "sha256": "3bbbbf0c4461cb460d13ff228dfb4c1dbccbbadbc57b39d10be6843ca9ced7a0",
+      "size": 975430
     },
-    "mcstats-forge-2.14.0+mc1.20.1.jar": {
-      "sha256": "36f99c58751e2386617b0bd979dadf915ad6fb5b7f7ff7415362e9c46d53cd0b",
-      "size": 577838
+    "mcstats-forge-2.15.0+mc1.20.1.jar": {
+      "sha256": "8ca4e4e3157145b621d81c505bbd0ed9538cefc4b3d151c5e4f9782f0ccdfca7",
+      "size": 595406
     },
-    "mcstats-paper-2.14.0+mc1.20.1.jar": {
-      "sha256": "ba788bf65f32f2788fd792214e7ce843bd2478d562fef6e610e5c1495ca54f14",
-      "size": 617049
+    "mcstats-paper-2.15.0+mc1.20.1.jar": {
+      "sha256": "f3831ad2bdacdf87ee794d03a172f84a6571800cdaed0f9cdb356d47e3d773a6",
+      "size": 634903
     }
   },
   "fabric_api": {
@@ -7853,7 +8259,7 @@ export const MOD = {
   "other_depends": {},
   "config_file": "config/mcstats-chat.properties",
   "paper": {
-    "jar": "mcstats-paper-2.14.0+mc26.2.jar",
+    "jar": "mcstats-paper-2.15.0+mc26.2.jar",
     "minecraft": [
       "1.20.1",
       "1.20.2",
@@ -7874,7 +8280,7 @@ export const MOD = {
     "config_file": "plugins/mcstats/mcstats-chat.properties"
   },
   "forge": {
-    "jar": "mcstats-forge-2.14.0+mc26.2.jar",
+    "jar": "mcstats-forge-2.15.0+mc26.2.jar",
     "minecraft": [
       "1.20.1",
       "1.20.2",
@@ -7895,9 +8301,40 @@ export const MOD = {
     "java": ">=25",
     "config_file": "config/mcstats-chat.properties"
   },
-  "config_template": "# mcstats: sends this server's chat and stats to its page on mcstats.live.\n# Saved changes are picked up within a few seconds; no restart needed. Updating the mod\n# keeps this file as it is.\n\n# This server's key, from the dashboard's setup page (/new, \"Connect the mod\"). It starts with mcs_\n# and is shown once; making a new one there stops the old one at once.\ntoken=\n\n# Also log joins, leaves, deaths and advancements.\nsystem_messages=true\n\n# Web chat: people on your server's mcstats page can send messages into the game, where they\n# show as \"[Web] Name: message\". Who may send is set on the page's Admin tab, under Roles.\n# true = on, false = off. Liveview works either way.\nweb_chat=true\n\n# Liveview: admins can watch the world in 3D from the page's Liveview tab.\n# Nobody can watch until an operator runs /liveview key viewer in game and an admin\n# types that key into the Liveview tab. true = on, false = off.\nliveview=true\n\n# Liveview controls: admins who also enter the control key (/liveview key control) can run\n# console commands and move items in chests from the website. Give that key only to people\n# you'd make an operator. true = on, false = off (watching still works).\nliveview_control=true\n\n# How much of the world a viewer is sent: chunks around the camera (2-12), chunks kept ready around\n# each player (0-4), and how far from a player or camera mobs are sent, in blocks (0-128).\nliveview_camera_chunks=8\nliveview_player_chunks=2\nliveview_entity_blocks=64\n\n# A Minecraft client jar to read the game's textures from. Leave blank to download the official one\n# for this version from Mojang the first time someone watches (kept in mcstats-liveview-cache, next to this file).\nliveview_client_jar=\n\n# Where custom items' and armor's looks come from (2.5.0): the resource pack players get, so the 3D model on\n# the dashboard shows them as players see them. Leave blank to use server.properties' resource-pack (plus\n# Nexo's, Oraxen's or ItemsAdder's generated pack on Paper). Otherwise a pack's https:// address or its path\n# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.\nresource_pack=\n\n# Updates (2.14.0): when a newer mcstats is out, download it and put it in place of this jar (the old one is\n# kept beside it as a .jar.old file until the next start). The new version starts with the next restart;\n# nothing restarts by itself. Turn it off if something else manages your mods folder, such as a panel or\n# script that puts back the jars it knows. true = on, false = off. A file without this line has it on.\nauto_update=true\n",
+  "config_template": "# mcstats: sends this server's chat and stats to its page on mcstats.live.\n# Saved changes are picked up within a few seconds; no restart needed. Updating the mod\n# keeps this file as it is.\n\n# This server's key, from the dashboard's setup page (/new, \"Connect the mod\"). It starts with mcs_\n# and is shown once; making a new one there stops the old one at once.\ntoken=\n\n# Also log joins, leaves, deaths and advancements.\nsystem_messages=true\n\n# Web chat: people on your server's mcstats page can send messages into the game, where they\n# show as \"[Web] Name: message\". Who may send is set on the page's Admin tab, under Roles.\n# true = on, false = off. Liveview works either way.\nweb_chat=true\n\n# Liveview: admins can watch the world in 3D from the page's Liveview tab.\n# Nobody can watch until an operator runs /liveview key viewer in game and an admin\n# types that key into the Liveview tab. true = on, false = off.\nliveview=true\n\n# Liveview controls: admins who also enter the control key (/liveview key control) can run\n# console commands and move items in chests from the website. Give that key only to people\n# you'd make an operator. true = on, false = off (watching still works).\nliveview_control=true\n\n# How much of the world a viewer is sent: chunks around the camera (2-12), chunks kept ready around\n# each player (0-4), and how far from a player or camera mobs are sent, in blocks (0-128).\nliveview_camera_chunks=8\nliveview_player_chunks=2\nliveview_entity_blocks=64\n\n# A Minecraft client jar to read the game's textures from. Leave blank to download the official one\n# for this version from Mojang the first time someone watches (kept in mcstats-liveview-cache, next to this file).\nliveview_client_jar=\n\n# Where custom items' and armor's looks come from (2.5.0): the resource pack players get, so the 3D model on\n# the dashboard shows them as players see them. Leave blank to use server.properties' resource-pack (plus\n# Nexo's, Oraxen's or ItemsAdder's generated pack on Paper). Otherwise a pack's https:// address or its path\n# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.\nresource_pack=\n\n# Updates (2.14.0): when a newer mcstats is out, download it and put it in place of this jar (the old one is\n# kept beside it as a .jar.old file until the next start). Turn it off if something else manages your mods\n# folder, such as a panel or script that puts back the jars it knows. true = on, false = off. A file without\n# this line has it on.\nauto_update=true\n\n# Start a downloaded update at once, while the server runs (2.15.0). Players stay on; Liveview viewers and the\n# website's connection reconnect. An update that changes how mcstats hooks into the game itself still needs a\n# restart. true = on, false = wait for the next restart. A file without this line has it on.\nupdate_without_restart=true\n\n# For an update that needs a restart: restart the server for it once nobody has been on for 5 minutes\n# (when_empty), or leave the restart to you (off). Only use when_empty if something starts the server again\n# after it stops: your host's automatic restart, a loop in the start script, Docker's restart policy, or\n# Paper's restart-script in spigot.yml. Otherwise the server stays stopped.\nauto_restart=off\n",
   "default_url": "https://mcstats.live/api/ingest/chat",
   "releases": [
+    {
+      "version": "2.15.0",
+      "date": "2026-12-09",
+      "urgent": false,
+      "urgent_why": null,
+      "summary": null,
+      "changes": [
+        {
+          "section": "Added",
+          "items": [
+            {
+              "title": "Updates start without a restart",
+              "text": "Once the mod has downloaded a newer version, it starts it straight away while the server runs: players stay on, and the website's connection and any Liveview viewers reconnect within a few seconds. Operators online see \"Now running …\". The few updates that change how mcstats hooks into the game itself still need a restart, and the dashboard says so. Set update_without_restart=false in mcstats-chat.properties to keep every update for the next restart instead."
+            },
+            {
+              "title": "auto_restart=when_empty",
+              "text": "For an update that needs a restart, the mod can restart the server itself once nobody has been on for 5 minutes. Only turn this on if something starts your server again after it stops (your host's automatic restart, a restart loop in your start script, Docker's restart policy, or Paper's restart-script); otherwise the server stays off. It's off unless you add the line."
+            }
+          ]
+        },
+        {
+          "section": "Changed",
+          "items": [
+            {
+              "title": null,
+              "text": "Going from 2.14.0 to 2.15.0 still takes one restart, as 2.14.0 can't start a new version while it runs. After that, updates start by themselves."
+            }
+          ]
+        }
+      ]
+    },
     {
       "version": "2.14.0",
       "date": "2026-12-09",

@@ -3,14 +3,10 @@ package dev.mcserverstats.fabric;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-import dev.mcserverstats.chatlog.ChatLogMod;
-import dev.mcserverstats.compat.Platform;
-import dev.mcserverstats.liveview.LiveviewMod;
-import dev.mcserverstats.liveview.LogOnce;
-import dev.mcserverstats.liveview.mc.ActionHooks;
-import dev.mcserverstats.liveview.mc.AssetEnvironment;
+import dev.mcserverstats.shell.Shell;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -31,9 +27,10 @@ import net.minecraft.network.chat.ChatType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 
-// The Fabric mod: hands Fabric API's events to the shared code (ChatLogMod, and Liveview through it). The rest
-// of what's Fabric-only is the four mixins (chatlog.mixin, liveview.mc.mixin), which call ChatLogMod's and
-// Liveview's static hooks themselves.
+// The Fabric mod: hands Fabric API's events to the running mcstats (Shell.core(): the chat log and Liveview). The
+// rest of what's Fabric-only is the four mixins (chatlog.mixin, liveview.mc.mixin), which call it the same way. Each
+// event asks Shell.core() when it comes, never keeping one, so a newer core that takes over while the server runs
+// (2.15.0, Shell.live) gets them from then on. This is part of the shell, so it never names one of the core's classes.
 public final class FabricEntry implements DedicatedServerModInitializer {
 	// Mods whose files aren't textures Liveview should pack.
 	private static final Set<String> SKIP = Set.of("minecraft", "java", "fabricloader", "liveview", "mixinextras");
@@ -45,34 +42,30 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 				.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
 		String minecraft = FabricLoader.getInstance().getModContainer("minecraft")
 				.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("unknown");
-		Platform.set("Fabric", "config/", "mods/");
-		Platform.jar(ownJar());
-		AssetEnvironment.set(minecraft.equals("unknown") ? null : minecraft, FabricEntry::modRoots);
-
-		ChatLogMod mod = new ChatLogMod(dir, version, minecraft);
-		LiveviewMod liveview = mod.liveview();
-		ActionHooks actions = liveview.actions();
+		Shell.platform("Fabric", "config/", "mods/", dir, version, minecraft, ownJar());
+		Shell.modRoots(FabricEntry::modRoots);
+		Shell.start();
 
 		// Liveview's action feed first, then the chat log's own: the order they've always been registered in.
-		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> actions.blockBroken(level, player, pos, state));
-		ServerLivingEntityEvents.AFTER_DEATH.register(actions::died);
+		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> Shell.core().liveBlockBroken(level, player, pos, state));
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> Shell.core().liveDied(entity, source));
 		//#if MC >= 1.21.5
-		ServerPlayerEvents.JOIN.register(actions::joined);
-		ServerPlayerEvents.LEAVE.register(actions::left);
+		ServerPlayerEvents.JOIN.register(player -> Shell.core().liveJoined(player));
+		ServerPlayerEvents.LEAVE.register(player -> Shell.core().liveLeft(player));
 		//#else
 		//$$ // Fabric API for these versions has no player join and leave events; the connection's are the same moments
-		//$$ ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> actions.joined(handler.player));
-		//$$ ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> actions.left(handler.player));
+		//$$ ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> Shell.core().liveJoined(handler.player));
+		//$$ ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> Shell.core().liveLeft(handler.player));
 		//#endif
-		ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> actions.gameMessage(message, overlay));
-		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> actions.chat(message, sender, params));
-		ServerMessageEvents.COMMAND_MESSAGE.register((message, source, params) -> actions.commandMessage(message, source.getPlayer(), params));
+		ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> Shell.core().liveGameMessage(message, overlay));
+		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> Shell.core().liveChat(message, sender, params));
+		ServerMessageEvents.COMMAND_MESSAGE.register((message, source, params) -> Shell.core().liveCommandMessage(message, source.getPlayer(), params));
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-			actions.attacked(player, level, entity);
+			Shell.core().liveAttacked(player, level, entity);
 			return InteractionResult.PASS;
 		});
 		UseItemCallback.EVENT.register((player, level, hand) -> {
-			actions.usedItem(player, level, hand);
+			Shell.core().liveUsedItem(player, level, hand);
 			//#if MC >= 1.21.2
 			return InteractionResult.PASS;
 			//#else
@@ -80,23 +73,23 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 			//#endif
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-			actions.usedBlock(player, level, hit);
+			Shell.core().liveUsedBlock(player, level, hit);
 			return InteractionResult.PASS;
 		});
 
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> mod.registerCommands(dispatcher));
-		ServerLifecycleEvents.SERVER_STARTING.register(mod::starting);
-		ServerLifecycleEvents.SERVER_STARTED.register(mod::started);
-		ServerLifecycleEvents.SERVER_STOPPING.register(mod::stopping);
-		ServerLifecycleEvents.SERVER_STOPPED.register(mod::stopped);
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> Shell.registerCommands(dispatcher));
+		ServerLifecycleEvents.SERVER_STARTING.register(s -> Shell.core().starting(s));
+		ServerLifecycleEvents.SERVER_STARTED.register(s -> Shell.core().started(s));
+		ServerLifecycleEvents.SERVER_STOPPING.register(s -> Shell.core().stopping(s));
+		ServerLifecycleEvents.SERVER_STOPPED.register(s -> Shell.core().stopped(s));
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
-			if (success) mod.dataPacksReloaded(server);
+			if (success) Shell.core().dataPacksReloaded(server);
 		});
-		ServerTickEvents.END_SERVER_TICK.register(mod::tick);
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> mod.joined(handler.player));
+		ServerTickEvents.END_SERVER_TICK.register(s -> Shell.core().tick(s));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> Shell.core().joined(handler.player));
 
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) ->
-				mod.chat(sender, params.name(), message.decoratedContent().getString()));
+				Shell.core().chat(sender, params.name(), message.decoratedContent().getString()));
 		// /say and /me. Other command messages (like /teammsg) only go to some players, so they're skipped.
 		ServerMessageEvents.COMMAND_MESSAGE.register((message, source, params) -> {
 			//#if MC >= 1.20.5
@@ -109,9 +102,9 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 			//#endif
 			if (kind == null) return;
 			ServerPlayer player = source.getPlayer();
-			mod.sayCommand(kind, player, source.getTextName(), params.name(), message.decoratedContent().getString());
+			Shell.core().sayCommand(kind, player, source.getTextName(), params.name(), message.decoratedContent().getString());
 		});
-		ServerMessageEvents.GAME_MESSAGE.register(mod::gameMessage);
+		ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> Shell.core().gameMessage(server, message, overlay));
 	}
 
 	/**
@@ -128,13 +121,13 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 			List<Path> paths = c.getOrigin().getPaths();
 			return paths.size() == 1 ? paths.get(0) : null;
 		} catch (Throwable t) {
-			ChatLogMod.LOG.debug("Couldn't tell which jar mcstats was loaded from", t);
+			Shell.LOG.debug("Couldn't tell which jar mcstats was loaded from", t);
 			return null;
 		}
 	}
 
-	private static List<AssetEnvironment.ModRoot> modRoots() {
-		List<AssetEnvironment.ModRoot> roots = new ArrayList<>();
+	private static List<Map.Entry<String, Path>> modRoots() {
+		List<Map.Entry<String, Path>> roots = new ArrayList<>();
 		try {
 			for (ModContainer container : FabricLoader.getInstance().getAllMods()) {
 				String id = container.getMetadata().getId();
@@ -142,11 +135,11 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 					continue;
 				}
 				for (Path root : container.getRootPaths()) {
-					roots.add(new AssetEnvironment.ModRoot(id, root));
+					roots.add(Map.entry(id, root));
 				}
 			}
 		} catch (Throwable thrown) {
-			LogOnce.warn("mod-roots", "Liveview could not list mod jars; only vanilla assets will load", thrown);
+			Shell.warnOnce("mod-roots", "Liveview could not list mod jars; only vanilla assets will load", thrown);
 		}
 		return roots;
 	}

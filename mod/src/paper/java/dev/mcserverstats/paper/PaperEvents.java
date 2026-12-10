@@ -11,10 +11,7 @@ import java.util.regex.Pattern;
 
 import com.destroystokyo.paper.event.block.BlockDestroyEvent;
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
-import dev.mcserverstats.chatlog.ChatLogMod;
-import dev.mcserverstats.liveview.LogOnce;
-import dev.mcserverstats.liveview.mc.ActionHooks;
-import dev.mcserverstats.liveview.mc.ParticleTap;
+import dev.mcserverstats.shell.Shell;
 import io.papermc.paper.adventure.PaperAdventure;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
@@ -83,15 +80,11 @@ final class PaperEvents implements Listener {
 	private static final Pattern SAY = Pattern.compile("(?is)/?(?:minecraft:)?(say|me)\\s+(\\S.*)");
 
 	private final PaperPlugin plugin;
-	private final ChatLogMod mod;
-	private final ActionHooks actions;
 	private final NetworkTap tap;
 	private final MinecraftServer server = MinecraftServer.getServer();
 
-	PaperEvents(PaperPlugin plugin, ChatLogMod mod, NetworkTap tap) {
+	PaperEvents(PaperPlugin plugin, NetworkTap tap) {
 		this.plugin = plugin;
-		this.mod = mod;
-		this.actions = mod.liveview().actions();
 		this.tap = tap;
 	}
 
@@ -118,22 +111,22 @@ final class PaperEvents implements Listener {
 	public void tick(ServerTickEndEvent e) {
 		if (!plugin.isStarted()) return;
 		try {
-			boolean watched = mod.liveview().watched();
+			boolean watched = Shell.core().liveWatched();
 			tap.watching(watched);
 			tick = e.getTickNumber();
 			if (watched) poofs();
 			else poofs.clear();
 			tap.endTick(server);
 		} catch (Throwable thrown) {
-			LogOnce.warn("paper-tick", "mcstats failed a Paper tick check", thrown);
+			Shell.warnOnce("paper-tick", "mcstats failed a Paper tick check", thrown);
 		}
-		mod.tick(server);
+		Shell.core().tick(server);
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void reloaded(ServerResourcesReloadedEvent e) {
 		if (!plugin.isStarted()) return;
-		mod.dataPacksReloaded(server);
+		Shell.core().dataPacksReloaded(server);
 		if (plugin.vanillaCommands) plugin.vanillaCommands(server);
 		plugin.whisperSuggestions(server);
 	}
@@ -144,15 +137,15 @@ final class PaperEvents implements Listener {
 	public void join(PlayerJoinEvent e) {
 		ServerPlayer p = handle(e.getPlayer());
 		tap.attach(p);
-		actions.joined(p);
+		Shell.core().liveJoined(p);
 		announce(e.joinMessage(), "join", p);
-		mod.joined(p);
+		Shell.core().joined(p);
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void quit(PlayerQuitEvent e) {
 		ServerPlayer p = handle(e.getPlayer());
-		actions.left(p);
+		Shell.core().liveLeft(p);
 		announce(e.quitMessage(), "leave", p);
 	}
 
@@ -162,17 +155,17 @@ final class PaperEvents implements Listener {
 		try {
 			//#if MC >= 1.20.5
 			try {
-				if (e.getDamageSource() instanceof CraftDamageSource source) actions.died(p, source.getHandle());
+				if (e.getDamageSource() instanceof CraftDamageSource source) Shell.core().liveDied(p, source.getHandle());
 			} catch (LinkageError olderPaper) {
 				// Paper 1.20.5, which the 1.20.6 jar also runs on: the game's last damage source is what killed them
-				if (p.getLastDamageSource() != null) actions.died(p, p.getLastDamageSource());
+				if (p.getLastDamageSource() != null) Shell.core().liveDied(p, p.getLastDamageSource());
 			}
 			//#else
 			//$$ // before 1.20.5 Bukkit's death event had no damage source: the game's last one is what killed them
-			//$$ if (p.getLastDamageSource() != null) actions.died(p, p.getLastDamageSource());
+			//$$ if (p.getLastDamageSource() != null) Shell.core().liveDied(p, p.getLastDamageSource());
 			//#endif
 		} catch (Throwable thrown) {
-			LogOnce.warn("paper-death", "Liveview could not read a death", thrown);
+			Shell.warnOnce("paper-death", "Liveview could not read a death", thrown);
 		}
 		// the game only says a death to everyone with showDeathMessages on
 		Boolean shown = e.getPlayer().getWorld().getGameRuleValue(GameRule.SHOW_DEATH_MESSAGES);
@@ -190,10 +183,10 @@ final class PaperEvents implements Listener {
 		try {
 			Component m = vanilla(message);
 			if (m.getString().isBlank()) return;
-			actions.gameMessage(m, false);
-			mod.announced(server, m, kind, about);
+			Shell.core().liveGameMessage(m, false);
+			Shell.core().announced(server, m, kind, about);
 		} catch (RuntimeException ex) {
-			ChatLogMod.LOG.error("Couldn't log a {} message", kind, ex);
+			Shell.LOG.error("Couldn't log a {} message", kind, ex);
 		}
 	}
 
@@ -207,8 +200,8 @@ final class PaperEvents implements Listener {
 			if (!plugin.isStarted() || !sender.isOnline()) return;
 			ServerPlayer p = handle(sender);
 			Component name = p.getDisplayName();
-			actions.chatLine(p, text, Component.translatable("chat.type.text", name, Component.literal(text)));
-			mod.chat(p, name, text);
+			Shell.core().liveChatLine(p, text, Component.translatable("chat.type.text", name, Component.literal(text)));
+			Shell.core().chat(p, name, text);
 		};
 		// chat arrives on its own thread; everything else here runs on the server's
 		if (e.isAsynchronous()) server.execute(log);
@@ -221,9 +214,9 @@ final class PaperEvents implements Listener {
 	public void whisper(PlayerCommandPreprocessEvent e) {
 		try {
 			ServerPlayer p = handle(e.getPlayer());
-			if (ChatLogMod.whisperToWeb(p.createCommandSourceStack(), e.getMessage())) e.setCancelled(true);
+			if (Shell.core().whisperToWeb(p.createCommandSourceStack(), e.getMessage())) e.setCancelled(true);
 		} catch (RuntimeException ex) {
-			ChatLogMod.LOG.error("Couldn't check a whisper for the website", ex);
+			Shell.LOG.error("Couldn't check a whisper for the website", ex);
 		}
 	}
 
@@ -255,14 +248,14 @@ final class PaperEvents implements Listener {
 			if (sender instanceof Player player) {
 				ServerPlayer p = handle(player);
 				Component name = p.getDisplayName();
-				actions.chatLine(p, text, Component.translatable(kind.equals("emote") ? "chat.type.emote" : "chat.type.announcement", name, Component.literal(text)));
-				mod.sayCommand(kind, p, p.getScoreboardName(), name, text);
+				Shell.core().liveChatLine(p, text, Component.translatable(kind.equals("emote") ? "chat.type.emote" : "chat.type.announcement", name, Component.literal(text)));
+				Shell.core().sayCommand(kind, p, p.getScoreboardName(), name, text);
 			} else {
 				String who = sender instanceof BlockCommandSender ? sender.getName() : "Server";
-				mod.sayCommand(kind, null, who, Component.literal(who), text);
+				Shell.core().sayCommand(kind, null, who, Component.literal(who), text);
 			}
 		} catch (RuntimeException ex) {
-			ChatLogMod.LOG.error("Couldn't log a /{}", m.group(1), ex);
+			Shell.LOG.error("Couldn't log a /{}", m.group(1), ex);
 		}
 	}
 
@@ -274,16 +267,16 @@ final class PaperEvents implements Listener {
 		ServerLevel level = ((CraftWorld) block.getWorld()).getHandle();
 		BlockPos pos = block.getPosition();
 		BlockState state = level.getBlockState(pos);
-		actions.blockBroken(level, handle(e.getPlayer()), pos, state);
+		Shell.core().liveBlockBroken(level, handle(e.getPlayer()), pos, state);
 		// the block-break effect the game shows (levelEvent 2001 on Fabric)
-		ParticleTap.onLevelEvent(level, 2001, pos, Block.getId(state));
+		Shell.core().levelEvent(level, 2001, pos, Block.getId(state));
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void attack(PrePlayerAttackEntityEvent e) {
 		if (!e.willAttack()) return;
 		ServerPlayer p = handle(e.getPlayer());
-		actions.attacked(p, p.level(), ((CraftEntity) e.getAttacked()).getHandle());
+		Shell.core().liveAttacked(p, p.level(), ((CraftEntity) e.getAttacked()).getHandle());
 	}
 
 	// Paper marks a right-click in the air as cancelled from the start (there's no block to use), so this one
@@ -293,11 +286,11 @@ final class PaperEvents implements Listener {
 		ServerPlayer p = handle(e.getPlayer());
 		InteractionHand hand = e.getHand() == EquipmentSlot.OFF_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
 		if (e.getAction() == Action.RIGHT_CLICK_AIR && e.useItemInHand() != Event.Result.DENY) {
-			actions.usedItem(p, p.level(), hand);
+			Shell.core().liveUsedItem(p, p.level(), hand);
 		} else if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && e.useInteractedBlock() != Event.Result.DENY) {
 			BlockPos pos = ((CraftBlock) e.getClickedBlock()).getPosition();
 			Direction face = direction(e.getBlockFace());
-			actions.usedBlock(p, p.level(), new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false));
+			Shell.core().liveUsedBlock(p, p.level(), new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false));
 		}
 	}
 
@@ -319,7 +312,7 @@ final class PaperEvents implements Listener {
 	public void blockDestroy(BlockDestroyEvent e) {
 		if (!e.playEffect()) return;
 		CraftBlock block = (CraftBlock) e.getBlock();
-		ParticleTap.onLevelEvent(((CraftWorld) block.getWorld()).getHandle(), 2001, block.getPosition(),
+		Shell.core().levelEvent(((CraftWorld) block.getWorld()).getHandle(), 2001, block.getPosition(),
 				//#if MC >= 1.20.3
 				Block.getId(((CraftBlockData) e.getEffectBlock()).getState()));
 				//#else
@@ -358,7 +351,7 @@ final class PaperEvents implements Listener {
 
 	// breaks: whether it broke blocks (before 1.21, whether it had any to break)
 	private static void explosion(org.bukkit.Location at, float power, boolean breaks) {
-		ParticleTap.onExplosion(((CraftWorld) at.getWorld()).getHandle(), at.getX(), at.getY(), at.getZ(), power, breaks);
+		Shell.core().explosion(((CraftWorld) at.getWorld()).getHandle(), at.getX(), at.getY(), at.getZ(), power, breaks);
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -366,7 +359,7 @@ final class PaperEvents implements Listener {
 		// a snowball or egg breaking into bits (entity event 3 on Fabric)
 		if (!(e.getEntity() instanceof Snowball) && !(e.getEntity() instanceof Egg)) return;
 		net.minecraft.world.entity.Entity entity = ((CraftEntity) e.getEntity()).getHandle();
-		if (entity.level() instanceof ServerLevel level) ParticleTap.onEntityEvent(level, entity, (byte) 3);
+		if (entity.level() instanceof ServerLevel level) Shell.core().entityEvent(level, entity, (byte) 3);
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -387,12 +380,12 @@ final class PaperEvents implements Listener {
 			net.minecraft.world.entity.Entity entity = ((CraftEntity) potion).getHandle();
 			// the potion's color, read off the thrown item the same way on every version
 			int color = entity instanceof net.minecraft.world.entity.projectile.ItemSupplier item
-					? dev.mcserverstats.compat.ItemData.potionColor(item.getItem()) : -1;
+					? Shell.core().potionColor(item.getItem()) : -1;
 			if (entity.level() instanceof ServerLevel level) {
-				ParticleTap.onLevelEvent(level, instant ? 2007 : 2002, entity.blockPosition(), color == -1 ? 0x385DC6 : color);
+				Shell.core().levelEvent(level, instant ? 2007 : 2002, entity.blockPosition(), color == -1 ? 0x385DC6 : color);
 			}
 		} catch (RuntimeException ex) {
-			LogOnce.warn("paper-potion", "Liveview could not read a splash potion", ex);
+			Shell.warnOnce("paper-potion", "Liveview could not read a splash potion", ex);
 		}
 	}
 
@@ -405,7 +398,7 @@ final class PaperEvents implements Listener {
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void entityDeath(EntityDeathEvent e) {
-		if (e.getEntity() instanceof Player || !mod.liveview().watched() || poofs.size() > 256) return;
+		if (e.getEntity() instanceof Player || !Shell.core().liveWatched() || poofs.size() > 256) return;
 		poofs.add(new Poof(((CraftEntity) e.getEntity()).getHandle(), tick + 20));
 	}
 
@@ -415,7 +408,7 @@ final class PaperEvents implements Listener {
 			Poof p = it.next();
 			if (p.at() > now && !p.entity().isRemoved()) continue;
 			it.remove();
-			if (p.entity().level() instanceof ServerLevel level) ParticleTap.onEntityEvent(level, p.entity(), (byte) 60);
+			if (p.entity().level() instanceof ServerLevel level) Shell.core().entityEvent(level, p.entity(), (byte) 60);
 		}
 	}
 }

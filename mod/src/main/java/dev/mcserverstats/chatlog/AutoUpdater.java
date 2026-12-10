@@ -19,7 +19,9 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,7 +44,12 @@ import com.google.gson.JsonObject;
 // the dashboard and operators are told to swap them while the server is stopped.
 //
 // auto_update=false in the config file turns it off. What happens is told to the dashboard
-// ({"type":"update_state","state","version","error"?}, src/link.js) so Admin → Mod and commands can say it.
+// ({"type":"update_state","state","version","error"?,"note"?,"restart"?}, src/link.js) so Admin → Mod and commands
+// can say it.
+//
+// From 2.15.0, once the jar is in place, `ready` (ChatLogMod.updateReady) has its core take over at once (Shell.live)
+// or says why it waits for a restart. The jar in the folder and the version waiting are the shell's to keep
+// (Shell.jar, Shell.staged), so a core that takes over, or a fresh one after a failed take-over, knows them.
 final class AutoUpdater {
 	// the mod's logger, by name rather than ChatLogMod.LOG, so this needs nothing of the game's (and can be tried alone)
 	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("mcstats-chat");
@@ -56,25 +63,33 @@ final class AutoUpdater {
 	// after a failed try, the next offer (each reconnect brings one) waits this long
 	private static final long RETRY_MS = 60L * 60 * 1000;
 
-	// What the dashboard is told: { state, version, error }. state is one of "off", "downloading", "staged",
-	// "failed", "manual" (src/link.js AUTO_STATES).
-	record State(String state, String version, String error) {
+	// What the dashboard is told: { state, version, error, note, restart }. state is one of "off", "downloading",
+	// "staged" (in place, waiting for a restart), "live" (taking over now), "failed", "manual" (src/link.js
+	// AUTO_STATES). note: why a staged one waits for a restart; restart: "when_empty" when it restarts by itself.
+	record State(String state, String version, String error, String note, String restart) {
+		State(String state, String version, String error) {
+			this(state, version, error, null, null);
+		}
+
 		JsonObject json() {
 			JsonObject o = new JsonObject();
 			o.addProperty("type", "update_state");
 			o.addProperty("state", state);
 			if (version != null) o.addProperty("version", version);
 			if (error != null) o.addProperty("error", error);
+			if (note != null) o.addProperty("note", note);
+			if (restart != null) o.addProperty("restart", restart);
 			return o;
 		}
 	}
 
-	private final Path jar; // this mod's jar, or null when it can't be told (Platform.jar)
+	private final Supplier<Path> jar; // the mcstats jar in the mods folder now, or null when it can't be told (Shell.jar)
 	private final String version; // this mod's version
 	private final String agent;
 	private final Supplier<Config> config;
+	private final BiConsumer<String, Path> placed; // a newer jar is in place (Shell.staged)
 	private final Consumer<State> report; // sent up the web chat connection, when it's open
-	private final Consumer<String> ready; // a new version is in place: tell the log and the operators
+	private final Function<String, State> ready; // a new version is in place: start it now or say why not (ChatLogMod.updateReady)
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
 			.followRedirects(HttpClient.Redirect.NEVER).build();
 	private final ExecutorService exec = Executors.newSingleThreadExecutor(r -> {
@@ -84,18 +99,25 @@ final class AutoUpdater {
 	});
 
 	private volatile String staged; // the version put in place of this one, waiting for the restart
+	private volatile State stagedState; // what was said about it
 	private volatile String trying; // the version being downloaded now
 	private volatile State last; // how the last try ended, while it waits to try again
 	private volatile long lastAt;
 
-	AutoUpdater(Path jar, String version, String agent, Supplier<Config> config, Consumer<State> report, Consumer<String> ready) {
-		this.jar = jar;
+	// staged: a newer version already in place (Shell.staged), as when this core took over from one that put it there.
+	// tidy: whether to clear what earlier updates left in the jar's folder, which only the core the server started
+	// with does (one that took over later would remove the jar the shell is still reading).
+	AutoUpdater(String version, String agent, Supplier<Config> config, Supplier<Path> jar, String staged, boolean tidy,
+			BiConsumer<String, Path> placed, Consumer<State> report, Function<String, State> ready) {
 		this.version = version;
 		this.agent = agent;
 		this.config = config;
+		this.jar = jar;
+		this.placed = placed;
 		this.report = report;
 		this.ready = ready;
-		tidy();
+		if (staged != null && newer(staged, version) == 1) this.staged = staged;
+		if (tidy) tidy();
 	}
 
 	// The version waiting for the next restart, or null.
@@ -118,10 +140,11 @@ final class AutoUpdater {
 			return;
 		}
 		if (v.equals(staged)) {
-			report.accept(new State("staged", v, null));
+			State st = stagedState;
+			report.accept(st != null ? st : new State("staged", v, null));
 			return;
 		}
-		if (jar == null) {
+		if (jar.get() == null) {
 			report.accept(new State("manual", v, "it couldn't tell which jar file it was loaded from"));
 			return;
 		}
@@ -150,25 +173,37 @@ final class AutoUpdater {
 
 	private void run(String v, URI url, String name, String sha, long size) {
 		State end;
+		Path target = null;
 		try {
-			end = install(v, url, name, sha, size);
+			Path from = jar.get();
+			end = install(from, v, url, name, sha, size);
+			if (end.state().equals("staged")) target = from.getParent().resolve(name);
 		} catch (Exception e) {
 			LOG.warn("Couldn't update mcstats to {}: {}", v, e.getMessage());
 			end = new State("failed", v, plain(e));
 		}
-		if (end.state().equals("staged")) {
-			staged = v;
-			last = null;
-		} else {
+		trying = null;
+		if (target == null) {
 			last = end;
 			lastAt = System.currentTimeMillis();
+			report.accept(end);
+			return;
 		}
-		trying = null;
-		report.accept(end);
-		if (end.state().equals("staged")) ready.accept(v);
+		staged = v;
+		last = null;
+		placed.accept(v, target);
+		State next;
+		try {
+			next = ready.apply(v);
+		} catch (RuntimeException e) {
+			LOG.warn("Couldn't start mcstats {} without a restart", v, e);
+			next = new State("staged", v, null, "it couldn't start it without a restart", null);
+		}
+		if (next.state().equals("staged")) stagedState = next;
+		report.accept(next);
 	}
 
-	private State install(String v, URI url, String name, String sha, long size) throws IOException, InterruptedException {
+	private State install(Path jar, String v, URI url, String name, String sha, long size) throws IOException, InterruptedException {
 		Path folder = jar.getParent();
 		Path target = folder.resolve(name);
 		if (target.equals(jar)) return new State("failed", v, "the new jar has the same name as the one running");
@@ -203,8 +238,7 @@ final class AutoUpdater {
 					throw e;
 				}
 			}
-			LOG.info("mcstats {} is downloaded and in place of {} (kept as {} until the next start). It starts with the next restart.",
-					v, jar.getFileName(), old.getFileName());
+			LOG.info("mcstats {} is downloaded and in place of {} (kept as {} until the next start)", v, jar.getFileName(), old.getFileName());
 			return new State("staged", v, null);
 		} finally {
 			Files.deleteIfExists(part);
@@ -242,6 +276,7 @@ final class AutoUpdater {
 	// At start: removes what an earlier update left in the jar's folder (the jar it replaced, a download cut short),
 	// and warns about another mcstats jar there, which would be loaded too.
 	private void tidy() {
+		Path jar = this.jar.get();
 		if (jar == null) return;
 		try (DirectoryStream<Path> files = Files.newDirectoryStream(jar.getParent())) {
 			for (Path f : files) {

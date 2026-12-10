@@ -39,7 +39,7 @@ import { ADMIN_SENDER, deliverWhisper, parseCommand } from './whisper.js';
 import { editionFromAgent, modUpdateMessage } from './modupdate.js';
 
 // What the mod may say about updating itself (mod 2.14.0): see the 'update_state' message below.
-const AUTO_STATES = ['off', 'downloading', 'staged', 'failed', 'manual'];
+const AUTO_STATES = ['off', 'downloading', 'staged', 'live', 'failed', 'manual'];
 import { uploadOrigin } from './site.js';
 import { accountRequest, connectedPlayer, pendingFor } from './connect.js';
 import { notePlayer, playerOfEmail } from './picture.js';
@@ -551,11 +551,11 @@ export class ServerLink extends DurableObject {
         // 'fabric' (the mod), 'paper' (the plugin) or 'forge' (the Forge mod), as it last said when it connected; null
         // when it hasn't said since the edition began to be kept reliably (src/admin.js modEdition then asks the ping)
         edition: a.edition ?? (await this.ctx.storage.get('edition_said')) ?? null,
-        // how its update of itself is going (mod 2.14.0): { state, version, error, at }, for the version it runs only
+        // how its update of itself is going (mod 2.14.0): { state, version, error, note, restart, at }, for the version it runs only
         auto_update: await (async () => {
           const u = await this.ctx.storage.get('auto_update');
           const runs = a.version ?? (await this.ctx.storage.get('version')) ?? null;
-          return u && u.from && u.from === runs ? { state: u.state, version: u.version, error: u.error, at: u.at } : null;
+          return u && u.from && u.from === runs ? { state: u.state, version: u.version, error: u.error, note: u.note ?? null, restart: u.restart ?? null, at: u.at } : null;
         })(),
         // what the mod said about Liveview: { enabled, control, viewer_key, control_key, access: { email: 'viewer' | 'control' } }
         liveview: a.live ? { ...a.live, access: await this.liveAccess() } : null,
@@ -651,15 +651,19 @@ export class ServerLink extends DurableObject {
       await this.ctx.storage.put('liveview_access', access);
     }
     // How the mod's update of itself went (mod 2.14.0, its AutoUpdater), after each { type: 'update' } it's sent:
-    // { state: 'off' (auto_update=false) | 'downloading' | 'staged' (in place, starts at the next restart) | 'failed'
-    // | 'manual' (it can't replace its own jar here), version (the one it's updating to), error? }. Kept with the
-    // version the mod runs, so it's forgotten once a different version connects (the restart that starts the new one).
+    // { state: 'off' (auto_update=false) | 'downloading' | 'staged' (in place, starts at the next restart) | 'live'
+    // (2.15.0: starting now, without a restart) | 'failed' | 'manual' (it can't replace its own jar here), version
+    // (the one it's updating to), error?, note? (2.15.0: why a staged one waits for a restart), restart? ('when_empty':
+    // it restarts the server itself once nobody's on) }. Kept with the version the mod runs, so it's forgotten once a
+    // different version connects (the restart, or the take-over, that starts the new one).
     if (m?.type === 'update_state' && AUTO_STATES.includes(m.state)) {
       const a = ws.deserializeAttachment() || {};
       const state = {
         state: m.state,
         version: typeof m.version === 'string' && /^\d+\.\d+\.\d+$/.test(m.version) ? m.version : null,
         error: typeof m.error === 'string' ? cleanWebText(m.error).slice(0, 300) || null : null,
+        note: typeof m.note === 'string' ? cleanWebText(m.note).slice(0, 300) || null : null,
+        restart: m.restart === 'when_empty' ? 'when_empty' : null,
         from: a.version ?? null, at: Date.now(),
       };
       const was = await this.ctx.storage.get('auto_update');
@@ -668,7 +672,9 @@ export class ServerLink extends DurableObject {
         this.note({
           off: 'updating itself is off (auto_update=false)',
           downloading: `downloading ${state.version ?? 'the newer mod'} to update itself`,
-          staged: `${state.version ?? 'the newer mod'} is downloaded and in place; it starts with the next restart`,
+          staged: `${state.version ?? 'the newer mod'} is downloaded and in place; it starts with the next restart`
+            + `${state.note ? ` (${state.note})` : ''}${state.restart ? ', which it does by itself once nobody is on' : ''}`,
+          live: `starting ${state.version ?? 'the newer mod'} now, without a restart`,
           failed: `couldn't update itself to ${state.version ?? 'the newer mod'}${state.error ? `: ${state.error}` : ''}`,
           manual: `can't update itself${state.error ? `: ${state.error}` : ''}`,
         }[state.state]);

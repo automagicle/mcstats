@@ -111,10 +111,13 @@ The one every 15 minutes goes in the chat log as a server message (2.9.1; before
 saw it (even with `system_messages=false`, from 2.9.2); the one after joining doesn't, since only that player did. The link comes from the dashboard: the web chat connection's greeting says it, and from
 2.7.1 every upload does too (the `X-MCS-Page` response header), so it shows with `web_chat=false` as well.
 
-## Updating itself (2.14.0)
+## Updating itself (2.14.0, without a restart from 2.15.0)
 
-When a newer mcstats is out, the mod downloads it and puts it in place of its own jar, and the new version starts the
-next time the server restarts. The server is never restarted for it, and nothing is reloaded while it runs.
+When a newer mcstats is out, the mod downloads it, puts it in place of its own jar and, from 2.15.0, starts it at once
+while the server runs. Players stay on; the website's connection and any Liveview viewers reconnect. An update that
+can't start that way waits for the next restart, which the mod can do itself once nobody's on.
+
+**Downloading** (2.14.0):
 
 1. Each time the web chat connection opens, a dashboard with a newer release sends `{"type":"update", …}` (2.1.0, the
    in-game notice). From the 2.14.0 dashboard it also has `auto: { version, jar, sha256, size }`: the jar for exactly
@@ -127,16 +130,43 @@ next time the server restarts. The server is never restarted for it, and nothing
    copies, which stops Fabric and Forge from starting at all. Loaders only load `.jar` files, so the `.old` and the
    `.part` are never loaded. On Linux and macOS the running server keeps reading the renamed jar it has open.
 4. The next start removes the `.jar.old`, and warns in the log if another mcstats jar is in the same folder.
-5. It tells the dashboard how it went (`{"type":"update_state","state","version","error"?}`, states `off`,
-   `downloading`, `staged`, `failed`, `manual`), shown under Admin → Mod and commands and in the update notice;
-   operators in game are told "Update ready" instead of being asked to download it.
 
-A failed try (no connection, a wrong hash) is tried again at the next reconnect after an hour. **Windows** won't rename
-a jar that's in use, so there the download is left beside the old jar as `<new jar>.pending` and the owner is told to
-swap them with the server stopped. Updating needs the web chat connection, which is open while web chat or Liveview
-is on. Turn it off with `auto_update=false` in `mcstats-chat.properties` (a file without that line has it on), for
-instance when a panel or script manages the mods folder and would put the old jar back. Mods before 2.14.0 can't do
-this; they have to be updated by hand once more.
+**Starting it without a restart** (2.15.0). The mod is two parts:
+
+- **The shell** stays as the server started it: `dev.mcserverstats.shell` (`Shell`, the `Core` interface,
+  `CoreLoader`, `WhisperSuggestions`), the entry points and event code (`src/fabric`, `src/paper`, `src/forge`) and
+  the mixins (`src/mixin`, `forge.mixin`). It hands every event to `Shell.core()` when it comes and never names one of
+  the core's classes (`node scripts/mod-info.mjs --check`, run by `npm test`, fails if it does).
+- **The core** is everything else (the chat log, Liveview, the uploads, the updater), started through `CoreMain`.
+
+Once the new jar is in place, `Shell.live` loads that jar's core in a class loader of its own (`CoreLoader`: the core's
+classes from the new jar, everything else, the game's and the shell's included, from the loader the server gave the
+mod). If its `CoreMain.SHELL_API` equals the running `Shell.API`, then on the server thread the running core detaches
+(threads and connections stop, what's waiting to be sent is saved for the next one, mcstats menus close, its
+`/mcstats` and `/liveview` come out of the command tree), the new one attaches (as at a start, but without logging the
+server as started, and with players' sessions going on) and adds its commands, and players are sent the new command
+tree. Operators online are told "Now running X". If the new core fails to start, a fresh copy of the running one takes
+over again, and the new version waits for the restart.
+
+A release that changes the shell package bumps `Shell.API` (`mod-info --check` fails until it's bumped or the change is
+recorded with `node scripts/mod-info.mjs --accept-shell`, in `mod/shell-api.txt`); its jar then waits for a restart.
+Changes to the mixins or the loader code don't need a new API, but they only take effect at the restart.
+
+**Restarting for it**: with `auto_restart=when_empty`, an update waiting for a restart restarts the server once nobody
+has been on for 5 minutes (Fabric and Forge stop the server, as `/stop` does; Paper uses its own restart, which runs
+`restart-script` from spigot.yml when there is one). Only for servers that something starts again after they stop.
+
+The mod tells the dashboard how it went (`{"type":"update_state","state","version","error"?,"note"?,"restart"?}`,
+states `off`, `downloading`, `staged`, `live`, `failed`, `manual`), shown under Admin → Mod and commands and in the
+update notice; operators in game are told "Update ready" when it waits for a restart.
+
+A failed download (no connection, a wrong hash) is tried again at the next reconnect after an hour. **Windows** won't
+rename a jar that's in use, so there the download is left beside the old jar as `<new jar>.pending` and the owner is
+told to swap them with the server stopped. Updating needs the web chat connection, which is open while web chat or
+Liveview is on. The config file's `auto_update=false` turns it all off, `update_without_restart=false` keeps updates
+for the next restart, and `auto_restart=when_empty` lets the mod do that restart; a file without those lines has
+`true`, `true` and `off`. Mods before 2.14.0 can't update themselves, and 2.14.0 can't start an update without a
+restart: going to 2.15.0 takes one more restart.
 
 ## Setup (once)
 
@@ -469,9 +499,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.14.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.14.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.14.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.15.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.15.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.15.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

@@ -12,8 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-import dev.mcserverstats.chatlog.ChatLogMod;
-import dev.mcserverstats.liveview.mc.ParticleTap;
+import dev.mcserverstats.shell.Shell;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -46,7 +45,6 @@ final class NetworkTap {
 	// A message counts as sent to everyone if it reached them all within this long.
 	private static final long GROUP_NANOS = 150_000_000L;
 
-	private final ChatLogMod mod;
 	private final ConcurrentLinkedQueue<Seen> messages = new ConcurrentLinkedQueue<>();
 	private final ConcurrentLinkedQueue<SeenParticles> particles = new ConcurrentLinkedQueue<>();
 	private final Map<String, Group> groups = new LinkedHashMap<>();
@@ -71,8 +69,7 @@ final class NetworkTap {
 		}
 	}
 
-	NetworkTap(ChatLogMod mod) {
-		this.mod = mod;
+	NetworkTap() {
 	}
 
 	/** Server thread: starts watching a player's connection (on join, and for everyone on at start). */
@@ -86,11 +83,11 @@ final class NetworkTap {
 						channel.pipeline().addBefore("packet_handler", HANDLER, new Handler(player));
 					}
 				} catch (RuntimeException e) {
-					ChatLogMod.LOG.debug("Couldn't watch what a player is sent", e);
+					Shell.LOG.debug("Couldn't watch what a player is sent", e);
 				}
 			});
 		} catch (RuntimeException e) {
-			ChatLogMod.LOG.debug("Couldn't watch what a player is sent", e);
+			Shell.LOG.debug("Couldn't watch what a player is sent", e);
 		}
 	}
 
@@ -101,7 +98,7 @@ final class NetworkTap {
 				Channel channel = player.connection.connection.channel;
 				if (channel != null && channel.pipeline().get(HANDLER) != null) channel.pipeline().remove(HANDLER);
 			} catch (RuntimeException e) {
-				ChatLogMod.LOG.debug("Couldn't stop watching what a player is sent", e);
+				Shell.LOG.debug("Couldn't stop watching what a player is sent", e);
 			}
 		}
 		messages.clear();
@@ -121,10 +118,10 @@ final class NetworkTap {
 			if (!particlesSeen.add(p.packet())) continue;
 			ClientboundLevelParticlesPacket packet = p.packet();
 			//#if MC >= 26.3
-			ParticleTap.onParticles(p.level(), packet.particle(), packet.x(), packet.y(), packet.z(), packet.count(),
+			Shell.core().particles(p.level(), packet.particle(), packet.x(), packet.y(), packet.z(), packet.count(),
 					packet.xDist(), packet.yDist(), packet.zDist(), packet.xMaxSpeed());
 			//#else
-			//$$ ParticleTap.onParticles(p.level(), packet.getParticle(), packet.getX(), packet.getY(), packet.getZ(), packet.getCount(),
+			//$$ Shell.core().particles(p.level(), packet.getParticle(), packet.getX(), packet.getY(), packet.getZ(), packet.getCount(),
 			//$$ 		packet.getXDist(), packet.getYDist(), packet.getZDist(), packet.getMaxSpeed());
 			//#endif
 		}
@@ -132,7 +129,7 @@ final class NetworkTap {
 
 		for (Seen s; (s = messages.poll()) != null; ) {
 			String text = s.message().getString();
-			if (text.isBlank() || text.length() > 1000 || ChatLogMod.recentlySeen(text)) continue;
+			if (text.isBlank() || text.length() > 1000 || Shell.core().recentlySeen(text)) continue;
 			Group g = groups.get(text);
 			if (g == null) {
 				if (groups.size() >= 200) continue;
@@ -151,14 +148,14 @@ final class NetworkTap {
 			if (now - g.first < GROUP_NANOS) continue;
 			it.remove();
 			// skipped if it turned out to be this mod's own or logged already since it was seen
-			if (ChatLogMod.recentlySeen(e.getKey())) continue;
+			if (Shell.core().recentlySeen(e.getKey())) continue;
 			if (g.to.size() >= 2 && online.size() >= 2 && online.stream().allMatch(p -> g.to.contains(p.getUUID()))) everyone.add(g.message);
 		}
 		for (Component message : everyone) {
 			try {
-				mod.sentToEveryone(server, message);
+				Shell.core().sentToEveryone(server, message);
 			} catch (RuntimeException ex) {
-				ChatLogMod.LOG.debug("Couldn't log a message sent to everyone", ex);
+				Shell.LOG.debug("Couldn't log a message sent to everyone", ex);
 			}
 		}
 	}

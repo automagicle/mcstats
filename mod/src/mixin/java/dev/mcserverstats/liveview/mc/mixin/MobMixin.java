@@ -1,6 +1,6 @@
 package dev.mcserverstats.liveview.mc.mixin;
 
-import dev.mcserverstats.liveview.mc.CameraChunks;
+import dev.mcserverstats.shell.Shell;
 import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,7 +16,7 @@ public abstract class MobMixin {
 	@Inject(method = "checkDespawn()V", at = @At("HEAD"), cancellable = true)
 	private void liveview$watched(CallbackInfo info) {
 		Mob self = (Mob) (Object) this;
-		if (self.level().getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL && CameraChunks.watching(self)) {
+		if (self.level().getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL && Shell.core().cameraWatching(self)) {
 			info.cancel();
 		}
 	}

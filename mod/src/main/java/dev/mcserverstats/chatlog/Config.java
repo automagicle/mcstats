@@ -16,8 +16,8 @@ import dev.mcserverstats.liveview.LiveSettings;
 // 2.6.2 also have access_client_id / access_client_secret (for the old dashboard behind Cloudflare Access); they're
 // ignored now.
 record Config(String url, String token, boolean systemMessages, boolean webChat,
-		LiveSettings liveview, String resourcePack, boolean autoUpdate) {
-	static final Config EMPTY = new Config("", "", true, true, LiveSettings.DEFAULT, "", true);
+		LiveSettings liveview, String resourcePack, boolean autoUpdate, boolean updateWithoutRestart, boolean autoRestart) {
+	static final Config EMPTY = new Config("", "", true, true, LiveSettings.DEFAULT, "", true, true, false);
 	// Where uploads go when the file has no url= line (or a blank one).
 	static final String DEFAULT_URL = "https://mcstats.live/api/ingest/chat";
 
@@ -65,10 +65,21 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 			resource_pack=
 
 			# Updates (2.14.0): when a newer mcstats is out, download it and put it in place of this jar (the old one is
-			# kept beside it as a .jar.old file until the next start). The new version starts with the next restart;
-			# nothing restarts by itself. Turn it off if something else manages your mods folder, such as a panel or
-			# script that puts back the jars it knows. true = on, false = off. A file without this line has it on.
+			# kept beside it as a .jar.old file until the next start). Turn it off if something else manages your mods
+			# folder, such as a panel or script that puts back the jars it knows. true = on, false = off. A file without
+			# this line has it on.
 			auto_update=true
+
+			# Start a downloaded update at once, while the server runs (2.15.0). Players stay on; Liveview viewers and the
+			# website's connection reconnect. An update that changes how mcstats hooks into the game itself still needs a
+			# restart. true = on, false = wait for the next restart. A file without this line has it on.
+			update_without_restart=true
+
+			# For an update that needs a restart: restart the server for it once nobody has been on for 5 minutes
+			# (when_empty), or leave the restart to you (off). Only use when_empty if something starts the server again
+			# after it stops: your host's automatic restart, a loop in the start script, Docker's restart policy, or
+			# Paper's restart-script in spigot.yml. Otherwise the server stays stopped.
+			auto_restart=off
 			""";
 
 	boolean ready() {
@@ -100,7 +111,9 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 						-1,
 						get(p, "liveview_client_jar")),
 				get(p, "resource_pack"),
-				!get(p, "auto_update").equalsIgnoreCase("false"));
+				!get(p, "auto_update").equalsIgnoreCase("false"),
+				!get(p, "update_without_restart").equalsIgnoreCase("false"),
+				get(p, "auto_restart").equalsIgnoreCase("when_empty"));
 	}
 
 	private static String get(Properties p, String key) {

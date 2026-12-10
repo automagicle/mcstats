@@ -184,8 +184,9 @@ final class Uploader {
 		exec.scheduleWithFixedDelay(this::tick, 1, 1, TimeUnit.SECONDS);
 	}
 
-	// One last try to send what's left (briefly, so shutdown isn't held up), then save the rest.
-	void stop() {
+	// One last try to send what's left (briefly, so shutdown isn't held up), then save the rest. Without flush (a
+	// newer version taking over while the server runs, 2.15.0), it's all saved at once for that one to send.
+	void stop(boolean flush) {
 		if (exec == null) return;
 		exec.shutdownNow();
 		try {
@@ -194,7 +195,7 @@ final class Uploader {
 			Thread.currentThread().interrupt();
 		}
 		exec = null;
-		if (config.ready()) {
+		if (flush && config.ready()) {
 			long deadline = System.currentTimeMillis() + 5_000;
 			while (System.currentTimeMillis() < deadline && sendBatch(Duration.ofSeconds(4))) { }
 			sendOnline(Duration.ofSeconds(3)); // "nobody's on" (OnlineReporter.stopping)

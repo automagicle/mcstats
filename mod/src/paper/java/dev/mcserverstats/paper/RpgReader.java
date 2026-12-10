@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
-import dev.mcserverstats.chatlog.ChatLogMod;
+import dev.mcserverstats.shell.Shell;
 import net.minecraft.server.level.ServerPlayer;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -815,7 +815,7 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 				text.append("\n");
 				for (int i = 1; i <= MAX_MONEY; i++) text.append("money_").append(i).append("=\n");
 				Files.writeString(settingsFile, text, StandardCharsets.UTF_8);
-				ChatLogMod.LOG.info("PlaceholderAPI is installed: players' RPG stats go to the dashboard. Created {} to choose what's shown",
+				Shell.LOG.info("PlaceholderAPI is installed: players' RPG stats go to the dashboard. Created {} to choose what's shown",
 						settingsFile);
 			}
 			long modified = Files.getLastModifiedTime(settingsFile).toMillis();
@@ -972,6 +972,6 @@ final class RpgReader implements Function<ServerPlayer, JsonObject> {
 	}
 
 	private void note(String key, String message) {
-		if (said.size() < 100 && said.add(key)) ChatLogMod.LOG.info(message);
+		if (said.size() < 100 && said.add(key)) Shell.LOG.info(message);
 	}
 }

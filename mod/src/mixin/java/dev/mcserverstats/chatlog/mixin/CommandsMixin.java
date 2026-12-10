@@ -1,8 +1,8 @@
 package dev.mcserverstats.chatlog.mixin;
 
 import com.mojang.brigadier.ParseResults;
-import dev.mcserverstats.chatlog.ChatLogMod;
-import dev.mcserverstats.chatlog.WhisperSuggestions;
+import dev.mcserverstats.shell.Shell;
+import dev.mcserverstats.shell.WhisperSuggestions;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // Every command (typed by a player, signed or not, or from the console) runs through here. A whisper
-// to someone who's only on the dashboard goes to them there instead (ChatLogMod.whisperToWeb);
+// to someone who's only on the dashboard goes to them there instead (Shell.core().whisperToWeb);
 // everything else runs as usual. If anything goes wrong in the check, the command runs as usual too.
 //
 // And once the commands are built (at start and on /reload), /msg's name suggestions get the players who
@@ -32,9 +32,9 @@ abstract class CommandsMixin {
 	//#endif
 		try {
 			//#if MC >= 1.20.3
-			if (ChatLogMod.whisperToWeb(parse.getContext().getSource(), command)) ci.cancel();
+			if (Shell.core().whisperToWeb(parse.getContext().getSource(), command)) ci.cancel();
 			//#else
-			//$$ if (ChatLogMod.whisperToWeb(parse.getContext().getSource(), command)) ci.setReturnValue(1);
+			//$$ if (Shell.core().whisperToWeb(parse.getContext().getSource(), command)) ci.setReturnValue(1);
 			//#endif
 		} catch (RuntimeException e) {
 			org.slf4j.LoggerFactory.getLogger("mcstats-chat").error("Couldn't check a whisper for the website", e);

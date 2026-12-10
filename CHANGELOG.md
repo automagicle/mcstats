@@ -22,6 +22,12 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+### Mod 2.15.0
+
+- Updates start without a restart: once the server has downloaded a newer mod, it starts it while everyone stays on.
+  The rare update that changes how mcstats hooks into the game waits for a restart, which `auto_restart=when_empty`
+  lets the mod do itself once nobody's on. [Details](mod/CHANGELOG.md#2150-2026-12-09)
+
 ### Mod 2.14.0
 
 - The mod updates itself: when a newer version is out, the server downloads the jar for its Minecraft version and
@@ -32,7 +38,8 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 ### Website
 
 - Admin → Mod and commands and the update notice say when the server has already downloaded an update ("starts the
-  next time the server restarts"), or why it couldn't (needs mod 2.14.0). Servers downloading an update aren't
+  next time the server restarts"), or why it couldn't (needs mod 2.14.0), and when it's starting one without a
+  restart or will restart for one once nobody's on (needs mod 2.15.0). Servers downloading an update aren't
   counted as mod downloads in site analytics.
 
 ## 2026-12-08

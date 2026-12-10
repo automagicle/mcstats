@@ -7233,11 +7233,13 @@ function renderModUpdate() {
   }
   box.classList.toggle('mod-update-urgent', !!u.urgent);
   // the mod has already put the new jar in place of itself (mod 2.14.0): nothing to download, only a restart to come
-  if (u.auto?.state === 'staged') {
+  if (u.auto?.state === 'staged' || u.auto?.state === 'live') {
+    const live = u.auto.state === 'live', itself = u.auto.restart === 'when_empty';
     box.replaceChildren(
-      el('strong', { text: u.urgent ? 'Urgent mod update ready. ' : 'Mod update ready. ' }),
-      `mcstats ${u.latest} is downloaded and in place of ${u.current}; it starts the next time the server restarts`
-        + (u.urgent ? '. It fixes something serious, so restart soon. ' : '. '),
+      el('strong', { text: live ? 'Mod updating. ' : u.urgent ? 'Urgent mod update ready. ' : 'Mod update ready. ' }),
+      live ? `mcstats ${u.latest} is starting in place of ${u.current}, without a restart. `
+        : `mcstats ${u.latest} is downloaded and in place of ${u.current}; it starts the next time the server restarts`
+          + (itself ? ', which the mod does once nobody is on. ' : u.urgent ? '. It fixes something serious, so restart soon. ' : '. '),
       el('a', { href: '#/admin/mod', text: 'See what changed' }),
       ...(u.urgent ? [] : [' · ', later(MOD_SEEN_KEY, u.latest)]));
     box.hidden = false;
@@ -10200,16 +10202,22 @@ function renderAdmin() {
   const updateHow = (mu) => {
     const a = mu.auto;
     const by = (lead) => [el('p', { class: 'adm-note' }, ...lead), byHand(mu)];
+    if (a?.state === 'live') {
+      return el('p', { class: 'adm-note' }, el('strong', { text: 'Updating now. ' }),
+        `The server downloaded mcstats ${mu.latest} and is starting it in place of ${mu.current}, without a restart. This page shows the new version once it reconnects.`);
+    }
     if (a?.state === 'staged') {
       return el('p', { class: 'adm-note' }, el('strong', { text: 'Ready. ' }),
-        `The server downloaded mcstats ${mu.latest} and put it in place of ${mu.current}. It starts the next time the server restarts; nothing else to do. `,
+        `The server downloaded mcstats ${mu.latest} and put it in place of ${mu.current}. It starts the next time the server restarts`
+          + (a.restart === 'when_empty' ? ', which the mod does by itself once nobody has been on for 5 minutes. ' : '; nothing else to do. ')
+          + (a.note ? `It couldn’t start without a restart: ${a.note}. ` : ''),
         el('span', { class: 'muted', text: `The old jar is kept beside it as a .jar.old file until then.` }));
     }
     if (a?.state === 'downloading') return by([`The server is downloading mcstats ${mu.latest} to update itself; once it’s in place it starts with the next restart. To do it by hand instead:`]);
     if (a?.state === 'failed') return by([`The server couldn’t update itself${a.error ? `: ${a.error}` : ''}. It tries again later. To update it by hand:`]);
     if (a?.state === 'manual') return by([`The server can’t update itself${a.error ? ` (${a.error})` : ''}. To update it:`]);
     if (a?.state === 'off') return by(['Updating itself is off on this server (', el('code', { text: 'auto_update=false' }), ' in mcstats-chat.properties). To update it:']);
-    return [byHand(mu), ...(modUpdatesItself(mu.current) ? [] : [el('p', { class: 'adm-note muted', text: `From ${MOD_AUTO_FROM.join('.')} on, the mod downloads new versions itself and they start with the next restart, so this is the last time it needs doing by hand.` })])];
+    return [byHand(mu), ...(modUpdatesItself(mu.current) ? [] : [el('p', { class: 'adm-note muted', text: `From ${MOD_AUTO_FROM.join('.')} on, the mod downloads new versions itself and starts them, most of them without a restart, so this is the last time it needs doing by hand.` })])];
   };
   const byHand = (mu) => {
     const ed = MOD_EDS[mu.edition];
@@ -10258,7 +10266,8 @@ function renderAdmin() {
     });
     return el('section', { class: `card adm-card adm-update${mu.urgent ? ' urgent' : ''}` },
       el('div', { class: 'card-head' },
-        el('h2', { text: mu.auto?.state === 'staged' ? (mu.urgent ? 'Urgent server mod update: restart to start it' : 'A server mod update is ready')
+        el('h2', { text: mu.auto?.state === 'live' ? 'The server mod is updating'
+          : mu.auto?.state === 'staged' ? (mu.urgent ? 'Urgent server mod update: restart to start it' : 'A server mod update is ready')
           : mu.urgent ? 'Urgent: update the server mod' : 'A newer server mod is out' }),
         el('span', { class: 'card-sub', text: `mcstats ${mu.current} → ${mu.latest}` })),
       ...(mu.urgent ? [el('ul', { class: 'adm-update-why' }, ...mu.urgent_why.map((w) => el('li', { text: w })))] : []),
