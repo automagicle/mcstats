@@ -12,7 +12,7 @@ import { fillGaps } from './gapfill.js';
 import { clearCache } from './cache.js';
 import { tellPresence } from './presence.js';
 import { linkProbe, linkStatus } from './link.js';
-import { EDITIONS, modJar, modJars, modUpdate } from './modupdate.js';
+import { EDITIONS, autoJar, compareVersions, modJar, modJars, modUpdate } from './modupdate.js';
 import { MOD } from './modinfo.gen.js';
 import { teamRows } from './teams.js';
 import { applyRules, cleanRule, MAX_RULES, rulesState } from './chatrules.js';
@@ -84,6 +84,37 @@ export function autoState(link, u) {
   return { state: a.state, version: a.version, error: a.error ?? null, note: a.note ?? null, restart: a.restart ?? null };
 }
 
+// Whether a mod from 2.15.0 can be left to update itself to `u.latest` for now, so admins aren't asked to (the
+// banner and Admin → Mod and commands say nothing yet). From 2.15.0 the mod downloads a new release and starts it
+// without a restart as soon as it's offered, which is when its web chat connection opens, and a deploy closes every
+// connection, so it's offered within seconds of the release. Fifteen minutes covers it all with room to spare: the mod
+// reconnecting (it waits 5 seconds at first, two minutes at most), the download (seconds; it gives up after five
+// minutes), the new version taking over and reconnecting, and its next upload, 20 seconds later at most, saying the
+// new version. Past that, or as soon as the mod says it can't (off, manual, failed) or needs a restart (staged), the
+// update is shown as before. Never for a mod that doesn't open that connection (web_chat=false with Liveview off), or
+// one with no jar built for its Minecraft version and software: those can't update themselves.
+const SELF_UPDATE_FROM = '2.15.0';
+const SELF_UPDATE_GRACE_MS = 15 * 60 * 1000;
+const SERVER_OFF_MS = 5 * 60 * 1000;
+export function updatingItself(env, link, u, now = Date.now()) {
+  if (!u || !link || compareVersions(u.current, SELF_UPDATE_FROM) < 0) return false;
+  if (!autoJar(link.minecraft, link.edition)) return false;
+  const a = autoState(link, u);
+  if (a && a.state !== 'downloading' && a.state !== 'live') return false;
+  if (link.linked_version !== u.current) return false; // the version it runs has never opened the connection
+  const offered = link.update_offered?.version === u.latest ? link.update_offered.at : 0;
+  const seen = link.release_seen?.version === u.latest ? link.release_seen.at : 0;
+  if (link.linked) return now - Math.max(offered, seen) < SELF_UPDATE_GRACE_MS;
+  // Not connected. With the server off too (no uploads for five minutes), it updates as it next starts; otherwise it's
+  // reconnecting, which the grace covers from when the connection closed.
+  const up = (Number(env.LAST_UPLOAD_AT) || 0) * 1000;
+  if (!up || now - up > SERVER_OFF_MS) return true;
+  return now - Math.max(offered, seen, link.closed_at || 0) < SELF_UPDATE_GRACE_MS;
+}
+// The update's auto field for the page: { state: 'soon', version } while the mod is left to update itself
+// (updatingItself), otherwise how its update of itself is going (autoState).
+const autoField = (env, link, u) => (updatingItself(env, link, u) ? { state: 'soon', version: u.latest } : autoState(link, u));
+
 // GET /api/me: who's signed in and what they may do (the page shows or hides things by it).
 //   super  may use the Roles tab and the owner-and-admin things (src/roles.js canManage)
 //   owner  may make owners (this server's owners, and the site's super admins)
@@ -99,8 +130,9 @@ export async function me(env, who) {
     role: who.perms?.role ?? null, perms: who.perms ?? null,
     server: env.TENANT ? { slug: env.TENANT.slug, name: env.TENANT.name } : null,
     // edition null: the page asks which software the server runs before offering a jar; from/software say how it knows
-    // auto: how the mod's update of itself is going (autoState), so a jar already in place isn't asked for again
-    mod_update: u && { current: u.current, latest: u.latest, urgent: u.urgent, behind: u.behind, jar: u.jar, jar_url: u.jar_url, jars: u.jars, edition: u.edition, from: ed.from, software: ed.software, auto: autoState(status, u) },
+    // auto: how the mod's update of itself is going (autoField: 'soon' while it's left to do it), so a jar already in
+    // place, or one about to be, isn't asked for
+    mod_update: u && { current: u.current, latest: u.latest, urgent: u.urgent, behind: u.behind, jar: u.jar, jar_url: u.jar_url, jars: u.jars, edition: u.edition, from: ed.from, software: ed.software, auto: autoField(env, status, u) },
     // the mod has gone quiet while the server is up (modQuiet): the page says so, with the jar for each software
     mod_quiet: quiet && { ...quiet, latest: MOD.version },
   });
@@ -150,7 +182,7 @@ export async function adminState(env, season) {
     // a newer mod to install, with what changed (src/modupdate.js), for the edition the server needs (modEdition)
     mod_update: (() => {
       const u = modUpdate(link?.last_version, undefined, link?.minecraft, ed.edition);
-      return u && { ...u, auto: autoState(link, u) };
+      return u && { ...u, auto: autoField(env, link, u) };
     })(),
     mod_edition: ed,
     mod_quiet: await modQuiet(env, link, ed),

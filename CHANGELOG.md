@@ -50,6 +50,10 @@ Nothing yet.
   next time the server restarts"), or why it couldn't (needs mod 2.14.0), and when it's starting one without a
   restart or will restart for one once nobody's on (needs mod 2.15.0). Servers downloading an update aren't
   counted as mod downloads in site analytics.
+- No update notice for a server whose mod updates itself (mod 2.15.0 or newer): for the first 15 minutes after a
+  release, while it downloads and starts the new version, the dashboard says nothing, and Admin → Mod and commands
+  says there's nothing to do. If it hasn't updated by then, or says it can't or needs a restart, the notice shows as
+  before. A server that's off when a release comes out updates as it next starts, so it isn't asked to either.
 - Mod downloads answer straight away at the jar's own name (with its "+"), not with a redirect, which a server
   downloading its own update doesn't follow.
 

@@ -37,6 +37,7 @@ import { json, ingestDenied } from './util.js';
 import { tellPresence } from './presence.js';
 import { ADMIN_SENDER, deliverWhisper, parseCommand } from './whisper.js';
 import { editionFromAgent, modUpdateMessage } from './modupdate.js';
+import { MOD } from './modinfo.gen.js';
 
 // What the mod may say about updating itself (mod 2.14.0): see the 'update_state' message below.
 const AUTO_STATES = ['off', 'downloading', 'staged', 'live', 'failed', 'manual'];
@@ -431,6 +432,14 @@ export class ServerLink extends DurableObject {
       // a newer mod than this one is out (src/modupdate.js): 2.1.0 and newer tell operators in game; older ones ignore it
       const update = ua ? modUpdateMessage(ua[1], 8, mc ? mc[1] : null, edition) : null;
       if (update) server.send(JSON.stringify(update));
+      // For the dashboard's grace period (src/admin.js updatingItself): the version that opened this connection, which
+      // an update can come over, and when it was first offered a jar it can put in place of itself.
+      if (ua) this.ctx.waitUntil(this.ctx.storage.put('linked_version', ua[1]));
+      if (update?.auto) {
+        const was = await this.ctx.storage.get('update_offered');
+        if (was?.version !== update.latest || was?.from !== ua[1]) await this.ctx.storage.put('update_offered', { version: update.latest, from: ua[1], at: Date.now() });
+      }
+      await this.releaseSeen();
       server.send(JSON.stringify({ type: 'web', names: await this.webList() }));
       // pages' message boxes: up only if messages can reach the game (a connection for Liveview only can't take them)
       this.ctx.waitUntil(tellPresence(this.env, '/link', { up: chat }));
@@ -557,6 +566,17 @@ export class ServerLink extends DurableObject {
           const runs = a.version ?? (await this.ctx.storage.get('version')) ?? null;
           return u && u.from && u.from === runs ? { state: u.state, version: u.version, error: u.error, note: u.note ?? null, restart: u.restart ?? null, at: u.at } : null;
         })(),
+        // for the dashboard's grace period while a mod from 2.15.0 updates itself (src/admin.js updatingItself): the
+        // version last seen opening this connection, when the newest release was offered to the version it runs, when
+        // the connection last closed, and when this object first knew of the newest release (a deploy)
+        linked_version: (await this.ctx.storage.get('linked_version')) ?? null,
+        update_offered: await (async () => {
+          const o = await this.ctx.storage.get('update_offered');
+          const runs = a.version ?? (await this.ctx.storage.get('version')) ?? null;
+          return o && o.from === runs ? { version: o.version, at: o.at } : null;
+        })(),
+        closed_at: (await this.ctx.storage.get('closed_at')) ?? null,
+        release_seen: await this.releaseSeen(),
         // what the mod said about Liveview: { enabled, control, viewer_key, control_key, access: { email: 'viewer' | 'control' } }
         liveview: a.live ? { ...a.live, access: await this.liveAccess() } : null,
         connected_ago: ago(a.at), heard_ago: ago(a.heard), started_ago: ago(this.started),
@@ -711,8 +731,20 @@ export class ServerLink extends DurableObject {
     }
   }
 
+  // When this object first knew of the newest mod release, { version, at }: after the deploy that brought it, at the
+  // first connection or status check. A mod from 2.15.0 updates itself within minutes of it.
+  async releaseSeen() {
+    let r = await this.ctx.storage.get('release_seen');
+    if (r?.version !== MOD.version) {
+      r = { version: MOD.version, at: Date.now() };
+      await this.ctx.storage.put('release_seen', r);
+    }
+    return r;
+  }
+
   // The mod's connection is gone (unless a newer one replaced it): pages' message boxes say so.
   async gone(ws) {
+    await this.ctx.storage.put('closed_at', Date.now());
     if (!this.ctx.getWebSockets().some((s) => s !== ws)) await tellPresence(this.env, '/link', { up: false });
   }
 

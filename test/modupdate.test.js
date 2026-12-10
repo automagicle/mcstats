@@ -4,6 +4,7 @@ import { autoJar, compareGame, compareVersions, editionFromAgent, gameLabel, inR
 import { call, makeServer, newKey } from './helpers.js';
 import { MOD } from '../src/modinfo.gen.js';
 import { parseChangelog } from '../src/changelog.js';
+import { updatingItself } from '../src/admin.js';
 
 const CHANGELOG = `# Changelog
 
@@ -182,6 +183,59 @@ describe('the mod updating itself (mod 2.14.0)', () => {
     const again = await connect('2.1.0');
     expect((await until((a) => a.current === '2.1.0')).auto).toBe(null);
     again.sock.close();
+  });
+
+  // From 2.15.0 the mod updates itself within minutes of a release, so for 15 minutes admins aren't asked to.
+  it('leaves a 2.15.0 or newer mod a few minutes to update itself', () => {
+    const now = 1_000_000_000_000, min = 60_000;
+    const u = modUpdate('2.15.0', MOD, MOD.minecraft_built, 'fabric');
+    const link = {
+      linked: true, linked_version: '2.15.0', minecraft: MOD.minecraft_built, edition: 'fabric', auto_update: null,
+      update_offered: { version: MOD.version, at: now - 2 * min }, release_seen: { version: MOD.version, at: now - 3 * min }, closed_at: null,
+    };
+    const env = { LAST_UPLOAD_AT: String(Math.floor(now / 1000) - 20) };
+    expect(updatingItself(env, link, u, now)).toBe(true);
+    // 15 minutes after it was offered, it's asked for as before
+    expect(updatingItself(env, link, u, now + 14 * min)).toBe(false);
+    // downloading or starting it now still waits; off, manual, failed or a restart needed say so at once
+    for (const state of ['downloading', 'live']) expect(updatingItself(env, { ...link, auto_update: { state, version: MOD.version } }, u, now)).toBe(true);
+    for (const state of ['off', 'manual', 'failed', 'staged']) expect(updatingItself(env, { ...link, auto_update: { state, version: MOD.version } }, u, now)).toBe(false);
+    // older mods, a version that never opened the connection, and no jar for its game or software: never
+    expect(updatingItself(env, { ...link, linked_version: '2.14.0' }, modUpdate('2.14.0', MOD, MOD.minecraft_built, 'fabric'), now)).toBe(false);
+    expect(updatingItself(env, { ...link, linked_version: '2.13.0' }, u, now)).toBe(false);
+    expect(updatingItself(env, { ...link, minecraft: '1.19.2' }, u, now)).toBe(false);
+    expect(updatingItself(env, { ...link, edition: null }, u, now)).toBe(false);
+    // connected since before the release (the offer not made yet): from when the release was first known
+    expect(updatingItself(env, { ...link, update_offered: null }, u, now)).toBe(true);
+    expect(updatingItself(env, { ...link, update_offered: null }, u, now + 13 * min)).toBe(false);
+    // reconnecting: from when the connection closed; with the server off, until it starts and updates
+    const down = { ...link, linked: false, update_offered: null, closed_at: now - min, release_seen: { version: MOD.version, at: now - 60 * min } };
+    expect(updatingItself(env, down, u, now)).toBe(true);
+    expect(updatingItself({ LAST_UPLOAD_AT: String(Math.floor(now / 1000) + 880) }, down, u, now + 15 * min)).toBe(false);
+    expect(updatingItself({ LAST_UPLOAD_AT: String(Math.floor(now / 1000) - 3600) }, down, u, now + 15 * min)).toBe(true);
+  });
+
+  it('shows no update banner while a connected 2.15.0 mod updates itself', async () => {
+    const s = await makeServer('auto-update-soon');
+    const key = await newKey(s);
+    const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': `mcstats-chat/2.15.0 (Minecraft ${MOD.minecraft_built})` } });
+    expect(res.status).toBe(101);
+    const sock = res.webSocket;
+    const got = [];
+    sock.addEventListener('message', (e) => { try { got.push(JSON.parse(e.data)); } catch { /* pong */ } });
+    sock.accept();
+    for (let i = 0; i < 50 && !got.some((m) => m.type === 'web'); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got.find((m) => m.type === 'update').auto.version).toBe(MOD.version);
+    const me = async () => (await (await call(`/${s.slug}/api/me`, { cookie: s.cookie })).json()).mod_update;
+    expect((await me()).auto).toEqual({ state: 'soon', version: MOD.version });
+    const adminPage = (await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json()).mod_update;
+    expect(adminPage.auto).toEqual({ state: 'soon', version: MOD.version });
+    // once it says it couldn't, the update is shown with why
+    sock.send(JSON.stringify({ type: 'update_state', state: 'failed', version: MOD.version, error: 'the download timed out' }));
+    let a;
+    for (let i = 0; i < 50; i++) { a = await me(); if (a.auto?.state === 'failed') break; await new Promise((r) => setTimeout(r, 10)); }
+    expect(a.auto).toMatchObject({ state: 'failed', error: 'the download timed out' });
+    sock.close();
   });
 
   it('isn\'t offered when the game version has no jar of its own', async () => {

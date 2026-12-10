@@ -7227,7 +7227,8 @@ function renderModUpdate() {
     box.hidden = false;
     return;
   }
-  if (!u || (!u.urgent && seen === u.latest)) {
+  // a mod from 2.15.0 that's left a few minutes to update itself (src/admin.js updatingItself): nothing to ask yet
+  if (!u || u.auto?.state === 'soon' || (!u.urgent && seen === u.latest)) {
     box.hidden = true;
     return;
   }
@@ -7589,7 +7590,7 @@ async function showAdmin(section = 'players', pick = null) {
     if (!keep) admin.draft = adminDraftFrom(admin.data);
   }
   renderAdmin();
-  $('#adm-mod-dot').hidden = !admin.data.mod_update;
+  $('#adm-mod-dot').hidden = !admin.data.mod_update || admin.data.mod_update.auto?.state === 'soon';
   if (pick) root.querySelector('.adm-pedit')?.scrollIntoView?.({ block: 'nearest' });
 }
 
@@ -10202,6 +10203,10 @@ function renderAdmin() {
   const updateHow = (mu) => {
     const a = mu.auto;
     const by = (lead) => [el('p', { class: 'adm-note' }, ...lead), byHand(mu)];
+    if (a?.state === 'soon') {
+      return el('p', { class: 'adm-note' }, el('strong', { text: 'Nothing to do. ' }),
+        `The server updates mcstats ${mu.current} to ${mu.latest} itself within a few minutes of a release, without a restart. If it hasn’t after 15 minutes, this page says why and how to do it by hand.`);
+    }
     if (a?.state === 'live') {
       return el('p', { class: 'adm-note' }, el('strong', { text: 'Updating now. ' }),
         `The server downloaded mcstats ${mu.latest} and is starting it in place of ${mu.current}, without a restart. This page shows the new version once it reconnects.`);
@@ -10266,7 +10271,7 @@ function renderAdmin() {
     });
     return el('section', { class: `card adm-card adm-update${mu.urgent ? ' urgent' : ''}` },
       el('div', { class: 'card-head' },
-        el('h2', { text: mu.auto?.state === 'live' ? 'The server mod is updating'
+        el('h2', { text: mu.auto?.state === 'live' || mu.auto?.state === 'soon' ? 'The server mod is updating'
           : mu.auto?.state === 'staged' ? (mu.urgent ? 'Urgent server mod update: restart to start it' : 'A server mod update is ready')
           : mu.urgent ? 'Urgent: update the server mod' : 'A newer server mod is out' }),
         el('span', { class: 'card-sub', text: `mcstats ${mu.current} → ${mu.latest}` })),

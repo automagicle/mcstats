@@ -709,7 +709,11 @@ exactly its Minecraft version and edition, with its SHA-256 (`autoJar` in `src/m
 says how that went (`update_state`, kept by the link object), which the Admin page and the notice show instead of the
 download steps (mod/README.md → Updating itself). From mod 2.15.0 it starts the new version at once, without a
 restart, unless the release changes the mod's shell; then it waits for a restart, which `auto_restart=when_empty` lets
-it do itself once nobody's on (the `note` and `restart` it reports say so). Its downloads aren't counted. `/mod` is linked from the home
+it do itself once nobody's on (the `note` and `restart` it reports say so). So a mod from 2.15.0 isn't shown the
+update at all at first (`updatingItself` in `src/admin.js`, the update's `auto.state` is then `soon`): for 15 minutes
+from when the link object offered it the jar, or first knew of the release, or the connection last closed, or for as
+long as the server is off, provided the version it runs has opened the web chat connection, a jar is built for its
+game and software, and it hasn't said it can't. Its downloads aren't counted. `/mod` is linked from the home
 page (top bar, the closing section, the footer) and, on a server's page, from **Admin → Mod and commands** (for its admins)
 and a small "Server owners: get the mod" link in the footer. Players never need it, and nothing else points them at it.
 The Worker serves `/downloads/` itself so it can count jar downloads for the [site analytics](#site-analytics).
