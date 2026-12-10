@@ -4,6 +4,9 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import com.google.gson.JsonArray;
@@ -192,10 +195,12 @@ public final class ChatLogMod {
 		link.start();
 		advancements.sendTree(s);
 		notice.started();
+		startRestartClock(s);
 	}
 
 	// When it starts to stop (Fabric SERVER_STOPPING; Paper: onDisable).
 	public void stopping(MinecraftServer s) {
+		stopRestartClock();
 		liveview.stopping(s);
 		link.stop();
 		uploader.add("server", null, null, null, null, "Server stopped");
@@ -219,6 +224,7 @@ public final class ChatLogMod {
 		for (ServerPlayer p : s.getPlayerList().getPlayers()) {
 			if (p.containerMenu instanceof ChestGui) p.closeContainer();
 		}
+		stopRestartClock();
 		liveview.stopping(s);
 		link.stop();
 		uploader.stop(false);
@@ -241,6 +247,7 @@ public final class ChatLogMod {
 		link.start();
 		advancements.sendTree(s);
 		notice.started();
+		startRestartClock(s);
 		MutableComponent msg = Component.empty()
 				.append(Component.literal("[mcstats] ").withStyle(ChatFormatting.GRAY))
 				.append(Component.literal("Now running " + version + ", started without a restart.").withStyle(ChatFormatting.GREEN));
@@ -271,18 +278,36 @@ public final class ChatLogMod {
 		advancements.tick(s);
 		notice.tick(s);
 		logSentToEveryone(s);
-		if (++restartTick >= 20) {
-			restartTick = 0;
-			restartWhenEmpty(s);
-		}
 	}
 
 	// auto_restart=when_empty (2.15.0): with a newer version in place that needs a restart to start, restart once
 	// nobody has been on for this long.
 	private static final long EMPTY_FOR_MS = 5 * 60_000L;
-	private int restartTick;
 	private long emptySince;
 	private boolean restarting;
+	// The check runs every 20 seconds from a clock of its own, not from server ticks: since 1.21.2 an empty server
+	// stops ticking after pause-when-empty-seconds (60 by default), which is exactly when this has to keep going. The
+	// check itself still runs on the server thread, whose queued tasks run while it's paused.
+	private ScheduledExecutorService restartClock;
+
+	private void startRestartClock(MinecraftServer s) {
+		stopRestartClock();
+		ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor(r -> {
+			Thread t = new Thread(r, "mcstats-restart-clock");
+			t.setDaemon(true);
+			return t;
+		});
+		restartClock = clock;
+		clock.scheduleWithFixedDelay(() -> s.execute(() -> {
+			if (restartClock == clock) restartWhenEmpty(s);
+		}), 20, 20, TimeUnit.SECONDS);
+	}
+
+	private void stopRestartClock() {
+		ScheduledExecutorService clock = restartClock;
+		restartClock = null;
+		if (clock != null) clock.shutdownNow();
+	}
 
 	private void restartWhenEmpty(MinecraftServer s) {
 		String staged = Shell.staged();

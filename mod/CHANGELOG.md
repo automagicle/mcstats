@@ -21,6 +21,15 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.15.1 (2026-12-09)
+
+### Fixed
+
+- **`auto_restart=when_empty` on Fabric and Forge.** Since Minecraft 1.21.2 an empty server pauses after a minute
+  (`pause-when-empty-seconds` in server.properties), and while paused the mod stopped counting how long it had been
+  empty, so it never restarted. It now keeps counting while the server is paused. Paper doesn't pause by default and
+  wasn't affected.
+
 ## 2.15.0 (2026-12-09)
 
 ### Added

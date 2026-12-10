@@ -22,6 +22,11 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
+### Mod 2.15.1
+
+- `auto_restart=when_empty` now restarts Fabric and Forge servers too, which pause once they're empty and stopped
+  the mod counting. [Details](mod/CHANGELOG.md#2151-2026-12-09)
+
 ### Mod 2.15.0
 
 - Updates start without a restart: once the server has downloaded a newer mod, it starts it while everyone stays on.

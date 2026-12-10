@@ -155,6 +155,8 @@ Changes to the mixins or the loader code don't need a new API, but they only tak
 **Restarting for it**: with `auto_restart=when_empty`, an update waiting for a restart restarts the server once nobody
 has been on for 5 minutes (Fabric and Forge stop the server, as `/stop` does; Paper uses its own restart, which runs
 `restart-script` from spigot.yml when there is one). Only for servers that something starts again after they stop.
+The check runs every 20 seconds from a clock of its own rather than from server ticks, because an empty server stops
+ticking once `pause-when-empty-seconds` (1.21.2+) has passed.
 
 The mod tells the dashboard how it went (`{"type":"update_state","state","version","error"?,"note"?,"restart"?}`,
 states `off`, `downloading`, `staged`, `live`, `failed`, `manual`), shown under Admin → Mod and commands and in the
@@ -499,9 +501,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.15.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.15.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.15.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.15.1+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.15.1+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.15.1+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version
