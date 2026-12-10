@@ -73,6 +73,18 @@ export function modJar(minecraft, version = null, mod = MOD, edition = 'fabric')
   return { file, edition: ed, version: mod.version, url: `/downloads/${file}` };
 }
 
+// The jar a mod may put in place of itself (mod 2.14.0, its AutoUpdater): the newest version of its own edition,
+// built for exactly the Minecraft version it runs, with the SHA-256 and size the mod checks the download against.
+// Never a guess, unlike modJar: null when the Minecraft version or edition isn't known, nothing newest is built for
+// that version, or the jar's hash isn't known. A jar for the wrong game or software would leave the server without it.
+export function autoJar(minecraft, edition, mod = MOD) {
+  if (!minecraft || !EDITIONS.includes(edition)) return null;
+  const d = (mod.downloads || []).find((x) => x.version === mod.version && editionOf(x) === edition && inRange(minecraft, x.minecraft));
+  const h = d && mod.hashes?.[d.file];
+  if (!h || !/^[0-9a-f]{64}$/.test(h.sha256) || !(h.size > 0)) return null;
+  return { jar: `/downloads/${d.file}`, sha256: h.sha256, size: h.size };
+}
+
 // The newest jar of each edition for `minecraft`: { fabric: { file, url }, paper, forge }, for asking which one
 // when the server's edition isn't known (and for "not this one?" when it is).
 export const modJars = (minecraft, mod = MOD) => Object.fromEntries(EDITIONS.map((e) => {
@@ -107,10 +119,12 @@ export function modUpdate(version, mod = MOD, minecraft = null, edition = 'fabri
 }
 
 // The same, made small for the mod's web chat connection (it takes messages up to 8 KB): the headline of
-// each change, newest release first, at most `max` of them.
+// each change, newest release first, at most `max` of them. auto: the jar the mod may download and put in place of
+// itself (autoJar), when there is one for it; mods from 2.14.0 do, unless auto_update=false in their config.
 export function modUpdateMessage(version, max = 8, minecraft = null, edition = 'fabric') {
   const u = modUpdate(version, MOD, minecraft, edition);
   if (!u) return null;
+  const auto = autoJar(minecraft, edition);
   const changes = [];
   for (const r of u.releases) {
     for (const c of r.changes) {
@@ -126,5 +140,6 @@ export function modUpdateMessage(version, max = 8, minecraft = null, edition = '
     urgent_why: u.urgent_why.slice(0, 3).map((w) => w.slice(0, 200)),
     changes: changes.slice(0, max), more: Math.max(0, changes.length - max),
     jar: u.jar_url,
+    ...(auto && { auto: { version: u.latest, ...auto } }),
   };
 }

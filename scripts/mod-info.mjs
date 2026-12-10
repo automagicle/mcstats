@@ -7,6 +7,7 @@
 //   node scripts/mod-info.mjs --check   fail if src/modinfo.gen.js isn't what it would write (npm test runs this)
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { parseChangelog } from '../src/changelog.js';
@@ -68,6 +69,16 @@ export function downloads(dir = join(root, 'public/downloads')) {
   return out.sort((a, b) => cmp(b.version, a.version) || compareGame(rangeLow(b.minecraft), rangeLow(a.minecraft)) || a.edition.localeCompare(b.edition));
 }
 
+// The SHA-256 and size of each jar of `version`, by file name: the mod checks a jar it downloads to update itself
+// against these before putting it in place (src/modupdate.js modUpdateMessage, the mod's AutoUpdater). Only the
+// newest version's, as that's the only one a mod is ever sent to.
+export function hashes(version, list = downloads(), dir = join(root, 'public/downloads')) {
+  return Object.fromEntries(list.filter((d) => d.version === version).map((d) => {
+    const buf = readFileSync(join(dir, d.file));
+    return [d.file, { sha256: createHash('sha256').update(buf).digest('hex'), size: buf.length }];
+  }));
+}
+
 // Config.java's TEMPLATE text block, with its indentation taken off as Java does.
 function configTemplate() {
   const java = read('mod/src/main/java/dev/mcserverstats/chatlog/Config.java');
@@ -125,6 +136,8 @@ export function modInfo() {
     java: `>=${target.java_version}`,
     // every jar the site has, for picking one by Minecraft version and mod version (src/modupdate.js modJar)
     downloads: files,
+    // the newest version's jars' SHA-256 and size, for the mod updating itself (src/modupdate.js modUpdateMessage)
+    hashes: hashes(props.version, files),
     // Fabric API: only the pieces the mod uses, built into its own jar (build.gradle `include`), so the
     // server needn't install Fabric API. Listed in case the owner has it already.
     fabric_api: { version: props.fabric_api_version, bundled: modules.length > 0, modules },

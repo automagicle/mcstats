@@ -64,6 +64,7 @@ public final class ChatLogMod {
 	private final McstatsMenus menus;
 	private final AdvancementReporter advancements;
 	private final TrackingNotice notice;
+	private final AutoUpdater updater;
 	private volatile MinecraftServer server;
 	private static volatile MinecraftServer current; // the same, for the static helpers
 	private static volatile ChatLogMod instance; // for the whisper and system-message hooks
@@ -107,6 +108,8 @@ public final class ChatLogMod {
 			}
 		});
 		instance = this;
+		// a newer version, downloaded and put in place of this jar when the dashboard offers it (2.14.0)
+		updater = new AutoUpdater(Platform.jar(), version, agent, uploader::config, st -> link.tell(st.json()), this::updateReady);
 
 		// Liveview (dev.mcserverstats.liveview): the dashboard's admins watching the world. It has its own
 		// connection for the view, opened only while someone watches; what it needs from this side is the
@@ -195,6 +198,7 @@ public final class ChatLogMod {
 	// Once it has stopped (Fabric SERVER_STOPPED; Paper: onDisable, after stopping).
 	public void stopped(MinecraftServer s) {
 		uploader.stop();
+		updater.stop();
 		packLooks.stop();
 		this.server = null;
 		current = null;
@@ -431,29 +435,44 @@ public final class ChatLogMod {
 
 	// The dashboard says there's a newer mod. It says so on every reconnect, so the server log and the
 	// operators online now only hear about it when it's news; operators who join later hear each time.
+	// From 2.14.0 it's downloaded and put in place by itself (AutoUpdater), unless auto_update=false; the updater is
+	// told each time, so the dashboard hears how it's going on each connection.
 	private void newUpdate(JsonObject m) {
 		JsonObject old = update;
 		update = m;
+		updater.offered(m, base());
 		if (old != null && old.equals(m)) return;
 		String latest = str(m, "latest");
 		boolean urgent = m.has("urgent") && m.get("urgent").getAsBoolean();
-		if (urgent) LOG.warn("An urgent mcstats update is out: {} (this server runs {}). Download it from the dashboard: {}", latest, str(m, "current"), jarUrl(m));
-		else LOG.info("A newer mcstats is out: {} (this server runs {}). Download it from the dashboard: {}", latest, str(m, "current"), jarUrl(m));
+		boolean auto = m.has("auto") && Platform.jar() != null && uploader.config().autoUpdate();
+		String how = auto ? "Downloading it; it starts with the next restart." : "Download it from the dashboard: " + jarUrl(m);
+		if (urgent) LOG.warn("An urgent mcstats update is out: {} (this server runs {}). {}", latest, str(m, "current"), how);
+		else LOG.info("A newer mcstats is out: {} (this server runs {}). {}", latest, str(m, "current"), how);
 		MinecraftServer s = server;
 		if (s != null) s.execute(() -> {
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) tellUpdate(p);
 		});
 	}
 
-	// Tells an operator (permission level 3, like /liveview key) about the newer mod, if there is one.
+	// The newer version is in place of this jar (AutoUpdater, on its own thread): operators online hear it now.
+	private void updateReady(String version) {
+		MinecraftServer s = server;
+		if (s != null) s.execute(() -> {
+			for (ServerPlayer p : s.getPlayerList().getPlayers()) tellUpdate(p);
+		});
+	}
+
+	// Tells an operator (permission level 3, like /liveview key) about the newer mod, if there is one: what to
+	// download, or, once it has updated itself, that a restart starts it.
 	private void tellUpdate(ServerPlayer p) {
 		JsonObject m = update;
 		if (m == null || !dev.mcserverstats.compat.Compat.admins().test(p.createCommandSourceStack())) return;
 		boolean urgent = m.has("urgent") && m.get("urgent").getAsBoolean();
+		boolean ready = str(m, "latest").equals(updater.staged());
 		ChatFormatting tone = urgent ? ChatFormatting.RED : ChatFormatting.YELLOW;
 		MutableComponent msg = Component.empty()
 				.append(Component.literal("[mcstats] ").withStyle(ChatFormatting.GRAY))
-				.append(Component.literal(urgent ? "Urgent update: " : "Update available: ").withStyle(tone, ChatFormatting.BOLD))
+				.append(Component.literal(ready ? (urgent ? "Urgent update ready: " : "Update ready: ") : urgent ? "Urgent update: " : "Update available: ").withStyle(tone, ChatFormatting.BOLD))
 				.append(Component.literal(WebChatLink.clean(str(m, "current")) + " → " + WebChatLink.clean(str(m, "latest"))).withStyle(tone));
 		for (String why : strings(m, "urgent_why")) {
 			msg.append(Component.literal("\n  ! " + why).withStyle(ChatFormatting.RED));
@@ -464,6 +483,12 @@ public final class ChatLogMod {
 		int more = m.has("more") ? m.get("more").getAsInt() : 0;
 		if (more > 0) msg.append(Component.literal("\n  …and " + more + " more").withStyle(ChatFormatting.DARK_GRAY));
 		msg.append(Component.literal("\n  "));
+		if (ready) {
+			msg.append(Component.literal(WebChatLink.clean(str(m, "latest")) + " is downloaded and in place. It starts the next time the server restarts"
+					+ (urgent ? "; restart soon." : ".")).withStyle(ChatFormatting.GRAY));
+			unlogged(msg, () -> p.sendSystemMessage(msg));
+			return;
+		}
 		String jar = jarUrl(m);
 		if (jar != null) {
 			msg.append(Component.literal("[Download " + WebChatLink.clean(str(m, "latest")) + "]")
@@ -492,10 +517,16 @@ public final class ChatLogMod {
 	private String jarUrl(JsonObject m) {
 		String path = m.has("jar") ? m.get("jar").getAsString() : "";
 		if (!path.matches("/downloads/[A-Za-z0-9._+-]+\\.jar")) return null;
+		String base = base();
+		return base == null ? null : base + path;
+	}
+
+	// The scheme, host and port of the chat url ("https://mcstats.live"), where downloads are too; null if it can't be read.
+	private String base() {
 		try {
 			java.net.URI u = java.net.URI.create(uploader.config().url());
 			if (u.getScheme() == null || u.getHost() == null) return null;
-			return new java.net.URI(u.getScheme(), null, u.getHost(), u.getPort(), path, null, null).toString();
+			return new java.net.URI(u.getScheme(), null, u.getHost(), u.getPort(), null, null, null).toString();
 		} catch (Exception e) {
 			return null;
 		}

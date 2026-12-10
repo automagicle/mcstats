@@ -37,6 +37,9 @@ import { json, ingestDenied } from './util.js';
 import { tellPresence } from './presence.js';
 import { ADMIN_SENDER, deliverWhisper, parseCommand } from './whisper.js';
 import { editionFromAgent, modUpdateMessage } from './modupdate.js';
+
+// What the mod may say about updating itself (mod 2.14.0): see the 'update_state' message below.
+const AUTO_STATES = ['off', 'downloading', 'staged', 'failed', 'manual'];
 import { uploadOrigin } from './site.js';
 import { accountRequest, connectedPlayer, pendingFor } from './connect.js';
 import { notePlayer, playerOfEmail } from './picture.js';
@@ -548,6 +551,12 @@ export class ServerLink extends DurableObject {
         // 'fabric' (the mod), 'paper' (the plugin) or 'forge' (the Forge mod), as it last said when it connected; null
         // when it hasn't said since the edition began to be kept reliably (src/admin.js modEdition then asks the ping)
         edition: a.edition ?? (await this.ctx.storage.get('edition_said')) ?? null,
+        // how its update of itself is going (mod 2.14.0): { state, version, error, at }, for the version it runs only
+        auto_update: await (async () => {
+          const u = await this.ctx.storage.get('auto_update');
+          const runs = a.version ?? (await this.ctx.storage.get('version')) ?? null;
+          return u && u.from && u.from === runs ? { state: u.state, version: u.version, error: u.error, at: u.at } : null;
+        })(),
         // what the mod said about Liveview: { enabled, control, viewer_key, control_key, access: { email: 'viewer' | 'control' } }
         liveview: a.live ? { ...a.live, access: await this.liveAccess() } : null,
         connected_ago: ago(a.at), heard_ago: ago(a.heard), started_ago: ago(this.started),
@@ -640,6 +649,31 @@ export class ServerLink extends DurableObject {
       }
       this.access = access;
       await this.ctx.storage.put('liveview_access', access);
+    }
+    // How the mod's update of itself went (mod 2.14.0, its AutoUpdater), after each { type: 'update' } it's sent:
+    // { state: 'off' (auto_update=false) | 'downloading' | 'staged' (in place, starts at the next restart) | 'failed'
+    // | 'manual' (it can't replace its own jar here), version (the one it's updating to), error? }. Kept with the
+    // version the mod runs, so it's forgotten once a different version connects (the restart that starts the new one).
+    if (m?.type === 'update_state' && AUTO_STATES.includes(m.state)) {
+      const a = ws.deserializeAttachment() || {};
+      const state = {
+        state: m.state,
+        version: typeof m.version === 'string' && /^\d+\.\d+\.\d+$/.test(m.version) ? m.version : null,
+        error: typeof m.error === 'string' ? cleanWebText(m.error).slice(0, 300) || null : null,
+        from: a.version ?? null, at: Date.now(),
+      };
+      const was = await this.ctx.storage.get('auto_update');
+      await this.ctx.storage.put('auto_update', state);
+      if (was?.state !== state.state || was?.version !== state.version || was?.from !== state.from) {
+        this.note({
+          off: 'updating itself is off (auto_update=false)',
+          downloading: `downloading ${state.version ?? 'the newer mod'} to update itself`,
+          staged: `${state.version ?? 'the newer mod'} is downloaded and in place; it starts with the next restart`,
+          failed: `couldn't update itself to ${state.version ?? 'the newer mod'}${state.error ? `: ${state.error}` : ''}`,
+          manual: `can't update itself${state.error ? `: ${state.error}` : ''}`,
+        }[state.state]);
+      }
+      return;
     }
     // a player connecting their mcstats account from in game (mod 2.3.0, src/connect.js): { id, action, uuid, name, email? }
     if (m?.type === 'account' && typeof m.id === 'string') {

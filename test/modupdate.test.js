@@ -1,6 +1,7 @@
 // Telling admins about a newer mod (src/modupdate.js), from mod/CHANGELOG.md (src/changelog.js).
 import { describe, expect, it } from 'vitest';
-import { compareGame, compareVersions, editionFromAgent, gameLabel, inRange, modJar, modUpdate, modUpdateMessage } from '../src/modupdate.js';
+import { autoJar, compareGame, compareVersions, editionFromAgent, gameLabel, inRange, modJar, modUpdate, modUpdateMessage } from '../src/modupdate.js';
+import { call, makeServer, newKey } from './helpers.js';
 import { MOD } from '../src/modinfo.gen.js';
 import { parseChangelog } from '../src/changelog.js';
 
@@ -90,6 +91,82 @@ describe('mod update', () => {
     expect(m.changes.length).toBeLessThanOrEqual(3);
     expect(JSON.stringify(modUpdateMessage('0.0.1')).length).toBeLessThan(8192); // the mod drops bigger messages
     expect(modUpdateMessage(MOD.version)).toBe(null);
+  });
+});
+
+describe('the mod updating itself (mod 2.14.0)', () => {
+  const sha = 'a'.repeat(64);
+  const withHashes = { ...mod, hashes: Object.fromEntries(mod.downloads.map((d) => [d.file, { sha256: sha, size: 1234 }])) };
+
+  it('names only a jar of the newest version built for exactly that game and software', () => {
+    expect(autoJar('26.2.1', 'fabric', withHashes)).toEqual({ jar: '/downloads/mcstats-chat-1.2.0+mc26.2.jar', sha256: sha, size: 1234 });
+    expect(autoJar('1.21.10', 'fabric', withHashes)?.jar).toBe('/downloads/mcstats-chat-1.2.0+mc1.21.10.jar');
+    expect(autoJar('1.21.11', 'paper', withHashes)?.jar).toBe('/downloads/mcstats-paper-1.2.0+mc1.21.11.jar');
+    expect(autoJar('1.21.7', 'forge', withHashes)?.jar).toBe('/downloads/mcstats-forge-1.2.0+mc1.21.8.jar');
+    // never a guess: modJar falls back to the default version's jar, this doesn't
+    expect(autoJar('1.21.4', 'fabric', withHashes)).toBe(null);
+    expect(autoJar('1.21.11', 'forge', withHashes)).toBe(null);
+    expect(autoJar(null, 'fabric', withHashes)).toBe(null);
+    expect(autoJar('26.2', null, withHashes)).toBe(null);
+    // nor without a hash to check it against
+    expect(autoJar('26.2', 'fabric', mod)).toBe(null);
+  });
+
+  it('has a hash for every jar of the version being shipped', () => {
+    const now = MOD.downloads.filter((d) => d.version === MOD.version);
+    expect(now.length).toBeGreaterThan(0);
+    for (const d of now) expect(MOD.hashes[d.file]).toMatchObject({ sha256: expect.stringMatching(/^[0-9a-f]{64}$/), size: expect.any(Number) });
+  });
+
+  it('is offered to the mod, and what it says shows on the admin page', async () => {
+    const s = await makeServer('auto-update');
+    const key = await newKey(s);
+    const connect = async (version) => {
+      const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': `mcstats-chat/${version} (Minecraft ${MOD.minecraft_built})` } });
+      expect(res.status).toBe(101);
+      const sock = res.webSocket;
+      const got = [];
+      sock.addEventListener('message', (e) => { try { got.push(JSON.parse(e.data)); } catch { /* pong */ } });
+      sock.accept();
+      for (let i = 0; i < 50 && !got.some((m) => m.type === 'web'); i++) await new Promise((r) => setTimeout(r, 10));
+      return { sock, got };
+    };
+    const admin = async () => (await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json()).mod_update;
+    const until = async (test) => {
+      let a;
+      for (let i = 0; i < 50; i++) { a = await admin(); if (test(a)) break; await new Promise((r) => setTimeout(r, 10)); }
+      return a;
+    };
+
+    const { sock, got } = await connect('2.0.0');
+    const update = got.find((m) => m.type === 'update');
+    expect(update.auto).toEqual({ version: MOD.version, jar: `/downloads/${MOD.jar}`, ...MOD.hashes[MOD.jar] });
+    expect((await admin()).auto).toBe(null);
+
+    sock.send(JSON.stringify({ type: 'update_state', state: 'staged', version: MOD.version }));
+    expect((await until((a) => a.auto)).auto).toEqual({ state: 'staged', version: MOD.version, error: null });
+    const me = await (await call(`/${s.slug}/api/me`, { cookie: s.cookie })).json();
+    expect(me.mod_update.auto).toMatchObject({ state: 'staged' });
+
+    // a failure says why; a state it doesn't know is ignored
+    sock.send(JSON.stringify({ type: 'update_state', state: 'failed', version: MOD.version, error: 'the download timed out' }));
+    expect((await until((a) => a.auto?.state === 'failed')).auto).toEqual({ state: 'failed', version: MOD.version, error: 'the download timed out' });
+    sock.send(JSON.stringify({ type: 'update_state', state: 'pwned', version: MOD.version }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await admin()).auto.state).toBe('failed');
+    sock.close();
+
+    // what an older version said is forgotten once another one connects
+    const again = await connect('2.1.0');
+    expect((await until((a) => a.current === '2.1.0')).auto).toBe(null);
+    again.sock.close();
+  });
+
+  it('isn\'t offered when the game version has no jar of its own', async () => {
+    const m = modUpdateMessage('0.0.1', 3, '1.19.2', 'fabric');
+    expect(m.jar).toBeTruthy(); // the notice still links one to try
+    expect(m.auto).toBeUndefined();
+    expect(modUpdateMessage('0.0.1', 3, null, 'paper').auto).toBeUndefined();
   });
 });
 

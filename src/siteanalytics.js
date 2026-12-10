@@ -311,7 +311,7 @@ export async function recordVisit(request, env, url) {
 const JAR_RE = /^\/downloads\/([A-Za-z0-9._+-]{1,120}\.jar)$/;
 
 // Serves a file from /downloads/ and counts a jar: 'web' from a browser, 'cli' from anything else (curl or wget
-// on the server itself, say). Crawlers aren't counted, nor the rest of a download already started, nor the same
+// on the server itself, say). Crawlers and the mod updating itself aren't counted, nor the rest of a download already started, nor the same
 // file again from the same address on the same day.
 export async function serveDownload(request, env, url, ctx) {
   const res = await env.ASSETS.fetch(request);
@@ -326,6 +326,8 @@ export async function serveDownload(request, env, url, ctx) {
 async function countDownload(request, env, file) {
   const ua = request.headers.get('User-Agent') || '';
   if (/bot|crawl|spider|slurp|preview|headless/i.test(ua)) return;
+  // a server's mod updating itself (mod 2.14.0): not someone installing it, so not a download
+  if (/^mcstats-chat\//.test(ua)) return;
   const range = request.headers.get('Range');
   if (range && !/^bytes=0-/.test(range)) return;
   const kind = /^Mozilla\//.test(ua) ? 'web' : 'cli';

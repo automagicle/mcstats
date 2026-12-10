@@ -21,6 +21,24 @@ lost), put this line straight under the version's heading, and the notice says s
 
     **Urgent:** why, in one sentence.
 
+## 2.14.0 (2026-12-09)
+
+### Added
+
+- **The mod updates itself.** When a newer mcstats is out, the server downloads it, checks it's the released jar, and
+  puts it in place of the old one in `mods/` (`plugins/` on Paper). The new version starts the next time you restart
+  the server; nothing restarts by itself. The old jar is kept beside it as a `.jar.old` file until then. Operators in
+  game and the dashboard's Admin page say when an update is ready. It only ever takes the jar made for your server's
+  Minecraft version and software; when there isn't one, you're asked to update by hand as before.
+- **`auto_update` in the config file.** Set `auto_update=false` in `mcstats-chat.properties` to update by hand
+  instead, for instance if your host or a script manages the mods folder. Existing config files don't have the line,
+  and the mod updates itself unless you add it.
+
+### Changed
+
+- On Windows, which won't let a running jar be replaced, the new version is downloaded next to the old one as a
+  `.pending` file, and the dashboard tells you how to swap them while the server is stopped.
+
 ## 2.13.0 (2026-12-06)
 
 ### Added

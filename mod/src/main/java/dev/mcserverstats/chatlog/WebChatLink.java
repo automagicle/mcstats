@@ -57,7 +57,8 @@ final class WebChatLink {
 		CompletableFuture<String> whisper(String from, String to, String text, BooleanSupplier claim);
 
 		// The dashboard has a newer version of this mod (2.1.0): { current, latest, urgent, urgent_why: [],
-		// changes: [], more, jar }, sent each time the connection opens while this one is out of date.
+		// changes: [], more, jar, auto? }, sent each time the connection opens while this one is out of date.
+		// auto (2.14.0): the jar to update to by itself (AutoUpdater).
 		default void update(JsonObject m) {}
 
 		// The /mcstats commands the dashboard's admins switched off (2.4.0): their ids, all of them each time.
@@ -131,6 +132,13 @@ final class WebChatLink {
 	}
 
 	// Liveview's settings or keys changed: tell the dashboard, if connected.
+	// Something of this mod's own for the dashboard, such as how its update of itself is going (AutoUpdater), if
+	// the connection is open; dropped otherwise.
+	void tell(JsonObject m) {
+		WebSocket ws = socket;
+		if (ws != null) send(ws, m.toString());
+	}
+
 	void sendLiveInfo() {
 		WebSocket ws = socket;
 		Live l = live;

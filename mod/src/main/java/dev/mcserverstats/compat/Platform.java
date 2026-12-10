@@ -19,6 +19,9 @@ public final class Platform {
 	// A player's RPG stats for their gear report (2.5.0): read from PlaceholderAPI on Paper (RpgReader), so only
 	// the Paper plugin sets it. Null on Fabric, and the report simply has none.
 	private static volatile Function<ServerPlayer, JsonObject> rpg;
+	// This mod's own jar file (2.14.0), which the AutoUpdater puts a newer one in place of; null when it can't be told
+	// (run from a folder in development, or a loader that doesn't say).
+	private static volatile java.nio.file.Path jar;
 
 	public static void set(String name, String configFolder, String jarFolder) {
 		Platform.name = name;
@@ -39,6 +42,16 @@ public final class Platform {
 	// Where its jar goes: "mods/" or "plugins/".
 	public static String jarFolder() {
 		return jarFolder;
+	}
+
+	// Set by the entry point before it makes ChatLogMod. Only a regular .jar file counts.
+	public static void jar(java.nio.file.Path file) {
+		jar = file != null && java.nio.file.Files.isRegularFile(file) && file.getFileName().toString().endsWith(".jar")
+				? file.toAbsolutePath().normalize() : null;
+	}
+
+	public static java.nio.file.Path jar() {
+		return jar;
 	}
 
 	public static void rpg(Function<ServerPlayer, JsonObject> reader) {

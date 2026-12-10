@@ -69,6 +69,18 @@ export async function modQuiet(env, link, ed = modEdition(env, link)) {
   return { since: last, ...ed, jars: modJars(link?.minecraft) };
 }
 
+// How the server's mod is updating itself to `u.latest` (mod 2.14.0, src/link.js 'update_state'): { state, version,
+// error } as it last said, or null when it hasn't said (a mod older than 2.14.0, or one that isn't connected) or it
+// was about an older release than the newest.
+//   state  'off' (auto_update=false in its config), 'downloading', 'staged' (in place; starts at the next restart),
+//          'failed' (it will try again later; error says why), 'manual' (it can't replace its own jar on this server)
+export function autoState(link, u) {
+  const a = link?.auto_update;
+  if (!a || !u) return null;
+  if (a.state !== 'off' && a.state !== 'manual' && a.version !== u.latest) return null;
+  return { state: a.state, version: a.version, error: a.error ?? null };
+}
+
 // GET /api/me: who's signed in and what they may do (the page shows or hides things by it).
 //   super  may use the Roles tab and the owner-and-admin things (src/roles.js canManage)
 //   owner  may make owners (this server's owners, and the site's super admins)
@@ -84,7 +96,8 @@ export async function me(env, who) {
     role: who.perms?.role ?? null, perms: who.perms ?? null,
     server: env.TENANT ? { slug: env.TENANT.slug, name: env.TENANT.name } : null,
     // edition null: the page asks which software the server runs before offering a jar; from/software say how it knows
-    mod_update: u && { current: u.current, latest: u.latest, urgent: u.urgent, behind: u.behind, jar: u.jar, jar_url: u.jar_url, jars: u.jars, edition: u.edition, from: ed.from, software: ed.software },
+    // auto: how the mod's update of itself is going (autoState), so a jar already in place isn't asked for again
+    mod_update: u && { current: u.current, latest: u.latest, urgent: u.urgent, behind: u.behind, jar: u.jar, jar_url: u.jar_url, jars: u.jars, edition: u.edition, from: ed.from, software: ed.software, auto: autoState(status, u) },
     // the mod has gone quiet while the server is up (modQuiet): the page says so, with the jar for each software
     mod_quiet: quiet && { ...quiet, latest: MOD.version },
   });
@@ -132,7 +145,10 @@ export async function adminState(env, season) {
       return { ago: h ? Math.round((Date.now() - h.at) / 1000) : null, last_at: Number(env.LAST_UPLOAD_AT) || null };
     })(),
     // a newer mod to install, with what changed (src/modupdate.js), for the edition the server needs (modEdition)
-    mod_update: modUpdate(link?.last_version, undefined, link?.minecraft, ed.edition),
+    mod_update: (() => {
+      const u = modUpdate(link?.last_version, undefined, link?.minecraft, ed.edition);
+      return u && { ...u, auto: autoState(link, u) };
+    })(),
     mod_edition: ed,
     mod_quiet: await modQuiet(env, link, ed),
     // every jar the site has, for the Mod and commands page's download picker

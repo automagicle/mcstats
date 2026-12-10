@@ -703,7 +703,11 @@ runs ("Paper 1.21.4", kept by `src/poll.js softwareFrom`), else what the mod sai
 (on the page and in game) offer that edition's jar, with the other two a click away; when nothing says, the notice asks
 which software the server runs. A jar for the wrong software doesn't load at all, so when the ping finds the server up
 but nothing has come from the mod for 15 minutes (`modQuiet`), admins get a notice on every page saying so, with the jar
-for each software. `/mod` is linked from the home
+for each software. From mod 2.14.0 the mod updates itself: the update message it's sent on connecting names the jar for
+exactly its Minecraft version and edition, with its SHA-256 (`autoJar` in `src/modupdate.js`, hashes from
+`scripts/mod-info.mjs`), the mod downloads it and puts it in place of its own jar to start at the next restart, and
+says how that went (`update_state`, kept by the link object), which the Admin page and the notice show instead of the
+download steps (mod/README.md → Updating itself). Its downloads aren't counted. `/mod` is linked from the home
 page (top bar, the closing section, the footer) and, on a server's page, from **Admin → Mod and commands** (for its admins)
 and a small "Server owners: get the mod" link in the footer. Players never need it, and nothing else points them at it.
 The Worker serves `/downloads/` itself so it can count jar downloads for the [site analytics](#site-analytics).

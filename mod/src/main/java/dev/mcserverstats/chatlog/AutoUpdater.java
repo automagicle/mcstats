@@ -1,0 +1,306 @@
+package dev.mcserverstats.chatlog;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystemException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.google.gson.JsonObject;
+
+// Updates the mod by itself (2.14.0). When the dashboard says a newer mcstats is out (WebChatLink's "update"
+// message, sent each time the web chat connection opens), it also names the jar for exactly this edition (Fabric,
+// Paper or Forge) and this Minecraft version, with its SHA-256 and size: { auto: { version, jar, sha256, size } }.
+// This downloads that jar from the host the mod uploads to, checks it against the SHA-256, renames the running jar
+// to <name>.jar.old and moves the new one into the same folder under its own name. Nothing is reloaded: the server
+// goes on with the classes it has (on Linux and macOS a jar that's open stays readable after a rename) and the next
+// start loads the new jar, which removes the .jar.old. Loaders only load files ending in .jar, so neither the .old
+// nor a half-done download is ever loaded.
+//
+// The old jar is moved aside before the new one goes in, never after: if the server died between the two, it would
+// start without mcstats, which is better than two copies of it, which stops Fabric and Forge from starting at all.
+//
+// Windows won't rename a jar that's in use, so there the new jar is left beside the old as <name>.jar.pending, and
+// the dashboard and operators are told to swap them while the server is stopped.
+//
+// auto_update=false in the config file turns it off. What happens is told to the dashboard
+// ({"type":"update_state","state","version","error"?}, src/link.js) so Admin → Mod and commands can say it.
+final class AutoUpdater {
+	// the mod's logger, by name rather than ChatLogMod.LOG, so this needs nothing of the game's (and can be tried alone)
+	private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("mcstats-chat");
+	private static final Pattern JAR_PATH = Pattern.compile("/downloads/([A-Za-z0-9._+-]{1,120}\\.jar)");
+	private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
+	private static final Pattern VERSION = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)");
+	// this mod's own jars, as a release names them, and what an update leaves behind
+	private static final Pattern OWN_JAR = Pattern.compile("mcstats-(?:chat|paper|forge)-[\\w.+-]+\\.jar");
+	private static final Pattern LEFTOVER = Pattern.compile("mcstats-(?:chat|paper|forge)-[\\w.+-]+\\.jar\\.old|\\.mcstats-update-[\\w.+-]+\\.part");
+	private static final long MAX_SIZE = 64L << 20;
+	// after a failed try, the next offer (each reconnect brings one) waits this long
+	private static final long RETRY_MS = 60L * 60 * 1000;
+
+	// What the dashboard is told: { state, version, error }. state is one of "off", "downloading", "staged",
+	// "failed", "manual" (src/link.js AUTO_STATES).
+	record State(String state, String version, String error) {
+		JsonObject json() {
+			JsonObject o = new JsonObject();
+			o.addProperty("type", "update_state");
+			o.addProperty("state", state);
+			if (version != null) o.addProperty("version", version);
+			if (error != null) o.addProperty("error", error);
+			return o;
+		}
+	}
+
+	private final Path jar; // this mod's jar, or null when it can't be told (Platform.jar)
+	private final String version; // this mod's version
+	private final String agent;
+	private final Supplier<Config> config;
+	private final Consumer<State> report; // sent up the web chat connection, when it's open
+	private final Consumer<String> ready; // a new version is in place: tell the log and the operators
+	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
+			.followRedirects(HttpClient.Redirect.NEVER).build();
+	private final ExecutorService exec = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "mcstats-update");
+		t.setDaemon(true);
+		return t;
+	});
+
+	private volatile String staged; // the version put in place of this one, waiting for the restart
+	private volatile String trying; // the version being downloaded now
+	private volatile State last; // how the last try ended, while it waits to try again
+	private volatile long lastAt;
+
+	AutoUpdater(Path jar, String version, String agent, Supplier<Config> config, Consumer<State> report, Consumer<String> ready) {
+		this.jar = jar;
+		this.version = version;
+		this.agent = agent;
+		this.config = config;
+		this.report = report;
+		this.ready = ready;
+		tidy();
+	}
+
+	// The version waiting for the next restart, or null.
+	String staged() {
+		return staged;
+	}
+
+	// The dashboard's update message (WebChatLink, on its thread). base: the scheme, host and port the mod uploads to
+	// ("https://mcstats.live"), which the jar is downloaded from too; null if the config's url can't be read.
+	void offered(JsonObject m, String base) {
+		if (!(m.has("auto") && m.get("auto").isJsonObject())) return; // an older dashboard, or no jar made for this server
+		JsonObject a = m.getAsJsonObject("auto");
+		String v = str(a, "version"), path = str(a, "jar"), sha = str(a, "sha256");
+		long size = a.has("size") && a.get("size").isJsonPrimitive() ? a.get("size").getAsLong() : -1;
+		Matcher file = JAR_PATH.matcher(path == null ? "" : path);
+		if (v == null || !file.matches() || sha == null || !SHA256.matcher(sha).matches() || size <= 0 || size > MAX_SIZE) return;
+		if (newer(v, version) != 1) return; // never back, nor to the same version
+		if (!config.get().autoUpdate()) {
+			report.accept(new State("off", v, null));
+			return;
+		}
+		if (v.equals(staged)) {
+			report.accept(new State("staged", v, null));
+			return;
+		}
+		if (jar == null) {
+			report.accept(new State("manual", v, "it couldn't tell which jar file it was loaded from"));
+			return;
+		}
+		if (base == null) return;
+		if (v.equals(trying)) {
+			report.accept(new State("downloading", v, null));
+			return;
+		}
+		State l = last;
+		if (l != null && v.equals(l.version()) && System.currentTimeMillis() - lastAt < RETRY_MS) {
+			report.accept(l);
+			return;
+		}
+		trying = v;
+		report.accept(new State("downloading", v, null));
+		try {
+			exec.execute(() -> run(v, URI.create(base + path), file.group(1), sha, size));
+		} catch (RuntimeException e) { // stopping
+			trying = null;
+		}
+	}
+
+	void stop() {
+		exec.shutdown();
+	}
+
+	private void run(String v, URI url, String name, String sha, long size) {
+		State end;
+		try {
+			end = install(v, url, name, sha, size);
+		} catch (Exception e) {
+			LOG.warn("Couldn't update mcstats to {}: {}", v, e.getMessage());
+			end = new State("failed", v, plain(e));
+		}
+		if (end.state().equals("staged")) {
+			staged = v;
+			last = null;
+		} else {
+			last = end;
+			lastAt = System.currentTimeMillis();
+		}
+		trying = null;
+		report.accept(end);
+		if (end.state().equals("staged")) ready.accept(v);
+	}
+
+	private State install(String v, URI url, String name, String sha, long size) throws IOException, InterruptedException {
+		Path folder = jar.getParent();
+		Path target = folder.resolve(name);
+		if (target.equals(jar)) return new State("failed", v, "the new jar has the same name as the one running");
+		if (!Files.isWritable(folder)) return new State("manual", v, "it can't write to the folder its jar is in (" + folder.getFileName() + ")");
+
+		Path part = folder.resolve(".mcstats-update-" + v + ".part");
+		try {
+			download(url, part, sha, size);
+			if (Files.exists(target)) {
+				// a file of that name is there already (put there by hand, say): fine if it's the same jar
+				if (!sha256(target).equals(sha)) throw new IOException(name + " is already in " + folder.getFileName() + " but isn't the released jar");
+				Files.delete(part);
+			}
+			Path old = folder.resolve(jar.getFileName() + ".old");
+			try {
+				move(jar, old);
+			} catch (FileSystemException e) {
+				if (!System.getProperty("os.name", "").startsWith("Windows")) throw e;
+				// Windows: a jar in use can't be renamed. Leave the new one beside it for the owner to swap.
+				Path pending = folder.resolve(name + ".pending");
+				if (Files.exists(part)) move(part, pending);
+				LOG.warn("mcstats {} is downloaded, but this system won't let the running jar be replaced. With the server stopped, "
+						+ "delete {} and rename {} to {}.", v, jar.getFileName(), pending.getFileName(), name);
+				return new State("manual", v, "this system won't let a jar in use be replaced. " + v + " is downloaded as "
+						+ pending.getFileName() + ": with the server stopped, delete " + jar.getFileName() + " and take .pending off the new one's name");
+			}
+			if (Files.exists(part)) {
+				try {
+					move(part, target);
+				} catch (IOException e) {
+					move(old, jar); // put the running one back, so the next start still has mcstats
+					throw e;
+				}
+			}
+			LOG.info("mcstats {} is downloaded and in place of {} (kept as {} until the next start). It starts with the next restart.",
+					v, jar.getFileName(), old.getFileName());
+			return new State("staged", v, null);
+		} finally {
+			Files.deleteIfExists(part);
+		}
+	}
+
+	// Downloads `url` to `to`, failing unless it's exactly `size` bytes with SHA-256 `sha`.
+	private void download(URI url, Path to, String sha, long size) throws IOException, InterruptedException {
+		HttpRequest req = HttpRequest.newBuilder(url).timeout(Duration.ofMinutes(5)).header("User-Agent", agent).GET().build();
+		HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+		MessageDigest digest = sha256();
+		long n = 0;
+		try (InputStream in = res.body(); OutputStream out = Files.newOutputStream(to)) {
+			if (res.statusCode() != 200) throw new IOException("the download answered HTTP " + res.statusCode());
+			byte[] buf = new byte[64 * 1024];
+			for (int r; (r = in.read(buf)) != -1; ) {
+				n += r;
+				if (n > size) throw new IOException("the download is bigger than it should be");
+				digest.update(buf, 0, r);
+				out.write(buf, 0, r);
+			}
+		}
+		if (n != size) throw new IOException("the download stopped short (" + n + " of " + size + " bytes)");
+		if (!HexFormat.of().formatHex(digest.digest()).equals(sha)) throw new IOException("the download isn't the released jar (its SHA-256 differs)");
+	}
+
+	private static void move(Path from, Path to) throws IOException {
+		try {
+			Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+		} catch (AtomicMoveNotSupportedException e) {
+			Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+		}
+	}
+
+	// At start: removes what an earlier update left in the jar's folder (the jar it replaced, a download cut short),
+	// and warns about another mcstats jar there, which would be loaded too.
+	private void tidy() {
+		if (jar == null) return;
+		try (DirectoryStream<Path> files = Files.newDirectoryStream(jar.getParent())) {
+			for (Path f : files) {
+				String n = f.getFileName().toString();
+				if (LEFTOVER.matcher(n).matches()) {
+					try {
+						Files.deleteIfExists(f);
+					} catch (IOException e) {
+						LOG.debug("Couldn't remove {}", f, e);
+					}
+				} else if (OWN_JAR.matcher(n).matches() && !f.toAbsolutePath().normalize().equals(jar)) {
+					LOG.warn("There's another mcstats jar beside this one: {}. Remove it, so only {} is loaded.", n, jar.getFileName());
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			LOG.debug("Couldn't look through {}", jar.getParent(), e);
+		}
+	}
+
+	private static String sha256(Path file) throws IOException {
+		MessageDigest d = sha256();
+		try (InputStream in = Files.newInputStream(file)) {
+			byte[] buf = new byte[64 * 1024];
+			for (int r; (r = in.read(buf)) != -1; ) d.update(buf, 0, r);
+		}
+		return HexFormat.of().formatHex(d.digest());
+	}
+
+	private static MessageDigest sha256() {
+		try {
+			return MessageDigest.getInstance("SHA-256");
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e); // every Java has it
+		}
+	}
+
+	// 1 if a is newer than b, 0 if the same, -1 if older, 2 if either isn't a version ("dev").
+	static int newer(String a, String b) {
+		int[] x = parse(a), y = parse(b);
+		if (x == null || y == null) return 2;
+		for (int i = 0; i < 3; i++) if (x[i] != y[i]) return x[i] > y[i] ? 1 : -1;
+		return 0;
+	}
+
+	private static int[] parse(String v) {
+		Matcher m = VERSION.matcher(v == null ? "" : v);
+		if (!m.lookingAt()) return null;
+		return new int[] { Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)) };
+	}
+
+	private static String str(JsonObject o, String key) {
+		return o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString() : null;
+	}
+
+	// An exception as a short line for the dashboard.
+	private static String plain(Exception e) {
+		String m = e instanceof java.net.http.HttpTimeoutException ? "the download timed out"
+				: e instanceof java.net.ConnectException ? "it couldn't reach the website"
+				: e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+		return m.length() > 280 ? m.substring(0, 280) : m;
+	}
+}

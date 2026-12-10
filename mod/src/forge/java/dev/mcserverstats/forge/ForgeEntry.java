@@ -63,6 +63,7 @@ public final class ForgeEntry {
 				.map(c -> c.getModInfo().getVersion().toString()).orElse("dev");
 		String minecraft = FMLLoader.versionInfo().mcVersion();
 		Platform.set("Forge", "config/", "mods/");
+		Platform.jar(ownJar());
 		AssetEnvironment.set(minecraft, ForgeEntry::modRoots);
 
 		ChatLogMod chat = new ChatLogMod(dir, version, minecraft);
@@ -111,6 +112,18 @@ public final class ForgeEntry {
 		} catch (RuntimeException e) {
 			LogOnce.warn("forge-game-message", "mcstats couldn't read a server message", e);
 		}
+	}
+
+	// The jar this mod was loaded from (for updating itself, 2.14.0), or null when Forge doesn't say.
+	private static Path ownJar() {
+		try {
+			for (var info : modFiles()) {
+				if (info.getMods().stream().anyMatch(m -> m.getModId().equals("mcstats_chat"))) return info.getFile().getFilePath();
+			}
+		} catch (Throwable t) {
+			ChatLogMod.LOG.debug("Couldn't tell which jar mcstats was loaded from", t);
+		}
+		return null;
 	}
 
 	/**

@@ -283,6 +283,8 @@ describe('mod downloads', () => {
     const other = MOD.downloads.find((d) => d.file !== jar).file;
     await (await get(`/downloads/${other}`, { 'User-Agent': 'curl/8.4.0', Range: 'bytes=1000-' })).arrayBuffer();
     await (await get(`/downloads/${other}`, { 'User-Agent': 'Googlebot/2.1' })).arrayBuffer();
+    // nor a server's mod downloading a new version of itself (mod 2.14.0)
+    await (await get(`/downloads/${other}`, { 'User-Agent': 'mcstats-chat/2.14.0 (Minecraft 26.2)' })).arrayBuffer();
     await settle();
     expect(await count(`dl:cli:${other}`)).toBe(0);
     await (await get(`/downloads/${other}`, { 'User-Agent': 'curl/8.4.0' })).arrayBuffer();

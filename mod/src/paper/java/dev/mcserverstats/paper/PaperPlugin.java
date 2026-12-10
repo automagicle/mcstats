@@ -49,6 +49,13 @@ public final class PaperPlugin extends JavaPlugin {
 		}
 		String folder = "plugins/" + getDataFolder().getName() + "/";
 		Platform.set("Paper", folder, "plugins/");
+		// the jar in plugins/, for updating itself (2.14.0); were Paper running a remapped copy, it would be the one
+		// of the same name in plugins/ that counts
+		java.nio.file.Path jar = getFile().toPath();
+		if (jar.getParent() != null && jar.getParent().getFileName() != null && jar.getParent().getFileName().toString().startsWith(".")) {
+			jar = getDataFolder().toPath().getParent().resolve(jar.getFileName());
+		}
+		Platform.jar(jar);
 		// Paper has no mods that add blocks, so Liveview's textures are the game's own.
 		AssetEnvironment.set(minecraft, List::of);
 		// Players' RPG stats (MMOCore and the owner's own placeholders), when PlaceholderAPI is installed (2.5.0).

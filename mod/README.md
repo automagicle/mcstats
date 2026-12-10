@@ -111,6 +111,33 @@ The one every 15 minutes goes in the chat log as a server message (2.9.1; before
 saw it (even with `system_messages=false`, from 2.9.2); the one after joining doesn't, since only that player did. The link comes from the dashboard: the web chat connection's greeting says it, and from
 2.7.1 every upload does too (the `X-MCS-Page` response header), so it shows with `web_chat=false` as well.
 
+## Updating itself (2.14.0)
+
+When a newer mcstats is out, the mod downloads it and puts it in place of its own jar, and the new version starts the
+next time the server restarts. The server is never restarted for it, and nothing is reloaded while it runs.
+
+1. Each time the web chat connection opens, a dashboard with a newer release sends `{"type":"update", …}` (2.1.0, the
+   in-game notice). From the 2.14.0 dashboard it also has `auto: { version, jar, sha256, size }`: the jar for exactly
+   this edition (Fabric, Paper or Forge) and this Minecraft version, by the User-Agent. When no jar of the newest
+   version is built for that Minecraft version, there's no `auto`, and the notice asks for the update by hand as before.
+2. The mod (`AutoUpdater`) downloads `/downloads/<jar>` from the host it uploads to, without following redirects, into
+   `.mcstats-update-<version>.part` beside its jar, and checks the size and SHA-256.
+3. It renames its own jar to `<name>.jar.old`, then moves the download in as `<name of the new jar>.jar`. The old one
+   goes aside first: if the server died between the two steps it would start without mcstats, rather than with two
+   copies, which stops Fabric and Forge from starting at all. Loaders only load `.jar` files, so the `.old` and the
+   `.part` are never loaded. On Linux and macOS the running server keeps reading the renamed jar it has open.
+4. The next start removes the `.jar.old`, and warns in the log if another mcstats jar is in the same folder.
+5. It tells the dashboard how it went (`{"type":"update_state","state","version","error"?}`, states `off`,
+   `downloading`, `staged`, `failed`, `manual`), shown under Admin → Mod and commands and in the update notice;
+   operators in game are told "Update ready" instead of being asked to download it.
+
+A failed try (no connection, a wrong hash) is tried again at the next reconnect after an hour. **Windows** won't rename
+a jar that's in use, so there the download is left beside the old jar as `<new jar>.pending` and the owner is told to
+swap them with the server stopped. Updating needs the web chat connection, which is open while web chat or Liveview
+is on. Turn it off with `auto_update=false` in `mcstats-chat.properties` (a file without that line has it on), for
+instance when a panel or script manages the mods folder and would put the old jar back. Mods before 2.14.0 can't do
+this; they have to be updated by hand once more.
+
 ## Setup (once)
 
 The dashboard walks you through this: open it, choose **Create a server**, and follow the steps. In short:
@@ -442,9 +469,9 @@ versions can't run on a newer JDK. Jars for 1.20.1 to 1.20.4 are compiled for Ja
 
 ```bash
 cd mod
-./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.13.0+mc<mc>.jar (Fabric)
-                                 #   paper/<mc>/build/libs/mcstats-paper-2.13.0+mc<mc>.jar (Paper)
-                                 #   forge/<mc>/build/libs/mcstats-forge-2.13.0+mc<mc>.jar (Forge)
+./gradlew build                  # → versions/<mc>/build/libs/mcstats-chat-2.14.0+mc<mc>.jar (Fabric)
+                                 #   paper/<mc>/build/libs/mcstats-paper-2.14.0+mc<mc>.jar (Paper)
+                                 #   forge/<mc>/build/libs/mcstats-forge-2.14.0+mc<mc>.jar (Forge)
 ./gradlew :26.2:build            # one Fabric version
 ./gradlew :paper-26.2:build      # one Paper version
 ./gradlew -p forge :26.2:build   # one Forge version

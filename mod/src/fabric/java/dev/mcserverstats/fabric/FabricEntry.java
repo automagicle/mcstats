@@ -46,6 +46,7 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 		String minecraft = FabricLoader.getInstance().getModContainer("minecraft")
 				.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("unknown");
 		Platform.set("Fabric", "config/", "mods/");
+		Platform.jar(ownJar());
 		AssetEnvironment.set(minecraft.equals("unknown") ? null : minecraft, FabricEntry::modRoots);
 
 		ChatLogMod mod = new ChatLogMod(dir, version, minecraft);
@@ -118,6 +119,20 @@ public final class FabricEntry implements DedicatedServerModInitializer {
 	 * javap in Phase 4: {@code getAllMods()} lists nested jar-in-jar mods as their own containers, and their root paths
 	 * open the nested jar, so nested mod assets are scanned the same way as top-level ones.
 	 */
+	// The jar this mod was loaded from (for updating itself, 2.14.0), or null: in development it's a folder, and a mod
+	// inside another mod's jar has no file of its own.
+	private static Path ownJar() {
+		try {
+			ModContainer c = FabricLoader.getInstance().getModContainer("mcstats_chat").orElse(null);
+			if (c == null || c.getOrigin().getKind() != net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH) return null;
+			List<Path> paths = c.getOrigin().getPaths();
+			return paths.size() == 1 ? paths.get(0) : null;
+		} catch (Throwable t) {
+			ChatLogMod.LOG.debug("Couldn't tell which jar mcstats was loaded from", t);
+			return null;
+		}
+	}
+
 	private static List<AssetEnvironment.ModRoot> modRoots() {
 		List<AssetEnvironment.ModRoot> roots = new ArrayList<>();
 		try {

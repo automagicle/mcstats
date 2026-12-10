@@ -22,7 +22,18 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 ## Unreleased
 
-Nothing yet.
+### Mod 2.14.0
+
+- The mod updates itself: when a newer version is out, the server downloads the jar for its Minecraft version and
+  software, checks it, and puts it in place of the old one, to start with the next restart. `auto_update=false` in
+  the config file turns it off. This is the last update you'll install by hand.
+  [Details](mod/CHANGELOG.md#2140-2026-12-09)
+
+### Website
+
+- Admin → Mod and commands and the update notice say when the server has already downloaded an update ("starts the
+  next time the server restarts"), or why it couldn't (needs mod 2.14.0). Servers downloading an update aren't
+  counted as mod downloads in site analytics.
 
 ## 2026-12-08
 

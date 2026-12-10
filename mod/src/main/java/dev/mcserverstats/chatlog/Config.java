@@ -16,8 +16,8 @@ import dev.mcserverstats.liveview.LiveSettings;
 // 2.6.2 also have access_client_id / access_client_secret (for the old dashboard behind Cloudflare Access); they're
 // ignored now.
 record Config(String url, String token, boolean systemMessages, boolean webChat,
-		LiveSettings liveview, String resourcePack) {
-	static final Config EMPTY = new Config("", "", true, true, LiveSettings.DEFAULT, "");
+		LiveSettings liveview, String resourcePack, boolean autoUpdate) {
+	static final Config EMPTY = new Config("", "", true, true, LiveSettings.DEFAULT, "", true);
 	// Where uploads go when the file has no url= line (or a blank one).
 	static final String DEFAULT_URL = "https://mcstats.live/api/ingest/chat";
 
@@ -63,6 +63,12 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 			# Nexo's, Oraxen's or ItemsAdder's generated pack on Paper). Otherwise a pack's https:// address or its path
 			# on this server (a .zip or a folder), or several separated by commas, the first winning where they overlap.
 			resource_pack=
+
+			# Updates (2.14.0): when a newer mcstats is out, download it and put it in place of this jar (the old one is
+			# kept beside it as a .jar.old file until the next start). The new version starts with the next restart;
+			# nothing restarts by itself. Turn it off if something else manages your mods folder, such as a panel or
+			# script that puts back the jars it knows. true = on, false = off. A file without this line has it on.
+			auto_update=true
 			""";
 
 	boolean ready() {
@@ -93,7 +99,8 @@ record Config(String url, String token, boolean systemMessages, boolean webChat,
 						LiveSettings.number(get(p, "liveview_entity_blocks")),
 						-1,
 						get(p, "liveview_client_jar")),
-				get(p, "resource_pack"));
+				get(p, "resource_pack"),
+				!get(p, "auto_update").equalsIgnoreCase("false"));
 	}
 
 	private static String get(Properties p, String key) {
