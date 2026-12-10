@@ -118,6 +118,19 @@ describe('the mod updating itself (mod 2.14.0)', () => {
     for (const d of now) expect(MOD.hashes[d.file]).toMatchObject({ sha256: expect.stringMatching(/^[0-9a-f]{64}$/), size: expect.any(Number) });
   });
 
+  // The mod asks for the jar exactly as `auto.jar` names it ("+" and all) and doesn't follow redirects.
+  it('serves the offered jar straight away, with no redirect, as the mod asks for it', async () => {
+    const auto = autoJar(MOD.minecraft_built, 'fabric');
+    expect(auto.jar).toContain('+');
+    for (const path of [auto.jar, auto.jar.replaceAll('+', '%2B')]) {
+      const res = await call(path, { headers: { 'User-Agent': `mcstats-chat/2.14.0 (Minecraft ${MOD.minecraft_built})` } });
+      expect(res.status).toBe(200);
+      const body = new Uint8Array(await res.arrayBuffer());
+      const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', body))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      expect({ size: body.length, sha256: hex }).toEqual({ size: auto.size, sha256: auto.sha256 });
+    }
+  });
+
   it('is offered to the mod, and what it says shows on the admin page', async () => {
     const s = await makeServer('auto-update');
     const key = await newKey(s);

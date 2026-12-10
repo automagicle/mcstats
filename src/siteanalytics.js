@@ -314,8 +314,17 @@ const JAR_RE = /^\/downloads\/([A-Za-z0-9._+-]{1,120}\.jar)$/;
 // on the server itself, say). Crawlers and the mod updating itself aren't counted, nor the rest of a download already started, nor the same
 // file again from the same address on the same day.
 export async function serveDownload(request, env, url, ctx) {
-  const res = await env.ASSETS.fetch(request);
-  // the files are served at their encoded names ("+" as %2B: a link with "+" is sent there first)
+  // The files are served at their encoded names: asked for with a "+", the assets answer with a redirect to "%2B".
+  // A browser follows it, but the mod doesn't follow redirects (it downloads its own update from here, mod 2.14.0),
+  // so a "+" is asked for as %2B here and both spellings answer straight away.
+  let res;
+  if (url.pathname.includes('+')) {
+    const at = new URL(url);
+    at.pathname = url.pathname.replaceAll('+', '%2B');
+    res = await env.ASSETS.fetch(new Request(at, request));
+  } else {
+    res = await env.ASSETS.fetch(request);
+  }
   let path = url.pathname;
   try { path = decodeURIComponent(path); } catch { /* not a file of ours */ }
   const m = JAR_RE.exec(path);

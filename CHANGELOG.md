@@ -50,6 +50,8 @@ Nothing yet.
   next time the server restarts"), or why it couldn't (needs mod 2.14.0), and when it's starting one without a
   restart or will restart for one once nobody's on (needs mod 2.15.0). Servers downloading an update aren't
   counted as mod downloads in site analytics.
+- Mod downloads answer straight away at the jar's own name (with its "+"), not with a redirect, which a server
+  downloading its own update doesn't follow.
 
 ## 2026-12-08
 
