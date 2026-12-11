@@ -1,4 +1,4 @@
-// Publishes the mod's releases on GitHub (github.com/automagicle/mcstats/releases): one release per version, on its
+// Publishes the mod's releases on GitHub (github.com/EmptyConsole/mcstats.live/releases): one release per version, on its
 // tag `v<version>`, with that version's entry from mod/CHANGELOG.md as the notes and its jars from public/downloads/
 // attached. The site's /downloads/ stays where servers and the dashboard get the mod; this is for people who look
 // for it on GitHub. Uses the GitHub CLI (`gh`), signed in with write access to the repository.
@@ -50,13 +50,13 @@ function notesFor(version, jars) {
   const { body } = entries.get(version);
   const lines = [body, '', '---', ''];
   if (!jars.length) {
-    lines.push('No jars are kept for this version. Download the latest one from [mcstats.live](https://mcstats.live) or the [latest release](https://github.com/automagicle/mcstats/releases/latest).');
+    lines.push('No jars are kept for this version. Download the latest one from [mcstats.live](https://mcstats.live) or the [latest release](https://github.com/EmptyConsole/mcstats.live/releases/latest).');
   } else {
     const kinds = EDITIONS.filter(([p]) => jars.some((j) => j.startsWith(p + '-'))).map(([, n]) => n);
     lines.push(`**Which jar:** ${kinds.length > 1 ? 'pick your server\'s software' : kinds[0] + ' only'}` +
       (jars.some((j) => j.includes('+mc')) ? ', then the jar ending in your Minecraft version (`+mc1.21.11` is for 1.21.11).' : '.'));
     if (kinds.length > 1) lines.push('', '- `mcstats-chat-…` Fabric, in `mods/`', ...(kinds.includes('Paper') ? ['- `mcstats-paper-…` Paper (and its forks), in `plugins/`'] : []), ...(kinds.includes('Forge') ? ['- `mcstats-forge-…` Forge, in `mods/`'] : []));
-    lines.push('', 'Setup is in [mod/README.md](https://github.com/automagicle/mcstats/blob/main/mod/README.md). Your server\'s page on [mcstats.live](https://mcstats.live) has the same jars and its key.');
+    lines.push('', 'Setup is in [mod/README.md](https://github.com/EmptyConsole/mcstats.live/blob/main/mod/README.md). Your server\'s page on [mcstats.live](https://mcstats.live) has the same jars and its key.');
   }
   return lines.join('\n') + '\n';
 }
