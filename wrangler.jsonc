@@ -20,7 +20,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": ["/*",
-      "!/extensions/*", "!/partners/*", "!/trims/*", "!/og.png", "!/style.css",
+      "!/extensions/*", "!/i18n/*", "!/partners/*", "!/trims/*", "!/og.png", "!/style.css",
       "!/app.js", "!/dummy.js", "!/home.js", "!/homefoot.js", "!/homesky.js", "!/home3d.js", "!/liveview.js", "!/mcfont.js", "!/mcicons.js", "!/player3d.js", "!/site.js", "!/tenant.js", "!/ui.js", "!/visit.js", "!/track.js"]
   },
 

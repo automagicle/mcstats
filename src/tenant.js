@@ -22,6 +22,7 @@ import { limit, tooMany } from './limiter.js';
 import { cleanTz, json } from './util.js';
 import { parseStart } from './seasons.js';
 import { cleanAccent, TAB_STYLES } from './look.js';
+import { cleanLang, LANGS } from './lang.js';
 import { BANNER_BGS, cleanAbout, cleanLayout, layoutSetting, MAX_ABOUT } from './layout.js';
 import { EXTENSIONS, extensionList, extensionOptions, cleanOption } from './extensions.js';
 import { handleServerAdmin } from './serveradmin.js';
@@ -390,6 +391,11 @@ export class Tenant extends DurableObject {
       } else if (k === 'TZ_VIEWER') {
         // '0': every viewer sees times in TZ_NAME; '' (as it comes): in their own zone
         clean[k] = v === '0' ? '0' : '';
+      } else if (k === 'LANG') {
+        // the language its pages are in (src/lang.js): '' English, 'auto' each viewer's own, or a language's code
+        const lang = cleanLang(v);
+        if (lang == null) return { error: `The language is one of ${Object.values(LANGS).join(', ')}, or each viewer’s own.` };
+        clean[k] = lang;
       } else if (k === 'TZ_PICK') {
         // '0': viewers can't pick their own zone in the footer; '' (as it comes): they can
         clean[k] = v === '0' ? '0' : '';

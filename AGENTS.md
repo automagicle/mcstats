@@ -35,6 +35,7 @@ src/discord/            the Discord bot (relay.js is the DiscordRelay DO)
 src/poll.js, gapfill.js the per-server minute check (Tenant alarm) and hourly gap fill
 src/chat.js, combat.js, gear.js, advancements.js, online.js, pack.js, whisper.js   ingest + reads per feature
 src/extensions.js           the extension registry (EXTENSIONS)
+src/lang.js             the languages a server's pages can be in (LANG), and picking one from Accept-Language
 src/directory.js        the DIRECTORY lookups, SLUG_RE, SITE_PATHS (the site's own top-level paths)
 src/siteanalytics.js, sitecounts.js, census.js      the site's own analytics (operators only), hourly cron
 src/mcassets.js         game textures/items served from Mojang's jar (allowlists for the landing page)
@@ -44,6 +45,7 @@ src/gtag.js             the dev-safe Google tag snippet for Worker-rendered page
 public/app.js           the whole server dashboard (~10k lines), one file, sections marked /* ---------- x ---------- */
 public/stats.html       the dashboard page (only served inside a server, by the Worker)
 public/liveview.js      Liveview's page (three.js)
+public/i18n/<code>.js   a language's dictionary for the dashboard, keyed by the English it replaces
 public/style.css        every page's CSS (tokens and components: DESIGN.md)
 public/ui.js, site.js   shared helpers and the site pages (/join, /new, /account, /servers)
 public/index.html + home.js, home3d.js, player3d.js, homelive.js, homeworld.js, homefoot.js   the landing page
@@ -117,6 +119,11 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 - Times show in the server's zone (`TZ_NAME`), via the time helpers at the top of app.js. The place-based time zone
   picker (region, then place, "Use mine", the time there now) is in "Admin → Server: the time zone"; the site
   analytics page has a copy.
+- Languages (src/lang.js, README → Languages): visitor-facing words in app.js go through `L('English text', { vars })`,
+  counts through `Ln(n, 'one form', 'other form')`, and stats.html's words are translated at startup. A new or
+  changed string needs an entry in every `public/i18n/*.js`; `npm test` runs `scripts/i18n-check.mjs`, which lists
+  what's missing, unused or has the wrong `{placeholders}`. Don't wrap user content (names, chat, server text) in
+  `L()`, and keep `'en-US'` wherever formatted output is parsed back. The admin pages and Liveview aren't translated.
 - Team UI (By team / Share toggles, team splits) appears only when there's more than one team:
   `teamViews()` in app.js.
 - Follow DESIGN.md for colours (tokens on `:root`, light and dark), the 2px shape system, type and motion.

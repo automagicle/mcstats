@@ -35,6 +35,13 @@ Nothing yet.
 ## 2026-12-09 · mod 2.14.0, 2.15.0, 2.15.1
 
 ### Mod 2.15.1
+### Website
+
+- A server's pages can be shown in another language: Admin → Server → Language. Arabic, Chinese (Simplified),
+  French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Russian, Spanish,
+  Turkish, Ukrainian or Vietnamese, or each visitor's own (their browser's, else English). The Activity, player,
+  chat log and combat pages, the top bar, dates and numbers change; the admin pages stay in English.
+
 
 - `auto_restart=when_empty` now restarts Fabric and Forge servers too, which pause once they're empty and stopped
   the mod counting. [Details](mod/CHANGELOG.md#2151-2026-12-09)

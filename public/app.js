@@ -44,6 +44,62 @@ function headImg(name, size, attrs = {}) {
   return img;
 }
 
+/* ---------- language ---------- */
+
+// The language the page is in (src/lang.js): as its server's admins set it on Admin → Server, or each viewer's own.
+// The pages are written in English; for another language the Worker puts its dictionary (public/i18n/<code>.js) on
+// the page ahead of this script, as window.MCS_I18N = { lang, strings }. The dictionary is keyed by the English
+// text itself, so whatever it doesn't have yet stays in English rather than going blank.
+//   L('Online now')                          text, from the dictionary
+//   L('Season {n}', { n: 3 })                with values put in where it says {name}
+//   Ln(n, '{n} death', '{n} deaths')         a count: the dictionary's entry for the English plural has the
+//                                            language's own forms by its plural rules ({ one, few, many, other })
+// The admin pages, Liveview and extensions aren't translated yet; they stay in English.
+const I18N = window.MCS_I18N?.strings ? window.MCS_I18N : null;
+// (a dictionary may name a locale of its own for numbers and dates: Arabic keeps 0-9, which the counters roll)
+const LOCALE = I18N?.locale || I18N?.lang || 'en-US';
+const pluralRules = new Intl.PluralRules(LOCALE);
+const fillIn = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s);
+function L(s, vars) {
+  const to = I18N?.strings[s];
+  return fillIn(typeof to === 'string' ? to : to?.other ?? s, vars); // (a count's entry, said without one: its general form)
+}
+// a number as this language writes it (1,234 or 1.234 or 1 234)
+const num = (n) => Number(n).toLocaleString(LOCALE);
+function Ln(n, one, other, vars) {
+  const to = I18N?.strings[other];
+  const s = typeof to === 'string' ? to : to ? (to[pluralRules.select(n)] ?? to.other) : n === 1 ? one : other;
+  return fillIn(s, { n: num(n), ...vars });
+}
+
+// The page's own HTML (stats.html) is in English: at the start, each piece of text in it, and each title, label and
+// placeholder, that the dictionary has is put in its place. It runs before anything is drawn, so only the page's
+// own words are there to be changed, never a player's name or a chat message; whatever is drawn later uses L().
+function translateStatic(root) {
+  if (!I18N) return;
+  const swap = (s) => {
+    const key = s.trim().replace(/\s+/g, ' ');
+    const to = key && I18N.strings[key];
+    return typeof to === 'string' ? s.replace(/^(\s*)[\s\S]*?(\s*)$/, (_m, a, b) => `${a}${to}${b}`) : null;
+  };
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE' ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      const to = swap(n.nodeValue);
+      if (to != null) n.nodeValue = to;
+      continue;
+    }
+    for (const a of ['title', 'aria-label', 'placeholder', 'alt']) {
+      const to = n.hasAttribute(a) ? swap(n.getAttribute(a)) : null;
+      if (to != null) n.setAttribute(a, to);
+    }
+    if (n.nodeName === 'TEMPLATE') translateStatic(n.content);
+  }
+}
+translateStatic(document.body);
+
 /* ---------- seasons ---------- */
 
 // Every server has its own pages under /<server> (BASE): the main page shows the server's current
@@ -54,7 +110,7 @@ const MCS = window.MCS || { base: '', name: 'mcstats.live', season: 1 };
 const BASE = MCS.base || '';
 const CURRENT_SEASON = Number(MCS.season) || 1;
 const SEASON = Number(location.pathname.slice(BASE.length).match(/^\/s(\d+)\/?$/)?.[1]) || CURRENT_SEASON;
-const SITE = SEASON < CURRENT_SEASON ? `Season ${SEASON} · ${MCS.name || 'mcstats.live'}` : (MCS.name || 'mcstats.live');
+const SITE = SEASON < CURRENT_SEASON ? `${L('Season {n}', { n: SEASON })} · ${MCS.name || 'mcstats.live'}` : (MCS.name || 'mcstats.live');
 // A season's page: BASE for the current one, BASE/sN for an earlier one.
 const seasonHref = (n) => (n === CURRENT_SEASON ? BASE : `${BASE}/s${n}`);
 // ?dummydata on the main page fills it with made-up activity (public/dummy.js). The chat log stays empty.
@@ -67,6 +123,8 @@ const archived = () => clockStop !== Infinity;
 let TZ = 'America/Los_Angeles';
 let POLL = 60;
 const DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// the same days as the page's language shortens them, to show (DOWS is for reading dates in English)
+const DOW_SHOW = I18N ? DOWS.map((_, d) => new Intl.DateTimeFormat(LOCALE, { weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + d))) : DOWS;
 const fmtCache = new Map();
 const hourCache = new Map();
 
@@ -107,11 +165,12 @@ function tzName(tz) {
   return abbr && abbr !== place ? `${place} (${abbr})` : place;
 }
 
-function formatter(opts) {
-  const key = JSON.stringify(opts);
+// Dates and times as the page's language writes them; hourInfo reads the parts of one in English (en), to work with.
+function formatter(opts, locale = LOCALE) {
+  const key = `${locale} ${JSON.stringify(opts)}`;
   let f = fmtCache.get(key);
   if (!f) {
-    f = new Intl.DateTimeFormat('en-US', { timeZone: TZ, ...opts });
+    f = new Intl.DateTimeFormat(locale, { timeZone: TZ, ...opts });
     fmtCache.set(key, f);
   }
   return f;
@@ -126,7 +185,7 @@ function hourInfo(ts) {
   let v = hourCache.get(h);
   if (!v) {
     const p = {};
-    const f = formatter({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' });
+    const f = formatter({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' }, 'en-US');
     for (const { type, value } of f.formatToParts(h * 1000)) p[type] = value;
     v = { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, dow: DOWS.indexOf(p.weekday) };
     hourCache.set(h, v);
@@ -144,14 +203,17 @@ function addDays(d, n) {
 }
 const dowOf = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
 const fmtDay = (d, opts = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
+  new Date(`${d}T12:00:00Z`).toLocaleDateString(LOCALE, { timeZone: 'UTC', ...opts });
 
 function startOfTodayTs() {
   const now = nowSec();
   return Math.floor(now / 3600) * 3600 - hourInfo(now).hour * 3600;
 }
 
+const hourFmt = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', timeZone: 'UTC' });
+// "3 PM" (short "3p") in English; elsewhere the hour as that language says it ("15 Uhr", short "15").
 function hourName(h, short) {
+  if (I18N) return short ? String(h) : hourFmt.format(Date.UTC(2000, 0, 1, h));
   const ap = h < 12 ? (short ? 'a' : ' AM') : (short ? 'p' : ' PM');
   return `${h % 12 || 12}${ap}`;
 }
@@ -161,21 +223,27 @@ function dur(secs) {
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
   const r = m % 60;
-  if (h >= 100) return `${h.toLocaleString()}h`;
+  if (h >= 100) return `${num(h)}h`;
   return r ? `${h}h ${r}m` : `${h}h`;
 }
 
 function ago(ts) {
   if (archived()) return fmt(ts, { month: 'short', day: 'numeric', year: 'numeric' }); // "3h ago" means little once it's over
   const s = nowSec() - ts;
-  if (s < 150) return 'just now';
+  if (s < 150) return L('just now');
+  if (I18N) { // "vor 3 Std.", "il y a 3 h", as the language says it
+    const [n, unit] = s < 3600 ? [s / 60, 'minute'] : s < 86400 ? [s / 3600, 'hour'] : [s / 86400, 'day'];
+    if (s < 86400 * 30) return relTime.format(-Math.round(n), unit);
+  }
   if (s < 3600) return `${Math.round(s / 60)}m ago`;
   if (s < 86400) return `${Math.round(s / 3600)}h ago`;
   if (s < 86400 * 30) return `${Math.round(s / 86400)}d ago`;
   return fmt(ts, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-const fmtHours = (h) => (h >= 100 ? Math.round(h).toLocaleString() : h >= 10 ? h.toFixed(0) : h.toFixed(1));
+const relTime = new Intl.RelativeTimeFormat(LOCALE, { style: 'narrow' });
+
+const fmtHours = (h) => (h >= 100 ? num(Math.round(h)) : h >= 10 ? h.toFixed(0) : num(Number(h.toFixed(1))));
 
 // Split [start, end) into pieces that each fall inside one hour.
 function eachHourChunk(start, end, fn) {
@@ -195,8 +263,8 @@ class AuthError extends Error {}
 class DbLimitError extends Error {}
 function dbLimitMessage(resetsAt) {
   const at = new Date((resetsAt || Math.ceil(Date.now() / 86_400_000) * 86_400) * 1000)
-    .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
-  return `The site hit its database’s free-plan daily limit, so nothing can load until about ${at} today, when the limit resets. No data is lost; please check back then.`;
+    .toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+  return L('The site hit its database’s free-plan daily limit, so nothing can load until about {at} today, when the limit resets. No data is lost; please check back then.', { at });
 }
 
 // Every request is for this page's season.
@@ -856,16 +924,16 @@ function renderCommands() {
   list.replaceChildren(...rows.map(([cmd, what]) => {
     // up to the first "<": the part that can be typed as it is, as the mod's own help does
     const typed = cmd.includes('<') ? cmd.slice(0, cmd.indexOf('<')) : cmd;
-    const btn = el('button', { type: 'button', class: 'cmd-code', title: `Copy ${typed.trim()}`, text: cmd });
+    const btn = el('button', { type: 'button', class: 'cmd-code', title: L('Copy {command}', { command: typed.trim() }), text: cmd });
     btn.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(typed);
-        toast(`Copied ${typed.trim()}`);
+        toast(L('Copied {command}', { command: typed.trim() }));
       } catch {
-        toast('Couldn’t copy. Type it in Minecraft chat.', { error: true });
+        toast(L('Couldn’t copy. Type it in Minecraft chat.'), { error: true });
       }
     });
-    return el('li', { class: 'cmd-row' }, btn, el('span', { class: 'cmd-what', text: what }));
+    return el('li', { class: 'cmd-row' }, btn, el('span', { class: 'cmd-what', text: L(what) }));
   }));
   const card = list.closest('.card'), head = card?.querySelector('.card-head');
   if (!head) return;
@@ -874,7 +942,7 @@ function renderCommands() {
   card.classList.toggle('cmd-closed', !open);
   list.hidden = !open;
   const sub = head.querySelector('.card-sub');
-  if (sub) sub.textContent = open ? 'type these in Minecraft chat · click one to copy it' : 'what players can type in Minecraft chat · click to show';
+  if (sub) sub.textContent = open ? L('type these in Minecraft chat · click one to copy it') : L('what players can type in Minecraft chat · click to show');
   if (fold) {
     head.setAttribute('role', 'button');
     head.setAttribute('tabindex', '0');
@@ -954,7 +1022,7 @@ function gearItemLook(it, styles) {
     return {
       name: known.name,
       tip: known.tip,
-      note: known.tip ? `As a death message showed it, ${fmt(known.ts / 1000, { month: 'short', day: 'numeric' })}` : null,
+      note: known.tip ? L('As a death message showed it, {date}', { date: fmt(known.ts / 1000, { month: 'short', day: 'numeric' }) }) : null,
     };
   }
   return {
@@ -962,8 +1030,8 @@ function gearItemLook(it, styles) {
     // a custom name is slanted in the game's tooltips
     tip: [[{ t: itemName(it), c: color, ...(it.name ? { i: 1 } : {}) }]],
     note: it.name
-      ? 'Its enchantments show here once a death message in the chat log names it.'
-      : it.glint ? 'Enchanted. Which enchantments shows here once the server runs mcstats-chat 1.9.0.' : null,
+      ? L('Its enchantments show here once a death message in the chat log names it.')
+      : it.glint ? L('Enchanted. Which enchantments shows here once the server runs mcstats-chat 1.9.0.') : null,
   };
 }
 
@@ -1066,7 +1134,7 @@ function quantileLevels(values) {
   return (v) => (v <= 0 ? 0 : v <= t1 ? 1 : v <= t2 ? 2 : v <= t3 ? 3 : 4);
 }
 
-function scaleLegend(lowLabel = 'Less', highLabel = 'More') {
+function scaleLegend(lowLabel = L('Less'), highLabel = L('More')) {
   const s = el('div', { class: 'scale' }, el('span', { class: 'lbl', text: lowLabel }));
   for (let i = 0; i < 5; i++) s.append(el('span', { class: `sw lv${i}` }));
   s.append(el('span', { class: 'lbl', text: highLabel }));
@@ -1089,7 +1157,7 @@ function renderHeatmap(root, days, describe) {
   const cell = 11, gap = 3, left = 30, top = 18;
   const W = left + cols * (cell + gap);
   const H = top + 7 * (cell + gap);
-  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Activity per day for the past year' });
+  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Activity per day for the past year') });
 
   const level = quantileLevels(dates.map((d) => days.get(d) || 0));
   let lastMonth = '';
@@ -1114,7 +1182,7 @@ function renderHeatmap(root, days, describe) {
     svg.append(r);
   });
 
-  [['Mon', 1], ['Wed', 3], ['Fri', 5]].forEach(([name, row]) => {
+  [[DOW_SHOW[1], 1], [DOW_SHOW[3], 3], [DOW_SHOW[5], 5]].forEach(([name, row]) => {
     const t = sv('text', { x: 0, y: top + row * (cell + gap) + 9, class: 'axis-text' });
     t.textContent = name;
     svg.append(t);
@@ -1464,10 +1532,10 @@ function renderWeekGrid(root, grid, describe, { animate = false, cellColor = nul
   root.replaceChildren();
   const max = Math.max(0, ...grid.flat());
   const level = (v) => (v <= 0 || max <= 0 ? 0 : Math.min(4, Math.ceil((v / max) * 4)));
-  const g = el('div', { class: 'weekgrid', role: 'img', 'aria-label': 'Activity by weekday and hour' });
+  const g = el('div', { class: 'weekgrid', role: 'img', 'aria-label': L('Activity by weekday and hour') });
 
   g.append(el('span'));
-  for (let d = 0; d < 7; d++) g.append(el('span', { class: 'dlabel', text: DOWS[d] }));
+  for (let d = 0; d < 7; d++) g.append(el('span', { class: 'dlabel', text: DOW_SHOW[d] }));
   const cells = [];
   for (let h = 0; h < 24; h++) {
     g.append(el('span', { class: 'hlabel', text: h % 3 ? '' : hourName(h, true) }));
@@ -1483,7 +1551,7 @@ function renderWeekGrid(root, grid, describe, { animate = false, cellColor = nul
   root.append(g, legend || scaleLegend());
   attachCellTips(root, '.wcell', (c) => {
     const d = Number(c.dataset.d), h = Number(c.dataset.h);
-    return describe(grid[d][h], `${DOWS[d]} ${hourName(h)}–${hourName((h + 1) % 24)}`, d, h);
+    return describe(grid[d][h], `${DOW_SHOW[d]} ${hourName(h)}–${hourName((h + 1) % 24)}`, d, h);
   });
 
   const prev = weekPrev.get(root);
@@ -1508,8 +1576,8 @@ const seasonOpens = () => state.status?.season?.opens ?? null;
 const chartStart = () => Math.max(state.dataStart ?? 0, seasonOpens() ?? 0) || null;
 function hatchText() {
   const opens = seasonOpens();
-  if (!opens || opens <= (state.dataStart ?? 0)) return 'No data yet';
-  return nowSec() < opens ? `Season starts ${fmt(opens, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Before the season';
+  if (!opens || opens <= (state.dataStart ?? 0)) return L('No data yet');
+  return nowSec() < opens ? L('Season starts {when}', { when: fmt(opens, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) }) : L('Before the season');
 }
 
 // A quiet grey rectangle with sparse diagonal lines, covering x0..x1 of a plot.
@@ -1628,7 +1696,7 @@ function drawLineChart(root, opts, f) {
   const ytop = f.ytop ?? ymax;
   const pts0 = series[0].pts;
   if (!pts0.some((p) => p.t >= from - step && p.t <= to + step)) {
-    root.append(el('div', { class: 'empty-chart', text: 'No data in this range yet' }));
+    root.append(el('div', { class: 'empty-chart', text: L('No data in this range yet') }));
     opts.onDraw?.(null);
     return;
   }
@@ -1642,7 +1710,7 @@ function drawLineChart(root, opts, f) {
   const x = (t) => m.l + ((t - from) / (to - from)) * pw;
   const y = (v) => m.t + ph - (v / ytop) * ph;
 
-  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Players online over time' });
+  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Players online over time') });
 
   // The y-axis stays put while paging slides the rest (.slide) sideways; see slideIn.
   const yaxis = sv('g', { class: 'yaxis' });
@@ -1782,8 +1850,8 @@ function drawLineChart(root, opts, f) {
     });
     // a stacked line's own amount (s.raw), not its height on the stack
     const rows = series.filter((s) => !s.pts[i].down || s === series[0]).map((s) => ({
-      value: s.pts[i].down ? 'Server offline' : opts.fmtValue(s.raw ? s.raw[i] : s.pts[i].v),
-      label: s.pts[i].down ? null : s.name,
+      value: s.pts[i].down ? L('Server offline') : opts.fmtValue(s.raw ? s.raw[i] : s.pts[i].v),
+      label: s.pts[i].down ? null : L(s.name),
       color: series.length > 1 ? s.color : null,
     }));
     rows.push({ label: opts.fmtTime(p.t) });
@@ -1898,7 +1966,7 @@ function drawBars(root, spec, f) {
     return b.start + (u - i) * (b.end - b.start);
   };
 
-  const root_svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Activity over time' });
+  const root_svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Activity over time') });
 
   // The y-axis (and the strips' names) stays put while paging slides the rest (.slide) sideways; see slideIn.
   const yaxis = sv('g', { class: 'yaxis' });
@@ -1966,7 +2034,7 @@ function drawBars(root, spec, f) {
         t.textContent = hourName(hourInfo(b.start).hour, true);
       } else {
         const day = Number(b.date.slice(8));
-        t.textContent = b.date === todayStr() && !archived() ? 'Today'
+        t.textContent = b.date === todayStr() && !archived() ? L('Today')
           : day === 1 || slot >= 44 || i < labelEvery || labelEvery >= 7 ? fmtDay(b.date, { month: 'short', day: 'numeric' })
           : String(day);
       }
@@ -1998,7 +2066,7 @@ function drawBars(root, spec, f) {
       bottom = cy + ch;
       for (const [label, y0, cls] of [['Online', sy, 'strip-label-on'], ['Chat', cy, 'strip-label-chat']]) {
         const t = sv('text', { x: m.l - 6, y: y0 + (y0 === sy ? sh : ch) / 2 + 3.5, 'text-anchor': 'end', class: `axis-text strip-label ${cls}` });
-        t.textContent = label;
+        t.textContent = L(label);
         yaxis.append(t);
       }
       svg.append(sv('rect', { x: m.l, y: cy, width: pw, height: ch, rx: 3, class: 'strip-bg' }));
@@ -2053,10 +2121,10 @@ function drawBars(root, spec, f) {
       const [, ts, kind, text] = c.ev;
       const what = CHAT_KINDS[kind] || CHAT_KINDS.chat;
       showTip(e.clientX, e.clientY, [
-        { value: what.label, color: what.color },
+        { value: L(what.label), color: what.color },
         { label: fmt(ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) },
         { label: text.length > 70 ? `${text.slice(0, 70)}…` : text },
-        { label: 'Click to preview' },
+        { label: L('Click to preview') },
       ]);
       return;
     }
@@ -2156,7 +2224,7 @@ function withAlpha(hex, a) {
 
 function zonedParts(ts) {
   const p = {};
-  const f = formatter({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const f = formatter({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'en-US');
   for (const { type, value } of f.formatToParts(ts * 1000)) p[type] = value;
   return p;
 }
@@ -2231,7 +2299,7 @@ const matchPreset = (presets, unit, count) => presets.find((p) => p.unit === uni
 
 function windowLabel(w, r, presets) {
   const p = presets.find((x) => x.v === w.preset);
-  if (r.live && p) return archived() ? finalLabel(p.long) : p.long;
+  if (r.live && p) return longLabel(p.long);
   const md = { month: 'short', day: 'numeric' };
   if (w.unit === 'day') {
     const first = r.buckets[0].date, last = r.buckets.at(-1).date;
@@ -2239,13 +2307,19 @@ function windowLabel(w, r, presets) {
   }
   const full = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
   const start = fmt(r.from, full);
-  if (r.live) return `${start} – ${archived() ? 'end' : 'now'}`;
+  if (r.live) return `${start} – ${archived() ? L('end') : L('now')}`;
   const sameDay = hourInfo(r.from).date === hourInfo(r.to - 1).date;
   return `${start} – ${fmt(r.to, sameDay ? { hour: 'numeric', minute: '2-digit' } : full)}`;
 }
 
 // In a finished season, "Last 7 days" are its final 7 days.
+// (Presets are named in English, as keys: longLabel says them in the page's language.)
 const finalLabel = (s) => (s === 'Today' ? 'Final day' : s.replace(/^Last /, 'Final '));
+function longLabel(s) {
+  const m = /^Last (\d+) (hours|days)$/.exec(s);
+  if (m) return L(`${archived() ? 'Final' : 'Last'} {n} ${m[2]}`, { n: m[1] });
+  return L(archived() ? finalLabel(s) : s);
+}
 
 const TL_PRESETS = [
   { v: '6h', label: '6h', unit: 'sec', count: 6 * 3600, long: 'Last 6 hours' },
@@ -2266,7 +2340,7 @@ const PLAYER_PRESETS = [
 // Custom ranges from the date picker. Each returns a window, or an error message.
 function pickSeconds(presets) {
   return (from, to) => {
-    if (to - from < 600) return 'Pick a range of at least 10 minutes.';
+    if (to - from < 600) return L('Pick a range of at least 10 minutes.');
     const count = to - from;
     return { unit: 'sec', count, end: to >= nowSec() - 90 ? null : to, preset: matchPreset(presets, 'sec', count) };
   };
@@ -2276,17 +2350,17 @@ function pickDays(presets) {
   return (fromDate, toDate) => {
     const today = todayStr();
     const last = toDate > today ? today : toDate;
-    if (fromDate > last) return 'The start date must be on or before the end date.';
+    if (fromDate > last) return L('The start date must be on or before the end date.');
     let count = 0;
     for (let d = fromDate; d <= last; d = addDays(d, 1)) count++;
-    if (count > 366) return 'Pick a range of a year or less.';
+    if (count > 366) return L('Pick a range of a year or less.');
     return { unit: 'day', count, end: last >= today ? null : last, preset: matchPreset(presets, 'day', count) };
   };
 }
 
 // Player chart: up to two days shows hourly bars, longer ranges daily bars.
 function pickPlayerRange(from, to) {
-  if (to <= from) return 'The end must be after the start.';
+  if (to <= from) return L('The end must be after the start.');
   if (to - from <= 48 * 3600) {
     const start = Math.floor(from / 3600) * 3600;
     const end = Math.ceil(to / 3600) * 3600;
@@ -2311,19 +2385,19 @@ function rangeControl(host, { presets, picker, fromPicker, onChange }) {
   let w = null;
   let pop = null;
 
-  const cal = el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Choose a date range', title: 'Choose a date range' }, calendarIcon());
-  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Time range' });
+  const cal = el('button', { type: 'button', class: 'icon-btn', 'aria-label': L('Choose a date range'), title: L('Choose a date range') }, calendarIcon());
+  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': L('Time range') });
   const presetBtns = presets.map((p) => {
-    const b = el('button', { type: 'button', text: p.label });
+    const b = el('button', { type: 'button', text: L(p.label) });
     b.addEventListener('click', () => set(presetWindow(p), true));
     seg.append(b);
     return [p.v, b];
   });
-  const custom = el('button', { type: 'button', text: 'Custom', hidden: '' });
+  const custom = el('button', { type: 'button', text: L('Custom'), hidden: '' });
   custom.addEventListener('click', () => toggle());
   seg.append(custom);
-  const prev = el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Earlier', title: 'Earlier' }, chevronIcon(-1));
-  const next = el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Later', title: 'Later' }, chevronIcon(1));
+  const prev = el('button', { type: 'button', class: 'icon-btn', 'aria-label': L('Earlier'), title: L('Earlier') }, chevronIcon(-1));
+  const next = el('button', { type: 'button', class: 'icon-btn', 'aria-label': L('Later'), title: L('Later') }, chevronIcon(1));
   prev.addEventListener('click', () => set(shiftWindow(w, -1), true, -1));
   next.addEventListener('click', () => set(shiftWindow(w, 1), true, 1));
   cal.addEventListener('click', () => toggle());
@@ -2373,20 +2447,20 @@ function rangeControl(host, { presets, picker, fromPicker, onChange }) {
     const fromIn = el('input', { type, max, min, value: dates ? r.buckets[0].date : localInput(r.from) });
     const toIn = el('input', { type, max, min, value: dates ? r.buckets.at(-1).date : localInput(Math.min(r.to, now)) });
     const error = el('div', { class: 'range-error', role: 'alert', hidden: '' });
-    const apply = el('button', { type: 'submit', class: 'btn btn-primary', text: 'Apply' });
-    const cancel = el('button', { type: 'button', class: 'btn', text: 'Cancel' });
+    const apply = el('button', { type: 'submit', class: 'btn btn-primary', text: L('Apply') });
+    const cancel = el('button', { type: 'button', class: 'btn', text: L('Cancel') });
     cancel.addEventListener('click', close);
 
-    pop = el('form', { class: 'range-pop', 'aria-label': 'Choose a date range' },
-      el('label', {}, el('span', { text: 'From' }), fromIn),
-      el('label', {}, el('span', { text: 'To' }), toIn),
+    pop = el('form', { class: 'range-pop', 'aria-label': L('Choose a date range') },
+      el('label', {}, el('span', { text: L('From') }), fromIn),
+      el('label', {}, el('span', { text: L('To') }), toIn),
       error,
       el('div', { class: 'range-actions' }, cancel, apply)
     );
     pop.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!fromIn.value || !toIn.value) {
-        error.textContent = 'Pick both a start and an end.';
+        error.textContent = L('Pick both a start and an end.');
         error.hidden = false;
         return;
       }
@@ -2488,29 +2562,29 @@ function renderLive() {
   const text = $('#live-text');
   const { last } = onlineNow();
   const paused = pausedSince();
-  live.title = paused ? `Server stopped ${ago(paused)}` : '';
+  live.title = paused ? L('Server stopped {ago}', { ago: ago(paused) }) : '';
   if (archived()) {
     live.dataset.state = 'archived';
-    text.textContent = `Ended ${fmt(clockStop, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-    live.title = `Season ${SEASON} is over. This is how it ended.`;
+    text.textContent = L('Ended {date}', { date: fmt(clockStop, { month: 'short', day: 'numeric', year: 'numeric' }) });
+    live.title = L('Season {n} is over. This is how it ended.', { n: SEASON });
   } else if (st.season && !st.season.started) {
     live.dataset.state = 'none';
-    text.textContent = 'Not started';
+    text.textContent = L('Not started');
   } else if (!last) {
     live.dataset.state = 'none';
-    text.textContent = 'Waiting for first check';
+    text.textContent = L('Waiting for first check');
   } else if (paused) {
     live.dataset.state = 'paused';
-    text.textContent = 'Offline';
+    text.textContent = L('Offline');
   } else if (nowSec() - last.ts > 300) {
     live.dataset.state = 'none';
-    text.textContent = `No data since ${ago(last.ts)}`;
+    text.textContent = L('No data since {ago}', { ago: ago(last.ts) });
   } else if (!last.up) {
     live.dataset.state = 'down';
-    text.textContent = 'Server offline';
+    text.textContent = L('Server offline');
   } else {
     live.dataset.state = 'up';
-    text.textContent = `${last.online} online`;
+    text.textContent = L('{n} online', { n: num(last.online) });
   }
   // on a phone the status is cut short beside the server's name, so the whole of it is a hover away
   if (!live.title) live.title = text.textContent;
@@ -2524,20 +2598,20 @@ function renderLive() {
     const SITE_LINK = 'https://mcstats.live/?utm_source=serverfooter';
     foot.append(el('div', { class: 'foot-brand' },
       el('a', { class: 'foot-mark', href: SITE_LINK, 'aria-label': 'mcstats.live' }, el('span', { class: 'logo', 'aria-hidden': 'true' }), 'mcstats'),
-      el('a', { class: 'foot-own', href: SITE_LINK, text: 'Track your own server at mcstats.live' })));
+      el('a', { class: 'foot-own', href: SITE_LINK, text: L('Track your own server at mcstats.live') })));
     // the time zone: a menu when viewers may pick their own (made once, like the season menu), else just its name
     foot.append(el('span', { class: 'foot-info' }, canPickTz() ? tzPicker() : el('span', { id: 'foot-tz' }), el('span', { id: 'foot-info' })));
     const picker = seasonPicker();
     if (picker) foot.append(picker);
   }
   const tzNote = $('#foot-tz');
-  if (tzNote) tzNote.textContent = `Times in ${tzName(TZ)}`;
+  if (tzNote) tzNote.textContent = L('Times in {zone}', { zone: tzName(TZ) });
   $('#foot-info').replaceChildren(
-    (archived() ? ` · Season ${SEASON} archive` : last ? ` · updated ${fmt(last.ts, { hour: 'numeric', minute: '2-digit' })}` : '')
-      + (DUMMY ? ' · sample data' : ''),
-    ...(site.admin ? [' · ', el('a', { href: '#/admin', text: 'Admin' })] : []),
+    (archived() ? ` · ${L('Season {n} archive', { n: SEASON })}` : last ? ` · ${L('updated {time}', { time: fmt(last.ts, { hour: 'numeric', minute: '2-digit' }) })}` : '')
+      + (DUMMY ? ` · ${L('sample data')}` : ''),
+    ...(site.admin ? [' · ', el('a', { href: '#/admin', text: L('Admin') })] : []),
     // for whoever runs a server and came looking: said plainly, so players know it isn't for them
-    ' · ', el('a', { href: '/mod', text: 'Server owners: get the mod' }));
+    ' · ', el('a', { href: '/mod', text: L('Server owners: get the mod') }));
   renderSeasonNote();
 }
 
@@ -2545,9 +2619,9 @@ function renderLive() {
 // every other place by region. The pick is kept in this browser (tzPick) and the page loads again in it.
 function tzPicker() {
   const mine = ownTz(), pick = tzPick();
-  const select = el('select', { class: 'tile-select foot-tz-select', 'aria-label': 'Time zone' },
-    el('option', { value: 'server', text: `Server’s: ${tzName(serverTz)}` }),
-    ...(mine ? [el('option', { value: 'auto', text: `Mine: ${tzName(mine)}` })] : []));
+  const select = el('select', { class: 'tile-select foot-tz-select', 'aria-label': L('Time zone') },
+    el('option', { value: 'server', text: L('Server’s: {zone}', { zone: tzName(serverTz) }) }),
+    ...(mine ? [el('option', { value: 'auto', text: L('Mine: {zone}', { zone: tzName(mine) }) })] : []));
   const regions = tzRegions(serverTz, ...(mine ? [mine] : []), ...(pick.includes('/') ? [pick] : []));
   for (const [region, zones] of Object.entries(regions)) {
     select.append(el('optgroup', { label: region }, ...zones.map((z) => el('option', { value: z, text: region === 'UTC' ? 'UTC' : tzLabel(z.slice(region.length + 1)) }))));
@@ -2562,16 +2636,16 @@ function tzPicker() {
     // every day, hour and range on the page moves with it: load it again in the new zone
     location.reload();
   });
-  return el('label', { class: 'foot-tz' }, el('span', { text: 'Time zone:' }), select);
+  return el('label', { class: 'foot-tz' }, el('span', { text: L('Time zone:') }), select);
 }
 
 // Switching seasons: a menu at the far end of the footer, away from its links, so it takes two deliberate
 // steps and can't be hit by a stray click. Only there once the server has more than one season.
 function seasonPicker() {
   if (CURRENT_SEASON < 2) return null;
-  const select = el('select', { class: 'tile-select foot-season-select', id: 'season-pick', 'aria-label': 'Season' });
+  const select = el('select', { class: 'tile-select foot-season-select', id: 'season-pick', 'aria-label': L('Season') });
   for (let n = CURRENT_SEASON; n >= 1; n--) {
-    const o = el('option', { value: String(n), text: n === CURRENT_SEASON ? `Season ${n} (current)` : `Season ${n}` });
+    const o = el('option', { value: String(n), text: n === CURRENT_SEASON ? L('Season {n} (current)', { n }) : L('Season {n}', { n }) });
     o.selected = n === SEASON;
     select.append(o);
   }
@@ -2582,7 +2656,7 @@ function seasonPicker() {
   });
   // coming back with the browser's Back button restores the page as it was left: show the season it is
   window.addEventListener('pageshow', () => { select.value = String(SEASON); });
-  return el('label', { class: 'foot-season' }, el('span', { text: 'Season' }), select);
+  return el('label', { class: 'foot-season' }, el('span', { text: L('Season') }), select);
 }
 
 const seasonSpan = () => {
@@ -2596,23 +2670,23 @@ function renderSeasonNote() {
   const st = state.status;
   let kids = null;
   if (DUMMY) {
-    kids = [el('strong', { text: 'Sample data.' }), ' This activity is made up, to show how the page looks. The chat log is left empty. ',
-      el('a', { href: seasonHref(CURRENT_SEASON), text: 'Show real data' })];
+    kids = [el('strong', { text: L('Sample data.') }), ` ${L('This activity is made up, to show how the page looks. The chat log is left empty.')} `,
+      el('a', { href: seasonHref(CURRENT_SEASON), text: L('Show real data') })];
   } else if (st && SEASON === CURRENT_SEASON && !st.data_start) {
     const s = st.season;
     const when = s?.start && !s.started
-      ? ` It starts ${fmt(s.start, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : '';
+      ? ` ${L('It starts {when}.', { when: fmt(s.start, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}` : '';
     // a server's first season has no season before it to point to
     kids = SEASON > 1
-      ? [el('strong', { text: `No Season ${SEASON} data yet.` }), `${when} `,
-        el('a', { href: seasonHref(SEASON - 1), text: `See Season ${SEASON - 1}’s archived stats →` })]
-      : [el('strong', { text: 'No data yet.' }), ' Stats show up here once the server’s first upload or status check comes in.'];
+      ? [el('strong', { text: L('No Season {n} data yet.', { n: SEASON }) }), `${when} `,
+        el('a', { href: seasonHref(SEASON - 1), text: L('See Season {n}’s archived stats →', { n: SEASON - 1 }) })]
+      : [el('strong', { text: L('No data yet.') }), ` ${L('Stats show up here once the server’s first upload or status check comes in.')}`];
   } else if (st && SEASON === CURRENT_SEASON && seasonOpens() && nowSec() < seasonOpens()) {
-    kids = [el('strong', { text: `Season ${SEASON} starts ${fmt(seasonOpens(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` })];
+    kids = [el('strong', { text: L('Season {n} starts {when}.', { n: SEASON, when: fmt(seasonOpens(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }) })];
   } else if (st && SEASON < CURRENT_SEASON && !$('#view-home').hidden) {
-    kids = [el('strong', { text: `Season ${SEASON} archive` }),
-      archived() ? ` · ${seasonSpan()}. ` : ` · still recording until Season ${SEASON + 1} starts. `,
-      el('a', { href: seasonHref(SEASON + 1), text: `Go to Season ${SEASON + 1} →` })];
+    kids = [el('strong', { text: L('Season {n} archive', { n: SEASON }) }),
+      archived() ? ` · ${seasonSpan()}. ` : ` · ${L('still recording until Season {n} starts.', { n: SEASON + 1 })} `,
+      el('a', { href: seasonHref(SEASON + 1), text: L('Go to Season {n} →', { n: SEASON + 1 }) })];
   }
   note.classList.toggle('dummy', DUMMY);
   note.hidden = !kids;
@@ -2624,7 +2698,7 @@ function makeChip(p) {
   const chip = playerLink(el('a', { class: 'chip', title: otherName(p.name) },
     headImg(p.name, 24),
     colorName(el('span', { class: 'chip-name', text: shownName(p.name) }), p.uuid, p.name),
-    el('span', { class: 'since', text: `since ${fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' })}` })
+    el('span', { class: 'since', text: L('since {time}', { time: fmt(p.start_ts, { hour: 'numeric', minute: '2-digit' }) }) })
   ), p.uuid, p.name);
   chip.addEventListener('focus', () => prefetchPlayer(p.uuid));
   // shown as just the head (Heads above the list) it has its name and since-when on hover, read off the chip so
@@ -2720,8 +2794,8 @@ function renderOnlineChips() {
   // (with the live list working, the mod is installed and its list is complete)
   if (!archived() && !now.live && last && last.up && last.online > last.listed) {
     warn.replaceChildren(
-      `The server reports ${last.online} players but only lists ${last.listed} by name, so some playtime isn't being counted. `,
-      'Installing ', el('a', { href: '/mod', text: 'the mcstats mod' }), ' (1.7.0 or newer) on the server gives the full list: the mod reports everyone in the tab list.'
+      `${L('The server reports {n} players but only lists {listed} by name, so some playtime isn’t being counted.', { n: last.online, listed: last.listed })} `,
+      el('a', { href: '/mod', text: L('Installing the mcstats mod') }), ` ${L('(1.7.0 or newer) on the server gives the full list: the mod reports everyone in the tab list.')}`
     );
     warn.hidden = false;
   } else {
@@ -2737,8 +2811,8 @@ function renderTiles() {
   const { last, live: isLive } = onlineNow();
   const fresh = last && nowSec() - last.ts <= 300;
   const animate = live();
-  setCounter($('#t-online'), fresh ? (last.up ? String(last.online) : 'Offline') : '–', fresh && last.up ? last.online : null, animate);
-  $('#t-online-sub').textContent = fresh && last.up && last.max ? `of ${last.max} slots` : fresh ? '' : 'no recent data';
+  setCounter($('#t-online'), fresh ? (last.up ? String(last.online) : L('Offline')) : '–', fresh && last.up ? last.online : null, animate);
+  $('#t-online-sub').textContent = fresh && last.up && last.max ? L('of {n} slots', { n: num(last.max) }) : fresh ? '' : L('no recent data');
 
   const today = todayStr();
   const weekAgo = nowSec() - 7 * 86400;
@@ -2752,21 +2826,21 @@ function renderTiles() {
   // everyone's time added up: the whole season (from /api/status), or the last 7 days, as the tile's menu says
   const week = playedMode() === '7d' || st.played_minutes == null;
   const minutes = week ? weekMinutes : st.played_minutes;
-  $('#t-week-label').textContent = week ? 'Played this week' : 'Total played';
+  $('#t-week-label').textContent = week ? L('Played this week') : L('Total played');
   setCounter($('#t-week'), fmtHours(minutes / 60), minutes, animate);
-  setCounter($('#t-players'), st.players_total.toLocaleString(), st.players_total, animate);
+  setCounter($('#t-players'), num(st.players_total), st.players_total, animate);
   // a server that was running before it was linked (Admin → Server → Before the data) counts players from when
   // mcstats started recording, not from the season's start: say so
   $('#t-players-sub').textContent = MCS.data_note !== false && state.dataStart
-    ? `since ${fmt(state.dataStart, { month: 'short', day: 'numeric', ...(fmt(state.dataStart, { year: 'numeric' }) !== fmt(nowSec(), { year: 'numeric' }) && { year: 'numeric' }) })}`
-    : 'this season';
+    ? L('since {time}', { time: fmt(state.dataStart, { month: 'short', day: 'numeric', ...(fmt(state.dataStart, { year: 'numeric' }) !== fmt(nowSec(), { year: 'numeric' }) && { year: 'numeric' }) }) })
+    : L('this season');
 }
 
 // The played tile's period: 'all' (the default) or '7d'. A finished season has no menu, only its total.
 const playedMode = () => $('#t-week-mode')?.value ?? 'all';
 {
   const sel = $('#t-week-mode');
-  if (CURRENT_SEASON > 1) sel.options[0].textContent = 'this season'; // each season is counted on its own
+  if (CURRENT_SEASON > 1) sel.options[0].textContent = L('this season'); // each season is counted on its own
   sel.value = recall('playedMode') === '7d' ? '7d' : 'all';
   sel.addEventListener('change', () => {
     remember('playedMode', sel.value);
@@ -2778,24 +2852,24 @@ const playedMode = () => $('#t-week-mode')?.value ?? 'all';
 function renderArchiveTiles() {
   const st = state.status;
   const days = state.dataStart ? daysCovered(state.dataStart) : 0;
-  $('#t-online-label').textContent = 'Season length';
-  setCounter($('#t-online'), `${days} ${days === 1 ? 'day' : 'days'}`, null, false);
+  $('#t-online-label').textContent = L('Season length');
+  setCounter($('#t-online'), Ln(days, '{n} day', '{n} days'), null, false);
   $('#t-online-sub').textContent = seasonSpan();
-  $('#t-peak-label').textContent = 'Peak';
+  $('#t-peak-label').textContent = L('Peak');
   setCounter($('#t-peak'), String(st.peak_ever), st.peak_ever, false);
   let minutes = 0;
   for (const [, , , sum] of state.hourly) minutes += sum;
-  $('#t-week-label').textContent = 'Total played';
+  $('#t-week-label').textContent = L('Total played');
   setCounter($('#t-week'), fmtHours(minutes / 60), minutes, false);
-  $('#t-week-sub').textContent = 'player-hours, whole season';
-  setCounter($('#t-players'), st.players_total.toLocaleString(), st.players_total, false);
+  $('#t-week-sub').textContent = L('player-hours, whole season');
+  setCounter($('#t-players'), num(st.players_total), st.players_total, false);
 }
 
 async function renderServerDaily(animate = false, slide = 0) {
   const w = dailyCtl.get();
   const r = resolveWindow(w);
   dailyCtl.sync();
-  $('#daily-label').textContent = `player-hours per day · ${windowLabel(w, r, DAILY_PRESETS)}`;
+  $('#daily-label').textContent = `${L('player-hours per day')} · ${windowLabel(w, r, DAILY_PRESETS)}`;
   const rows = await getHourlyRange(r.from, r.to);
   if (dailyCtl.get() !== w) return; // another range was picked meanwhile
   const index = new Map(r.buckets.map((b, i) => [b.date, i]));
@@ -2823,9 +2897,9 @@ async function renderServerDaily(animate = false, slide = 0) {
     buckets: r.buckets, vals, windowKey: windowKey(w), labels: 'day', split,
     fmtTick: (v) => `${v}h`, dataStart: chartStart(),
     describe: (i) => [
-      { value: vals[i] ? `${fmtHours(vals[i])} player-hours` : 'No activity' },
+      { value: vals[i] ? L('{n} player-hours', { n: fmtHours(vals[i]) }) : L('No activity') },
       ...(vals[i] && hours ? on(i).map((t) => teamRow(t, i)) : []),
-      { label: `${fmtDay(r.buckets[i].date)}${peaks[i] ? ` · peak ${peaks[i]} online` : ''}` },
+      { label: `${fmtDay(r.buckets[i].date)}${peaks[i] ? ` · ${L('peak {n} online', { n: num(peaks[i]) })}` : ''}` },
     ],
   }, { animate, slide });
 }
@@ -2868,8 +2942,8 @@ function syncHeatToggle() {
   t.hidden = !teamViews();
   if (t.hidden || !heatModes().includes(heatTeam)) heatTeam = 'all';
   const button = (v, text, title) => el('button', { type: 'button', 'data-v': v, title, text, 'aria-pressed': String(v === heatTeam) });
-  t.replaceChildren(button('all', 'All', 'Everyone'), ...shown.map((x) => button(x.id, x.short, `${x.name} only`)),
-    ...(shown.length > 1 ? [button('mix', 'Mix', 'The teams, blended by their share')] : []));
+  t.replaceChildren(button('all', L('All'), L('Everyone')), ...shown.map((x) => button(x.id, x.short, L('{team} only', { team: x.name }))),
+    ...(shown.length > 1 ? [button('mix', L('Mix'), L('The teams, blended by their share'))] : []));
 }
 
 // Seconds each team spent online in every weekday-hour of [from, to), from everyone's sessions.
@@ -2908,11 +2982,11 @@ function renderBusyHours(sum, cnt, span) {
   // hourBars counts in minutes and greys out bars under half of one, so players are scaled up 60 times
   const bars = avg.map((v, h) => ({
     v: v * 60, now: !archived() && h === nowHour,
-    tip: [{ value: `${fmtAvg(v)} ${v === 1 ? 'player' : 'players'}`, label: 'avg' },
+    tip: [{ value: Ln(v, '{n} player', '{n} players', { n: num(Number(fmtAvg(v))) }), label: L('avg') },
       { label: `${hourName(h)}–${hourName((h + 1) % 24)} · ${span}` }],
   }));
-  $('#busy-hours-sub').textContent = peak > 0 ? `busiest around ${hourName(avg.indexOf(peak))}` : '';
-  root.replaceChildren(hourBars(bars, [0, 6, 12, 18].map((h) => [h / 24, hourName(h, true)]), 'Average players online by hour of day', Math.max(peak * 60, 1), 58));
+  $('#busy-hours-sub').textContent = peak > 0 ? L('busiest around {hour}', { hour: hourName(avg.indexOf(peak)) }) : '';
+  root.replaceChildren(hourBars(bars, [0, 6, 12, 18].map((h) => [h / 24, hourName(h, true)]), L('Average players online by hour of day'), Math.max(peak * 60, 1), 58));
 }
 
 async function renderServerWeekGrid() {
@@ -2934,13 +3008,13 @@ async function renderServerWeekGrid() {
     cnt[dow][hour] += samples;
   }
   const per = (g) => g.map((row, d) => row.map((v, h) => (cnt[d][h] ? v / cnt[d][h] : 0)));
-  const span = archived() ? 'whole season' : 'last 90 days';
+  const span = archived() ? L('whole season') : L('last 90 days');
   renderBusyHours(sum, cnt, span);
   root.className = mode !== 'all' && mode !== 'mix' ? `heat-${mode}` : '';
 
   if (mode === 'all') {
     renderWeekGrid(root, per(sum), (v, label) => [
-      { value: `${fmtAvg(v)} players`, label: 'avg' },
+      { value: Ln(v, '{n} player', '{n} players', { n: num(Number(fmtAvg(v))) }), label: L('avg') },
       { label: `${label} · ${span}` },
     ], { animate: live() });
     return;
@@ -3143,18 +3217,18 @@ async function loadTimeline(slide = 0) {
         for (const id of Object.keys(counts)) counts[id] = avg(counts[id]);
       }
       if (share) series.splice(0, 1, ...shareSeries(pts, counts));
-      else series.push(...teamSeries(pts, counts, trend ? 'avg (1 hour)' : 'online', 1));
+      else series.push(...teamSeries(pts, counts, trend ? L('avg (1 hour)') : L('online'), 1));
     } else if (trend) series.push({ name: 'avg (1 hour)', cls: '2', color: c2, pts: rollingAverage(pts, 3600) });
     opts = {
       from, to, step: POLL, series, whoAt,
-      fmtValue: (v) => (Number.isInteger(v) ? `${v} ${v === 1 ? 'player' : 'players'}` : v.toFixed(1)),
+      fmtValue: (v) => (Number.isInteger(v) ? Ln(v, '{n} player', '{n} players') : num(Number(v.toFixed(1)))),
       fmtTime: (t) => fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
     };
-    const what = trend ? 'average online (1 hour)' : 'online';
+    const what = trend ? L('average online (1 hour)') : L('online');
     legend.replaceChildren(...(!pts.length ? []
-      : share ? shownTeams.map((t, k) => band(teamVar(t.id), `${t.short} share${trend && !k ? ' (1-hour average)' : ''}`))
-      : teams ? [key(cm, 'Players online'), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${what}`))]
-        : trend ? [key(c1, 'Players online'), key(c2, 'Average online (1 hour)')] : []));
+      : share ? shownTeams.map((t, k) => band(teamVar(t.id), `${t.short} ${L('share')}${trend && !k ? ` ${L('(1-hour average)')}` : ''}`))
+      : teams ? [key(cm, L('Players online')), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${what}`))]
+        : trend ? [key(c1, L('Players online')), key(c2, L('Average online (1 hour)'))] : []));
   } else {
     const avgPts = rows.map(([t, n, , s]) => ({ t, v: n ? s / n : 0 }));
     const peak = { name: 'peak', cls: '3', color: c3, pts: rows.map(([t, , , , pk]) => ({ t, v: pk })) };
@@ -3162,17 +3236,17 @@ async function loadTimeline(slide = 0) {
       from, to, step: 3600,
       series: share ? shareSeries(avgPts, teamCounts(avgPts, sessions, false))
         : teams
-        ? [{ name: 'average', cls: 'muted', color: cm, pts: avgPts }, ...teamSeries(avgPts, teamCounts(avgPts, sessions, false), 'average', 1), peak]
+        ? [{ name: 'average', cls: 'muted', color: cm, pts: avgPts }, ...teamSeries(avgPts, teamCounts(avgPts, sessions, false), L('average'), 1), peak]
         : [{ name: 'average', cls: '1', color: c1, area: true, pts: avgPts }, peak],
       whoAt,
-      fmtValue: (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1)),
+      fmtValue: (v) => (Number.isInteger(v) ? num(v) : num(Number(v.toFixed(1)))),
       fmtTime: (t) => `${fmt(t, { weekday: 'short', month: 'short', day: 'numeric' })}, ${hourName(hourInfo(t).hour)}`,
     };
     legend.replaceChildren(...(share
-      ? shownTeams.map((t) => band(teamVar(t.id), `${t.short} share`))
+      ? shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${L('share')}`))
       : teams
-      ? [key(cm, 'Average online'), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} average`)), key(c3, 'Peak online')]
-      : [key(c1, 'Average online'), key(c3, 'Peak online')]));
+      ? [key(cm, L('Average online')), ...shownTeams.map((t) => band(teamVar(t.id), `${t.short} ${L('average')}`)), key(c3, L('Peak online'))]
+      : [key(c1, L('Average online')), key(c3, L('Peak online'))]));
   }
   opts.key = `${windowKey(w)}|${share ? 'share' : teams ? 'teams' : 'all'}`;
   opts.dataStart = chartStart();
@@ -3253,7 +3327,7 @@ function filterLeaderboard() {
   const none = root.querySelector('.lb-none');
   if (none) {
     none.hidden = shown > 0;
-    none.textContent = `Nobody on the leaderboard matches “${$('#lb-q').value.trim()}”.`;
+    none.textContent = L('Nobody on the leaderboard matches “{q}”.', { q: $('#lb-q').value.trim() });
   }
   fitLeaderboard(root, shown);
 }
@@ -3315,10 +3389,10 @@ function renderLeaderboardNote() {
     ? dataNote && fit.unit !== 'all'
     : fit.unit !== 'all' && r.from < state.dataStart && r.to - r.from > fit.count;
   const since = fmt(state.dataStart, { month: 'short', day: 'numeric' });
-  const start = el('span', { class: `data-note${warn ? ' warn' : ''}`, text: warn && dataNote ? `Data starts ${since}` : `Season ${SEASON}` });
+  const start = el('span', { class: `data-note${warn ? ' warn' : ''}`, text: warn && dataNote ? L('Data starts {date}', { date: since }) : L('Season {n}', { n: SEASON }) });
   if (warn) start.title = dataNote
-    ? `mcstats started recording this server on ${since}, so this range covers less time than it says: nothing from before then is counted.`
-    : `This range reaches back before the season’s data began (${since}), so totals cover less time than it suggests.`;
+    ? L('mcstats started recording this server on {date}, so this range covers less time than it says: nothing from before then is counted.', { date: since })
+    : L('This range reaches back before the season’s data began ({date}), so totals cover less time than it suggests.', { date: since });
   note.replaceChildren(`${windowLabel(w, r, LB_PRESETS)} · `, start);
 }
 
@@ -3338,7 +3412,7 @@ async function loadLeaderboard() {
   lbRowsBySize.set(sizeKey, reserve);
   const oldTops = rowTops(root);
   if (!r.players.length) {
-    root.replaceChildren(el('div', { class: 'empty', text: 'Nobody seen in this range yet.' }));
+    root.replaceChildren(el('div', { class: 'empty', text: L('Nobody seen in this range yet.') }));
     reserveRows(root, reserve);
     return;
   }
@@ -3357,7 +3431,7 @@ async function loadLeaderboard() {
         el('div', { class: `bar${rosterOf(p.name) ? ` team-${rosterOf(p.name).team}` : ''}`, style: `width:${Math.max(1, (p.secs / top) * 100)}%` })
       ),
       el('td', { class: 'num', text: dur(p.secs) }),
-      onNow.has(p.uuid) ? el('td', { class: 'num hide-sm lb-on', text: 'online' }) : el('td', { class: 'num muted hide-sm', text: ago(p.last_seen) })
+      onNow.has(p.uuid) ? el('td', { class: 'num hide-sm lb-on', text: L('online') }) : el('td', { class: 'num muted hide-sm', text: ago(p.last_seen) })
     );
     tr.addEventListener('click', (e) => { if (e.target !== link) location.hash = `#/player/${p.uuid}`; });
     tr.addEventListener('pointerenter', () => prefetchPlayer(p.uuid));
@@ -3368,7 +3442,7 @@ async function loadLeaderboard() {
   });
   root.replaceChildren(el('table', {},
     el('thead', {}, el('tr', {},
-      el('th', {}), el('th', { text: 'Player' }), el('th', { class: 'num', text: 'Played' }), el('th', { class: 'num hide-sm', text: 'Last seen' })
+      el('th', {}), el('th', { text: L('Player') }), el('th', { class: 'num', text: L('Played') }), el('th', { class: 'num hide-sm', text: L('Last seen') })
     )),
     tbody
   ), el('div', { class: 'lb-none', hidden: '' }), el('div', { class: 'lb-fade', 'aria-hidden': 'true' }));
@@ -3598,12 +3672,12 @@ function showPlayerLoading(uuid) {
   view.classList.remove('reveal');
   view.classList.add('is-loading');
   const name = knownNames.get(uuid);
-  $('#p-name').textContent = name ? shownName(name) : 'Loading…';
+  $('#p-name').textContent = name ? shownName(name) : L('Loading…');
   $('#p-team').hidden = true;
   const ph = $('#p-head');
   if (name) setHead(ph, name);
   else { ph.removeAttribute('src'); delete ph.dataset.name; }
-  $('#p-status').textContent = 'Loading…';
+  $('#p-status').textContent = L('Loading…');
   for (const id of ['p-total', 'p-sessions', 'p-longest', 'p-chat']) {
     const n = $(`#${id}`);
     delete n.dataset.text;
@@ -3615,14 +3689,14 @@ function showPlayerLoading(uuid) {
   stopTween(chart);
   chartPrev.delete(chart);
   redraws.delete(chart);
-  chart.replaceChildren(el('div', { class: 'empty-chart', text: 'Loading…' }));
+  chart.replaceChildren(el('div', { class: 'empty-chart', text: L('Loading…') }));
   const empty = Array.from({ length: 7 }, () => Array(24).fill(0));
-  renderWeekGrid($('#p-weekgrid'), empty, () => [{ value: 'Loading…' }]);
+  renderWeekGrid($('#p-weekgrid'), empty, () => [{ value: L('Loading…') }]);
   weekPrev.delete($('#p-weekgrid'));
-  $('#p-recent').replaceChildren(el('div', { class: 'empty', text: 'Loading…' }));
+  $('#p-recent').replaceChildren(el('div', { class: 'empty', text: L('Loading…') }));
   $('#p-usual').replaceChildren();
   $('#p-usual-sub').textContent = '';
-  $('#p-combat').replaceChildren(el('div', { class: 'empty', text: 'Loading…' }));
+  $('#p-combat').replaceChildren(el('div', { class: 'empty', text: L('Loading…') }));
   $('#pcb-sub').textContent = '';
   $('#p-extension-card').hidden = true;
   $('#p-extensionwide-card').hidden = true;
@@ -3675,10 +3749,10 @@ async function showPlayer(uuid, { refresh = false } = {}) {
 
   const status = $('#p-status');
   status.replaceChildren();
-  if (isOnline) status.append(el('span', { class: 'badge', text: 'Online' }), `since ${fmt(r.sessions.at(-1)[0], { hour: 'numeric', minute: '2-digit' })}`);
-  else if (r.sessions.length) status.append(`Last seen ${ago(r.sessions.at(-1)[1])}`);
-  else status.append('Not seen this season');
-  if (player.first_seen) status.append(` · first seen ${fmt(player.first_seen, { month: 'short', day: 'numeric', year: 'numeric' })}`);
+  if (isOnline) status.append(el('span', { class: 'badge', text: L('Online') }), L('since {time}', { time: fmt(r.sessions.at(-1)[0], { hour: 'numeric', minute: '2-digit' }) }));
+  else if (r.sessions.length) status.append(L('Last seen {ago}', { ago: ago(r.sessions.at(-1)[1]) }));
+  else status.append(L('Not seen this season'));
+  if (player.first_seen) status.append(` · ${L('first seen {date}', { date: fmt(player.first_seen, { month: 'short', day: 'numeric', year: 'numeric' }) })}`);
 
   const weekAgo = nowSec() - 7 * 86400;
   let week = 0;
@@ -3694,9 +3768,9 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   renderPlayerCombat(player.name).catch((e) => console.error('combat card:', e)).finally(() => playerJumpDone(player.uuid));
   renderPlayerAdvancements(player.name).catch((e) => console.error('advancements card:', e));
   setCounter($('#p-total'), dur(total), total, animate);
-  $('#p-total-sub').textContent = `${dur(week)} in the ${archived() ? 'final' : 'last'} 7 days`;
-  setCounter($('#p-sessions'), sessions.length.toLocaleString(), sessions.length, animate);
-  $('#p-avg').textContent = sessions.length ? `avg ${dur(total / sessions.length)}` : '';
+  $('#p-total-sub').textContent = L(archived() ? '{time} in the final 7 days' : '{time} in the last 7 days', { time: dur(week) });
+  setCounter($('#p-sessions'), num(sessions.length), sessions.length, animate);
+  $('#p-avg').textContent = sessions.length ? `${L('avg')} ${dur(total / sessions.length)}` : '';
   setCounter($('#p-longest'), dur(longest[0]), longest[0], animate);
   $('#p-longest-sub').textContent = longest[1] ? fmt(longest[1], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   renderPlayerChatTile(animate);
@@ -3714,7 +3788,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
 
   renderPlayerActivity(animate, 0, switching);
   renderWeekGrid($('#p-weekgrid'), grid, (v, label) => [
-    { value: v ? dur(v) : 'Never', label: v ? 'total' : null },
+    { value: v ? dur(v) : L('Never'), label: v ? L('total') : null },
     { label },
   ], { animate });
 
@@ -3725,7 +3799,7 @@ async function showPlayer(uuid, { refresh = false } = {}) {
   const recent = sessions.slice(-100).reverse();
   const root = $('#p-recent');
   if (!recent.length) {
-    root.replaceChildren(el('div', { class: 'empty', text: 'No sessions yet.' }));
+    root.replaceChildren(el('div', { class: 'empty', text: L('No sessions yet.') }));
     return;
   }
   const tbody = el('tbody');
@@ -3734,12 +3808,12 @@ async function showPlayer(uuid, { refresh = false } = {}) {
     const timeOpts = { hour: 'numeric', minute: '2-digit' };
     tbody.append(el('tr', {},
       el('td', { text: fmt(s, { weekday: 'short', month: 'short', day: 'numeric' }) }),
-      el('td', { class: 'muted' }, `${fmt(s, timeOpts)} – `, live ? el('span', { class: 'badge', text: 'now' }) : fmt(e, timeOpts)),
+      el('td', { class: 'muted' }, `${fmt(s, timeOpts)} – `, live ? el('span', { class: 'badge', text: L('now') }) : fmt(e, timeOpts)),
       el('td', { class: 'num', text: dur(e - s) })
     ));
   });
   root.replaceChildren(el('table', {},
-    el('thead', {}, el('tr', {}, el('th', { text: 'Date' }), el('th', { text: 'Time' }), el('th', { class: 'num', text: 'Length' }))),
+    el('thead', {}, el('tr', {}, el('th', { text: L('Date') }), el('th', { text: L('Time') }), el('th', { class: 'num', text: L('Length') }))),
     tbody
   ));
 }
@@ -3838,7 +3912,7 @@ function advShown(data) {
 function advSummary(data) {
   const shown = advShown(data);
   const got = shown.filter((a) => a.id in data.done).length;
-  return `${got} of ${shown.length} · ${data.ts ? `updated ${ago(data.ts)}` : 'not reported yet'}`;
+  return `${L('{n} of {total}', { n: num(got), total: num(shown.length) })} · ${data.ts ? L('updated {time}', { time: ago(data.ts) }) : L('not reported yet')}`;
 }
 
 function drawAdvancements() {
@@ -3910,7 +3984,7 @@ function drawAdvancements() {
     const part = data.part[a.id];
     const node = el('button', {
       type: 'button', class: `adv-node${done ? ' done' : ''}`, style: `left:${x * S}px;top:${y * S}px`,
-      'aria-label': `${a.title}: ${a.desc}. ${done ? 'Earned' : part ? `${part.n} of ${part.of}` : 'Not earned'}`,
+      'aria-label': `${a.title}: ${a.desc}. ${done ? L('Earned') : part ? L('{n} of {total}', { n: part.n, total: part.of }) : L('Not earned')}`,
     },
       el('img', { class: 'adv-frame', alt: '', src: advTexture(`gui/sprites/advancements/${frames[a.frame] || 'task'}_frame_${done ? 'obtained' : 'unobtained'}`) }));
     const icon = el('img', { class: 'adv-icon', alt: '' });
@@ -3918,13 +3992,13 @@ function drawAdvancements() {
     node.append(icon);
     const tipNode = () => {
       const when = done && data.done[a.id]
-        ? `Earned ${fmt(data.done[a.id], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`
-        : done ? 'Earned' : part && part.of > 1 ? `In progress: ${part.n}/${part.of}` : 'Not earned yet';
+        ? L('Earned {date}', { date: fmt(data.done[a.id], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })
+        : done ? L('Earned') : part && part.of > 1 ? L('In progress: {n}/{total}', { n: part.n, total: part.of }) : L('Not earned yet');
       return el('div', { class: `adv-tip${done ? ' done' : ''} adv-${a.frame}` },
         el('div', { class: 'adv-tip-title', text: a.title }),
         el('div', { class: 'adv-tip-body' },
           el('div', { class: 'adv-tip-desc', text: a.desc }),
-          el('div', { class: 'adv-tip-when', text: `${a.frame === 'task' ? '' : `${a.frame === 'goal' ? 'Goal' : 'Challenge'} · `}${when}` })));
+          el('div', { class: 'adv-tip-when', text: `${a.frame === 'task' ? '' : `${a.frame === 'goal' ? L('Goal') : L('Challenge')} · `}${when}` })));
     };
     const show = (e) => showTip(e.clientX, e.clientY, [{ node: tipNode(), adv: true }]);
     node.addEventListener('pointerenter', show);
@@ -4089,7 +4163,7 @@ function renderModelNote(name, gear, mainhand) {
     const line = el('div', { class: 'p-model-held' }, label);
     if (all.length > 1) {
       const toggle = el('button', { type: 'button', class: 'p-gear-toggle', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
-        title: `All ${all.length} weapons and tools they carry`, 'aria-label': `All ${all.length} weapons and tools they carry` },
+        title: L('All {n} weapons and tools they carry', { n: all.length }), 'aria-label': L('All {n} weapons and tools they carry', { n: all.length }) },
       el('span', { class: 'p-gear-count', text: all.length }), icon(['M4 6l4 4 4-4'], 12));
       toggle.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -4101,7 +4175,7 @@ function renderModelNote(name, gear, mainhand) {
     rows.push(line);
   }
   rows.push(...extensions('modelLines', name, gear).flat());
-  const when = gear?.ts ? `Gear updated ${ago(gear.ts)}` : 'No gear reported yet';
+  const when = gear?.ts ? L('Gear updated {ago}', { ago: ago(gear.ts) }) : L('No gear reported yet');
   note.replaceChildren(...rows, el('div', { class: 'muted p-model-when', text: when }));
 }
 
@@ -4117,13 +4191,13 @@ function closeGearMenu() {
 }
 function openGearMenu(toggle, name, gear, current, all) {
   const currentKey = gearKey(current);
-  gearMenu.replaceChildren(el('div', { class: 'gear-menu-head', text: 'Weapons and tools they carry' }), ...all.map((w, i) => {
+  gearMenu.replaceChildren(el('div', { class: 'gear-menu-head', text: L('Weapons and tools they carry') }), ...all.map((w, i) => {
     const look = gearItemLook(w.item, gear?.styles);
     const picked = w.key === currentKey;
     const row = el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(picked), class: `gear-row${picked ? ' picked' : ''}` },
       el('span', { class: 'gear-check' }, picked ? icon(['M3.5 8.5l3 3 6-7'], 12) : null),
       el('span', { class: 'gear-name msg-item' }, ...mcRuns(look.name)),
-      el('span', { class: 'gear-sub muted', text: [w.item.name ? itemKind(w.item) : '', w.count > 1 ? `×${w.count}` : '', i === 0 ? 'best' : ''].filter(Boolean).join(' · ') }));
+      el('span', { class: 'gear-sub muted', text: [w.item.name ? itemKind(w.item) : '', w.count > 1 ? `×${w.count}` : '', i === 0 ? L('best') : ''].filter(Boolean).join(' · ') }));
     // its tooltip beside the list, as in the chat log
     const show = () => {
       const r = row.getBoundingClientRect();
@@ -4166,7 +4240,7 @@ window.addEventListener('resize', closeGearMenu);
 // Chat messages sent, all time or today (the choice is remembered). A finished season shows its total.
 const chatDataStartLabel = (ms) => {
   const t = Math.floor(ms / 1000);
-  return `${fmt(t, { month: 'numeric', day: 'numeric' })} ${fmt(t, { hour: 'numeric' }).replace(/\s/g, '').toLowerCase()}`;
+  return `${fmt(t, { month: 'numeric', day: 'numeric' })} ${I18N ? fmt(t, { hour: 'numeric' }) : fmt(t, { hour: 'numeric' }).replace(/\s/g, '').toLowerCase()}`;
 };
 function renderPlayerChatTile(animate = false) {
   const c = state.playerData?.chat;
@@ -4175,12 +4249,12 @@ function renderPlayerChatTile(animate = false) {
   const node = $('#p-chat');
   if (!c) {
     node.textContent = '–';
-    $('#p-chat-sub').textContent = 'Chat log unavailable';
+    $('#p-chat-sub').textContent = L('Chat log unavailable');
     return;
   }
   const n = mode === 'today' ? c.today : c.total;
-  setCounter(node, n.toLocaleString(), n, animate);
-  $('#p-chat-sub').textContent = c.data_start ? `data starts ${chatDataStartLabel(c.data_start)}` : 'no chat logged yet';
+  setCounter(node, num(n), n, animate);
+  $('#p-chat-sub').textContent = c.data_start ? L('data starts {date}', { date: chatDataStartLabel(c.data_start) }) : L('no chat logged yet');
 }
 $('#p-chat-mode').value = recall('playerChatMode') === 'today' ? 'today' : 'total';
 $('#p-chat-mode').addEventListener('change', (e) => {
@@ -4222,19 +4296,19 @@ function renderPlayerActivity(animate = false, slide = 0, grow = false) {
       const when = hourly
         ? `${fmt(b.start, { weekday: 'short', month: 'short', day: 'numeric' })}, ${hourName(hourInfo(b.start).hour)}–${hourName(hourInfo(b.end).hour)}`
         : fmtDay(b.date);
-      return [{ value: secs[i] ? dur(secs[i]) : 'Offline' }, { label: when }];
+      return [{ value: secs[i] ? dur(secs[i]) : L('Offline') }, { label: when }];
     },
     strip: {
       intervals: inWindow,
       describe: (t, iv) => {
         const when = fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        if (state.dataStart && t < state.dataStart) return [{ value: 'No data' }, { label: when }];
-        if (!iv) return [{ value: 'Offline' }, { label: when }];
-        const end = iv === d.liveSession ? 'now' : fmt(iv[1], hm);
+        if (state.dataStart && t < state.dataStart) return [{ value: L('No data') }, { label: when }];
+        if (!iv) return [{ value: L('Offline') }, { label: when }];
+        const end = iv === d.liveSession ? L('now') : fmt(iv[1], hm);
         return [
-          { value: 'Online', color: 'var(--series-1)' },
+          { value: L('Online'), color: 'var(--series-1)' },
           { label: when },
-          { label: `Session ${fmt(iv[0], hm)} – ${end} · ${dur(iv[1] - iv[0])}` },
+          { label: `${L('Session')} ${fmt(iv[0], hm)} – ${end} · ${dur(iv[1] - iv[0])}` },
         ];
       },
     },
@@ -4284,8 +4358,8 @@ const clock = (t) => fmt(t, { hour: 'numeric', minute: '2-digit' });
 function relativeDay(date, opts) {
   if (archived()) return fmtDay(date, opts);
   const today = todayStr();
-  if (date === today) return 'Today';
-  if (date === addDays(today, -1)) return 'Yesterday';
+  if (date === today) return L('Today');
+  if (date === addDays(today, -1)) return L('Yesterday');
   return fmtDay(date, opts);
 }
 const cursorLabel = (t) => `${relativeDay(hourInfo(t).date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${clock(t)}`;
@@ -4351,7 +4425,7 @@ function colorName(node, uuid, ign) {
 const displayText = (m) => (m.display ? m.display.map((p) => p.t).join('') : m.name || 'Server');
 
 // Admins send chat from the dashboard without a player name; a yellow tag stands in for it.
-const adminTag = () => el('span', { class: 'msg-name msg-admin', text: 'Admin', title: 'Sent by an admin from this dashboard' });
+const adminTag = () => el('span', { class: 'msg-name msg-admin', text: L('Admin'), title: L('Sent by an admin from this dashboard') });
 
 function chatName(m) {
   if (m.via === 'admin') return adminTag();
@@ -4436,12 +4510,12 @@ function advSpan(run, m) {
     const tree = await advTree;
     if (!over) return;
     const a = tree.find((n) => n.title === title && n.frame === frame) || tree.find((n) => n.title === title) || { title, desc: '', frame };
-    const when = `Earned ${fmt(m.ts / 1000, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+    const when = L('Earned {date}', { date: fmt(m.ts / 1000, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) });
     showTip(x, y, [{ adv: true, node: el('div', { class: `adv-tip done adv-${a.frame}` },
       el('div', { class: 'adv-tip-title', text: a.title }),
       el('div', { class: 'adv-tip-body' },
         a.desc ? el('div', { class: 'adv-tip-desc', text: a.desc }) : null,
-        el('div', { class: 'adv-tip-when', text: `${a.frame === 'task' ? '' : `${a.frame === 'goal' ? 'Goal' : 'Challenge'} · `}${when}` }))) }]);
+        el('div', { class: 'adv-tip-when', text: `${a.frame === 'task' ? '' : `${a.frame === 'goal' ? L('Goal') : L('Challenge')} · `}${when}` }))) }]);
   };
   const hide = () => { over = false; hideTip(); };
   node.addEventListener('pointerenter', (e) => show(e.clientX, e.clientY));
@@ -4539,7 +4613,7 @@ function sysRow(m) {
 }
 
 // "(by name)" after a death an admin attributed, when they chose to show it
-const byNote = (name) => el('em', { class: 'by-note', text: ` (by ${name})` });
+const byNote = (name) => el('em', { class: 'by-note', text: ` ${L('(by {name})', { name })}` });
 
 // A run of messages from one player: head and name once, then their lines.
 function msgGroup(m) {
@@ -4551,8 +4625,8 @@ function msgGroup(m) {
     el('div', { class: 'msg-meta' },
       chatName(m),
       m.kind === 'say' ? el('span', { class: 'msg-tag', text: '/say' }) : null,
-      m.via === 'web' ? el('span', { class: 'msg-tag', text: 'web', title: 'Sent from this dashboard' })
-        : m.via === 'discord' ? el('span', { class: 'msg-tag', text: 'discord', title: 'Sent from Discord' }) : null,
+      m.via === 'web' ? el('span', { class: 'msg-tag', text: 'web', title: L('Sent from this dashboard') })
+        : m.via === 'discord' ? el('span', { class: 'msg-tag', text: 'discord', title: L('Sent from Discord') }) : null,
       el('time', { class: 'msg-time', text: clock(m.ts / 1000) }))));
 }
 
@@ -4580,8 +4654,8 @@ function whisperRow(w) {
   const mine = isMe(w.sender);
   const other = mine ? w.target : w.sender;
   const body = el('div', { class: 'sys-text' },
-    ...(mine ? ['You whisper to ', whisperName(w.target)] : [whisperName(w.sender), ' whispers to you']), ': ', ...linkify(w.text));
-  return el('div', { class: 'msg-sys sys-whisper', title: `Only you and ${other === '@admin' ? 'the admin' : shownName(other)} can see this` },
+    ...(mine ? [`${L('You whisper to')} `, whisperName(w.target)] : [whisperName(w.sender), ` ${L('whispers to you')}`]), ': ', ...linkify(w.text));
+  return el('div', { class: 'msg-sys sys-whisper', title: L('Only you and {name} can see this', { name: other === '@admin' ? L('the admin') : shownName(other) }) },
     el('span', { class: 'msg-lead' }, icon(WHISPER_ICON, 14)), body,
     el('time', { class: 'msg-time', text: clock(w.ts / 1000) }));
 }
@@ -4642,7 +4716,7 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
     dayBreak(m.ts);
     // what was unread when the page opened starts under a "New" line
     if (chat.newFrom != null && prev && prev.id <= chat.newFrom && m.id > chat.newFrom) {
-      frag.append(el('div', { class: 'chat-new', role: 'separator' }, el('span', { text: 'New' })));
+      frag.append(el('div', { class: 'chat-new', role: 'separator' }, el('span', { text: L('New') })));
       group = null;
     }
     let node;
@@ -4685,13 +4759,13 @@ function renderChat(fresh = new Set(), freshWhispers = new Set()) {
 
 function renderChatEdge() {
   const top = $('#chat-top');
-  if (!chat.loaded) top.replaceChildren(el('div', { class: 'chat-note loading', text: 'Loading chat…' }));
+  if (!chat.loaded) top.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading chat…') }));
   else if (!chat.messages.length && !shownWhispers().length) {
     top.replaceChildren(el('div', { class: 'chat-empty' },
-      el('strong', { text: 'No chat yet' }),
-      el('div', { text: 'Messages show up here once the mcstats-chat mod is running on the server.' })));
-  } else if (chat.loading === 'older') top.replaceChildren(el('div', { class: 'chat-note loading', text: 'Loading older messages…' }));
-  else if (!chat.moreBefore) top.replaceChildren(el('div', { class: 'chat-note', text: 'This is the start of the chat log.' }));
+      el('strong', { text: L('No chat yet') }),
+      el('div', { text: L('Messages show up here once the mcstats-chat mod is running on the server.') })));
+  } else if (chat.loading === 'older') top.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading older messages…') }));
+  else if (!chat.moreBefore) top.replaceChildren(el('div', { class: 'chat-note', text: L('This is the start of the chat log.') }));
   else top.replaceChildren();
 }
 
@@ -4846,7 +4920,7 @@ function renderUnread() {
   const badge = $('#tab-chat-badge');
   badge.hidden = !n;
   badge.textContent = label;
-  $('#tab-chat').setAttribute('aria-label', n ? `Chat log, ${label} unread` : 'Chat log');
+  $('#tab-chat').setAttribute('aria-label', n ? L('Chat log, {n} unread', { n: label }) : L('Chat log'));
   document.title = `${n ? `(${label}) ` : ''}${document.title.replace(/^\(\d+\+?\) /, '')}`;
   if (!$('#view-chat').hidden) updateChatJump();
 }
@@ -4945,14 +5019,14 @@ function renderComposer() {
   chatInput.disabled = !can;
   // why this account can't send, when something stops it (src/link.js, chatRefusal)
   const refused = me.refused ?? (me.blocked ? 'blocked' : null);
-  chatInput.placeholder = refused === 'signed_out' ? 'Sign in to send messages'
-    : refused === 'not_member' ? `${me.account} isn’t a member of this server, so it can’t send messages`
-    : refused ? 'This account isn’t allowed to send messages here · an admin can change that'
+  chatInput.placeholder = refused === 'signed_out' ? L('Sign in to send messages')
+    : refused === 'not_member' ? L('{account} isn’t a member of this server, so it can’t send messages', { account: me.account })
+    : refused ? L('This account isn’t allowed to send messages here · an admin can change that')
     : !me.ign && !me.admin
-    ? (me.email ? 'Connect your Minecraft player to send messages · /mcstats connect in game' : 'Sign in to send messages')
-    : !me.linked && me.off ? 'The server’s admin turned web chat off · /w still reaches people on the website'
-    : !me.linked ? "The server isn't connected · /w still reaches people on the website"
-    : `Message the server as ${me.admin ? 'Admin' : shownName(me.ign)} · /w to whisper`;
+    ? (me.email ? L('Connect your Minecraft player to send messages · /mcstats connect in game') : L('Sign in to send messages'))
+    : !me.linked && me.off ? L('The server’s admin turned web chat off · /w still reaches people on the website')
+    : !me.linked ? L('The server isn’t connected · /w still reaches people on the website')
+    : L('Message the server as {name} · /w to whisper', { name: me.admin ? L('Admin') : shownName(me.ign) });
   $('#chat-compose-me').replaceChildren(me.admin ? adminTag() : me.ign ? headImg(me.ign, 24) : '');
   renderConnectAsk();
   renderHowto();
@@ -4972,23 +5046,23 @@ function renderHowto() {
   if (!show) return box.replaceChildren();
   const cmd = `/mcstats connect ${me.email}`;
   const off = (MCS.commands?.off || []).includes('connect');
-  const copy = el('button', { type: 'button', class: 'btn btn-quiet chat-howto-copy', text: 'Copy' });
+  const copy = el('button', { type: 'button', class: 'btn btn-quiet chat-howto-copy', text: L('Copy') });
   copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(cmd); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select it to copy'; }
-    setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+    try { await navigator.clipboard.writeText(cmd); copy.textContent = L('Copied'); } catch { copy.textContent = L('Select it to copy'); }
+    setTimeout(() => { copy.textContent = L('Copy'); }, 2000);
   });
-  const hide = el('button', { type: 'button', class: 'btn btn-quiet chat-howto-hide', text: 'Hide', 'aria-label': 'Hide how to connect your player' });
+  const hide = el('button', { type: 'button', class: 'btn btn-quiet chat-howto-hide', text: L('Hide'), 'aria-label': L('Hide how to connect your player') });
   hide.addEventListener('click', () => { remember(HOWTO_KEY, 'hidden'); renderHowto(); });
   const steps = off
-    ? [el('p', { class: 'chat-howto-text', text: `This server has /mcstats connect switched off, so an admin has to link ${me.email} to your player, on Admin → Players.` })]
+    ? [el('p', { class: 'chat-howto-text', text: L('This server has /mcstats connect switched off, so an admin has to link {email} to your player, on Admin → Players.', { email: me.email }) })]
     : [el('ol', { class: 'chat-howto-steps' },
-      el('li', {}, `Join ${MCS.name || 'the server'} in Minecraft.`),
-      el('li', {}, 'Type this in chat: ', el('code', { text: cmd }), copy),
-      el('li', {}, 'A Connect button shows up here (and we email you). Click it, and you chat as your player.')),
-    el('p', { class: 'chat-howto-text muted', text: 'No such command? The server’s mod may be older than 2.3.0: an admin can link your email on Admin → Players instead.' })];
+      el('li', {}, MCS.name ? L('Join {server} in Minecraft.', { server: MCS.name }) : L('Join the server in Minecraft.')),
+      el('li', {}, `${L('Type this in chat:')} `, el('code', { text: cmd }), copy),
+      el('li', {}, L('A Connect button shows up here (and we email you). Click it, and you chat as your player.'))),
+    el('p', { class: 'chat-howto-text muted', text: L('No such command? The server’s mod may be older than 2.3.0: an admin can link your email on Admin → Players instead.') })];
   box.replaceChildren(
     el('div', { class: 'chat-howto-head' },
-      el('b', { text: 'Connect your Minecraft player to chat from here' }), hide),
+      el('b', { text: L('Connect your Minecraft player to chat from here') }), hide),
     ...steps);
 }
 
@@ -5009,22 +5083,22 @@ function renderConnectAsk() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `failed (${res.status})`);
-      toast(accept ? `Connected: you chat as ${shownName(ask.name)} now` : 'Request turned down');
+      toast(accept ? L('Connected: you chat as {name} now', { name: shownName(ask.name) }) : L('Request turned down'));
       await loadComposer();
     } catch (err) {
       toast(err.message, { error: true });
       for (const b of box.querySelectorAll('button')) b.disabled = false;
     }
   };
-  const yes = el('button', { type: 'button', class: 'btn btn-primary', text: 'Connect' });
-  const no = el('button', { type: 'button', class: 'btn btn-quiet', text: 'Not me' });
+  const yes = el('button', { type: 'button', class: 'btn btn-primary', text: L('Connect') });
+  const no = el('button', { type: 'button', class: 'btn btn-quiet', text: L('Not me') });
   yes.addEventListener('click', () => answer(true));
   no.addEventListener('click', () => answer(false));
   const switching = compose.me.ign && compose.me.ign.toLowerCase() !== ask.name.toLowerCase();
   box.replaceChildren(
     el('span', { class: 'chat-connect-text' }, headImg(ask.name, 20),
-      el('span', { text: `${ask.name} asked in game to connect this account (${compose.me.email}). `
-        + (switching ? `You'd chat as them instead of ${shownName(compose.me.ign)}.` : 'You’ll chat from here as them.') })),
+      el('span', { text: `${L('{name} asked in game to connect this account ({email}).', { name: ask.name, email: compose.me.email })} `
+        + (switching ? L('You’d chat as them instead of {name}.', { name: shownName(compose.me.ign) }) : L('You’ll chat from here as them.')) })),
     el('span', { class: 'chat-connect-actions' }, yes, no));
 }
 
@@ -5127,7 +5201,7 @@ async function sendChat() {
       body: JSON.stringify({ text }),
     });
     const body = await res.json().catch(() => ({}));
-    if (res.status === 401) throw new Error('Your login expired; reload the page to sign in again.');
+    if (res.status === 401) throw new Error(L('Your login expired; reload the page to sign in again.'));
     if (!res.ok) {
       if (body.reason === 'offline' || body.reason === 'off') { me.linked = false; me.off = body.reason === 'off'; }
       throw new Error(body.error || `Couldn't send it (HTTP ${res.status}).`);
@@ -5138,7 +5212,7 @@ async function sendChat() {
       watchPending(p, 8_000, () => {
         if (!chatInput.value) chatInput.value = text;
         updateComposeCount();
-        composeError("The server didn't confirm that message and it hasn't shown up in the log, so it probably didn't arrive.");
+        composeError(L('The server didn’t confirm that message and it hasn’t shown up in the log, so it probably didn’t arrive.'));
       });
     } else {
       p.sent = true;
@@ -5177,7 +5251,7 @@ chatInput.addEventListener('input', () => {
 // names are suggested the way the game does it, in their team colors.
 const WHISPER_CMDS = ['w', 'msg', 'tell'];
 const WHISPER_RE = /^\/(w|msg|tell)(\s|$)/i;
-const suggest = { items: [], sel: 0, box: el('div', { class: 'chat-suggest', role: 'listbox', 'aria-label': 'Suggestions', hidden: '' }) };
+const suggest = { items: [], sel: 0, box: el('div', { class: 'chat-suggest', role: 'listbox', 'aria-label': L('Suggestions'), hidden: '' }) };
 $('#chat-compose').append(suggest.box);
 chatInput.setAttribute('aria-autocomplete', 'list');
 
@@ -5228,9 +5302,9 @@ function renderSuggest() {
   box.replaceChildren(...suggest.items.map((it, i) => {
     const row = el('div', { class: `chat-suggest-item${i === suggest.sel ? ' sel' : ''}`, role: 'option', 'aria-selected': String(i === suggest.sel) },
       ...(it.cmd
-        ? [el('span', { class: 'chat-suggest-cmd', text: `/${it.cmd}` }), el('span', { class: 'muted', text: 'whisper to a player' })]
+        ? [el('span', { class: 'chat-suggest-cmd', text: `/${it.cmd}` }), el('span', { class: 'muted', text: L('whisper to a player') })]
         : [headImg(it.name, 16, { width: 16, height: 16 }), teamName(el('span', { class: 'chat-suggest-name', text: it.name }), it.name),
-          ...(it.web ? [el('span', { class: 'chat-suggest-where', text: 'on the website' })] : [])]));
+          ...(it.web ? [el('span', { class: 'chat-suggest-where', text: L('on the website') })] : [])]));
     row.addEventListener('pointerdown', (e) => {
       e.preventDefault(); // keep the box focused
       acceptSuggest(i);
@@ -5289,7 +5363,7 @@ async function sendWhisper(text) {
       body: JSON.stringify({ text }),
     });
     const body = await res.json().catch(() => ({}));
-    if (res.status === 401) throw new Error('Your login expired; reload the page to sign in again.');
+    if (res.status === 401) throw new Error(L('Your login expired; reload the page to sign in again.'));
     if (!res.ok || !body.whisper) throw new Error(body.error || `Couldn't send it (HTTP ${res.status}).`);
     if (chat.moreAfter) await loadChatLatest().catch(() => {});
     chat.pinned = null;
@@ -5338,7 +5412,7 @@ async function onWhisper(w) {
   if (!compose.me) await loadComposer(); // to tell yours from ones to you
   addWhispers([w], { fresh: true });
   if (!isMe(w.sender) && ($('#view-chat').hidden || document.hidden)) {
-    toast(`${w.sender === '@admin' ? 'Admin' : shownName(w.sender)} whispers to you: ${w.text}`, { ms: 6000 });
+    toast(`${w.sender === '@admin' ? L('Admin') : shownName(w.sender)} ${L('whispers to you')}: ${w.text}`, { ms: 6000 });
   }
 }
 
@@ -5347,7 +5421,7 @@ function updateChatJump() {
   const n = chat.unread;
   btn.hidden = !n && !chat.moreAfter && fromBottom() < 400;
   btn.classList.toggle('unread', n > 0);
-  btn.textContent = n ? `${n > 99 ? '99+' : n} unread ↓` : 'Jump to latest ↓';
+  btn.textContent = n ? L('{n} unread ↓', { n: n > 99 ? '99+' : n }) : L('Jump to latest ↓');
 }
 
 $('#chat-jump').addEventListener('click', async () => {
@@ -5433,7 +5507,7 @@ async function loadChatGraph(slide = 0) {
     key: windowKey(w), from, to, step: POLL, yScale: chatScale, dataStart: chartStart(), whoAt,
     series: [{ name: 'online', cls: '1', color: 'var(--series-1)', area: true, pts: rows.map(([t, up, v]) => ({ t, v, down: !up })) }],
     fmtValue: (v) => `${v} ${v === 1 ? 'player' : 'players'}`,
-    fmtTime: (t) => `${fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · click to read`,
+    fmtTime: (t) => `${fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('click to read')}`,
     onPick: (t) => jumpChatTo(t).catch((e) => showError(e.message)),
     onDraw: (g) => { chat.geom = g; placeCursor(); },
   }, { animate: live(), slide });
@@ -5472,10 +5546,10 @@ function renderOnlineThen(force = false) {
   if (!force && key === chat.onlineKey) return;
   chat.onlineKey = key;
   $('#cg-online-n').textContent = people.length ? `· ${people.length}` : '';
-  $('#cg-count').textContent = before ? '' : `${people.length} online`;
+  $('#cg-count').textContent = before ? '' : L('{n} online', { n: num(people.length) });
   const list = $('#cg-online-list');
   if (!people.length) {
-    list.replaceChildren(el('div', { class: 'cg-online-none', text: before ? 'No data yet' : 'Nobody' }));
+    list.replaceChildren(el('div', { class: 'cg-online-none', text: before ? L('No data yet') : L('Nobody') }));
     return;
   }
   const heads = onlineView() === 'heads';
@@ -5511,8 +5585,8 @@ function syncOnlineMode() {
   const b = $('#cg-online-mode');
   const v = onlineView();
   b.hidden = false;
-  b.textContent = ONLINE_VIEWS[v];
-  b.title = v === 'heads' ? 'Show everyone online then as a list of names' : 'Show everyone online then as a grid of heads';
+  b.textContent = L(ONLINE_VIEWS[v]);
+  b.title = v === 'heads' ? L('Show everyone online then as a list of names') : L('Show everyone online then as a grid of heads');
 }
 $('#cg-online-mode').addEventListener('click', () => {
   remember('cgOnlineView', onlineView() === 'heads' ? 'names' : 'heads');
@@ -5577,16 +5651,16 @@ function renderChatOnline() {
   const empty = $('#chat-online-empty');
   const paused = pausedSince();
   empty.hidden = fresh && online.length > 0;
-  empty.textContent = paused ? `Server offline since ${clock(paused)}`
-    : !fresh ? 'No recent data' : !last.up ? 'Server offline' : 'Nobody online right now';
+  empty.textContent = paused ? L('Server offline since {time}', { time: clock(paused) })
+    : !fresh ? L('No recent data') : !last.up ? L('Server offline') : L('Nobody online right now');
   const n = fresh && last.up ? last.online : 0;
-  $('#chat-online-pill-text').textContent = paused ? 'Offline' : !fresh ? 'No data' : !last.up ? 'Offline' : `${n} online`;
+  $('#chat-online-pill-text').textContent = paused ? L('Offline') : !fresh ? L('No data') : !last.up ? L('Offline') : L('{n} online', { n: num(n) });
   $('#chat-online-pill').classList.toggle('none', !n);
 }
 
 async function showChat({ refresh = false } = {}) {
   showView('chat');
-  document.title = `Chat log · ${SITE}`;
+  document.title = `${L('Chat log')} · ${SITE}`;
   if (!refresh || Date.now() - compose.checked > 60_000) loadComposer();
   await loadStatus();
   renderChatOnline();
@@ -5627,7 +5701,7 @@ setInterval(() => {
 
 /* ---------- player card: what a click on a name opens ---------- */
 
-const pcard = el('div', { class: 'pcard', role: 'dialog', 'aria-label': 'Player', hidden: '' });
+const pcard = el('div', { class: 'pcard', role: 'dialog', 'aria-label': L('Player'), hidden: '' });
 document.body.append(pcard);
 let pcardFor = null;
 let pcardReq = 0;
@@ -5698,8 +5772,8 @@ function last24Hours(sessions) {
     const h = hourInfo(t).hour;
     return {
       v, now: i === 23,
-      tip: [{ value: v < 0.5 ? 'Not on' : `${Math.round(v)} min` },
-        { label: `${i === 23 ? 'This hour' : fmt(t, { weekday: 'short' })}, ${hourName(h)}–${hourName((h + 1) % 24)}` }],
+      tip: [{ value: v < 0.5 ? L('Not on') : `${Math.round(v)} min` },
+        { label: `${i === 23 ? L('This hour') : fmt(t, { weekday: 'short' })}, ${hourName(h)}–${hourName((h + 1) % 24)}` }],
     };
   });
   const labels = [];
@@ -5707,8 +5781,8 @@ function last24Hours(sessions) {
     const h = hourInfo(first + i * 3600).hour;
     if (h % 6 === 0 && i < 20) labels.push([i / 24, hourName(h, true)]);
   }
-  labels.push([1, 'now']);
-  return hourBars(bars, labels, 'Time online in each of the last 24 hours', 60); // a full bar is the whole hour
+  labels.push([1, L('now')]);
+  return hourBars(bars, labels, L('Time online in each of the last 24 hours'), 60); // a full bar is the whole hour
 }
 
 // Average minutes online in each hour of the day since the season began. Each hour of the day is
@@ -5729,12 +5803,12 @@ function usualActivity(sessions) {
   const days = Math.max(1, Math.round((now - start) / 86400));
   const bars = avg.map((v, h) => ({
     v, now: !archived() && h === nowHour,
-    tip: [{ value: v < 1 ? 'Rarely on' : `${Math.round(v)} min`, label: v < 1 ? null : 'avg' },
-      { label: `${hourName(h)}–${hourName((h + 1) % 24)}, ${archived() ? 'whole season' : `since the season began`}` }],
+    tip: [{ value: v < 1 ? L('Rarely on') : `${Math.round(v)} min`, label: v < 1 ? null : L('avg') },
+      { label: `${hourName(h)}–${hourName((h + 1) % 24)}, ${archived() ? L('whole season') : L('since the season began')}` }],
   }));
   return {
-    graph: hourBars(bars, [0, 6, 12, 18].map((h) => [h / 24, hourName(h, true)]), 'Usual activity by hour', null, 58),
-    sub: `avg minutes, over ${days} ${days === 1 ? 'day' : 'days'}`,
+    graph: hourBars(bars, [0, 6, 12, 18].map((h) => [h / 24, hourName(h, true)]), L('Usual activity by hour'), null, 58),
+    sub: Ln(days, 'avg minutes, over {n} day', 'avg minutes, over {n} days'),
   };
 }
 
@@ -5755,28 +5829,28 @@ function renderCard({ name, uuid, chatInfo, player, error }) {
   // chips have it, so it's right even when their sessions were fetched a minute ago), else "Last seen 12m ago".
   const status = headRow.querySelector('.pc-status');
   const on = !archived() && uuid ? onlineNow().online.find((o) => o.uuid === uuid) : null;
-  if (on) status.append(el('span', {}, el('span', { class: 'pc-on', text: 'Online' }), ` since ${clock(on.start_ts)}`));
-  else if (player) status.textContent = player.sessions.length ? `Last seen ${ago(player.sessions.at(-1)[1])}` : 'Not seen yet';
+  if (on) status.append(el('span', {}, el('span', { class: 'pc-on', text: L('Online') }), ` ${L('since {time}', { time: clock(on.start_ts) })}`));
+  else if (player) status.textContent = player.sessions.length ? L('Last seen {ago}', { ago: ago(player.sessions.at(-1)[1]) }) : L('Not seen yet');
   if (error) {
     kids.push(el('div', { class: 'pc-note', text: error }));
   } else if (!player) {
-    kids.push(el('div', { class: 'pc-note loading', text: 'Loading…' }));
+    kids.push(el('div', { class: 'pc-note loading', text: L('Loading…') }));
   } else {
     const sessions = player.sessions.map(([s, e]) => [s, e + player.poll_seconds]);
     const now = nowSec();
     kids.push(
       archived()
         ? el('div', { class: 'pc-stats' },
-          pcStat(chatInfo.total.toLocaleString(), chatInfo.total === 1 ? 'message' : 'messages'),
-          pcStat(dur(playedBetween(sessions, 0, now)), 'played'),
-          pcStat(sessions.length.toLocaleString(), sessions.length === 1 ? 'session' : 'sessions'))
+          pcStat(num(chatInfo.total), Ln(chatInfo.total, 'message', 'messages')),
+          pcStat(dur(playedBetween(sessions, 0, now)), L('played')),
+          pcStat(num(sessions.length), Ln(sessions.length, 'session', 'sessions')))
         : el('div', { class: 'pc-stats' },
-          pcStat(chatInfo.today.toLocaleString(), chatInfo.today === 1 ? 'message today' : 'messages today'),
-          pcStat(dur(playedBetween(sessions, startOfTodayTs(), now)), 'played today'),
-          pcStat(dur(playedBetween(sessions, now - 7 * 86400, now)), 'last 7 days')),
-      el('div', { class: 'pc-section', text: 'Past 24 hours' }),
+          pcStat(num(chatInfo.today), Ln(chatInfo.today, 'message today', 'messages today')),
+          pcStat(dur(playedBetween(sessions, startOfTodayTs(), now)), L('played today')),
+          pcStat(dur(playedBetween(sessions, now - 7 * 86400, now)), L('last 7 days'))),
+      el('div', { class: 'pc-section', text: L('Past 24 hours') }),
       last24Hours(sessions),
-      el('a', { class: 'pc-open', href: `#/player/${uuid}` }, 'View profile'),
+      el('a', { class: 'pc-open', href: `#/player/${uuid}` }, L('View profile')),
     );
   }
   pcard.replaceChildren(...kids);
@@ -5814,7 +5888,7 @@ async function openCard(a) {
     renderCard({ name, uuid, chatInfo, player });
   } catch (err) {
     if (req !== pcardReq) return;
-    renderCard({ name, uuid, error: /→ 404$/.test(err.message) ? 'Not seen on the server yet.' : 'Couldn’t load this player.' });
+    renderCard({ name, uuid, error: /→ 404$/.test(err.message) ? L('Not seen on the server yet.') : L('Couldn’t load this player.') });
   }
   placeCard();
 }
@@ -5854,7 +5928,7 @@ function openChatPeek([id, ts, kind, text], x, y) {
   const name = knownNames.get(state.playerShown) || '';
   const what = CHAT_KINDS[kind] || CHAT_KINDS.chat;
   const talk = kind === 'chat' || kind === 'say' || kind === 'emote';
-  const go = el('button', { type: 'button', class: 'pc-open', text: 'Show in chat log →' });
+  const go = el('button', { type: 'button', class: 'pc-open', text: L('Show in chat log →') });
   go.addEventListener('click', () => {
     chat.pendingJump = { id, ts };
     closeCard();
@@ -5863,7 +5937,7 @@ function openChatPeek([id, ts, kind, text], x, y) {
   pcard.replaceChildren(
     el('div', { class: 'peek-head' },
       el('span', { class: 'key', style: `background:${what.color}` }),
-      el('span', { class: 'peek-kind', text: what.label }),
+      el('span', { class: 'peek-kind', text: L(what.label) }),
       el('time', { text: fmt(ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })),
     el('div', { class: `peek-text peek-${kind}` },
       ...(talk ? [el('span', { class: 'msg-name' }, ...nameParts(d?.chat?.display, name)), kind === 'emote' ? ' ' : ': '] : []),
@@ -5988,19 +6062,19 @@ function renderSearch() {
   const q = search.q.trim();
   if (!q && !search.from && !search.kind) {
     root.replaceChildren(el('div', { class: 'sr-hint' },
-      'Type to search messages and names. ',
-      el('button', { type: 'button', class: 'link-btn', text: 'Filters' }), ' narrow it to one player or kind of message.'));
+      `${L('Type to search messages and names.')} `,
+      el('button', { type: 'button', class: 'link-btn', text: L('Filters') }), ` ${L('narrow it to one player or kind of message.')}`));
     root.querySelector('.link-btn').addEventListener('click', () => toggleFilters(true));
     return;
   }
   if (!search.results.length) {
-    root.replaceChildren(el('div', { class: 'sr-hint', text: 'No messages found.' }));
+    root.replaceChildren(el('div', { class: 'sr-hint', text: L('No messages found.') }));
     return;
   }
   const n = search.results.length;
-  const kids = [el('div', { class: 'sr-count', text: `${n}${search.more ? '+' : ''} ${n === 1 ? 'result' : 'results'}, newest first` }), ...search.results.map(searchItem)];
+  const kids = [el('div', { class: 'sr-count', text: Ln(n, '{n} result, newest first', '{n} results, newest first', { n: `${num(n)}${search.more ? '+' : ''}` }) }), ...search.results.map(searchItem)];
   if (search.more) {
-    const more = el('button', { type: 'button', class: 'sr-more', text: 'Show older results' });
+    const more = el('button', { type: 'button', class: 'sr-more', text: L('Show older results') });
     more.addEventListener('click', () => { more.disabled = true; runSearch(true).catch((e) => showError(e.message)); });
     kids.push(more);
   }
@@ -6074,7 +6148,7 @@ const CAUSE_LABELS = {
 };
 const mobLabel = (mob) => mob.replace(/^.*:/, '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 // What ended a death no player caused: the creature if there was one, else how.
-const naturalCause = (d) => (d.mob ? mobLabel(d.mob) : CAUSE_LABELS[d.cause] || 'Other');
+const naturalCause = (d) => (d.mob ? mobLabel(d.mob) : L(CAUSE_LABELS[d.cause] || 'Other'));
 // a sword, point up and to the right: blade, crossguard, grip, pommel
 const SWORD_ICON = ['M13.5 2.5 10.6 3 4.9 8.7', 'M13.5 2.5 13 5.4 7.3 11.1', 'M3.4 7.2l5.4 5.4', 'M6.1 9.9 3.4 12.6', 'M2.7 13.3h.01'];
 const teamOf = (name) => rosterOf(name)?.team ?? null;
@@ -6205,7 +6279,7 @@ function renderFactionBar() {
   const sides = shown.filter((t) => !t.middle);
   const tug = sides.length === 2;
   const mids = tug ? shown.filter((t) => t.middle) : [];
-  card.querySelector('h2').textContent = tug ? `${sides[0].short} vs ${sides[1].short}` : shown.length === 1 ? shown[0].name : 'Teams';
+  card.querySelector('h2').textContent = tug ? L('{a} vs {b}', { a: sides[0].short, b: sides[1].short }) : shown.length === 1 ? shown[0].name : L('Teams');
   const root = $('#cb-score');
   const t = factionTotals(combat.view.rows, shown);
   const total = shown.reduce((n, x) => n + t[x.id].deaths, 0);
@@ -6216,20 +6290,21 @@ function renderFactionBar() {
     s.n = n;
     return s;
   };
-  const tipRow = (n, what, id) => [{ value: n.toLocaleString(), label: what, color: teamVar(id) }];
-  const other = (x) => seg(`fb-other fb-${x.id}`, t[x.id].other, tipRow(t[x.id].other, `Other ${x.short} deaths: mobs, falls, lava…`, x.id));
-  const own = (x) => seg(`fb-own fb-${x.id}`, t[x.id].own, tipRow(t[x.id].own, `${x.short} players killed by their own team`, x.id));
-  const killed = (v, k) => seg(`fb-kills fb-${k.id}`, t[v.id].by[k.id] || 0, tipRow(t[v.id].by[k.id] || 0, `${v.short} players killed by ${k.short}`, k.id));
+  const tipRow = (n, what, id) => [{ value: num(n), label: what, color: teamVar(id) }];
+  const other = (x) => seg(`fb-other fb-${x.id}`, t[x.id].other, tipRow(t[x.id].other, L('Other {team} deaths: mobs, falls, lava…', { team: x.short }), x.id));
+  const own = (x) => seg(`fb-own fb-${x.id}`, t[x.id].own, tipRow(t[x.id].own, L('{team} players killed by their own team', { team: x.short }), x.id));
+  const killed = (v, k) => seg(`fb-kills fb-${k.id}`, t[v.id].by[k.id] || 0, tipRow(t[v.id].by[k.id] || 0, L('{team} players killed by {by}', { team: v.short, by: k.short }), k.id));
   const key = (cls, text) => el('span', {}, el('i', { class: `fb-key ${cls}` }), text);
-  const plural = (n, word) => `${word}${n === 1 ? '' : 's'}`;
   const anyOwn = shown.some((x) => !mids.includes(x) && t[x.id].own);
   const legend = el('div', { class: 'legend fb-legend' },
-    ...shown.filter((x) => shown.length > 1 && !mids.includes(x)).map((x) => key(`fb-kills fb-${x.id}`, `${x.short} kills`)),
-    ...mids.flatMap((x) => [key(`fb-kills fb-${x.id}`, `${x.short} kills`), key(`fb-all fb-${x.id}`, `${x.short} deaths`)]),
-    ...(anyOwn ? [key('fb-own fb-mix', 'Killed by their own team')] : []),
-    key('fb-other fb-mix', 'Other deaths (mobs, falls, lava…)'),
-    ...(t['#outside'] ? [el('span', { class: 'muted', text: `${t['#outside']} ${plural(t['#outside'], 'death')} of players not on ${shown.length === 1 ? 'this team' : 'these teams'} not shown` })] : []));
-  const none = el('span', { class: 'fb-none', text: 'No deaths in this range yet' });
+    ...shown.filter((x) => shown.length > 1 && !mids.includes(x)).map((x) => key(`fb-kills fb-${x.id}`, L('{team} kills', { team: x.short }))),
+    ...mids.flatMap((x) => [key(`fb-kills fb-${x.id}`, L('{team} kills', { team: x.short })), key(`fb-all fb-${x.id}`, L('{team} deaths', { team: x.short }))]),
+    ...(anyOwn ? [key('fb-own fb-mix', L('Killed by their own team'))] : []),
+    key('fb-other fb-mix', L('Other deaths (mobs, falls, lava…)')),
+    ...(t['#outside'] ? [el('span', { class: 'muted', text: shown.length === 1
+      ? Ln(t['#outside'], '{n} death of players not on this team not shown', '{n} deaths of players not on this team not shown')
+      : Ln(t['#outside'], '{n} death of players not on these teams not shown', '{n} deaths of players not on these teams not shown') })] : []));
+  const none = el('span', { class: 'fb-none', text: L('No deaths in this range yet') });
   const ends = (segs) => { segs[0]?.classList.add('fb-first'); segs.at(-1)?.classList.add('fb-last'); return segs; };
   const count = (segs) => segs.reduce((n, s) => n + s.n, 0);
 
@@ -6241,11 +6316,11 @@ function renderFactionBar() {
     const midRows = (x) => {
       const d = t[x.id];
       const rows = [];
-      for (const k of sides) if (t[k.id].by[x.id]) rows.push({ value: t[k.id].by[x.id].toLocaleString(), label: `${k.short} players killed by ${x.short}`, color: teamVar(x.id) });
-      if (d.deaths) rows.push({ value: d.deaths.toLocaleString(), label: `${x.short} ${plural(d.deaths, 'death')}`, color: teamVar(x.id) });
-      for (const k of shown) if (k !== x && d.by[k.id]) rows.push({ value: d.by[k.id].toLocaleString(), label: `killed by ${k.short}`, color: teamVar(k.id) });
-      if (d.own) rows.push({ value: d.own.toLocaleString(), label: 'killed by their own team' });
-      if (d.other) rows.push({ value: d.other.toLocaleString(), label: 'other: mobs, falls, lava…' });
+      for (const k of sides) if (t[k.id].by[x.id]) rows.push({ value: num(t[k.id].by[x.id]), label: L('{team} players killed by {by}', { team: k.short, by: x.short }), color: teamVar(x.id) });
+      if (d.deaths) rows.push({ value: num(d.deaths), label: Ln(d.deaths, '{team} death', '{team} deaths', { team: x.short }), color: teamVar(x.id) });
+      for (const k of shown) if (k !== x && d.by[k.id]) rows.push({ value: num(d.by[k.id]), label: L('killed by {by}', { by: k.short }), color: teamVar(k.id) });
+      if (d.own) rows.push({ value: num(d.own), label: L('killed by their own team') });
+      if (d.other) rows.push({ value: num(d.other), label: L('other: mobs, falls, lava…') });
       return rows;
     };
     const midSegs = (x) => {
@@ -6265,9 +6340,9 @@ function renderFactionBar() {
     const room = Math.min(42, (118 / Math.max(280, root.clientWidth || 600)) * 100);
     const clamp = (v) => Math.min(100 - room, Math.max(room, v));
     const kills = (x, side, style) => el('div', { class: `fb-count fb-${side} fb-${x.id}`, style },
-      el('strong', { text: t[x.id].kills.toLocaleString() }), el('span', { text: `${x.short} ${plural(t[x.id].kills, 'kill')}` }));
+      el('strong', { text: num(t[x.id].kills) }), el('span', { text: Ln(t[x.id].kills, '{team} kill', '{team} kills', { team: x.short }) }));
     const end = (x) => el('div', { class: 'fb-end' },
-      el('strong', { text: t[x.id].deaths.toLocaleString() }), ` ${x.short} ${plural(t[x.id].deaths, 'death')}`);
+      el('strong', { text: num(t[x.id].deaths) }), ` ${Ln(t[x.id].deaths, '{team} death', '{team} deaths', { team: x.short })}`);
     const divider = (at) => el('i', { class: 'fb-mid', style: `left:${at}%` });
     const bar = el('div', { class: `fb-bar${total ? '' : ' empty'}` }, ...segs,
       ...(total ? (mid.length ? [divider(splitL), divider(splitR)] : [divider(splitL)]) : [none]));
@@ -6285,9 +6360,9 @@ function renderFactionBar() {
     const bar = el('div', { class: `fb-bar${total ? '' : ' empty'}` }, ...ends(blocks.flat()), ...(total ? [] : [none]));
     const stats = el('div', { class: 'fb-teams' }, ...shown.map((x) => el('div', { class: `fb-team fb-count-n fb-${x.id}` },
       el('span', { class: `team-dot team-${x.id}` }),
-      el('strong', { class: `team-${x.id}`, text: t[x.id].kills.toLocaleString() }),
-      el('span', { text: `${x.short} ${plural(t[x.id].kills, 'kill')}` }),
-      el('span', { class: 'muted', text: `· ${t[x.id].deaths.toLocaleString()} ${plural(t[x.id].deaths, 'death')}` }))));
+      el('strong', { class: `team-${x.id}`, text: num(t[x.id].kills) }),
+      el('span', { text: Ln(t[x.id].kills, '{team} kill', '{team} kills', { team: x.short }) }),
+      el('span', { class: 'muted', text: `· ${Ln(t[x.id].deaths, '{n} death', '{n} deaths')}` }))));
     root.replaceChildren(stats, bar, legend);
     attachCellTips(bar, '.fb-seg', (s) => s.tipRows);
   }
@@ -6302,13 +6377,13 @@ function renderFactionBar() {
 // the first part it fits.
 function combatSeries() {
   const extra = extensions('combatSeries').flat().filter((s) => s && s.key && typeof s.is === 'function');
-  const pvp = { key: 'pvp', label: 'Killed by a player', color: 'var(--series-1)', is: (d) => !!d.killer };
-  const other = { key: 'other', label: 'Other deaths', color: 'var(--muted)', is: () => true };
+  const pvp = { key: 'pvp', label: L('Killed by a player'), color: 'var(--series-1)', is: (d) => !!d.killer };
+  const other = { key: 'other', label: L('Other deaths'), color: 'var(--muted)', is: () => true };
   const shown = roster.size ? teams.filter((t) => t.chart) : [];
   if (!shown.length) return [...extra, pvp, other];
   // a kill by each team the admin page gives a series of its own, and everything else
   const by = (team) => (d) => d.killer && teamAt(d.killer, d.ts) === team && teamAt(d.victim, d.ts) !== team;
-  return [...extra, ...shown.map((t) => ({ key: t.id, label: `${t.short} kills`, color: teamVar(t.id), is: by(t.id) })), other];
+  return [...extra, ...shown.map((t) => ({ key: t.id, label: L('{team} kills', { team: t.short }), color: teamVar(t.id), is: by(t.id) })), other];
 }
 
 function renderCombatChart() {
@@ -6323,15 +6398,15 @@ function renderCombatChart() {
     series.find((s) => s.is(d)).vals[i]++;
   }
   const total = combat.chartMode === 'total';
-  $('#cb-mode-each').textContent = v.hourly ? 'Per hour' : 'Per day';
+  $('#cb-mode-each').textContent = v.hourly ? L('Per hour') : L('Per day');
   for (const b of $('#cb-chart-mode').children) b.setAttribute('aria-pressed', String(b.dataset.v === combat.chartMode));
-  $('#cb-chart-label').textContent = total ? 'adding up · pinch to zoom'
-    : v.hourly ? 'each hour' : 'each day';
+  $('#cb-chart-label').textContent = total ? L('adding up · pinch to zoom')
+    : v.hourly ? L('each hour') : L('each day');
   $('#cb-legend').replaceChildren(...series.map((s) => el('span', {},
     el('i', { class: `cb-key${total ? ' line' : ''}${s.key === 'other' ? ' other' : ''}`, style: `--c:${s.color}` }), s.label)));
   if (!v.rows.length) {
     redraws.delete(root);
-    root.replaceChildren(el('div', { class: 'empty-chart', text: combat.rows.length ? 'No kills or deaths in this range.' : 'No kills or deaths yet this season.' }));
+    root.replaceChildren(el('div', { class: 'empty-chart', text: combat.rows.length ? L('No kills or deaths in this range.') : L('No kills or deaths yet this season.') }));
     return;
   }
   if (total) {
@@ -6381,7 +6456,7 @@ function drawCombatTotal(root, spec) {
   const y = (val) => m.t + ph - (val / ymax) * ph;
   root.totalGeom = { l: m.l, pw, full, ymax };
 
-  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Kills and deaths adding up over time' });
+  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Kills and deaths adding up over time') });
   for (let val = 0; val <= ymax + 1e-9; val += ystep) {
     if (val > 0) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(val), y2: y(val), class: 'gridline' }));
     const tx = sv('text', { x: m.l - 6, y: y(val) + 4, 'text-anchor': 'end', class: 'axis-text' });
@@ -6449,7 +6524,7 @@ function drawCombatTotal(root, spec) {
   svg.addEventListener('pointerleave', clear);
   root.append(svg);
   if (x0 > from || x1 < to || z.ymax != null) {
-    const reset = el('button', { type: 'button', class: 'btn cb-reset', text: 'Reset zoom' });
+    const reset = el('button', { type: 'button', class: 'btn cb-reset', text: L('Reset zoom') });
     reset.addEventListener('click', () => { Object.assign(z, { x0: from, x1: to, ymax: null }); drawCombatTotal(root, spec); });
     root.append(reset);
   }
@@ -6556,7 +6631,7 @@ function drawCombatChart(root, spec) {
     return m.l + slot * (lo + (t - buckets[lo].start) / (buckets[lo].end - buckets[lo].start));
   };
 
-  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Kills and deaths over time' });
+  const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Kills and deaths over time') });
   for (let val = 0; val <= ymax + 1e-9; val += ystep) {
     if (val > 0) svg.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(val), y2: y(val), class: 'gridline' }));
     const tx = sv('text', { x: m.l - 6, y: y(val) + 4, 'text-anchor': 'end', class: 'axis-text' });
@@ -6597,7 +6672,7 @@ function drawCombatChart(root, spec) {
       if (hourly) tx.textContent = hourName(hourInfo(b.start).hour, true);
       else {
         const day = Number(b.date.slice(8));
-        tx.textContent = b.date === todayStr() && !archived() ? 'Today'
+        tx.textContent = b.date === todayStr() && !archived() ? L('Today')
           : day === 1 || slot >= 44 || i < labelEvery || labelEvery >= 7 ? fmtDay(b.date, { month: 'short', day: 'numeric' })
           : String(day);
       }
@@ -6654,7 +6729,7 @@ function drawCombatChart(root, spec) {
       hovered?.classList.add('hover');
     }
     showTip(e.clientX, e.clientY, [
-      { label: total ? `By the end of ${hourly ? hourName(hourInfo(b.start).hour) : fmtDay(b.date, { weekday: 'short', month: 'short', day: 'numeric' })}` : when(b) },
+      { label: total ? L('By the end of {when}', { when: hourly ? hourName(hourInfo(b.start).hour) : fmtDay(b.date, { weekday: 'short', month: 'short', day: 'numeric' }) }) : when(b) },
       ...series.map((s, k) => ({ value: String(total ? sums[k][i] : s.vals[i]), label: s.label, color: s.color })),
     ]);
   };
@@ -6702,7 +6777,7 @@ function combatSourceSwitch(board) {
   if (!board) { seg?.remove(); return 'log'; }
   const src = archived() ? 'log' : combat.source || (board.first ? 'ext' : 'log');
   if (!seg) {
-    seg = el('div', { class: 'seg', id: 'cb-source', role: 'group', 'aria-label': 'Leaderboard counts' });
+    seg = el('div', { class: 'seg', id: 'cb-source', role: 'group', 'aria-label': L('Leaderboard counts') });
     seg.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || b.getAttribute('aria-pressed') === 'true') return;
@@ -6713,7 +6788,7 @@ function combatSourceSwitch(board) {
     head.append(seg);
   }
   const btn = (v, text, title) => el('button', { type: 'button', 'data-v': v, title, 'aria-pressed': String(src === v), text });
-  seg.replaceChildren(btn('log', 'This range', 'Kills and deaths from the death log, in the range picked at the top'), btn('ext', board.label, board.title || board.note));
+  seg.replaceChildren(btn('log', L('This range'), L('Kills and deaths from the death log, in the range picked at the top')), btn('ext', board.label, board.title || board.note));
   seg.hidden = archived();
   return src;
 }
@@ -6730,11 +6805,13 @@ function renderCombatLeaderboard() {
   const { key, dir } = combat.sort;
   const active = players.filter(combatActive).length;
   const sortedBy = (cols.find((c) => c.key === key) || cols[1]).label;
+  // (an extension's own columns are named by it, in English; the site's own are said in the page's language)
+  const sorted = L('sorted by {column}', { column: key === 'kd' ? 'K/D' : I18N ? L(sortedBy) : sortedBy.toLowerCase() });
   $('#cb-lb-note').textContent = !players.length ? ''
-    : ext ? `${board.note} · ${players.length} ${players.length === 1 ? 'player' : 'players'} · sorted by ${key === 'kd' ? 'K/D' : sortedBy.toLowerCase()}`
-      : `${active} of ${players.length} ${players.length === 1 ? 'player has' : 'players have'} a kill or death · sorted by ${key === 'kd' ? 'K/D' : sortedBy.toLowerCase()}`;
+    : ext ? `${board.note} · ${Ln(players.length, '{n} player', '{n} players')} · ${sorted}`
+      : `${Ln(players.length, '{active} of {n} player has a kill or death', '{active} of {n} players have a kill or death', { active: num(active) })} · ${sorted}`;
   if (!players.length) {
-    root.replaceChildren(el('div', { class: 'empty', text: ext ? `Nothing from ${board.label} yet.` : 'No kills or deaths in this range yet.' }));
+    root.replaceChildren(el('div', { class: 'empty', text: ext ? L('Nothing from {board} yet.', { board: board.label }) : L('No kills or deaths in this range yet.') }));
     return;
   }
   const oldTops = rowTops(root);
@@ -6745,7 +6822,7 @@ function renderCombatLeaderboard() {
   const head = el('tr', {}, el('th', {}));
   for (const c of cols) {
     const on = c.key === key;
-    const btn = el('button', { type: 'button', title: on ? `${c.hint} (click to reverse)` : c.hint }, el('span', { text: c.label }), sortArrow(on ? dir : 0));
+    const btn = el('button', { type: 'button', title: on ? `${L(c.hint)} ${L('(click to reverse)')}` : L(c.hint) }, el('span', { text: L(c.label) }), sortArrow(on ? dir : 0));
     btn.addEventListener('click', () => {
       combat.sort = on ? { key, dir: -dir } : { key: c.key, dir: c.first };
       remember('combatSort', `${combat.sort.key}:${combat.sort.dir}`);
@@ -6765,9 +6842,9 @@ function renderCombatLeaderboard() {
     const barCls = cols.find((c) => c.key === barKey)?.bar || (barKey === 'deaths' ? 'bar-deaths' : team ? `team-${team}` : '');
     const cells = ext
       ? board.cols.map((c) => cell(c.key, c.text(p), c.title?.(p) || null))
-      : [cell('kills', p.kills.toLocaleString()),
-        cell('deaths', p.deaths.toLocaleString(), p.deaths ? `${p.pvpDeaths} by players · ${p.deaths - p.pvpDeaths} other` : null),
-        cell('kd', fmtKd(p), quiet ? null : `${p.kills} ${p.kills === 1 ? 'kill' : 'kills'} ÷ ${p.deaths} ${p.deaths === 1 ? 'death' : 'deaths'}`)];
+      : [cell('kills', num(p.kills)),
+        cell('deaths', num(p.deaths), p.deaths ? L('{pvp} by players · {other} other', { pvp: num(p.pvpDeaths), other: num(p.deaths - p.pvpDeaths) }) : null),
+        cell('kd', fmtKd(p), quiet ? null : `${Ln(p.kills, '{n} kill', '{n} kills')} ÷ ${Ln(p.deaths, '{n} death', '{n} deaths')}`)];
     const tr = el('tr', { class: `${uuid ? 'link' : ''}${quiet ? ' quiet' : ''}`, 'data-uuid': p.key },
       el('td', { class: 'rank', text: String(i + 1) }),
       el('td', { class: key === 'name' ? 'sorted' : '' },
@@ -6804,13 +6881,13 @@ function deathRow(m, { when = clock(m.ts / 1000) } = {}) {
   else text.append(noTag(m.text));
   if (m.attr_note && m.killer) text.append(byNote(m.killer));
   const time = el('button', { type: 'button', class: 'dl-time', text: when,
-    title: `${fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · open the chat log here` });
+    title: `${fmt(m.ts / 1000, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${L('open the chat log here')}` });
   time.addEventListener('click', () => {
     chat.pendingJump = { id: m.id, ts: m.ts };
     location.hash = '#/chat';
   });
   return el('div', { class: `dl-row${m.killer ? ' pvp' : ''}${team ? ` by-${team}` : ''}`, 'data-chat-id': m.id, 'data-death': '1' },
-    el('span', { class: 'dl-icon', title: m.killer ? 'Killed by a player' : naturalCause(m) }, icon(m.killer ? SWORD_ICON : SYS_ICONS.death, 14)),
+    el('span', { class: 'dl-icon', title: m.killer ? L('Killed by a player') : naturalCause(m) }, icon(m.killer ? SWORD_ICON : SYS_ICONS.death, 14)),
     text, time);
 }
 
@@ -6833,13 +6910,13 @@ function renderDeathLog(fresh = new Set()) {
   }
   $('#dl-list').replaceChildren(frag);
   const edge = $('#dl-edge');
-  if (!deathLog.loaded) edge.replaceChildren(el('div', { class: 'chat-note loading', text: 'Loading deaths…' }));
+  if (!deathLog.loaded) edge.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading deaths…') }));
   else if (!deathLog.items.length) {
     edge.replaceChildren(el('div', { class: 'chat-empty' },
-      el('strong', { text: deathLog.type === 'pvp' ? 'No kills yet' : 'No deaths yet' }),
-      el('div', { text: deathLog.type ? 'Nothing of this kind has been logged this season.' : 'Deaths show up here as the server logs them.' })));
-  } else if (deathLog.busy) edge.replaceChildren(el('div', { class: 'chat-note loading', text: 'Loading older deaths…' }));
-  else if (!deathLog.more) edge.replaceChildren(el('div', { class: 'chat-note', text: 'This is the first death of the season.' }));
+      el('strong', { text: deathLog.type === 'pvp' ? L('No kills yet') : L('No deaths yet') }),
+      el('div', { text: deathLog.type ? L('Nothing of this kind has been logged this season.') : L('Deaths show up here as the server logs them.') })));
+  } else if (deathLog.busy) edge.replaceChildren(el('div', { class: 'chat-note loading', text: L('Loading older deaths…') }));
+  else if (!deathLog.more) edge.replaceChildren(el('div', { class: 'chat-note', text: L('This is the first death of the season.') }));
   else edge.replaceChildren();
   for (const b of $('#dl-type').children) b.setAttribute('aria-pressed', String(b.dataset.v === deathLog.type));
   deathDayBadge.update();
@@ -6965,7 +7042,7 @@ function renderCombat() {
   const w = cbCtl.get();
   combat.view = combatView();
   cbCtl.sync();
-  $('#cb-label').textContent = w.unit === 'all' ? (archived() ? 'The whole season' : 'All time') : windowLabel(w, combat.view, COMBAT_PRESETS);
+  $('#cb-label').textContent = w.unit === 'all' ? (archived() ? L('The whole season') : L('All time')) : windowLabel(w, combat.view, COMBAT_PRESETS);
   renderFactionBar();
   renderCombatExtensions();
   renderCombatChart();
@@ -6988,7 +7065,7 @@ function renderCombatExtensions() {
 
 async function showCombat({ refresh = false } = {}) {
   showView('combat');
-  document.title = `Combat · ${SITE}`;
+  document.title = `${L('Combat')} · ${SITE}`;
   await loadStatus();
   fitDeathLog();
   const first = !deathLog.loaded;
@@ -7007,7 +7084,7 @@ async function showCombat({ refresh = false } = {}) {
 async function renderPlayerCombat(name) {
   const root = $('#p-combat');
   const mine = (state.playerCombatReq = (state.playerCombatReq || 0) + 1);
-  if (!combat.loaded) root.replaceChildren(el('div', { class: 'empty', text: 'Loading…' }));
+  if (!combat.loaded) root.replaceChildren(el('div', { class: 'empty', text: L('Loading…') }));
   const [, log] = await Promise.all([
     loadCombat(),
     api(`/api/combat/log?player=${encodeURIComponent(name)}&limit=30`).catch(() => null),
@@ -7017,24 +7094,24 @@ async function renderPlayerCombat(name) {
   const kills = combat.rows.filter((d) => is(d.killer));
   const deaths = combat.rows.filter((d) => is(d.victim));
   const me = { kills: kills.length, deaths: deaths.length, kd: kills.length / Math.max(1, deaths.length) };
-  $('#pcb-sub').textContent = archived() ? 'the whole season' : 'this season';
+  $('#pcb-sub').textContent = archived() ? L('the whole season') : L('this season');
 
   // where they stand among everyone with a kill or a death
   const everyone = combatPlayers(combat.rows).filter((p) => p.kills + p.deaths > 0);
   const rank = (key) => {
     if (!me[key] || everyone.length < 2) return '';
-    return `#${1 + everyone.filter((p) => p[key] > me[key]).length} of ${everyone.length}`;
+    return L('#{rank} of {n}', { rank: 1 + everyone.filter((p) => p[key] > me[key]).length, n: num(everyone.length) });
   };
   const stat = (label, value, sub, cls = '') => el('div', { class: `pcb-stat ${cls}` },
     el('div', { class: 'pcb-label', text: label }), el('div', { class: 'pcb-value', text: value }), el('div', { class: 'pcb-sub', text: sub }));
   const pvpDeaths = deaths.filter((d) => d.killer).length;
   const stats = el('div', { class: 'pcb-stats' },
-    stat('Kills', me.kills.toLocaleString(), rank('kills'), 'kills'),
-    stat('Deaths', me.deaths.toLocaleString(), me.deaths ? `${pvpDeaths} PvP · ${me.deaths - pvpDeaths} other` : "", "deaths"),
+    stat(L('Kills'), num(me.kills), rank('kills'), 'kills'),
+    stat(L('Deaths'), num(me.deaths), me.deaths ? L('{pvp} PvP · {other} other', { pvp: num(pvpDeaths), other: num(me.deaths - pvpDeaths) }) : '', 'deaths'),
     stat('K/D', fmtKd(me), rank('kd')));
 
   if (!me.kills && !me.deaths) {
-    root.replaceChildren(stats, el('div', { class: 'empty', text: 'No kills or deaths logged for them this season.' }));
+    root.replaceChildren(stats, el('div', { class: 'empty', text: L('No kills or deaths logged for them this season.') }));
     return;
   }
 
@@ -7055,30 +7132,30 @@ async function renderPlayerCombat(name) {
   const list = (title, items, render, none) => el('div', { class: 'pcb-list' }, el('h3', { text: title }),
     items.length ? el('ul', { class: 'pcb-scroll', tabindex: '0' }, ...items.map(render)) : el('div', { class: 'muted pcb-none', text: none }));
   const lists = el('div', { class: 'pcb-lists' },
-    list('Killed most', tally(kills, (d) => d.victim), person, 'No kills yet'),
-    list('Killed by most', tally(deaths.filter((d) => d.killer), (d) => d.killer), person, 'Never killed by a player'),
-    list('Other deaths', tally(deaths.filter((d) => !d.killer), naturalCause), thing, 'None'));
+    list(L('Killed most'), tally(kills, (d) => d.victim), person, L('No kills yet')),
+    list(L('Killed by most'), tally(deaths.filter((d) => d.killer), (d) => d.killer), person, L('Never killed by a player')),
+    list(L('Other deaths'), tally(deaths.filter((d) => !d.killer), naturalCause), thing, L('None')));
 
   // Their latest kills and deaths, like the chat log: the newest at the bottom, the time of each, a
   // line where the day changes, and older ones loading above as the top comes into view.
-  const recent = el('div', { class: 'pcb-recent' }, el('h3', { text: 'Latest kills and deaths' }));
+  const recent = el('div', { class: 'pcb-recent' }, el('h3', { text: L('Latest kills and deaths') }));
   let box = null;
   if (log?.results.length) {
-    box = el('div', { class: 'pcb-scroll pcb-log', tabindex: '0', role: 'log', 'aria-label': 'Their kills and deaths, newest at the bottom' });
+    box = el('div', { class: 'pcb-scroll pcb-log', tabindex: '0', role: 'log', 'aria-label': L('Their kills and deaths, newest at the bottom') });
     const list = el('div');
     box.append(list);
     const badge = dayBadge(box);
     let items = log.results, more = log.more, loading = false; // newest first, as they come
     const draw = () => {
       const frag = document.createDocumentFragment();
-      if (!more) frag.append(el('div', { class: 'chat-note pcb-log-start', text: 'Their first kill or death of the season.' }));
+      if (!more) frag.append(el('div', { class: 'chat-note pcb-log-start', text: L('Their first kill or death of the season.') }));
       let day = null;
       for (const m of items.toReversed()) {
         const d = hourInfo(m.ts / 1000).date;
         if (d !== day) { frag.append(deathDay(d)); day = d; }
         const row = deathRow(m);
         row.classList.add(is(m.killer) ? 'is-kill' : 'is-death');
-        row.querySelector('.dl-icon').title = is(m.killer) ? 'Their kill' : 'Their death';
+        row.querySelector('.dl-icon').title = is(m.killer) ? L('Their kill') : L('Their death');
         frag.append(row);
       }
       list.replaceChildren(frag);
@@ -7100,7 +7177,7 @@ async function renderPlayerCombat(name) {
       } catch { /* try again on the next scroll */ } finally { loading = false; }
     }, { passive: true });
     recent.append(box);
-  } else recent.append(el('div', { class: 'muted pcb-none', text: log ? 'None yet' : 'Couldn’t load the latest ones.' }));
+  } else recent.append(el('div', { class: 'muted pcb-none', text: log ? L('None yet') : L('Couldn’t load the latest ones.') }));
   root.replaceChildren(stats, lists, recent);
   if (box) box.scrollTop = box.scrollHeight; // opened on the newest
 }
@@ -7724,7 +7801,7 @@ const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 
 // icon: undefined while it isn't changed, '' to remove it, or the new one as a data: URL (makeIcon)
 const srvDraftFrom = (d) => ({ name: d.name, slug: d.slug, public: d.public, indexable: !!d.indexable, password: '', confirm: '', accent: d.accent, tab_style: d.tab_style, extensions: [...d.extensions],
-  tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false,
+  tz: d.tz || 'UTC', tz_viewer: !!d.tz_viewer, tz_pick: d.tz_pick !== false, data_note: d.data_note !== false, lang: d.lang || '',
   extension_opts: Object.fromEntries((d.extension_options || []).map((o) => [`${o.extension}.${o.key}`, o.value])),
   about: d.about || '', banner: d.banner || '', banner_bg: d.banner_bg || '', icon: undefined, layout: fullLayout(d.layout) });
 // The extensions' settings (src/extensions.js) that are set differently from what's saved, on extensions the server keeps.
@@ -7774,6 +7851,7 @@ function srvChanges() {
   if (f.tz !== (d.tz || 'UTC')) out.push(`Time zone: ${tzLabel(d.tz || 'UTC')} → ${tzLabel(f.tz)} (how times read; nothing recorded changes)`);
   if (f.tz_viewer !== !!d.tz_viewer) out.push(f.tz_viewer ? 'Times: in each viewer’s own time zone' : 'Times: in the server’s time zone');
   if (f.tz_pick !== (d.tz_pick !== false)) out.push(f.tz_pick ? 'Viewers can pick their own time zone' : 'Viewers can’t pick their own time zone');
+  if (f.lang !== (d.lang || '')) out.push(`Language: ${langName(d, d.lang)} → ${langName(d, f.lang)}`);
   if (f.data_note !== (d.data_note !== false)) out.push(f.data_note ? 'Leaderboard: says where the data starts when a range reaches back before it' : 'Leaderboard: names the season, as for a new server');
   if (f.about.trim() !== (d.about || '')) out.push(f.about.trim() ? (d.about ? 'A new description' : 'A description') : 'No description');
   if (f.icon !== undefined) out.push(f.icon ? (d.icon ? 'A new icon' : 'An icon') : 'Remove the icon');
@@ -7782,6 +7860,9 @@ function srvChanges() {
   out.push(...srvExtensionChanges());
   return out;
 }
+// A language setting by name: '' English, 'auto' each viewer's own, or one of d.langs ([code, its own name]).
+const langName = (d, v) => (!v ? 'English' : v === 'auto' ? 'Each viewer’s own' : d.langs?.find(([c]) => c === v)?.[1] || v);
+
 // Leaving the tab with a look that wasn't saved: the page goes back to the saved one.
 function srvLeave() {
   if (srv.data) applyLook(srv.data.accent, srv.data.tab_style);
@@ -7825,6 +7906,7 @@ async function srvSave() {
   if (f.tz !== (d.tz || 'UTC')) body.tz = f.tz;
   if (f.tz_viewer !== !!d.tz_viewer) body.tz_viewer = f.tz_viewer;
   if (f.tz_pick !== (d.tz_pick !== false)) body.tz_pick = f.tz_pick;
+  if (f.lang !== (d.lang || '')) body.lang = f.lang;
   if (f.data_note !== (d.data_note !== false)) body.data_note = f.data_note;
   if (f.accent !== d.accent) body.accent = f.accent;
   if (f.tab_style !== d.tab_style) body.tab_style = f.tab_style;
@@ -7861,7 +7943,7 @@ async function srvSave() {
     // a new address is a new page; a new name is on every page's title; a new time zone moves every day and hour shown: load it afresh
     if (r.moved) { srv.draft = null; location.href = `${r.moved}#/admin/server`; return; }
     // extensions and their settings change what the page itself draws (a tab, its name): the same
-    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
+    if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || 'lang' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
     srv.data = r;
     srv.draft = srvDraftFrom(r);
     toast('Saved');
@@ -8259,6 +8341,14 @@ function renderServerAdmin(focusKey) {
   const tzPickField = field('Choosing a zone', check('tz_pick', 'Let viewers pick their own time zone'),
     'The footer then has a Time zone menu: the server’s zone, their own (found from their browser) or any place. Their pick is kept in their browser.', 'tz_pick');
 
+  /* ---- the language its pages are in (src/lang.js) ---- */
+  const langBox = select('srv:lang', 'Language', [['', 'English'], ...(d.langs || []), ['auto', 'Each viewer’s own language']], f.lang, (v) => {
+    f.lang = v;
+    redraw('srv:lang');
+  });
+  const langField = field('Language', langBox,
+    'What visitors read the Activity, player, chat log and combat pages in, with dates and numbers written their way. “Each viewer’s own” follows their browser, and English when it’s none of these. The admin pages stay in English for now; chat and death messages are as the game sends them.', 'lang');
+
   /* ---- name and address ---- */
   const slugBox = text('slug', { type: 'text', maxlength: '32', spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', 'aria-label': 'Address',
     disabled: owner && !d.slug_locked ? null : '' });
@@ -8295,7 +8385,7 @@ function renderServerAdmin(focusKey) {
     field('Name', text('name', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': 'Name' }), 'Shown at the top of its pages and in emails.', 'name'),
     iconField,
     field('Description', el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), 'Shown under the name at the top of the Activity page (whether that header shows is on Layout & UI). Plain text; a line break starts a new line.', 'about'),
-    tzField, tzViewerField, tzPickField,
+    tzField, tzViewerField, tzPickField, langField,
     field('Address', el('div', { class: 'wiz-url srv-url' }, el('span', { class: 'wiz-url-host', text: `${location.host}/` }), slugBox),
       d.slug_locked || ownerOnly || '3 to 32 lowercase letters, digits and dashes. Changing it moves the server: old links stop working, and everyone joins again at the new address.', 'slug'));
 
@@ -10774,11 +10864,11 @@ async function route() {
   } catch (err) {
     console.error(err);
     if (err instanceof AuthError) {
-      showError('Not signed in. Reload the page and sign in.');
+      showError(L('Not signed in. Reload the page and sign in.'));
     } else if (err instanceof DbLimitError) {
       showError(err.message);
     } else {
-      showError(`Couldn’t load data (${err.message}).`);
+      showError(L('Couldn’t load data ({error}).', { error: err.message }));
     }
   }
 }
@@ -11116,7 +11206,7 @@ async function refresh() {
     renderUnread();
     showError('');
   } catch (err) {
-    if (err instanceof AuthError) showError('Your login expired. Reload the page to sign in again.');
+    if (err instanceof AuthError) showError(L('Your login expired. Reload the page to sign in again.'));
     else if (err instanceof DbLimitError) showError(err.message);
     // other errors: keep showing the last good data; the next tick retries
   } finally {
@@ -11182,14 +11272,14 @@ function renderFind() {
   const list = $('#pfind-list');
   const note = $('#pfind-note');
   if (!pfind.players) {
-    note.textContent = 'Loading players…';
+    note.textContent = L('Loading players…');
     list.replaceChildren();
     return;
   }
   pfind.matches = findMatches(q);
   pfind.active = Math.min(pfind.active, Math.max(0, pfind.matches.length - 1));
-  if (!pfind.players.length) note.textContent = 'Nobody has played this season yet.';
-  else if (!pfind.matches.length) note.textContent = `No player matches “${q.trim()}”. Try part of their in-game name.`;
+  if (!pfind.players.length) note.textContent = L('Nobody has played this season yet.');
+  else if (!pfind.matches.length) note.textContent = L('No player matches “{q}”. Try part of their in-game name.', { q: q.trim() });
   else note.textContent = '';
   const on = new Set(archived() ? [] : onlineNow().online.map((p) => p.uuid));
   list.replaceChildren(...pfind.matches.map((p, i) => {
@@ -11201,8 +11291,8 @@ function renderFind() {
       el('span', { class: 'pfind-names' }, nameEl,
         real ? el('span', { class: 'pfind-real' }, ...highlighted(real, q.trim())) : null),
       on.has(p.uuid)
-        ? el('span', { class: 'pfind-meta pfind-on', text: 'online' })
-        : el('span', { class: 'pfind-meta', text: dur(p.secs), title: `Time played this season. Last seen ${ago(p.last_seen)}` })
+        ? el('span', { class: 'pfind-meta pfind-on', text: L('online') })
+        : el('span', { class: 'pfind-meta', text: dur(p.secs), title: L('Time played this season. Last seen {ago}', { ago: ago(p.last_seen) }) })
     );
     li.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the focus in the box
     li.addEventListener('click', () => pickFind(i));
@@ -11242,10 +11332,10 @@ function openFind() {
     $('#pfind-btn').setAttribute('aria-expanded', 'true');
     q.value = '';
     // real names are searchable too, but only say so where the roster has some
-    q.placeholder = [...roster.values()].some((r) => r.name && r.name.toLowerCase() !== r.ign.toLowerCase()) ? 'Username or real name' : 'Username';
+    q.placeholder = [...roster.values()].some((r) => r.name && r.name.toLowerCase() !== r.ign.toLowerCase()) ? L('Username or real name') : L('Username');
     pfind.active = 0;
     renderFind();
-    loadFindPlayers().then(renderFind, () => { $('#pfind-note').textContent = 'Couldn’t load the players. Close this and try again.'; });
+    loadFindPlayers().then(renderFind, () => { $('#pfind-note').textContent = L('Couldn’t load the players. Close this and try again.'); });
   }
   q.focus();
 }

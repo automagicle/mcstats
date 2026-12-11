@@ -733,6 +733,11 @@ tr.link:hover td { background: var(--hover); }
 .icon-btn:hover:not(:disabled) { --pc: var(--grid); color: var(--ink); background: var(--grid); }
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
 .seg[hidden], .seg button[hidden] { display: none; }
+/* Right-to-left pages (Arabic, src/lang.js RTL): the page mirrors, but time still runs left to right, so the charts
+   and the controls that step through time keep their own order. Text inside them still reads right to left. */
+[dir="rtl"] svg, [dir="rtl"] .range-ctl { direction: ltr; }
+[dir="rtl"] .range-ctl { margin-left: 0; margin-right: auto; }
+[dir="rtl"] .range-pop { direction: rtl; }
 
 .range-pop {
   position: absolute;

@@ -229,6 +229,8 @@ gold `#a8782a` when earned, green `#55ff55` description) copy the game's own col
 - When a chart scrolls or zooms, the y axis stays fixed and only the plot moves; neighbouring data is
   preloaded so there is no blank edge.
 - The marker that rides a line on hover is the only round shape on the site.
+- On a right-to-left page (Arabic) the page mirrors, but time still runs left to right: charts and the range
+  controls that step through time (`.range-ctl`) keep `direction: ltr`.
 
 ## Liveview
 

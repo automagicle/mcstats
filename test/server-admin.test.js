@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { call, cookieOf, idCookie, makeServer, viewerCookie } from './helpers.js';
+import { cleanLang, fromAcceptLanguage } from '../src/lang.js';
 
 const both = (...c) => c.filter(Boolean).join('; ');
 const settings = (server, cookie, body) => call(`/${server.slug}/api/admin/server`, { method: body ? 'POST' : 'GET', cookie, body });
@@ -206,6 +207,74 @@ describe('the look', () => {
       expect((await settings(a, owner, body)).status, JSON.stringify(body)).toBe(400);
     }
     expect(await (await settings(a, owner)).json()).toMatchObject({ accent: 'green', tab_style: 'line', name: 'Server sa-look-bad' });
+  });
+});
+
+describe('the language (src/lang.js)', () => {
+  const pageIn = async (slug, cookie, acceptLanguage) =>
+    (await call(`/${slug}`, { cookie, headers: acceptLanguage ? { 'Accept-Language': acceptLanguage } : {} })).text();
+  const dictionary = (html) => html.match(/<script src="\/i18n\/([\w-]+)\.js" defer><\/script>/)?.[1] ?? null;
+
+  it('is English unless an admin picks another; the page then says so and carries that one dictionary, before app.js', async () => {
+    const a = await makeServer('sa-lang');
+    const owner = await idCookie(a, a.owner);
+    expect(await (await settings(a, owner)).json()).toMatchObject({ lang: '', langs: expect.arrayContaining([['de', 'Deutsch'], ['pt-BR', 'Português (Brasil)']]) });
+    let html = await pageIn(a.slug, owner);
+    expect(html).toMatch(/<html lang="en"/);
+    expect(dictionary(html)).toBeNull();
+
+    expect((await (await settings(a, owner, { lang: 'de' })).json()).lang).toBe('de');
+    html = await pageIn(a.slug, owner, 'fr');
+    expect(html).toMatch(/<html lang="de"/);
+    expect(dictionary(html)).toBe('de');
+    expect(html.indexOf('/i18n/de.js')).toBeLessThan(html.indexOf('src="/app.js"'));
+    // and for someone who only joined with the password, too
+    expect(dictionary(await pageIn(a.slug, await viewerCookie(a)))).toBe('de');
+
+    // back to English (the code or '' both mean it)
+    expect((await (await settings(a, owner, { lang: 'en' })).json()).lang).toBe('');
+    expect(dictionary(await pageIn(a.slug, owner))).toBeNull();
+  });
+
+  it('each viewer’s own: the first of their browser’s languages the site has, else English', async () => {
+    const a = await makeServer('sa-lang-auto');
+    const owner = await idCookie(a, a.owner);
+    expect((await settings(a, owner, { lang: 'auto' })).status).toBe(200);
+    const cases = [
+      ['pt-PT,pt;q=0.9,en;q=0.8', 'pt-BR'], ['sv,fr-CA;q=0.5', 'fr'], ['en-GB,de;q=0.9', null], ['sv', null], [null, null],
+      ['ja-JP', 'ja'], ['zh-Hans-CN', 'zh-CN'], ['zh-TW', null], ['ar-EG', 'ar'],
+    ];
+    for (const [asked, got] of cases) {
+      const html = await pageIn(a.slug, owner, asked);
+      expect(dictionary(html), String(asked)).toBe(got);
+      expect(html).toContain(`<html lang="${got || 'en'}"`);
+      // Arabic reads right to left; nothing else here does
+      expect(html.includes('dir="rtl"'), String(asked)).toBe(got === 'ar');
+    }
+  });
+
+  it('only admins change it, and only to a language there is', async () => {
+    const a = await makeServer('sa-lang-who');
+    const owner = await idCookie(a, a.owner);
+    const member = await invite(a, 'lang-member@example.org', 'member');
+    expect((await settings(a, member, { lang: 'de' })).status).toBe(403);
+    expect((await settings(a, await viewerCookie(a), { lang: 'de' })).status).toBe(403);
+    for (const lang of ['xx', 'de-AT', '../de', 'auto ']) {
+      const res = await settings(a, owner, { lang });
+      if (lang === 'auto ') { expect(res.status).toBe(200); continue; } // spaces at the ends don't count
+      expect(res.status, lang).toBe(400);
+      expect((await res.json()).field).toBe('lang');
+    }
+    expect((await (await settings(a, owner)).json()).lang).toBe('auto');
+  });
+
+  it('reads a browser’s languages in order of preference', () => {
+    expect(fromAcceptLanguage('de;q=0.2, es;q=0.9')).toBe('es');
+    expect(fromAcceptLanguage('pt')).toBe('pt-BR');
+    expect(fromAcceptLanguage('*, fr;q=0')).toBe('en');
+    expect(fromAcceptLanguage('')).toBe('en');
+    expect(cleanLang('PT-br')).toBe('pt-BR');
+    expect(cleanLang('klingon')).toBeNull();
   });
 });
 

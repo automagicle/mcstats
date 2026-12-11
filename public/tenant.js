@@ -13,6 +13,13 @@
 (() => {
   const M = window.MCS;
   if (!M || !M.base) return;
+  // The top bar's own words in the server's language (src/lang.js): the dictionary, public/i18n/<code>.js, is
+  // deferred, so it's there by the time mount runs (DOMContentLoaded). The sign-in box stays in English, like the
+  // account pages it leads to.
+  const T = (s, vars = {}) => {
+    const to = window.MCS_I18N?.strings?.[s];
+    return (typeof to === 'string' ? to : s).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+  };
 
   const scoped = (path) => (typeof path === 'string' && path.startsWith('/api/') ? M.base + path : path);
   const scopedUrl = (u) => {
@@ -177,9 +184,9 @@
       const on = M.saved === true;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
-      label.textContent = on ? 'Saved' : 'Save';
-      btn.title = on ? 'On your servers list. Click to take it off.' : `Add ${M.name} to your servers list`;
-      btn.setAttribute('aria-label', on ? `${M.name} is on your servers list` : `Add ${M.name} to your servers list`);
+      label.textContent = on ? T('Saved') : T('Save');
+      btn.title = on ? T('On your servers list. Click to take it off.') : T('Add {name} to your servers list', { name: M.name });
+      btn.setAttribute('aria-label', on ? T('{name} is on your servers list', { name: M.name }) : T('Add {name} to your servers list', { name: M.name }));
     };
     const set = async (saved) => {
       btn.disabled = true;
@@ -187,7 +194,7 @@
         await post('/api/mine', { saved });
         M.saved = saved;
         draw();
-        toast(saved ? `Added ${M.name} to your servers.` : `Took ${M.name} off your servers.`, saved ? h('a', { href: '/servers', text: 'See the list' }) : null);
+        toast(saved ? T('Added {name} to your servers.', { name: M.name }) : T('Took {name} off your servers.', { name: M.name }), saved ? h('a', { href: '/servers', text: T('See the list') }) : null);
       } catch (x) {
         toast(x.message);
       } finally {
@@ -227,7 +234,7 @@
     // tooltip and the menu
     const btn = M.email
       ? h('button', { type: 'button', class: `acct-btn acct-me${M.picture?.url ? ' has-pic' : ''}`, 'aria-expanded': 'false', 'aria-label': `Account: ${M.email}`, title: `Signed in as ${M.email}` }, pictureEl(M.picture, M.email))
-      : h('button', { type: 'button', class: 'btn acct-btn', 'aria-expanded': 'false', text: 'Sign in' });
+      : h('button', { type: 'button', class: 'btn acct-btn', 'aria-expanded': 'false', text: T('Sign in') });
     let pop = null;
     const close = () => {
       pop?.remove();

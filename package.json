@@ -10,7 +10,7 @@
     "seed:local": "node scripts/seed-fake.mjs > .wrangler/seed.sql && wrangler d1 execute mcstats --local --file .wrangler/seed.sql",
     "roster:local": "node scripts/roster-sql.mjs 2 > .wrangler/roster.sql && wrangler d1 execute mcstats --local --file .wrangler/roster.sql",
     "roster:remote": "node scripts/roster-sql.mjs 2 > .wrangler/roster.sql && wrangler d1 execute mcstats --remote --file .wrangler/roster.sql",
-    "test": "node scripts/mod-info.mjs --check && vitest run",
+    "test": "node scripts/mod-info.mjs --check && node scripts/i18n-check.mjs && vitest run",
     "build:mod": "cd mod && ./gradlew build --continue; cd .. && node scripts/mod-release.mjs",
     "dir:migrate:local": "wrangler d1 migrations apply mcstats-directory --local",
     "dir:migrate:remote": "wrangler d1 migrations apply mcstats-directory --remote",

@@ -212,9 +212,27 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Private or public** | owners and admins | New servers start public (the owner can pick private on /new). A public server can only be made private once it has a join password. |
 | **Join password** | owners and admins | 8 characters or more. A new one makes everyone who joined with the old one join again. |
 | **Join link** | admins | One address (`/<server>/join/<token>`) that lets in whoever opens it, with no name or password to type: made, copied, replaced and turned off here, at once (not with the Save bar). A new link stops the old one working; people it already let in stay in until the join password changes. Not offered while the server is public. |
+| **Language** | admins | What visitors see the server's pages in: English (the default), one of 16 other languages, or **Each viewer's own language** (their browser's, else English). See Languages, below. |
 | **Before the data** (Seasons card) | admins | On by default: a leaderboard range reaching back before mcstats started recording says "Data starts Nov 20" (red) instead of naming the season, for a server that was running before it was linked. Off names the season, as for a server whose stats began with it; /new's "This is a new server" switches it off from the start (`DATA_NOTE`). |
 | **Accent color**, **Tab style**, **Header**, **Header backdrop** | admins | Moved to Admin → **Layout & UI**, below. The backdrop (`BANNER_BG`) is what's behind the About header: Plain (the card as it was), Icon art (the icon blown up behind it with square pixels, like the home page's partner banners), Accent or Night; the three backdrops make the header taller with light words, and Icon art shows as Plain until there's an icon. |
 | **Extensions** | owners and admins (Egg SMP: the site's operators, `SUPER_ADMIN_EMAIL`) | Have their own section, Admin → **Extensions**; see Extensions below. |
+
+#### Languages
+
+The `LANG` setting (`src/lang.js`) is `''` English, `auto` each viewer's own, or one of the codes in `LANGS`: Arabic,
+Chinese (Simplified), French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil),
+Russian, Spanish, Turkish, Ukrainian and Vietnamese. When the page is served, the Worker picks the language (for
+`auto`, the first one in the browser's `Accept-Language` the site has; Traditional Chinese isn't matched to
+Simplified), sets `<html lang>` (and `dir="rtl"` for Arabic) and puts that one dictionary, `public/i18n/<code>.js`,
+on the page before app.js. The dictionaries are keyed by the English they replace; app.js says its words through
+`L()` and counts through `Ln()` (each language's plural forms, by `Intl.PluralRules`), translates the words in
+stats.html once at the start, and shows dates and numbers the language's way. `npm test` runs
+`scripts/i18n-check.mjs`, which fails when a dictionary is missing something the page asks for, has something it no
+longer asks for, or gets a `{placeholder}` wrong.
+
+What's translated is what visitors see: the top bar, the Activity, player, chat log and combat pages. The admin
+pages, Liveview, extensions, the sign-in box, the Discord bot and the site's own pages (/join, /new, /account…) stay
+in English, and chat and death messages stay as the game wrote them.
 
 The look (on Layout & UI) is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
 on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/look.js`), so there's no flash of

@@ -37,6 +37,7 @@ import { json } from './util.js';
 import { serveHomeAsset } from './mcassets.js';
 import { EXTENSIONS, extensionList, extensionOptions } from './extensions.js';
 import { lookAttrs, lookOf } from './look.js';
+import { langOf, RTL } from './lang.js';
 import { layoutOf } from './layout.js';
 import { commandsOf } from './commands.js';
 import { handleDiscord } from './discord/index.js';
@@ -243,11 +244,13 @@ async function server(request, env, url, ctx, slug, rest) {
   const html = await env.ASSETS.fetch(new Request(new URL('/stats', url)));
   // What the page needs to know about its server, before app.js runs (public/tenant.js reads it).
   const look = lookOf(g.settings);
+  // the language it's shown in, for this viewer (src/lang.js): its dictionary goes on the page before app.js
+  const lang = langOf(g.settings, request);
   const extensions = extensionList(g.settings);
   const config = {
     base: `/${row.slug}`, slug: row.slug, name: row.name, season: current,
     // email: who they are on this server (a member). account: the mcstats account that's signed in, member or not.
-    email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, extensions,
+    email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, extensions,
     // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
     extension_options: extensionOptions(g.settings),
     // whether this server is on the signed-in account's list (/servers); null when nobody's signed in
@@ -270,10 +273,13 @@ async function server(request, env, url, ctx, slug, rest) {
     commands: commandsOf(g.settings),
   };
   // Only this server's extensions are put on its page (src/extensions.js), ahead of app.js so they're there when it starts.
-  const extras = extensions.flatMap((id) => [
-    ...EXTENSIONS[id].styles.map((href) => `<link rel="stylesheet" href="${href}">`),
-    ...EXTENSIONS[id].scripts.map((src) => `<script src="${src}" defer></script>`),
-  ]).join('');
+  const extras = [
+    ...(lang === 'en' ? [] : [`<script src="/i18n/${lang}.js" defer></script>`]),
+    ...extensions.flatMap((id) => [
+      ...EXTENSIONS[id].styles.map((href) => `<link rel="stylesheet" href="${href}">`),
+      ...EXTENSIONS[id].scripts.map((src) => `<script src="${src}" defer></script>`),
+    ]),
+  ].join('');
   const script = `<script>window.MCS=${JSON.stringify(config).replace(/</g, '\\u003c')};</script><script src="/tenant.js"></script>`;
   // Link previews (Discord and the like) show the server: its name, its description and its icon, as set in
   // Admin → Server. The browser tab keeps the mcstats icon. A crawler only gets this far on a public server.
@@ -281,7 +287,11 @@ async function server(request, env, url, ctx, slug, rest) {
   const ogImage = config.icon ? new URL(config.icon, url).href : null;
   const out = absoluteOgImage(new HTMLRewriter(), url)
     // the server's accent color and tab style, on <html> before anything is drawn (src/look.js)
-    .on('html', { element(e) { for (const [k, v] of Object.entries(lookAttrs(look))) e.setAttribute(k, v); } })
+    .on('html', { element(e) {
+      for (const [k, v] of Object.entries(lookAttrs(look))) e.setAttribute(k, v);
+      e.setAttribute('lang', lang);
+      if (RTL.includes(lang)) e.setAttribute('dir', 'rtl');
+    } })
     .on('head', { element(e) { e.prepend(script, { html: true }); } })
     .on('title', { element(e) { e.setInnerContent(row.name); } })
     // search engines: only a public server whose owner said yes (src/seo.js); every other server page stays noindex

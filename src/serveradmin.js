@@ -23,6 +23,8 @@
 //                                                                               reaching back before the data says where
 //                                                                               the data starts (on unless switched off)
 //                            and { extensions: [ids] }                              owners (src/extensions.js: an extension
+//                            and { lang: '' | 'auto' | code }                    admins: the language its pages are in
+//                                                                               (src/lang.js)
 //                                                                               marked superOnly only the site's
 //                                                                               operators switch)
 //
@@ -46,6 +48,7 @@ import { MOD } from './modinfo.gen.js';
 import { BANNER_BGS, iconFromDataUrl, layoutOf } from './layout.js';
 import { cleanCommandsOff, commandsOf } from './commands.js';
 import { tellCommands } from './link.js';
+import { cleanLang, LANGS } from './lang.js';
 import { cleanTeamUse, syncTeams, TEAM_SOURCES, teamSourcesSeen, teamUseOf } from './teamsync.js';
 
 // Why the address can't be changed, or null. The old shared mod token finds the first server by its address
@@ -79,6 +82,9 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     tab_style: look.tabs,
     // the description and icon on its Activity page, and how its pages are laid out (src/layout.js)
     about: t.settings.ABOUT || '',
+    // the language its pages are in: '' English, 'auto' each viewer's own, or a code (src/lang.js), and the choices
+    lang: t.settings.LANG || '',
+    langs: Object.entries(LANGS).filter(([code]) => code !== 'en'),
     icon: t.settings.ICON_AT ? `/api/icon?v=${t.settings.ICON_AT}` : null,
     // whether the owner shows that header: '1', '0', or '' for as it comes (shown once there's an icon)
     banner: t.settings.BANNER || '',
@@ -155,6 +161,11 @@ export async function handleServerAdmin(t, request, url, who) {
   if (has('team_source')) {
     if (!TEAM_SOURCES.includes(b.team_source)) return bad('Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.', 'team_source');
     if (b.team_source !== (t.settings.TEAM_SOURCE || '')) patch.TEAM_SOURCE = b.team_source;
+  }
+  if (has('lang')) {
+    const lang = cleanLang(b.lang);
+    if (lang == null) return bad('Pick a language from the list.', 'lang');
+    if (lang !== (t.settings.LANG || '')) patch.LANG = lang;
   }
   if (has('team_use')) {
     const use = cleanTeamUse(b.team_use);
