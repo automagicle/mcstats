@@ -7270,7 +7270,7 @@ const modUpdatesItself = (v) => {
 };
 
 // A newer version of the server's mod (src/modupdate.js), on every page for admins. An ordinary one can be
-// put away until the next version comes out (remembered in this browser only); an urgent one stays. The jar
+// put away with its × until the next version comes out (remembered in this browser only); an urgent one stays. The jar
 // offered is the one for the server's software (src/admin.js modEdition); when that isn't known, it asks.
 // Before either: the mod has gone quiet while the server is up (src/admin.js modQuiet), most often a jar for the
 // wrong software, with the right one to download. That can be put away until it happens again.
@@ -7282,26 +7282,32 @@ function renderModUpdate() {
   const u = site.modUpdate, q = site.modQuiet;
   let seen = null, quietSeen = null;
   try { seen = localStorage.getItem(MOD_SEEN_KEY); quietSeen = localStorage.getItem(MOD_QUIET_KEY); } catch {}
-  const later = (key, value) => {
-    const b = el('button', { type: 'button', class: 'mod-update-later', text: 'Not now' });
-    b.addEventListener('click', () => {
-      try { localStorage.setItem(key, value); } catch {}
-      box.hidden = true;
-    });
-    return b;
+  // the × on the right that puts it away: [key, value] to remember in this browser, or none (an urgent one stays)
+  const show = (kids, dismiss) => {
+    const parts = [el('div', { class: 'mod-update-text' }, ...kids)];
+    if (dismiss) {
+      const b = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': 'Hide this until the next version', title: 'Not now' },
+        icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
+      b.addEventListener('click', () => {
+        try { localStorage.setItem(dismiss[0], dismiss[1]); } catch {}
+        box.hidden = true;
+      });
+      parts.push(b);
+    }
+    box.replaceChildren(...parts);
+    box.hidden = false;
   };
 
   if (q && quietSeen !== String(q.since)) {
     const ed = MOD_EDS[q.edition];
     box.classList.add('mod-update-urgent');
-    box.replaceChildren(
+    show([
       el('strong', { text: 'The mcstats mod has stopped reporting. ' }),
       `Nothing has come from it for ${dur(Math.max(60, nowSec() - q.since))}, though the server is online, so nothing is being tracked. `,
       ed ? `If it was just updated, make sure it’s the ${ed.kind}: this server runs ${q.from === 'ping' && q.software ? q.software : ed.name}, and a jar for other software won’t load. `
         : 'If it was just updated, make sure the jar is for the server’s software (Fabric, Paper or Forge): one for other software won’t load. ',
       `Download ${q.latest} for `, ...editionLinks(q.jars, q.edition), ' · ',
-      el('a', { href: '#/admin/data', text: 'Connection details' }), ' · ', later(MOD_QUIET_KEY, String(q.since)));
-    box.hidden = false;
+      el('a', { href: '#/admin/data', text: 'Connection details' })], [MOD_QUIET_KEY, String(q.since)]);
     return;
   }
   // a mod from 2.15.0 that's left a few minutes to update itself (src/admin.js updatingItself): nothing to ask yet
@@ -7313,14 +7319,12 @@ function renderModUpdate() {
   // the mod has already put the new jar in place of itself (mod 2.14.0): nothing to download, only a restart to come
   if (u.auto?.state === 'staged' || u.auto?.state === 'live') {
     const live = u.auto.state === 'live', itself = u.auto.restart === 'when_empty';
-    box.replaceChildren(
+    show([
       el('strong', { text: live ? 'Mod updating. ' : u.urgent ? 'Urgent mod update ready. ' : 'Mod update ready. ' }),
       live ? `mcstats ${u.latest} is starting in place of ${u.current}, without a restart. `
         : `mcstats ${u.latest} is downloaded and in place of ${u.current}; it starts the next time the server restarts`
           + (itself ? ', which the mod does once nobody is on. ' : u.urgent ? '. It fixes something serious, so restart soon. ' : '. '),
-      el('a', { href: '#/admin/mod', text: 'See what changed' }),
-      ...(u.urgent ? [] : [' · ', later(MOD_SEEN_KEY, u.latest)]));
-    box.hidden = false;
+      el('a', { href: '#/admin/mod', text: 'See what changed' })], u.urgent ? null : [MOD_SEEN_KEY, u.latest]);
     return;
   }
   const ed = MOD_EDS[u.edition];
@@ -7329,14 +7333,12 @@ function renderModUpdate() {
     ? [el('a', { href: u.jar_url, download: u.jar || '', title: `${u.jar}${editionWhy(u)}` }, `Download ${u.latest} for ${ed.name}`),
       el('span', { class: 'muted' }, ` (not ${ed.name}? `, ...editionLinks(Object.fromEntries(Object.entries(u.jars || {}).filter(([e]) => e !== u.edition))), ')')]
     : [`Download ${u.latest} for your server’s software: `, ...editionLinks(u.jars)];
-  box.replaceChildren(
+  show([
     el('strong', { text: u.urgent ? 'Urgent mod update. ' : 'Mod update available. ' }),
     `The server runs mcstats ${u.current}; ${u.latest} is out${u.behind > 1 ? ` (${u.behind} releases newer)` : ''}`
       + (u.urgent ? ' and fixes something serious, so update it soon. ' : '. '),
     el('a', { href: '#/admin/mod', text: 'See what changed' }),
-    ' · ', ...get,
-    ...(u.urgent ? [] : [' · ', later(MOD_SEEN_KEY, u.latest)]));
-  box.hidden = false;
+    ' · ', ...get], u.urgent ? null : [MOD_SEEN_KEY, u.latest]);
 }
 
 if (!DUMMY) {

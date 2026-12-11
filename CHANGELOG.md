@@ -42,6 +42,7 @@ and the mod in game say what to download, as before mod 2.14.0.
   chat log and combat pages, the top bar, dates and numbers change; the admin pages stay in English.
 - Admin: a search box at the top of the menu finds any setting by name (⌘F / Ctrl+F), with where it is, like
   Layout & UI › Look, and takes you straight to it.
+- The mod update banner closes with an × on its right, in place of “Not now”.
 
 ### Discord bot
 

@@ -516,8 +516,11 @@ tr.link:hover td { background: var(--hover); }
 .mod-update a { color: var(--ink); }
 .mod-update-urgent { box-shadow: var(--frame), inset 3px 0 0 var(--critical); }
 .mod-update-urgent strong { color: var(--critical); }
-.mod-update-later { font: inherit; color: var(--ink-2); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
-.mod-update-later:hover { color: var(--ink); }
+/* the text, then the × that puts it away, at the right */
+.mod-update:not([hidden]) { display: flex; align-items: flex-start; gap: 12px; }
+.mod-update-text { flex: 1; min-width: 0; }
+.mod-update-close { flex: none; width: 24px; height: 24px; margin: -2px -6px -2px 0; color: var(--muted); }
+.mod-update-close:hover { color: var(--ink); }
 
 .tooltip {
   position: fixed;
@@ -3786,11 +3789,12 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 @media (prefers-reduced-motion: reduce) { .adm-toc { transition: none; } }
 /* Admin: the settings search at the top of the rail (app.js "admin search"). The box is a text input with a
    magnifier; its list (moved to <body>, so nothing covers it) floats under it, placed by placeAfind, with frame + lift. */
-.afind { position: relative; }
+/* as wide as the rail and no wider: a text field's own minimum width would push it (and the ⌘F chip) past the edge */
+.afind { position: relative; min-width: 0; }
 .afind-box { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 6px 0 9px; border: 1px solid var(--edge); background: var(--surface-2); color: var(--muted); }
 .afind-box:focus-within { color: var(--ink-2); border-color: var(--series-1); box-shadow: inset 0 -2px 0 var(--series-1); }
 .afind-box svg { flex: none; }
-.afind-box input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; }
+.afind-box input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; }
 .afind-box input::placeholder { color: var(--muted); }
 .afind-box input::-webkit-search-cancel-button { display: none; }
 .afind-box input:focus ~ .afind-kbd, .afind-box input:not(:placeholder-shown) ~ .afind-kbd { display: none; }
