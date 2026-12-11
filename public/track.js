@@ -1,4 +1,4 @@
-// Events for Google Analytics (GA4), sent through the Google tag every page loads (README, "Analytics events"). Each one says what kind of thing
+// Events for Google Analytics (GA4), sent through the Google tag every page loads (docs/HOW-IT-WORKS.md, "Analytics events"). Each one says what kind of thing
 // happened and where it started, never who: no email, no server's name or address, no file or key.
 //
 //   cta_click      a link to /join, /new, /account or /mod was clicked   cta, ui_location, from_page

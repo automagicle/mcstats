@@ -23,7 +23,7 @@
 // own advice for this flow).
 //
 // Set up with GOOGLE_CLIENT_ID (wrangler.jsonc vars) and the GOOGLE_CLIENT_SECRET secret; without both the
-// Google button isn't shown and these answer 404. README, "Sign in with Google".
+// Google button isn't shown and these answer 404. docs/HOW-IT-WORKS.md, "Sign in with Google".
 import { accountOf, localPath, startSession } from './account.js';
 import { b64url, cleanEmail, clearCookie, cookie, EMAIL_RE, parseCookies, randomHex, signToken, unb64url, verifyToken } from './session.js';
 import { ipKey, limit } from './limiter.js';

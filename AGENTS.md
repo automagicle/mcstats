@@ -1,8 +1,20 @@
 # AGENTS.md
 
-Notes for coding agents working on mcstats. The README explains how the site works (features, deploy, security
-model); CHANGELOG.md is what changed, site and mod, by date; DESIGN.md is how it looks; DISCORD.md is the Discord bot; mod/README.md and mod/PROTOCOL.md are the server
+Notes for coding agents working on mcstats. README.md is for the people who use mcstats (what it is, its features);
+docs/HOW-IT-WORKS.md explains how the site works underneath (features in detail, deploy, security model); CHANGELOG.md is what changed, site and mod, by date; DESIGN.md is how it looks; DISCORD.md is the Discord bot; mod/README.md and mod/PROTOCOL.md are the server
 mod and Liveview's wire format. This file is the map: where things are, how they fit, and what's easy to get wrong.
+
+## Finished means shipped
+
+Two rules that are easy to forget at the end of a task (the steps are under Shipping, below):
+
+- **Deploy when it's needed.** A change people would notice isn't done when it's committed, or even when it's pushed: it's done
+  when it's live on mcstats.live. If your work changed anything the Worker serves or runs (see "When to deploy"), commit,
+  push, run `npm run deploy` and check the live site before you call it finished. Don't leave it for someone else to remember.
+- **Every new mod version goes on GitHub Releases.** A mod release isn't finished until its tag `vX.Y.Z` is pushed and
+  `node scripts/github-release.mjs` has published it, with its notes and all its jars, at
+  https://github.com/EmptyConsole/mcstats.live/releases (see "Releasing the mod"). Every version in mod/CHANGELOG.md
+  is there; don't leave a gap.
 
 ## What it is
 
@@ -34,6 +46,20 @@ src/limiter.js          Limiter DO: rate limits
 src/discord/            the Discord bot (relay.js is the DiscordRelay DO)
 src/poll.js, gapfill.js the per-server minute check (Tenant alarm) and hourly gap fill
 src/chat.js, combat.js, gear.js, advancements.js, online.js, pack.js, whisper.js   ingest + reads per feature
+src/teams.js, teamsync.js   the season's teams; teams from the game (LuckPerms groups, MMOCore guilds/classes)
+src/seasons.js          seasons (SEASONn_START settings split the data by time; nothing is copied)
+src/aliases.js, hidden.js   merging a player's accounts; hidden players (taken out of the numbers when read)
+src/chatrules.js        the chat log's hide and show rules
+src/layout.js, look.js  a server's page layout (LAYOUT) and look (ACCENT, TAB_STYLE), put on the page by index.js
+src/commands.js, connect.js   the mod's /mcstats commands (COMMANDS_OFF); connecting an account from in game
+src/modupdate.js        is a server's mod out of date (from modinfo.gen.js and mod/CHANGELOG.md, "Urgent:")
+src/changelog.js        mod/CHANGELOG.md as data, for mod-info.mjs and the dashboard
+src/google.js, email.js, picture.js   Sign in with Google; email through Resend; account pictures
+src/joinlink.js, myservers.js, closing.js   join links; "Your servers"; leaving a server and what happens when nobody's left
+src/seo.js              search engines: sitemap, robots, which server pages may be indexed (INDEXABLE)
+src/analytics.js        a server's own page-view analytics (Admin → Analytics); not the site's
+src/ops.js              operator-only routes (OPS_TOKEN) for scripts/copy-tenant.mjs
+src/sql.js, cache.js, util.js   a D1-shaped wrapper over a DO's SQLite; cached slow figures; small shared helpers
 src/extensions.js           the extension registry (EXTENSIONS)
 src/lang.js             the languages a server's pages can be in (LANG), and picking one from Accept-Language
 src/directory.js        the DIRECTORY lookups, SLUG_RE, SITE_PATHS (the site's own top-level paths)
@@ -50,10 +76,16 @@ public/style.css        every page's CSS (tokens and components: DESIGN.md)
 public/ui.js, site.js   shared helpers and the site pages (/join, /new, /account, /servers)
 public/index.html + home.js, home3d.js, player3d.js, homelive.js, homeworld.js, homefoot.js   the landing page
 public/homesky.js       the landing page's sky (day and night), also behind /join, which wears its footer too
+public/tenant.js        runs before app.js on a server's page (reads window.MCS, which the Worker puts there)
+public/mcfont.js, mcicons.js   Minecraft's font and tooltips; items drawn as in an inventory slot
+public/dummy.js         made-up activity for /?dummydata
+public/mod.html, privacy.html, terms.html, account.html, servers.html, join.html, new.html   the site's own pages
+public/partners/, trims/   partner banners on the landing page; armor trim patterns (credits in trims/CREDITS.txt)
 public/site-analytics.*  the operators' analytics page (the .js is served only to operators)
 public/extensions/<id>/     extensions: extension.js/.css for the page, optional server.js bundled into the Worker
 public/downloads/       released mod jars (counted by the Worker, so not in run_worker_first's exclusions)
 
+docs/HOW-IT-WORKS.md    how the site works underneath (was the README): deploy, isolation, every feature in detail
 brand/                  logo images for outside services (the 120×120 Google sign-in logo); not served
 directory-migrations/   D1 DIRECTORY migrations (servers, accounts, sessions, site analytics, site_settings)
 migrations/             the OLD single-server D1 database's migrations. Frozen: nothing reads it at runtime
@@ -120,7 +152,7 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 - Times show in the server's zone (`TZ_NAME`), via the time helpers at the top of app.js. The place-based time zone
   picker (region, then place, "Use mine", the time there now) is in "Admin → Server: the time zone"; the site
   analytics page has a copy.
-- Languages (src/lang.js, README → Languages): visitor-facing words in app.js go through `L('English text', { vars })`,
+- Languages (src/lang.js, docs/HOW-IT-WORKS.md → Languages): visitor-facing words in app.js go through `L('English text', { vars })`,
   counts through `Ln(n, 'one form', 'other form')`, and stats.html's words are translated at startup. A new or
   changed string needs an entry in every `public/i18n/*.js`; `npm test` runs `scripts/i18n-check.mjs`, which lists
   what's missing, unused or has the wrong `{placeholders}`. Don't wrap user content (names, chat, server text) in
@@ -140,9 +172,9 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
 
 ## Extensions
 
-Optional per-server features (eggsmp, advancements, mmocore, wysterncombat, wysternfishing, wysternclasses), called **extensions** everywhere: Admin →
+Optional per-server features (eggsmp, advancements, luckperms, mmocore, wysterncombat, wysternfishing, wysternclasses), called **extensions** everywhere: Admin →
 Extensions (`#/admin/extensions`), the code, the stored settings (`EXTENSIONS`, `EXTENSION_OPTS`, `EXTENSIONS_AUTO`),
-API fields and `/extensions/` paths. They used to be called add-ons; the old names still work (README → Extensions
+API fields and `/extensions/` paths. They used to be called add-ons; the old names still work (docs/HOW-IT-WORKS.md → Extensions
 lists how: a Tenant migration, layout ids, a redirect from `/addons/`, API aliases, `window.MCS_ADDONS`). Don't add
 new code that uses the old names, and don't drop those compatibility paths. To add one:
 
@@ -168,7 +200,11 @@ The Worker injects only the extensions a server has switched on, so other server
   rest only through `Shell.core()` and must never name a core class: add a method to `Core` (and `CoreMain`) instead.
   Changing the shell package means bumping `Shell.API` if the core depends on it, then
   `node scripts/mod-info.mjs --accept-shell`; `npm test` fails until then.
-- `npm run build:mod` builds and copies released jars into `public/downloads/`. Build folders are gitignored.
+- `npm run build:mod` builds every edition and Minecraft version (Forge through `forgeBuild` in mod/build.gradle) and
+  copies the jars into `public/downloads/`, then regenerates src/modinfo.gen.js. Build folders are gitignored; the jars
+  in `public/downloads/` are kept in git, every version's, so admins can still pick an older one.
+- It needs JDK 25. If `java` isn't found, Gradle's own toolchain cache may have one:
+  `JAVA_HOME=$(ls -d ~/.gradle/jdks/*25*/jdk-*/Contents/Home | head -1) PATH=$JAVA_HOME/bin:$PATH npm run build:mod`.
 - The mod is versioned with semver; the website isn't (see Versions and the changelog). A mod release bumps
   `version` in mod/gradle.properties, adds an entry to mod/CHANGELOG.md, and adds a summary to CHANGELOG.md. Then
   `node scripts/mod-info.mjs` regenerates src/modinfo.gen.js. `npm test` fails if that file is stale
@@ -177,7 +213,7 @@ The Worker injects only the extensions a server has switched on, so other server
 
 ## Testing
 
-- `npm test`: the mod-info check, then vitest inside Miniflare against the real Worker and DOs. Each file gets
+- `npm test`: the mod-info check, the i18n check, then vitest inside Miniflare against the real Worker and DOs. Each file gets
   fresh storage. Bindings for tests are in vitest.config.mjs (`SUPER_ADMIN_EMAIL` is `operator@example.org`).
 - test/helpers.js: `accountCookie(email)`, `call(path, {method, body, cookie})` (origin `https://mcstats.test`,
   redirects not followed), `makeServer(slug)`, `newKey(server)`.
@@ -185,7 +221,7 @@ The Worker injects only the extensions a server has switched on, so other server
 
 ## Local development and preview
 
-- `.dev.vars` and the commands are in README → Local development. `EMAIL_DEV_LOG=1` prints sign-in codes in the
+- `.dev.vars` and the commands are in docs/HOW-IT-WORKS.md → Local development. `EMAIL_DEV_LOG=1` prints sign-in codes in the
   dev server's output. `DEV_NO_AUTH=1` (+ `DEV_EMAIL=`) lets localhost into every server.
 - `.claude/launch.json` has `mcstats-dev` (port 8787, `--test-scheduled`, so `/__scheduled` runs the cron). Use
   the preview tools with that name rather than starting wrangler by hand.
@@ -216,7 +252,7 @@ dashboard tells them to update whenever the number is newer than theirs:
   or a feature they relied on removed. Ask the user before making a major release.
 - Every change to mod source that ships in a jar gets a new number, however small. Never rebuild jars under a
   number that has already shipped (this happened to 1.8.0, 2.0.0, 2.3.0 and 2.4.0, and to the Paper plugin's first
-  jars, numbered 2.4.0). Fabric and Paper share the number.
+  jars, numbered 2.4.0). Fabric, Paper and Forge share the number.
 
 How to keep CHANGELOG.md:
 
@@ -234,23 +270,80 @@ How to keep CHANGELOG.md:
   section has a line or two of summary and a link to its entry in mod/CHANGELOG.md
   (`[Details](mod/CHANGELOG.md#250-2026-11-29)`). The full entry goes in mod/CHANGELOG.md, written for server
   admins: src/changelog.js parses it and the dashboard and the mod show it to them, so keep its format (`- `
-  bullets under `###` headings, `**Urgent:**` for urgent releases). Tag the release commit `vX.Y.Z`, push the
-  tag (`git push origin vX.Y.Z`), then `node scripts/github-release.mjs` publishes it on GitHub's Releases page with
-  that entry as the notes and its jars attached.
+  bullets under `###` headings, `**Urgent:**` for urgent releases). The entry's heading is `## X.Y.Z (YYYY-MM-DD)`:
+  scripts/github-release.mjs finds the notes by it. The whole release, in order, is under Shipping → Releasing the mod.
 
 ## Shipping
 
 - Work on `main`. A collaborator pushes too: `git fetch` and rebase before pushing.
 - Only commit your own changes. If the tree has someone else's uncommitted work, stage your hunks only
   (`git add -p` or `git apply --cached`); don't stash, autostash, commit or discard theirs.
-- Order: commit (with its CHANGELOG.md bullet) → fetch/rebase → `npm test` → push (and the `vX.Y.Z` tag and
-  `node scripts/github-release.mjs`, for a mod release) → `npm run deploy` (applies DIRECTORY migrations remotely, then `wrangler deploy`) → check a live
-  endpoint. Right after a deploy a request can briefly 500 while the new version
-  rolls out; check `wrangler tail` before assuming a bug.
+- Order: commit (with its CHANGELOG.md bullet) → `git fetch` and rebase → `npm test` → push → deploy, if needed (below)
+  → check the live site. A mod release adds steps; see "Releasing the mod".
 - CHANGELOG.md often conflicts on rebase, since both of you add to today's heading: keep both sets of bullets. If
   a collaborator released the mod meanwhile, take the next version after theirs.
 - Commit messages are a short summary of what changed for the user ("Site analytics: pick the time zone days are
   counted in, by place"), not of the code.
+
+### When to deploy
+
+Nothing reaches mcstats.live until `npm run deploy`; pushing to GitHub doesn't deploy. So deploy, without waiting to be
+asked, after pushing any change to:
+
+- `src/` (the Worker, the Durable Objects, the Discord bot), including `src/modinfo.gen.js`
+- `public/` (pages, app.js, CSS, i18n, extensions and their server.js, `public/downloads/` jars)
+- `directory-migrations/` (`npm run deploy` applies them), `src/tenant/schema.js` (servers migrate as they start)
+- `wrangler.jsonc` (bindings, vars, routes, Durable Object migrations)
+- a mod release: new jars in `public/downloads/` and the regenerated src/modinfo.gen.js are what servers and the
+  dashboard see. Until it's deployed, no server is told about the new version, and servers that update themselves
+  can't download it.
+
+No deploy is needed for changes only to docs (README.md, docs/, AGENTS.md, DESIGN.md, DISCORD.md, CHANGELOG.md),
+`test/`, `scripts/`, `brand/`, mod source that hasn't been released yet, or comments alone (they go out with the next
+deploy). When you're unsure, deploy: it's cheap, and the
+site has only one version.
+
+If a change was committed in an earlier session and never deployed (CHANGELOG.md has bullets under
+`## Unreleased`, or `git log` shows commits since the last deploy), deploy it along with yours, and say so.
+
+### Deploying
+
+- `npm run deploy` applies DIRECTORY migrations remotely, then runs `wrangler deploy`. Never run `wrangler deploy` on
+  its own after adding a file in directory-migrations/: the new code would meet the old database and 500.
+- wrangler.jsonc has no `account_id`, and the wrangler login can reach more than one Cloudflare account. If the deploy
+  says the D1 database "could not be found [code: 7404]", name the account:
+  `CLOUDFLARE_ACCOUNT_ID=468e40df654459d3e5223bfca9e48673 npm run deploy`.
+- If wrangler says it isn't signed in, ask the user to run `npx wrangler login` (it needs a browser); don't try to
+  get around it.
+- Run `npm test` first and don't deploy a failing build. Never deploy a mod version bump without its jars in
+  `public/downloads/` (the download links would 404; `npm test` fails too).
+- Afterwards, check the live site: open or `curl -sI` https://mcstats.live/ and a page or endpoint your change touched
+  (for a mod release, `curl -sI https://mcstats.live/downloads/<a new jar>` answers 200). Right after a deploy a
+  request can briefly 500 while the new version rolls out; check `npx wrangler tail` before assuming a bug.
+- Then move that day's bullets in CHANGELOG.md from `## Unreleased` to the day's heading (leave "Nothing yet."), commit
+  and push it.
+
+### Releasing the mod
+
+A new mod version is six steps, all of them every time. Fabric, Paper and Forge share the number and ship together.
+
+1. **Source commit.** The change, `version` bumped in mod/gradle.properties (patch, minor or major as above; ask before
+   a major), a `## X.Y.Z (YYYY-MM-DD)` entry at the top of mod/CHANGELOG.md, and the summary in CHANGELOG.md (the
+   day's heading gains ` · mod X.Y.Z`). Commit: "Mod X.Y.Z: what it does for server owners".
+2. **Jars commit.** `npm run build:mod` (every edition, every Minecraft version; check its output for versions that
+   didn't build), then `npm test`. Commit `public/downloads/` and src/modinfo.gen.js as "Mod X.Y.Z jars".
+3. **Push** (fetch and rebase first), then **tag the jars commit** and push the tag:
+   `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. **GitHub release.** `node scripts/github-release.mjs` publishes the version in mod/gradle.properties on
+   https://github.com/EmptyConsole/mcstats.live/releases: the mod/CHANGELOG.md entry as its notes, every jar of that
+   version attached, marked Latest. It needs `gh` signed in with write access (`gh auth status`); `--dry-run` shows
+   what it would publish. It's safe to run again: it only adds what's missing. Check the release has all its jars
+   (`gh release view vX.Y.Z --json assets --jq '.assets|length'`, one per edition per Minecraft version).
+5. **Deploy** (`npm run deploy`), so the site serves the jars and tells servers about the new version.
+6. **Check** that a new jar downloads from https://mcstats.live/downloads/ and that the release is on GitHub.
+
+If a release was missed, publish it afterwards with `node scripts/github-release.mjs X.Y.Z` (its tag must be on
+GitHub). `--all` fills every missing one.
 
 ## Writing style in the code
 
@@ -260,7 +353,11 @@ How to keep CHANGELOG.md:
 - User-facing text is plain and specific: say what happened and what to do, not error codes.
 - The service is called "mcstats.live" where the name stands alone, "mcstats" for short where it describes something
   ("your mcstats account"); the wordmark stays "mcstats". DESIGN.md → The name.
-- When a feature changes how the site works, update README.md (and DESIGN.md for anything visual).
+- When a feature changes how the site works, update docs/HOW-IT-WORKS.md (and DESIGN.md for anything visual). When it's
+  something users would notice, update README.md's feature list too.
+- README.md is the repository's front page on GitHub, read by server owners and players deciding whether to use
+  mcstats: plain words about what it does, no code paths, settings or internals (those go in docs/HOW-IT-WORKS.md).
+  Don't link AGENTS.md from it; this file is for agents and stays out of the README.
 
 ## Analytics
 

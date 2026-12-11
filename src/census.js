@@ -1,5 +1,5 @@
 // The census behind the site analytics (/site-analytics): every server's data lives in its own objects
-// (README, "How servers are kept apart"), so the site's totals are put together by asking each of them.
+// (docs/HOW-IT-WORKS.md, "How servers are kept apart"), so the site's totals are put together by asking each of them.
 //
 //   refreshCensus  asks the servers whose census is oldest (Tenant.census() and its ServerLink's status), a few
 //                  at a time, and keeps each answer in server_census. Run every hour by the cron (src/index.js)

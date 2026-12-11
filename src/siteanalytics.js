@@ -17,7 +17,7 @@
 //   POST /api/site/visit  { a, s, b, n, t, o }   a browser's first visit of the day, week or month, and its
 //                                        theme (t) and system setting (o), light or dark (public/visit.js)
 //   GET  /downloads/*.jar                  mod downloads, one per address and file a day
-// and accounts.seen_day (src/account.js) for active accounts. See README, "Site analytics".
+// and accounts.seen_day (src/account.js) for active accounts. See docs/HOW-IT-WORKS.md, "Site analytics".
 import { accountOf } from './account.js';
 import { GTAG } from './gtag.js';
 import { isSuper } from './roles.js';

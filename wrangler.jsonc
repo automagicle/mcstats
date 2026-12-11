@@ -5,7 +5,7 @@
   "compatibility_date": "2026-10-01",
 
   // Many Minecraft servers, one Worker. Each server's data lives only in its own Durable Object (Tenant);
-  // the DIRECTORY database only says which servers exist and holds the mcstats accounts. See README.md, "How servers are kept apart".
+  // the DIRECTORY database only says which servers exist and holds the mcstats accounts. See docs/HOW-IT-WORKS.md, "How servers are kept apart".
   "workers_dev": true,
   "preview_urls": false,
 
@@ -88,7 +88,7 @@
   //   MC_SERVER          the old server address; copied into the first server's settings once
   //   DISCORD_BOT_TOKEN  the Discord bot's token (Developer Portal → Bot); without it the bot is off. DISCORD.md
   //   DISCORD_CLIENT_SECRET  the Discord app's OAuth2 secret, for "Add to Discord" on the dashboard
-  //   GOOGLE_CLIENT_SECRET   the Google OAuth client's secret, for "Continue with Google" (README, "Sign in with Google")
+  //   GOOGLE_CLIENT_SECRET   the Google OAuth client's secret, for "Continue with Google" (docs/HOW-IT-WORKS.md, "Sign in with Google")
   "vars": {
     // Every server runs the mod, which needs this Minecraft version; player pages draw armor and items with its textures.
     "MC_VERSION": "26.2",

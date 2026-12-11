@@ -583,7 +583,7 @@ Webhook avatars and embed thumbnails must be public URLs that Discord fetches it
 behind the server's password, so there's a small public route:
 
 - `GET /api/discord/head/<uuid>.png` (the uuid without dashes) returns the 64×64 face (with the hat layer) cut from the Mojang
-  skin (`src/discord/head.js`). The cache that `src/mcassets.js` already uses for skins is shared and keyed by name/uuid, as the README
+  skin (`src/discord/head.js`). The cache that `src/mcassets.js` already uses for skins is shared and keyed by name/uuid, as docs/HOW-IT-WORKS.md
   says.
 - It takes a UUID only, never a name, and says nothing about which servers that player plays on. Skins are public
   at Mojang anyway. It's cached at the edge for a day, so a new skin shows within a day.
