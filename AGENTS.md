@@ -233,16 +233,17 @@ How to keep CHANGELOG.md:
   section has a line or two of summary and a link to its entry in mod/CHANGELOG.md
   (`[Details](mod/CHANGELOG.md#250-2026-11-29)`). The full entry goes in mod/CHANGELOG.md, written for server
   admins: src/changelog.js parses it and the dashboard and the mod show it to them, so keep its format (`- `
-  bullets under `###` headings, `**Urgent:**` for urgent releases). Tag the release commit `vX.Y.Z` and push the
-  tag (`git push origin vX.Y.Z`).
+  bullets under `###` headings, `**Urgent:**` for urgent releases). Tag the release commit `vX.Y.Z`, push the
+  tag (`git push origin vX.Y.Z`), then `node scripts/github-release.mjs` publishes it on GitHub's Releases page with
+  that entry as the notes and its jars attached.
 
 ## Shipping
 
 - Work on `main`. A collaborator pushes too: `git fetch` and rebase before pushing.
 - Only commit your own changes. If the tree has someone else's uncommitted work, stage your hunks only
   (`git add -p` or `git apply --cached`); don't stash, autostash, commit or discard theirs.
-- Order: commit (with its CHANGELOG.md bullet) → fetch/rebase → `npm test` → push (and the `vX.Y.Z` tag, for a mod
-  release) → `npm run deploy` (applies DIRECTORY migrations remotely, then `wrangler deploy`) → check a live
+- Order: commit (with its CHANGELOG.md bullet) → fetch/rebase → `npm test` → push (and the `vX.Y.Z` tag and
+  `node scripts/github-release.mjs`, for a mod release) → `npm run deploy` (applies DIRECTORY migrations remotely, then `wrangler deploy`) → check a live
   endpoint. Right after a deploy a request can briefly 500 while the new version
   rolls out; check `wrangler tail` before assuming a bug.
 - CHANGELOG.md often conflicts on rebase, since both of you add to today's heading: keep both sets of bullets. If

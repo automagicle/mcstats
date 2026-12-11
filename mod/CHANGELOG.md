@@ -10,8 +10,9 @@ that version; an older mod keeps working with a newer dashboard, without those f
 
 When you release a new version: bump `version`, add an entry at the top of this file, add a short summary
 with a link back here under the day's heading in the repository's root [CHANGELOG.md](../CHANGELOG.md) (the whole
-site's timeline; its header and AGENTS.md have the rules), tag the commit `v<version>`, and update the jar
-name in [README.md](README.md). Every change that ships in a jar gets a new version, however small.
+site's timeline; its header and AGENTS.md have the rules), tag the commit `v<version>` and push the tag, update the jar
+name in [README.md](README.md), and run `node scripts/github-release.mjs` to publish the release on GitHub with
+this entry as its notes and the jars attached. Every change that ships in a jar gets a new version, however small.
 
 This file is also what admins are shown when their server runs an older mod: the dashboard's Admin page
 lists every entry newer than the server's version, and the mod (2.1.0 or newer) tells operators in game.
