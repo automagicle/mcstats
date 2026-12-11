@@ -3784,6 +3784,51 @@ html:has(body.site-scene) { overflow-x: clip; } /* the sky is as wide as the win
 .adm-toc-link[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 2px 0 0 var(--series-1); }
 .adm-toc-link:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .adm-toc { transition: none; } }
+/* Admin: the settings search at the top of the rail (app.js "admin search"). The box is a text input with a
+   magnifier; its list (moved to <body>, so nothing covers it) floats under it, placed by placeAfind, with frame + lift. */
+.afind { position: relative; }
+.afind-box { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 6px 0 9px; border: 1px solid var(--edge); background: var(--surface-2); color: var(--muted); }
+.afind-box:focus-within { color: var(--ink-2); border-color: var(--series-1); box-shadow: inset 0 -2px 0 var(--series-1); }
+.afind-box svg { flex: none; }
+.afind-box input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; }
+.afind-box input::placeholder { color: var(--muted); }
+.afind-box input::-webkit-search-cancel-button { display: none; }
+.afind-box input:focus ~ .afind-kbd, .afind-box input:not(:placeholder-shown) ~ .afind-kbd { display: none; }
+.afind-clear { display: grid; place-items: center; width: 20px; height: 20px; flex: none; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.afind-clear:hover { color: var(--ink); background: var(--grid); }
+.afind-clear[hidden] { display: none; }
+.afind-pop { position: fixed; z-index: 90; display: flex; flex-direction: column; min-width: 260px; background: var(--surface); box-shadow: var(--frame), var(--lift); animation: rise-in 0.16s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.afind-pop[hidden] { display: none; }
+.afind-cap { padding: 8px 12px 3px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.afind-cap:empty { display: none; }
+.afind-none { display: block; padding: 10px 0 8px; font-size: 13px; font-weight: 400; line-height: 1.45; }
+.afind-none strong { color: var(--ink); }
+/* four results show at once; the rest are a scroll away */
+.afind-list { margin: 0; padding: 2px 0 6px; list-style: none; max-height: calc(4 * 48px + 8px); overflow-y: auto; overscroll-behavior: contain; }
+.afind-list:empty { display: none; }
+.afind-item { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 48px; padding: 0 12px; cursor: pointer; }
+.afind-item[aria-selected="true"] { background: color-mix(in srgb, var(--series-1) 12%, transparent); box-shadow: inset 3px 0 0 var(--series-1); }
+.afind-icon { display: grid; place-items: center; width: 24px; height: 24px; flex: none; background: var(--surface-2); color: var(--ink-2); }
+.afind-icon img { width: 18px; height: 18px; image-rendering: pixelated; }
+.afind-item[aria-selected="true"] .afind-icon { color: var(--series-1); }
+.afind-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.afind-label { font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.afind-path { display: flex; align-items: baseline; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.afind-sep { color: var(--muted); opacity: 0.6; }
+.afind-enter { flex: none; visibility: hidden; padding: 1px 6px; background: var(--grid); color: var(--muted); font: inherit; font-size: 11px; }
+.afind-item[aria-selected="true"] .afind-enter { visibility: visible; }
+.afind-pop mark { background: color-mix(in srgb, var(--warning) 45%, transparent); color: inherit; }
+/* where the search took you: the field, block or card marked in the accent for a moment */
+.adm-found { outline: 2px solid var(--series-1); outline-offset: 4px; animation: adm-found 1.9s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+.adm-found:focus { outline: 2px solid var(--series-1); }
+@keyframes adm-found {
+  0% { outline-color: transparent; outline-offset: 10px; background-color: color-mix(in srgb, var(--series-1) 0%, transparent); }
+  15%, 55% { outline-color: var(--series-1); outline-offset: 4px; background-color: color-mix(in srgb, var(--series-1) 12%, transparent); }
+  100% { outline-color: transparent; outline-offset: 4px; }
+}
+@media (hover: none), (max-width: 800px) { .afind-kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { .afind-pop, .adm-found { animation: none; } }
+
 /* the rail stays on screen however long the open tab's list is */
 @media (min-width: 801px) {
   .adm-rail { max-height: calc(100vh - 74px); overflow-y: auto; scrollbar-width: none; }

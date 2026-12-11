@@ -369,6 +369,23 @@
         <!-- the admin page's sections; the first two belong to the season the page is on, the rest to the whole server -->
         <nav class="adm-rail" aria-label="Admin sections">
           <h1 class="page-title adm-title">Admin</h1>
+          <!-- search every admin setting (app.js "admin search"); ⌘F / Ctrl+F lands here while the admin page is open.
+               Its results open in #afind-pop, which app.js moves to the end of <body> so nothing on the page can cover it. -->
+          <div class="afind" id="afind" role="search">
+            <div class="afind-box">
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+              <input id="afind-q" type="search" placeholder="Search settings" autocomplete="off" spellcheck="false" maxlength="80"
+                aria-label="Search settings" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="afind-list">
+              <kbd class="search-kbd afind-kbd" id="afind-kbd" aria-hidden="true"></kbd>
+              <button type="button" class="afind-clear" id="afind-clear" aria-label="Clear the search" title="Clear (Esc)" hidden>
+                <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+              </button>
+            </div>
+            <div class="afind-pop" id="afind-pop" hidden>
+              <div class="afind-cap" id="afind-cap" aria-live="polite"></div>
+              <ul class="afind-list" id="afind-list" role="listbox" aria-label="Settings"></ul>
+            </div>
+          </div>
           <div class="adm-rail-list">
             <span class="adm-rail-cap" id="adm-season-cap">This season</span>
             <a href="#/admin/players" id="adm-tab-players">Players<i class="adm-rail-n" hidden></i></a>

@@ -10879,6 +10879,515 @@ function renderDiscordAdmin() {
   root.replaceChildren(...cards);
 }
 
+/* ---------- admin search: every setting on the admin page, found by name (⌘F / Ctrl+F on the admin page) ---------- */
+
+// The box at the top of the admin rail. What it searches is put together each time it opens, from four places:
+//   1. AFIND_ITEMS below: every card and setting on each admin section, by the name it has on the page, with
+//      other words people might type for it. A new setting should get a line here (the DOM below finds it too,
+//      but only once its section has been opened).
+//   2. The layout's pages, sections and number tiles (LAYOUT_PAGES), and the server's extensions and their settings
+//      (GET /api/admin/server, the same answer Server and Extensions use).
+//   3. This season's players (GET /api/admin), straight to each one's editor.
+//   4. Whatever the open section has drawn: each card's heading and each field's label, so nothing showing is missed.
+// Results show once something is typed. Picking one goes to its section, waits for it to draw, brings the setting into view and marks it for a moment.
+
+// [tab, card, field (or null for the card itself), other words, options]. options: { label: what the list calls it when the page's own name isn't clear alone, find(box): where it is,
+// when finding the card and field by name isn't enough }
+const AFIND_ITEMS = [
+  ['players', 'Players', null, 'player list roster search players edit player'],
+  ['players', 'Players', 'Hidden players', 'hide hidden bots alts ignore excluded', { find: (box) => afindSeg(box, '.adm-plist-card', 'Hidden') }],
+  ['players', 'A player', 'Real name', 'irl actual name names', { find: afindPlayerField('Real name') }],
+  ['players', 'A player', 'Team', 'player team assign move team', { label: 'A player’s team', find: afindPlayerField('Team') }],
+  ['players', 'A player', 'Teams over time', 'team history switched changed teams before', { find: afindPlayerField('Teams over time') }],
+  ['players', 'A player', 'Chats from the website as them', 'email web chat sign in emails link email', { find: afindPlayerField('Chats from the website as them') }],
+  ['players', 'A player', 'Connected account', 'mcstats account linked account mcstats connect', { find: afindPlayerField('Connected account') }],
+  ['players', 'A player', 'Hide a player', 'hidden leave out exclude remove', { find: afindPlayerField('Hidden') }],
+  ['players', 'A player', 'Merge accounts', 'alt alias other accounts combine merged', { find: afindPlayerField('Other accounts', 'Merged') }],
+  ['teams', 'Teams come from', null, 'team source luckperms groups mmocore guilds classes roster'],
+  ['teams', 'Use teams for', null, 'team features'],
+  ['teams', 'Use teams for', 'Colour names by team', 'color colors name colour team colors'],
+  ['teams', 'Use teams for', 'Split Activity by team', 'by team share team charts'],
+  ['teams', 'Use teams for', 'Teams in Combat', 'team scoreboard kills chart'],
+  ['teams', 'Teams', null, 'add team create team rename team team color colour short name scoreboard team order delete team'],
+  ['teams', 'Roster', null, 'who is on which team members assign'],
+  ['layout', 'Layout', null, 'arrange order sections blocks width hide rearrange move page layout'],
+  ['layout', 'Look', null, 'theme appearance style colors'],
+  ['layout', 'Look', 'Accent color', 'colour theme color brand green blue custom hex'],
+  ['layout', 'Look', 'Tab style', 'tabs look line frame navigation style'],
+  ['layout', 'Look', 'Header', 'banner about the server icon at the top'],
+  ['layout', 'Look', 'Header backdrop', 'banner background header background icon art night'],
+  ['layout', 'Tabs', null, 'tab order navigation top bar menu order rename tab nav', { label: 'Top bar tabs' }],
+  ['server', 'Server', 'Name', 'server name title rename'],
+  ['server', 'Server', 'Icon', 'logo image picture avatar favicon upload'],
+  ['server', 'Server', 'Description', 'about bio motd text'],
+  ['server', 'Server', 'Time zone', 'timezone tz clock hours utc region'],
+  ['server', 'Server', 'Viewers’ time', 'local time own time zone viewer timezone'],
+  ['server', 'Server', 'Choosing a zone', 'time zone menu footer pick timezone viewers'],
+  ['server', 'Server', 'Address', 'url slug link web address domain path'],
+  ['server', 'Server', 'Language', 'translate translation english spanish french german chinese japanese locale'],
+  ['server', 'Who can see it', null, 'visibility privacy access'],
+  ['server', 'Who can see it', 'Stats', 'visibility public private hidden who can see access', { label: 'Private or public' }],
+  ['server', 'Who can see it', 'New join password', 'password join change password access'],
+  ['server', 'Who can see it', 'Search engines', 'google seo index indexable findable robots'],
+  ['server', 'Who can see it', 'Join link', 'invite link share link join url'],
+  ['server', 'Seasons', null, 'season reset archive wipe'],
+  ['server', 'Seasons', 'Start a new season', 'new season reset wipe fresh start', { find: (box) => afindText(afindCard(box, 'Seasons'), /^Start Season/) }],
+  ['server', 'Seasons', 'Before the data', 'data starts leaderboard range history before linked'],
+  ['extensions', 'Extensions', null, 'extension extensions add-on addon addons plugins features'],
+  ['discord', 'Discord', null, 'bot add to discord link discord guild invite bot'],
+  ['discord', 'Shared with Discord', null, 'privacy what discord sees share'],
+  ['discord', 'Setup', null, 'preset channels posts'],
+  ['discord', 'Setup', 'Status message and daily summary', 'status daily summary channel'],
+  ['discord', 'Setup', 'Joins, deaths and advancements', 'events feed channel joins deaths advancements'],
+  ['discord', 'Setup', 'The game’s chat', 'chat relay bridge channel'],
+  ['discord', 'Setup', 'Make the channels for me', 'create channels'],
+  ['discord', 'Feeds', null, 'channels feeds'],
+  ['discord', 'Commands', null, 'slash commands online top seen', { label: 'Discord commands' }],
+  ['discord', 'Commands', 'Commands on', 'slash commands enable'],
+  ['discord', 'Commands', 'Answers only to whoever asked', 'ephemeral private replies'],
+  ['discord', 'Commands', 'Who may send chat into the game with /say', 'say relay into game'],
+  ['discord', 'Linked players', null, 'discord link connect members'],
+  ['roles', 'Roles', null, 'members permissions owner admin access add member invite people users staff'],
+  ['moderation', 'Chat log rules', null, 'filter hide messages spam moderation chat filter rules block words'],
+  ['moderation', 'Deleted messages', null, 'restore message deleted chat removed'],
+  ['moderation', 'Left out of Combat', null, 'deaths excluded deaths count again kills ignore'],
+  ['mod', 'The mcstats mod', null, 'download install update jar fabric paper forge plugin version'],
+  ['mod', '/mcstats commands', null, 'commands in game switch off commands profile particles stats top link connect'],
+  ['mod', '/mcstats commands', 'On the Activity page', 'fold collapse closed in-game commands box', { label: 'In-game commands box' }],
+  ['mod', 'Updates', null, 'auto update automatic updates update itself new versions'],
+  ['mod', 'Updates', 'New versions', 'let the mod update itself auto update automatic', { label: 'Let the mod update itself' }],
+  ['mod', '/liveview commands', null, 'liveview keys access'],
+  ['data', 'Mod connection', null, 'key mod key token uploads websocket live link connected status'],
+  ['data', 'Mod connection', 'Test connection', 'check test ping', { find: (box) => afindText(afindCard(box, 'Mod connection'), /^Test connection/) }],
+  ['data', 'Missed checks', null, 'gaps fill gaps missing data backfill'],
+  ['analytics', 'Each day', null, 'visits views traffic'],
+  ['analytics', 'Pages', null, 'page views'],
+  ['analytics', 'Visitors', null, 'logins who visited'],
+];
+
+// The list goes to the end of the page: inside the rail (sticky, so a layer of its own) the admin cards beside it
+// would be drawn over it.
+document.body.append($('#afind-pop'));
+const afind = { open: false, items: [], matches: [], active: 0, srv: null, players: null, seen: new Map(), loading: null, go: 0 };
+const AFIND_MAX = 30;
+$('#afind-kbd').textContent = isMac ? '⌘F' : 'Ctrl F';
+
+// Lowercased, without accents or punctuation, curly quotes made straight: what's compared.
+const afindNorm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'").toLowerCase()
+  .replace(/[^a-z0-9/'#]+/g, ' ').trim();
+const afindTabName = (tab) => ADMIN_SECTIONS[tab]?.[1] || tab;
+const afindTabShown = (tab) => !document.getElementById(`adm-tab-${tab}`)?.hidden;
+
+// one result: { key, tab, label, path: [..], words, hint, kind: tab|card|setting|page|player|extension, find, hash }
+function afindItem(o) {
+  const path = o.path || [afindTabName(o.tab)];
+  return { words: '', hint: '', kind: 'setting', ...o, path, key: `${o.tab}|${path.join('>')}|${o.label}`,
+    n: { label: afindNorm(o.label), path: afindNorm(path.join(' ')), words: afindNorm(o.words), hint: afindNorm(o.hint) } };
+}
+
+/* ---- where things are on the page ---- */
+
+// The section's top-level card whose heading starts with `title`.
+function afindCard(box, title) {
+  if (!box) return null;
+  const want = afindNorm(title);
+  return [...box.querySelectorAll('.card')].find((c) => !c.parentElement.closest('.card') && c.offsetParent
+    && afindNorm(c.querySelector('.card-head h2')?.textContent).startsWith(want)) || null;
+}
+// Inside `scope`, the label or heading that reads `text` (a string to match from the start, or a RegExp), as the
+// whole field it names.
+function afindText(scope, text) {
+  if (!scope) return null;
+  const want = typeof text === 'string' ? afindNorm(text) : null;
+  const sel = '.site-label, label.adm-check, label.srv-check, .dsc-check b, .srv-extension strong, .adm-place-name strong, h3, h4, summary, button, strong, b';
+  for (const n of scope.querySelectorAll(sel)) {
+    if (!n.offsetParent) continue;
+    const t = n.textContent.trim();
+    if (want ? afindNorm(t) === want || afindNorm(t).startsWith(`${want} `) : text.test(t)) {
+      if (n.tagName === 'BUTTON') return n;
+      return n.closest('.site-field, label.srv-extension, .dsc-check, label.adm-check, label.srv-check, .adm-place, .adm-pblock') || n;
+    }
+  }
+  return null;
+}
+// A button in a card's segmented control, pressed if it isn't already: Players' Hidden filter.
+function afindSeg(box, cardSel, text) {
+  const card = box.querySelector(cardSel);
+  const b = card && [...card.querySelectorAll('.seg button')].find((x) => x.textContent.trim().startsWith(text));
+  if (!b) return null;
+  if (b.getAttribute('aria-pressed') !== 'true') { b.click(); return null; } // drawn again: found next time round
+  return box.querySelector(cardSel);
+}
+// One of the player editor's fields: the field once a player is picked, the editor (which says to pick one) until then.
+function afindPlayerField(...labels) {
+  return (box) => {
+    const ed = box.querySelector('.adm-pedit');
+    if (!ed) return null;
+    if (ed.classList.contains('adm-pedit-empty')) return ed;
+    for (const l of labels) { const f = afindText(ed, l); if (f) return f; }
+    return ed;
+  };
+}
+// The layout editor on one page (pressing that page's button first), and in it a section's block or a tile.
+function afindLayout(page, id = null, tile = null) {
+  return (box) => {
+    const b = box.querySelector(`[data-fk="lay:page:${page}"]`);
+    if (!b) return null;
+    if (b.getAttribute('aria-pressed') !== 'true') { b.click(); return null; }
+    const card = afindCard(box, 'Layout');
+    if (id) return card.querySelector(`.lay-block[data-id="${CSS.escape(id)}"]`) || afindText(card, LAYOUT_PAGES[page].sections.find(([x]) => x === id)?.[1] || id) || card;
+    if (tile) return afindText(card, /^Number tiles/) || card;
+    return card;
+  };
+}
+
+/* ---- what there is to find ---- */
+
+function afindBuild() {
+  const out = [];
+  for (const tab of Object.keys(ADMIN_SECTIONS)) {
+    if (afindTabShown(tab)) out.push(afindItem({ tab, label: afindTabName(tab), path: ['Admin'], kind: 'tab', words: 'section' }));
+  }
+  for (const [tab, card, field, words, o = {}] of AFIND_ITEMS) {
+    if (!afindTabShown(tab)) continue;
+    out.push(afindItem({
+      tab, card, field, words, find: o.find, label: o.label || field || card,
+      path: field ? [afindTabName(tab), card] : [afindTabName(tab)], kind: field ? 'setting' : 'card',
+    }));
+  }
+  // the layout: each page, its sections and its number tiles
+  for (const [page, info] of Object.entries(LAYOUT_PAGES)) {
+    out.push(afindItem({ tab: 'layout', label: `${info.name} page`, path: ['Layout & UI', 'Layout'], kind: 'page', words: `${info.name} page layout arrange`, find: afindLayout(page) }));
+    for (const [id, name, , , note] of info.sections) {
+      out.push(afindItem({ tab: 'layout', label: name, path: ['Layout & UI', 'Layout', info.name], words: 'section block width hide rename', hint: note || '', find: afindLayout(page, id) }));
+    }
+    for (const [id, name] of info.tiles || []) {
+      out.push(afindItem({ tab: 'layout', label: `${name} tile`, path: ['Layout & UI', 'Layout', info.name], words: `number tiles ${id}`, find: afindLayout(page, null, id) }));
+    }
+  }
+  // the server's extensions, and each one's settings
+  const sd = srv.data || afind.srv;
+  for (const a of sd?.known_extensions || []) {
+    out.push(afindItem({ tab: 'extensions', label: a.name, path: ['Extensions'], kind: 'extension', words: `extension addon ${a.id}`, hint: a.about || '',
+      find: (box) => box.querySelector(`[data-fk="srv:extension:${CSS.escape(a.id)}"]`)?.closest('label') || null }));
+  }
+  for (const o of sd?.extension_options || []) {
+    if (!(sd.extensions || []).includes(o.extension)) continue;
+    const ext = sd.known_extensions?.find((a) => a.id === o.extension)?.name || o.extension;
+    const fk = `srv:opt:${o.extension}.${o.key}`;
+    out.push(afindItem({ tab: 'extensions', label: o.name, path: ['Extensions', ext, ...(o.section ? [o.section] : [])], words: `${ext} extension`, hint: o.about || '',
+      find: (box) => {
+        const n = box.querySelector(`[data-fk="${CSS.escape(fk)}"], [data-fk^="${CSS.escape(fk)}:"]`);
+        if (n) return n.closest('.adm-place, .site-field, label.srv-extension') || n;
+        // a finer setting in a shut fold: open the fold it's in
+        const fold = [...box.querySelectorAll('details.adm-extension-fold:not([open])')].find((d) => d.closest('.card') === afindCard(box, ext));
+        if (fold) { fold.open = true; return null; }
+        return afindCard(box, ext);
+      } }));
+  }
+  // this season's players
+  for (const [name, team] of afindPeople(admin.data) || afind.players || []) {
+    out.push(afindItem({ tab: 'players', label: name, path: ['Players', ...(team ? [team] : [])], kind: 'player', words: realName(name) || '',
+      hash: `#/admin/players/${encodeURIComponent(name)}`, find: (box) => box.querySelector('.adm-pedit:not(.adm-pedit-empty)') }));
+  }
+  // what the sections have drawn, as they were last seen: whatever isn't already here
+  const have = new Set(out.map((i) => `${i.tab}|${i.n.label}`));
+  for (const list of afind.seen.values()) for (const i of list) if (!have.has(`${i.tab}|${i.n.label}`)) { have.add(`${i.tab}|${i.n.label}`); out.push(i); }
+  afind.items = out;
+}
+
+// Everyone Admin → Players lists, from GET /api/admin: the roster (with each one's team) and those not on it.
+function afindPeople(d) {
+  if (!d) return null;
+  const team = (id) => (d.teams || []).find((t) => t.id === id)?.name || (id ? id[0].toUpperCase() + id.slice(1) : '');
+  const out = new Map();
+  for (const r of d.roster || []) out.set(r.ign.toLowerCase(), [r.ign, team(r.team)]);
+  for (const n of [...(d.players || []), ...(d.hidden || []).map((h) => h.name)]) if (!out.has(n.toLowerCase())) out.set(n.toLowerCase(), [n, '']);
+  return [...out.values()];
+}
+
+// The open section's cards and fields, remembered for searches from the other sections.
+function afindHarvest() {
+  const tab = admin.tab;
+  const box = document.getElementById(ADMIN_SECTIONS[tab]?.[0]);
+  if (!box || $('#view-admin').hidden || ['players'].includes(tab)) return; // Players' cards are the players themselves
+  const list = [];
+  for (const c of box.querySelectorAll('.card')) {
+    if (c.parentElement.closest('.card') || !c.offsetParent) continue;
+    const h = c.querySelector(':scope > .card-head h2');
+    if (!h) continue;
+    const title = [...h.childNodes].filter((n) => n.nodeType === 3 || !n.matches?.('select, button, input')).map((n) => n.textContent).join('').trim();
+    if (!title) continue;
+    list.push(afindItem({ tab, card: title, label: title, kind: 'card' }));
+    for (const l of c.querySelectorAll('.site-field > .site-label, .srv-extension > span > strong, .adm-extension-sec-h')) {
+      const label = l.textContent.trim();
+      if (!label || label.length > 80) continue;
+      const hint = l.closest('.site-field, .srv-extension')?.querySelector('.site-hint')?.textContent.trim() || '';
+      list.push(afindItem({ tab, card: title, field: label, label, hint, path: [afindTabName(tab), title] }));
+    }
+  }
+  if (list.length) afind.seen.set(tab, list);
+}
+
+// The server's extensions and this season's players, once a minute at most, for a search from another section.
+function afindLoad() {
+  if (afind.loading || DUMMY || !site.admin) return afind.loading;
+  const jobs = [];
+  if (!srv.data && !afind.srv) jobs.push(api('/api/admin/server').then((r) => { afind.srv = r; }));
+  if (!admin.data && !afind.players) jobs.push(api('/api/admin').then((r) => { afind.players = afindPeople(r); }));
+  if (!jobs.length) return null;
+  afind.loading = Promise.allSettled(jobs).then(() => { afind.loading = null; if (afind.open) { afindBuild(); renderAfind(); } });
+  return afind.loading;
+}
+
+/* ---- matching ---- */
+
+// Each word typed has to be found somewhere: best at the start of a word of the setting's name, then in a word
+// of the other words for it, of its path, of its description. A slip of one letter in a longer word still counts.
+function afindScore(item, tokens, whole) {
+  const { label, path, words, hint } = item.n;
+  const lw = label.split(' '), ww = words.split(' '), pw = path.split(' '), hw = hint ? hint.split(' ') : [];
+  let score = 0;
+  for (const t of tokens) {
+    let s = 0;
+    if (lw.includes(t)) s = 12;
+    else if (lw.some((w) => w.startsWith(t))) s = 10;
+    else if (label.includes(t)) s = 6;
+    else if (ww.some((w) => w.startsWith(t))) s = 7;
+    else if (pw.some((w) => w.startsWith(t))) s = 5;
+    else if (t.length >= 4 && [...lw, ...ww].some((w) => afindNear(t, w))) s = 3;
+    else if (hw.some((w) => w.startsWith(t))) s = 2;
+    else if (words.includes(t) || hint.includes(t)) s = 1;
+    if (!s) return 0;
+    score += s;
+  }
+  if (label === whole) score += 25;
+  else if (label.startsWith(whole)) score += 15;
+  else if (words.includes(whole) && tokens.length > 1) score += 6;
+  if (item.kind === 'tab') score += 3;
+  if (item.kind === 'page') score += 2;
+  if (item.kind === 'player') score -= label === whole ? -10 : 4;
+  return score;
+}
+// One letter off (missing, extra, changed or two swapped), against the word or the start of it.
+function afindNear(a, w) {
+  for (const b of new Set([w.slice(0, a.length - 1), w.slice(0, a.length), w.slice(0, a.length + 1)])) {
+    if (b.length < 3 || Math.abs(b.length - a.length) > 1) continue;
+    // Damerau-Levenshtein, stopped at 1
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+    if (d[a.length][b.length] <= 1) return true;
+  }
+  return false;
+}
+
+function afindSearch(q) {
+  const whole = afindNorm(q);
+  if (!whole) return { cap: '', list: [] };
+  const tokens = [...new Set(whole.split(' '))];
+  const scored = [];
+  for (const i of afind.items) {
+    const s = afindScore(i, tokens, whole);
+    if (s > 0) scored.push([s, i]);
+  }
+  scored.sort((a, b) => b[0] - a[0] || a[1].label.length - b[1].label.length);
+  const seen = new Set();
+  const list = scored.map(([, i]) => i).filter((i) => !seen.has(i.key) && seen.add(i.key)).slice(0, AFIND_MAX);
+  return { cap: list.length ? `${list.length}${list.length === AFIND_MAX ? '+' : ''} ${list.length === 1 ? 'result' : 'results'}` : '', list };
+}
+
+// Where each word typed is, marked.
+function afindMarked(text, q) {
+  const tokens = afindNorm(q).split(' ').filter(Boolean);
+  if (!tokens.length) return [text];
+  const lower = text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'").toLowerCase();
+  if (lower.length !== text.length) return [text];
+  const hit = new Array(text.length).fill(false);
+  for (const t of tokens) {
+    // at the start of a word first, anywhere otherwise
+    let at = -1;
+    for (let i = lower.indexOf(t); i !== -1; i = lower.indexOf(t, i + 1)) if (i === 0 || /[^a-z0-9]/.test(lower[i - 1])) { at = i; break; }
+    if (at === -1) at = lower.indexOf(t);
+    if (at !== -1) for (let k = at; k < at + t.length; k++) hit[k] = true;
+  }
+  const out = [];
+  let run = '', on = false;
+  const flush = () => { if (run) out.push(on ? el('mark', { text: run }) : run); run = ''; };
+  for (let i = 0; i < text.length; i++) { if (hit[i] !== on) { flush(); on = hit[i]; } run += text[i]; }
+  flush();
+  return out;
+}
+
+/* ---- the list ---- */
+
+const AFIND_ICONS = {
+  tab: ['M2.5 3.5h11v9h-11z', 'M2.5 6.5h11'],
+  card: ['M3 3.5h10v9H3z', 'M5.5 6.5h5', 'M5.5 9.5h3'],
+  setting: ['M2.5 5h11', 'M2.5 11h11', 'M5.5 3.5v3', 'M10.5 9.5v3'],
+  page: ['M3 3h4.5v4.5H3z', 'M8.5 3H13v4.5H8.5z', 'M3 8.5h10V13H3z'],
+  extension: ['M6.5 2.5h3v2a1 1 0 0 0 2 0v-.5h2v3h-1a1 1 0 0 0 0 2h1v4.5h-11V9h1a1 1 0 0 0 0-2h-1V2.5h4z'],
+};
+
+function renderAfind() {
+  const q = $('#afind-q').value;
+  // nothing typed: nothing to show
+  $('#afind-pop').hidden = !q.trim();
+  $('#afind-q').setAttribute('aria-expanded', String(!!q.trim()));
+  const { cap, list } = afindSearch(q);
+  afind.matches = list;
+  afind.active = Math.min(afind.active, Math.max(0, list.length - 1));
+  const capEl = $('#afind-cap');
+  if (!list.length) {
+    capEl.replaceChildren(el('span', { class: 'afind-none' }, 'No settings match “', el('strong', { text: q.trim() }), '”. ',
+      afind.loading ? 'Still loading the extensions and players…' : 'Try another word for it, like “color” or “password”.'));
+  } else capEl.textContent = cap;
+  $('#afind-list').replaceChildren(...list.map((item, i) => {
+    const glyph = item.kind === 'player' ? headImg(item.label, 18) : icon(AFIND_ICONS[item.kind] || AFIND_ICONS.setting, 14);
+    const path = item.path.flatMap((p, k) => (k ? [el('span', { class: 'afind-sep', 'aria-hidden': 'true', text: '›' }), p] : [p]));
+    const li = el('li', { id: `afind-o${i}`, role: 'option', class: `afind-item afind-${item.kind}`, 'aria-selected': String(i === afind.active) },
+      el('span', { class: 'afind-icon' }, glyph),
+      el('span', { class: 'afind-text' },
+        el('span', { class: 'afind-label' }, ...afindMarked(item.label, q)),
+        el('span', { class: 'afind-path' }, ...path)),
+      el('kbd', { class: 'afind-enter', 'aria-hidden': 'true', text: '↵' }));
+    li.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the focus in the box
+    li.addEventListener('click', () => pickAfind(i));
+    li.addEventListener('pointermove', () => { if (afind.active !== i) setAfindActive(i); });
+    return li;
+  }));
+  $('#afind-clear').hidden = !q;
+  syncAfindActive();
+  placeAfind();
+}
+
+function setAfindActive(i) {
+  if (!afind.matches.length) return;
+  afind.active = (i + afind.matches.length) % afind.matches.length;
+  syncAfindActive();
+}
+function syncAfindActive() {
+  const q = $('#afind-q');
+  [...$('#afind-list').children].forEach((li, i) => li.setAttribute('aria-selected', String(i === afind.active)));
+  const cur = $(`#afind-o${afind.active}`);
+  if (cur) { q.setAttribute('aria-activedescendant', cur.id); cur.scrollIntoView({ block: 'nearest' }); }
+  else q.removeAttribute('aria-activedescendant');
+}
+
+// The list floats over the page (the rail scrolls, which would cut it off): under the box, as wide as there's room for.
+function placeAfind() {
+  const pop = $('#afind-pop');
+  if (pop.hidden) return;
+  const r = $('#afind .afind-box').getBoundingClientRect();
+  const narrow = window.innerWidth <= 800;
+  const left = narrow ? 10 : r.left;
+  pop.style.left = `${left}px`;
+  pop.style.top = `${r.bottom + 6}px`;
+  pop.style.width = `${Math.min(narrow ? window.innerWidth - 20 : 440, window.innerWidth - left - 12)}px`;
+  pop.style.maxHeight = `${Math.max(180, Math.min(520, window.innerHeight - r.bottom - 18))}px`;
+}
+
+function openAfind() {
+  const q = $('#afind-q');
+  if (!afind.open) {
+    afind.open = true;
+    afind.active = 0;
+    closeFind();
+    afindHarvest();
+    afindBuild();
+    afindLoad();
+    renderAfind();
+  }
+  if (document.activeElement !== q) q.focus();
+  q.select();
+}
+function closeAfind() {
+  if (!afind.open) return;
+  afind.open = false;
+  $('#afind-pop').hidden = true;
+  $('#afind-q').setAttribute('aria-expanded', 'false');
+  $('#afind-q').removeAttribute('aria-activedescendant');
+}
+
+function pickAfind(i) {
+  const item = afind.matches[i];
+  if (!item) return;
+  closeAfind();
+  $('#afind-q').blur();
+  goAfind(item);
+}
+
+// To the item's section, then (once it has drawn) to the item itself: into view, marked for a moment, and the
+// focus on its control, so a field can be typed in straight away.
+async function goAfind(item) {
+  const go = ++afind.go;
+  const hash = item.hash || `#/admin/${item.tab}`;
+  if (location.hash !== hash) location.hash = hash;
+  if (item.kind === 'tab') { window.scrollTo({ top: 0 }); return; }
+  const boxOf = () => document.getElementById(ADMIN_SECTIONS[item.tab][0]);
+  const until = performance.now() + 6000;
+  let target = null;
+  while (!target && performance.now() < until) {
+    await new Promise((r) => setTimeout(r, 70));
+    if (go !== afind.go) return; // another was picked meanwhile
+    const box = boxOf();
+    if (admin.tab !== item.tab || !box || box.hidden || $('#view-admin').hidden) continue;
+    target = item.find ? item.find(box) : (item.field ? afindText(afindCard(box, item.card), item.field) : afindCard(box, item.card));
+  }
+  if (go !== afind.go) return;
+  target ||= (item.card && afindCard(boxOf(), item.card)) || boxOf()?.querySelector('.card');
+  if (target) revealAfind(target);
+}
+
+function revealAfind(node) {
+  for (let d = node.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true;
+  const gap = (document.querySelector('.top')?.getBoundingClientRect().height || 0) + 16;
+  const r = node.getBoundingClientRect();
+  const at = Math.max(gap, Math.min((window.innerHeight - r.height) / 2, window.innerHeight * 0.28));
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: Math.max(0, window.scrollY + r.top - at), behavior: smooth ? 'smooth' : 'auto' });
+  node.classList.remove('adm-found');
+  void node.offsetWidth; // so the mark plays again on the same field
+  node.classList.add('adm-found');
+  setTimeout(() => node.classList.remove('adm-found'), 2000);
+  // a field's own control takes the focus; a card or a block is only shown
+  const control = node.matches('input, select, textarea, button') ? node
+    : node.matches('.site-field, label, .dsc-check, .adm-place') ? node.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea, button:not([disabled])') : null;
+  control?.focus({ preventScroll: true });
+}
+
+$('#afind-q').addEventListener('focus', openAfind);
+$('#afind-q').addEventListener('input', () => { afind.active = 0; if (!afind.open) openAfind(); else renderAfind(); });
+$('#afind-q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); if (!afind.open) openAfind(); else setAfindActive(afind.active + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setAfindActive(afind.active - 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); pickAfind(afind.active); }
+  else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    // first the words typed, then the list
+    if (e.target.value) { e.target.value = ''; afind.active = 0; renderAfind(); } else { closeAfind(); e.target.blur(); }
+  }
+});
+$('#afind-clear').addEventListener('pointerdown', (e) => e.preventDefault());
+$('#afind-clear').addEventListener('click', () => { $('#afind-q').value = ''; afind.active = 0; renderAfind(); $('#afind-q').focus(); });
+document.addEventListener('pointerdown', (e) => { if (afind.open && !$('#afind').contains(e.target) && !$('#afind-pop').contains(e.target)) closeAfind(); });
+window.addEventListener('hashchange', () => closeAfind());
+window.addEventListener('resize', placeAfind, { passive: true });
+window.addEventListener('scroll', placeAfind, { passive: true });
+// ⌘F / Ctrl+F on the admin page searches its settings. Pressed again in the box, it's the browser's own find.
+document.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'f') return;
+  if ($('#view-admin').hidden || document.activeElement === $('#afind-q')) return;
+  e.preventDefault();
+  openAfind();
+});
+
 /* ---------- routing & refresh ---------- */
 
 async function route() {

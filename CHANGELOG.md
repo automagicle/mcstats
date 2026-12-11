@@ -40,6 +40,8 @@ and the mod in game say what to download, as before mod 2.14.0.
   French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Russian, Spanish,
   Turkish, Ukrainian or Vietnamese, or each visitor's own (their browser's, else English). The Activity, player,
   chat log and combat pages, the top bar, dates and numbers change; the admin pages stay in English.
+- Admin: a search box at the top of the menu finds any setting by name (⌘F / Ctrl+F), with where it is, like
+  Layout & UI › Look, and takes you straight to it.
 
 ### Discord bot
 
