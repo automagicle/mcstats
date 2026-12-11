@@ -54,6 +54,7 @@ public/site-analytics.*  the operators' analytics page (the .js is served only t
 public/extensions/<id>/     extensions: extension.js/.css for the page, optional server.js bundled into the Worker
 public/downloads/       released mod jars (counted by the Worker, so not in run_worker_first's exclusions)
 
+brand/                  logo images for outside services (the 120×120 Google sign-in logo); not served
 directory-migrations/   D1 DIRECTORY migrations (servers, accounts, sessions, site analytics, site_settings)
 migrations/             the OLD single-server D1 database's migrations. Frozen: nothing reads it at runtime
 mod/                    the Fabric mod (mod/versions/<mc>/), Paper plugin (mod/paper/<mc>/) and Forge mod
