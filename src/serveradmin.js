@@ -13,18 +13,22 @@
 //                            and { slug, public, password + confirm }           owners
 //                            and { indexable: bool }                            owners: let search engines index a
 //                                                                               public server's pages (src/seo.js)
+//                            and { mod_auto_update: bool }                      owners: let the mod download new
+//                                                                               versions and put them in place of
+//                                                                               itself (mod 2.14.0, src/link.js); off
+//                                                                               unless switched on
 //                            and { extension_options: { extension: { key: value } } }  admins: the settings of the extensions it
 //                                                                               has (src/extensions.js)
 //                            and { team_source: '' | 'groups' | 'guilds' }      admins: where its teams come from
 //                                                                               (src/teamsync.js)
 //                            and { tz_viewer: bool, tz_pick: bool }             admins: times in each viewer's own
 //                                                                               zone, and whether viewers may pick one
+//                            and { lang: '' | 'auto' | code }                    admins: the language its pages are in
+//                                                                               (src/lang.js)
 //                            and { data_note: bool }                            admins: whether a leaderboard range
 //                                                                               reaching back before the data says where
 //                                                                               the data starts (on unless switched off)
 //                            and { extensions: [ids] }                              owners (src/extensions.js: an extension
-//                            and { lang: '' | 'auto' | code }                    admins: the language its pages are in
-//                                                                               (src/lang.js)
 //                                                                               marked superOnly only the site's
 //                                                                               operators switch)
 //
@@ -44,11 +48,11 @@ import {
 import { limit, tooMany } from './limiter.js';
 import { EXTENSIONS, extensionList, extensionOptions, canSwitchExtension, cleanOption } from './extensions.js';
 import { lookOf } from './look.js';
+import { cleanLang, LANGS } from './lang.js';
 import { MOD } from './modinfo.gen.js';
 import { BANNER_BGS, iconFromDataUrl, layoutOf } from './layout.js';
 import { cleanCommandsOff, commandsOf } from './commands.js';
-import { tellCommands } from './link.js';
-import { cleanLang, LANGS } from './lang.js';
+import { tellCommands, tellSelfUpdate } from './link.js';
 import { cleanTeamUse, syncTeams, TEAM_SOURCES, teamSourcesSeen, teamUseOf } from './teamsync.js';
 
 // Why the address can't be changed, or null. The old shared mod token finds the first server by its address
@@ -78,13 +82,13 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     // whether every viewer sees times in their own browser's zone instead, and whether they may pick one in the footer
     tz_viewer: t.settings.TZ_VIEWER !== '0',
     tz_pick: t.settings.TZ_PICK !== '0',
+    // the language its pages are in: '' English, 'auto' each viewer's own, or a code (src/lang.js), and the choices
+    lang: t.settings.LANG || '',
+    langs: Object.entries(LANGS).filter(([code]) => code !== 'en'),
     accent: look.accent,
     tab_style: look.tabs,
     // the description and icon on its Activity page, and how its pages are laid out (src/layout.js)
     about: t.settings.ABOUT || '',
-    // the language its pages are in: '' English, 'auto' each viewer's own, or a code (src/lang.js), and the choices
-    lang: t.settings.LANG || '',
-    langs: Object.entries(LANGS).filter(([code]) => code !== 'en'),
     icon: t.settings.ICON_AT ? `/api/icon?v=${t.settings.ICON_AT}` : null,
     // whether the owner shows that header: '1', '0', or '' for as it comes (shown once there's an icon)
     banner: t.settings.BANNER || '',
@@ -95,6 +99,8 @@ function state(t, row, perms, seen = { groups: false, guilds: false, classes: fa
     data_note: t.settings.DATA_NOTE !== '0',
     // which /mcstats commands are switched off, and whether the Activity page's commands box starts closed
     commands: commandsOf(t.settings),
+    // whether the mod may update itself (off unless its owners switched it on)
+    mod_auto_update: t.settings.MOD_AUTO_UPDATE === '1',
     extensions: extensionList(t.settings),
     // the settings of the extensions it has, for its admins (Admin → Extensions): [{ extension, key, name, about, section?, type?,
     // choices?, max?, placeholder?, list?, under?, page?, link?, value }] (value: true|false, a choice, or text)
@@ -156,16 +162,16 @@ export async function handleServerAdmin(t, request, url, who) {
     if (!tz) return bad('Pick a time zone by place, like Europe/London.', 'tz');
     if (tz !== (t.settings.TZ_NAME || 'UTC')) patch.TZ_NAME = tz;
   }
+  if (has('lang')) {
+    const lang = cleanLang(b.lang);
+    if (lang == null) return bad('Pick a language from the list.', 'lang');
+    if (lang !== (t.settings.LANG || '')) patch.LANG = lang;
+  }
   if (has('accent')) patch.ACCENT = String(b.accent);
   if (has('tab_style')) patch.TAB_STYLE = String(b.tab_style);
   if (has('team_source')) {
     if (!TEAM_SOURCES.includes(b.team_source)) return bad('Teams come from the roster, LuckPerms groups, MMOCore guilds or MMOCore classes.', 'team_source');
     if (b.team_source !== (t.settings.TEAM_SOURCE || '')) patch.TEAM_SOURCE = b.team_source;
-  }
-  if (has('lang')) {
-    const lang = cleanLang(b.lang);
-    if (lang == null) return bad('Pick a language from the list.', 'lang');
-    if (lang !== (t.settings.LANG || '')) patch.LANG = lang;
   }
   if (has('team_use')) {
     const use = cleanTeamUse(b.team_use);
@@ -192,6 +198,12 @@ export async function handleServerAdmin(t, request, url, who) {
     if (commandsOff !== (cleanCommandsOff(t.settings.COMMANDS_OFF) || '')) patch.COMMANDS_OFF = commandsOff;
     else commandsOff = undefined;
   }
+  let selfUpdate;
+  if (has('mod_auto_update')) {
+    selfUpdate = b.mod_auto_update === true || b.mod_auto_update === '1';
+    if (selfUpdate !== (t.settings.MOD_AUTO_UPDATE === '1')) patch.MOD_AUTO_UPDATE = selfUpdate ? '1' : '';
+    else selfUpdate = undefined;
+  }
   if (has('commands_fold')) patch.COMMANDS_FOLD = b.commands_fold === false || b.commands_fold === '0' ? '0' : '';
   let icon;
   if (has('icon')) {
@@ -205,6 +217,8 @@ export async function handleServerAdmin(t, request, url, who) {
 
   const ownerOnly = ['slug', 'public', 'password', 'banner', 'indexable'].filter((k) => has(k) && b[k] !== '');
   if (ownerOnly.length && !owner) return json({ error: 'Only the server’s owners and admins can change its address, password, who can see it, whether search engines may index it, or whether the header shows.' }, 403);
+  // it puts new code on their Minecraft server, so it's for the same people
+  if (has('mod_auto_update') && !owner) return json({ error: 'Only the server’s owners and admins can choose whether the mod updates itself.' }, 403);
 
   const password = typeof b.password === 'string' ? b.password : '';
   if (password) {
@@ -269,6 +283,12 @@ export async function handleServerAdmin(t, request, url, who) {
     told = await tellCommands(env, commandsOff.split(',').filter(Boolean));
     console.log(`server: ${who.email} set the /mcstats commands switched off on ${row.slug} to [${commandsOff}]${told ? '' : ' (the mod isn’t connected)'}`);
   }
+  // a connected mod hears at once: offered the newer jar, or no longer
+  let selfTold;
+  if (selfUpdate !== undefined) {
+    selfTold = await tellSelfUpdate(env, selfUpdate);
+    console.log(`server: ${who.email} ${selfUpdate ? 'let the mod update itself on' : 'stopped the mod updating itself on'} ${row.slug}${selfTold ? '' : ' (the mod isn’t connected)'}`);
+  }
   if (icon !== undefined) await t.setIcon(icon);
   if (has('join_link')) {
     await t.setJoinLink(b.join_link === 'new');
@@ -315,5 +335,5 @@ export async function handleServerAdmin(t, request, url, who) {
   for (const c of cookies) headers.append('Set-Cookie', c);
   // teams from groups or guilds: in step with them at once
   if ('TEAM_SOURCE' in patch && patch.TEAM_SOURCE) await syncTeams(t.serverEnv()).catch((err) => console.error('teams:', err.message));
-  return new Response(JSON.stringify({ ...state(t, row, perms, await teamSourcesSeen(env.DB)), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }) }), { headers });
+  return new Response(JSON.stringify({ ...state(t, row, perms, await teamSourcesSeen(env.DB)), ...(slug && { moved: serverPath(row.slug) }), ...(told !== undefined && { commands_told: told }), ...(selfTold !== undefined && { mod_told: selfTold }) }), { headers });
 }

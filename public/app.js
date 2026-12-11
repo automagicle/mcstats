@@ -9472,6 +9472,34 @@ async function commandsSave(body, fk, done, game = false) {
   }
 }
 
+// Admin → Mod: whether the mod may update itself was switched. Saved at once (POST /api/admin/server, owners and
+// admins only); a connected mod is offered the newer jar, or no longer, straight away. The page is read again, since
+// how the update card reads follows it.
+async function modAutoSave(on) {
+  if (admin.autoBusy || !admin.data) return;
+  admin.autoBusy = true;
+  try {
+    const res = await fetch('/api/admin/server', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ mod_auto_update: on }),
+    });
+    const r = await res.json().catch(() => null);
+    if (!res.ok || typeof r?.mod_auto_update !== 'boolean') throw new Error(r?.error || `The server answered ${res.status}.`);
+    admin.data = await api('/api/admin');
+    admin.loadedAt = Date.now();
+    const pending = !!admin.data.mod_update;
+    toast(on ? `The mod updates itself from now on${pending ? (r.mod_told ? ', starting now' : ' · the mod isn’t connected, so once it is') : ''}`
+      : 'The mod no longer updates itself', { ms: on && pending ? 5000 : 3000 });
+  } catch (err) {
+    toast(`Not saved: ${err.message}`, { error: true, ms: 5000 });
+  } finally {
+    admin.autoBusy = false;
+    if (admin.tab === 'mod') renderAdmin();
+    document.querySelector('#admin [data-fk="mod:auto"]')?.focus({ preventScroll: true });
+  }
+}
+
 // What there is to take teams from, for Admin → Teams (loaded once from Admin → Server's answer).
 const teamSources = { data: null, load: null };
 const TEAM_SOURCE_NAMES = { groups: 'LuckPerms groups', guilds: 'MMOCore guilds', classes: 'MMOCore classes' };
@@ -10236,6 +10264,22 @@ function renderAdmin() {
         el('a', { href: `/new?server=${encodeURIComponent(MCS.slug)}&step=4`, text: 'Make a new key in setup' }), ' (the old one stops working at once).') : null);
   };
 
+  // whether the mod may update itself (mod 2.14.0): off unless the server's owners switch it on, since it puts new
+  // code on their Minecraft server (src/link.js offers the jar only then). The config file can still refuse it.
+  const autoCard = () => {
+    const owner = !!site.super;
+    const box = el('input', { type: 'checkbox', 'data-fk': 'mod:auto', disabled: !owner || admin.autoBusy ? '' : null });
+    box.checked = !!d.mod_auto_update;
+    box.addEventListener('change', () => modAutoSave(box.checked));
+    const runs = d.link?.last_version;
+    return card('Updates', 'whether the mod updates itself · saved as you click',
+      field('New versions', el('label', { class: 'adm-check adm-check-lg' }, box, el('span', { text: 'Let the mod update itself' })),
+        'Off by default. When it’s on and a new version is out, the mod downloads the jar for this server’s software and Minecraft version from mcstats.live, checks it, and puts it in place of the old one. Most updates start at once, without a restart; the rest start with the next one. When it’s off, operators are told in game and this page says what to download.'),
+      el('p', { class: 'adm-note muted' }, `Needs mod ${MOD_AUTO_FROM.join('.')} or newer${runs && !modUpdatesItself(runs) ? ` (the server runs ${runs}, so update it by hand once more)` : ''}. The server can still refuse it with `,
+        el('code', { text: 'auto_update=false' }), ' in mcstats-chat.properties.'),
+      owner ? null : el('p', { class: 'adm-note', text: 'Only the server’s owners and admins can change this.' }));
+  };
+
   // the mod's /mcstats commands, each with a switch: one that's off is gone in game for everyone (src/commands.js).
   // And whether the In-game commands box on the Activity page starts closed. Both are saved as they're clicked.
   const commandsCard = () => {
@@ -10311,8 +10355,10 @@ function renderAdmin() {
     if (a?.state === 'downloading') return by([`The server is downloading mcstats ${mu.latest} to update itself; once it’s in place it starts with the next restart. To do it by hand instead:`]);
     if (a?.state === 'failed') return by([`The server couldn’t update itself${a.error ? `: ${a.error}` : ''}. It tries again later. To update it by hand:`]);
     if (a?.state === 'manual') return by([`The server can’t update itself${a.error ? ` (${a.error})` : ''}. To update it:`]);
-    if (a?.state === 'off') return by(['Updating itself is off on this server (', el('code', { text: 'auto_update=false' }), ' in mcstats-chat.properties). To update it:']);
-    return [byHand(mu), ...(modUpdatesItself(mu.current) ? [] : [el('p', { class: 'adm-note muted', text: `From ${MOD_AUTO_FROM.join('.')} on, the mod downloads new versions itself and starts them, most of them without a restart, so this is the last time it needs doing by hand.` })])];
+    if (a?.state === 'off') return by(['Updating itself is switched on here, but the server’s config refuses it (', el('code', { text: 'auto_update=false' }), ' in mcstats-chat.properties). To update it:']);
+    if (!modUpdatesItself(mu.current)) return [byHand(mu), el('p', { class: 'adm-note muted', text: `From ${MOD_AUTO_FROM.join('.')} on, the mod can download new versions and start them itself, most of them without a restart, if you switch that on under Updates below.` })];
+    if (!d.mod_auto_update) return [byHand(mu), el('p', { class: 'adm-note muted', text: 'Or let the mod do it: switch on Updates below, and it downloads this version and the ones after it by itself.' })];
+    return byHand(mu);
   };
   const byHand = (mu) => {
     const ed = MOD_EDS[mu.edition];
@@ -10374,7 +10420,7 @@ function renderAdmin() {
     players: playersView,
     teams: () => [sourceCard(), useCard(), teamsCard(), rosterCard()],
     moderation: () => [rulesCard(), deletedCard(), uncountedCard()],
-    mod: () => [updateCard(), downloadCard(), commandsCard(), liveviewCard()],
+    mod: () => [updateCard(), autoCard(), downloadCard(), commandsCard(), liveviewCard()],
     data: () => [linkCard(), gapsCard()],
   };
   const root = $('#admin');

@@ -113,16 +113,19 @@ saw it (even with `system_messages=false`, from 2.9.2); the one after joining do
 
 ## Updating itself (2.14.0, without a restart from 2.15.0)
 
-When a newer mcstats is out, the mod downloads it, puts it in place of its own jar and, from 2.15.0, starts it at once
-while the server runs. Players stay on; the website's connection and any Liveview viewers reconnect. An update that
+When a newer mcstats is out, and the server's owners have switched it on in the dashboard (Admin → Mod and commands →
+Updates; it's off unless they do), the mod downloads it, puts it in place of its own jar and, from 2.15.0, starts it
+at once while the server runs. Players stay on; the website's connection and any Liveview viewers reconnect. An update that
 can't start that way waits for the next restart, which the mod can do itself once nobody's on.
 
 **Downloading** (2.14.0):
 
 1. Each time the web chat connection opens, a dashboard with a newer release sends `{"type":"update", …}` (2.1.0, the
    in-game notice). From the 2.14.0 dashboard it also has `auto: { version, jar, sha256, size }`: the jar for exactly
-   this edition (Fabric, Paper or Forge) and this Minecraft version, by the User-Agent. When no jar of the newest
-   version is built for that Minecraft version, there's no `auto`, and the notice asks for the update by hand as before.
+   this edition (Fabric, Paper or Forge) and this Minecraft version, by the User-Agent. There's no `auto` when the
+   server hasn't switched updating itself on (it's opt-in), or when no jar of the newest version is built for that
+   Minecraft version; the notice then asks for the update by hand as before. Switching it on or off on the dashboard
+   sends the message again, with or without `auto`, to a mod that's connected.
 2. The mod (`AutoUpdater`) downloads `/downloads/<jar>` from the host it uploads to, without following redirects, into
    `.mcstats-update-<version>.part` beside its jar, and checks the size and SHA-256.
 3. It renames its own jar to `<name>.jar.old`, then moves the download in as `<name of the new jar>.jar`. The old one

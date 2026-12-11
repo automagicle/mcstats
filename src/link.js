@@ -21,6 +21,10 @@
 // whenever Liveview is on, even with web_chat=false; it then says X-MCS-Web-Chat: off when it connects, and
 // chat (messages, whispers to players in game) is refused with reason 'off' while Liveview works as usual.
 //
+// The mod is told here when a newer version is out ({ type: 'update' }, src/modupdate.js), and, only on a server whose
+// owners switched it on (Admin → Mod, MOD_AUTO_UPDATE), the jar it may put in place of itself (mod 2.14.0): updating
+// itself is opt-in. Switching it either way re-sends that message to a connected mod at once.
+//
 // The mod is also told here which /mcstats commands the server's admins switched off (src/commands.js, mod
 // 2.4.0): in the hello each time it connects (commands_off), and with { type: 'commands', off } when that changes.
 //
@@ -111,6 +115,20 @@ export async function tellCommands(env, off) {
   }
 }
 
+// Whether the mod may update itself changed (Admin → Mod): send a connected mod the update message again, with or
+// without the jar to put in place of itself. It hears it again each time it connects, so nothing is lost when it
+// isn't connected. Switched off, a download already under way still finishes. Returns whether it was told.
+export async function tellSelfUpdate(env, on) {
+  if (!env.LINK) return false;
+  try {
+    const res = await link(env).fetch('https://link/self-update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !!on }) });
+    return !!(await res.json()).told;
+  } catch (err) {
+    console.error('link self-update:', err.message);
+    return false;
+  }
+}
+
 // A message from Discord (/say, src/discord/commands.js), sent on into game chat the way the dashboard's are:
 // { name, guest, key (who to rate-limit), text } -> { status, body } as ServerLink answered.
 export async function sendFromDiscord(env, { name, guest = false, key, text }) {
@@ -137,7 +155,9 @@ export async function connectLink(request, env) {
   const page = slug ? `${uploadOrigin(env, new URL(request.url))}/${encodeURIComponent(slug)}/` : '';
   // and the /mcstats commands this server's admins switched off (mod 2.4.0; src/commands.js)
   const off = commandsOff(env).join(',');
-  return link(env).fetch(new Request(`https://link/connect?page=${encodeURIComponent(page)}&off=${encodeURIComponent(off)}`, request));
+  // and whether its owners let the mod update itself (Admin → Mod; off unless switched on)
+  const auto = env.MOD_AUTO_UPDATE === '1' ? '&auto=1' : '';
+  return link(env).fetch(new Request(`https://link/connect?page=${encodeURIComponent(page)}&off=${encodeURIComponent(off)}${auto}`, request));
 }
 
 const ADMIN = '@admin'; // roster_email's stand-in IGN for an admin (scripts/roster-sql.mjs)
@@ -429,21 +449,31 @@ export class ServerLink extends DurableObject {
       // commands_off: the /mcstats commands this server's admins switched off (mod 2.4.0 takes them away; older ones ignore it)
       const off = (cleanCommandsOff(reqUrl.searchParams.get('off') || '') || '').split(',').filter(Boolean);
       server.send(JSON.stringify({ type: 'hello', max: MAX_WEB_CHAT, ...(page && { page }), commands_off: off }));
-      // a newer mod than this one is out (src/modupdate.js): 2.1.0 and newer tell operators in game; older ones ignore it
-      const update = ua ? modUpdateMessage(ua[1], 8, mc ? mc[1] : null, edition) : null;
-      if (update) server.send(JSON.stringify(update));
+      // a newer mod than this one is out (src/modupdate.js): 2.1.0 and newer tell operators in game; older ones ignore it.
+      // The jar to update itself with comes only when the server's owners switched that on (auto=1).
+      await this.offerUpdate(server, reqUrl.searchParams.get('auto') === '1');
       // For the dashboard's grace period (src/admin.js updatingItself): the version that opened this connection, which
-      // an update can come over, and when it was first offered a jar it can put in place of itself.
+      // an update can come over.
       if (ua) this.ctx.waitUntil(this.ctx.storage.put('linked_version', ua[1]));
-      if (update?.auto) {
-        const was = await this.ctx.storage.get('update_offered');
-        if (was?.version !== update.latest || was?.from !== ua[1]) await this.ctx.storage.put('update_offered', { version: update.latest, from: ua[1], at: Date.now() });
-      }
       await this.releaseSeen();
       server.send(JSON.stringify({ type: 'web', names: await this.webList() }));
       // pages' message boxes: up only if messages can reach the game (a connection for Liveview only can't take them)
       this.ctx.waitUntil(tellPresence(this.env, '/link', { up: chat }));
       return new Response(null, { status: 101, webSocket: client });
+    }
+
+    // whether the mod may update itself changed (Admin → Mod, tellSelfUpdate): { on }
+    if (path === '/self-update' && request.method === 'POST') {
+      const { on } = await request.json();
+      // what the mod said before is from before this switch (a jar already in place still is, so that stays); it says
+      // again when it's offered the jar
+      const said = await this.ctx.storage.get('auto_update');
+      if (on && said && said.state !== 'staged' && said.state !== 'live') await this.ctx.storage.delete('auto_update');
+      const ws = this.socket();
+      let told = false;
+      if (ws) try { await this.offerUpdate(ws, !!on); told = true; } catch {}
+      else if (!on) await this.ctx.storage.delete('update_offered');
+      return json({ ok: true, told });
     }
 
     // the /mcstats commands switched off changed (src/commands.js): { off: [ids] }
@@ -729,6 +759,20 @@ export class ServerLink extends DurableObject {
         answer("the dashboard couldn't keep it");
       }
     }
+  }
+
+  // Tells the mod on `ws` about a newer version, if there is one (src/modupdate.js), by what it said it runs when it
+  // connected. selfUpdate: with the jar to put in place of itself (only when the server's owners switched that on).
+  // When it is, the time it was first offered that jar is kept for the dashboard's grace period (src/admin.js
+  // updatingItself); it's forgotten when that's switched off, so switching it on again starts the grace afresh.
+  async offerUpdate(ws, selfUpdate) {
+    const a = ws.deserializeAttachment() || {};
+    const update = a.version ? modUpdateMessage(a.version, 8, a.minecraft, a.edition, selfUpdate) : null;
+    if (update) ws.send(JSON.stringify(update));
+    if (update?.auto) {
+      const was = await this.ctx.storage.get('update_offered');
+      if (was?.version !== update.latest || was?.from !== a.version) await this.ctx.storage.put('update_offered', { version: update.latest, from: a.version, at: Date.now() });
+    } else if (!selfUpdate) await this.ctx.storage.delete('update_offered');
   }
 
   // When this object first knew of the newest mod release, { version, at }: after the deploy that brought it, at the

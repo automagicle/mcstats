@@ -465,7 +465,8 @@ export function modUpdateNotice(srv, u) {
       `${u.urgent ? '⚠️' : '⬆️'} ${head}The server runs mcstats ${u.current}; ${u.latest} is out${u.behind > 1 ? ` (${u.behind} releases newer)` : ''}`
         + `${u.urgent ? ' and fixes something serious, so update it soon.' : '.'}${why} ${how}`,
       ...(u.urgent && u.urgent_why?.length ? [`Why it’s urgent: ${esc(clip(u.urgent_why.join(' · '), 300))}`] : []),
-      ...(!a && compareVersions(u.current, '2.14.0') < 0 ? ['From 2.14.0 on, the mod downloads new versions itself and starts them, most of them without a restart, so this is the last time it needs doing by hand.'] : []),
+      ...(!a && compareVersions(u.current, '2.14.0') < 0 ? ['From 2.14.0 on, the mod can download new versions and start them itself, most of them without a restart, once it’s switched on under Admin → Mod on the dashboard.']
+        : !a && !u.self_update ? ['Or let the mod do it: switch on Updates under Admin → Mod on the dashboard.'] : []),
     ],
   };
 }

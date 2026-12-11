@@ -236,7 +236,7 @@ describe('commands', () => {
     const status = await answer(await sub(g, 'status'));
     expect(status.data.flags).toBe(64);
     expect(text(status)).toContain(`The server runs mcstats 2.0.0; ${MOD.version} is out`);
-    expect(text(status)).toContain('last time it needs doing by hand');
+    expect(text(status)).toContain('once it’s switched on under Admin → Mod');
     const buttons = status.data.components.flatMap((r) => r.components);
     const site = new URL(buttons.find((b) => b.label === 'What changed').url);
     expect(`${site.pathname}${site.hash}`).toBe(`/${s.slug}#/admin/mod`);

@@ -120,11 +120,13 @@ export function modUpdate(version, mod = MOD, minecraft = null, edition = 'fabri
 
 // The same, made small for the mod's web chat connection (it takes messages up to 8 KB): the headline of
 // each change, newest release first, at most `max` of them. auto: the jar the mod may download and put in place of
-// itself (autoJar), when there is one for it; mods from 2.14.0 do, unless auto_update=false in their config.
-export function modUpdateMessage(version, max = 8, minecraft = null, edition = 'fabric') {
+// itself (autoJar), when there is one for it and the server's owners switched that on (`selfUpdate`: Admin → Mod,
+// the MOD_AUTO_UPDATE setting, off unless switched on). Mods from 2.14.0 update themselves only when it's there, and
+// not even then with auto_update=false in their config; without it they ask for the update by hand.
+export function modUpdateMessage(version, max = 8, minecraft = null, edition = 'fabric', selfUpdate = false) {
   const u = modUpdate(version, MOD, minecraft, edition);
   if (!u) return null;
-  const auto = autoJar(minecraft, edition);
+  const auto = selfUpdate ? autoJar(minecraft, edition) : null;
   const changes = [];
   for (const r of u.releases) {
     for (const c of r.changes) {

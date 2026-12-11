@@ -380,6 +380,9 @@ export class Tenant extends DurableObject {
         const off = cleanCommandsOff(v);
         if (off == null) return { error: 'That isn’t a list of /mcstats commands.' };
         clean[k] = off;
+      } else if (k === 'MOD_AUTO_UPDATE') {
+        // '1': the mod is offered new versions to put in place of itself (src/link.js); '' (as it comes): it isn't
+        clean[k] = v === '1' ? '1' : '';
       } else if (k === 'COMMANDS_FOLD') {
         // the In-game commands box on the Activity page: '0' starts open, '' (as it comes) closed
         clean[k] = v === '0' ? '0' : '';
@@ -388,14 +391,14 @@ export class Tenant extends DurableObject {
         const tz = v ? cleanTz(v) : '';
         if (tz == null) return { error: 'That isn’t a time zone (e.g. Europe/London).' };
         clean[k] = tz;
-      } else if (k === 'TZ_VIEWER') {
-        // '0': every viewer sees times in TZ_NAME; '' (as it comes): in their own zone
-        clean[k] = v === '0' ? '0' : '';
       } else if (k === 'LANG') {
         // the language its pages are in (src/lang.js): '' English, 'auto' each viewer's own, or a language's code
         const lang = cleanLang(v);
         if (lang == null) return { error: `The language is one of ${Object.values(LANGS).join(', ')}, or each viewer’s own.` };
         clean[k] = lang;
+      } else if (k === 'TZ_VIEWER') {
+        // '0': every viewer sees times in TZ_NAME; '' (as it comes): in their own zone
+        clean[k] = v === '0' ? '0' : '';
       } else if (k === 'TZ_PICK') {
         // '0': viewers can't pick their own zone in the footer; '' (as it comes): they can
         clean[k] = v === '0' ? '0' : '';

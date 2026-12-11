@@ -26,6 +26,21 @@ Nothing yet.
 
 ## 2026-12-10
 
+**Breaking:** the mod no longer updates itself unless the server opts in. To keep it updating itself, an owner or
+admin switches on **Let the mod update itself** under Admin → Mod and commands → Updates. Until then the dashboard
+and the mod in game say what to download, as before mod 2.14.0.
+
+### Website
+
+- Updating the mod by itself is now opt-in, per server, under Admin → Mod and commands → Updates (owners and admins).
+  Off, the mod is told a new version is out but isn't handed the jar, and the dashboard and `/mcstats status` show
+  the download steps; switched on, a connected mod starts on the newest version straight away (needs mod 2.14.0).
+  `auto_update=false` in the mod's config still refuses it on the server's side.
+- A server's pages can be shown in another language: Admin → Server → Language. Arabic, Chinese (Simplified),
+  French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Russian, Spanish,
+  Turkish, Ukrainian or Vietnamese, or each visitor's own (their browser's, else English). The Activity, player,
+  chat log and combat pages, the top bar, dates and numbers change; the admin pages stay in English.
+
 ### Discord bot
 
 - `/mcstats status` says when the server's mod has an update, the way the dashboard does: whether the server is
@@ -35,13 +50,6 @@ Nothing yet.
 ## 2026-12-09 · mod 2.14.0, 2.15.0, 2.15.1
 
 ### Mod 2.15.1
-### Website
-
-- A server's pages can be shown in another language: Admin → Server → Language. Arabic, Chinese (Simplified),
-  French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Russian, Spanish,
-  Turkish, Ukrainian or Vietnamese, or each visitor's own (their browser's, else English). The Activity, player,
-  chat log and combat pages, the top bar, dates and numbers change; the admin pages stay in English.
-
 
 - `auto_restart=when_empty` now restarts Fabric and Forge servers too, which pause once they're empty and stopped
   the mod counting. [Details](mod/CHANGELOG.md#2151-2026-12-09)

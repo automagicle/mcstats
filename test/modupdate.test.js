@@ -1,7 +1,7 @@
 // Telling admins about a newer mod (src/modupdate.js), from mod/CHANGELOG.md (src/changelog.js).
 import { describe, expect, it } from 'vitest';
 import { autoJar, compareGame, compareVersions, editionFromAgent, gameLabel, inRange, modJar, modUpdate, modUpdateMessage } from '../src/modupdate.js';
-import { call, makeServer, newKey } from './helpers.js';
+import { call, idCookie, makeServer, newKey, viewerCookie } from './helpers.js';
 import { MOD } from '../src/modinfo.gen.js';
 import { parseChangelog } from '../src/changelog.js';
 import { updatingItself } from '../src/admin.js';
@@ -95,6 +95,12 @@ describe('mod update', () => {
   });
 });
 
+// Admin → Mod's switch: whether the mod may update itself (off unless switched on).
+const selfUpdate = async (server, on) => {
+  const res = await call(`/${server.slug}/api/admin/server`, { method: 'POST', cookie: server.cookie, body: { mod_auto_update: on } });
+  expect(res.status).toBe(200);
+};
+
 describe('the mod updating itself (mod 2.14.0)', () => {
   const sha = 'a'.repeat(64);
   const withHashes = { ...mod, hashes: Object.fromEntries(mod.downloads.map((d) => [d.file, { sha256: sha, size: 1234 }])) };
@@ -135,6 +141,7 @@ describe('the mod updating itself (mod 2.14.0)', () => {
   it('is offered to the mod, and what it says shows on the admin page', async () => {
     const s = await makeServer('auto-update');
     const key = await newKey(s);
+    await selfUpdate(s, true);
     const connect = async (version) => {
       const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': `mcstats-chat/${version} (Minecraft ${MOD.minecraft_built})` } });
       expect(res.status).toBe(101);
@@ -193,8 +200,10 @@ describe('the mod updating itself (mod 2.14.0)', () => {
       linked: true, linked_version: '2.15.0', minecraft: MOD.minecraft_built, edition: 'fabric', auto_update: null,
       update_offered: { version: MOD.version, at: now - 2 * min }, release_seen: { version: MOD.version, at: now - 3 * min }, closed_at: null,
     };
-    const env = { LAST_UPLOAD_AT: String(Math.floor(now / 1000) - 20) };
+    const env = { MOD_AUTO_UPDATE: '1', LAST_UPLOAD_AT: String(Math.floor(now / 1000) - 20) };
     expect(updatingItself(env, link, u, now)).toBe(true);
+    // never on a server that hasn't let the mod update itself: it isn't offered the jar
+    expect(updatingItself({ ...env, MOD_AUTO_UPDATE: '' }, link, u, now)).toBe(false);
     // 15 minutes after it was offered, it's asked for as before
     expect(updatingItself(env, link, u, now + 14 * min)).toBe(false);
     // downloading or starting it now still waits; off, manual, failed or a restart needed say so at once
@@ -211,13 +220,14 @@ describe('the mod updating itself (mod 2.14.0)', () => {
     // reconnecting: from when the connection closed; with the server off, until it starts and updates
     const down = { ...link, linked: false, update_offered: null, closed_at: now - min, release_seen: { version: MOD.version, at: now - 60 * min } };
     expect(updatingItself(env, down, u, now)).toBe(true);
-    expect(updatingItself({ LAST_UPLOAD_AT: String(Math.floor(now / 1000) + 880) }, down, u, now + 15 * min)).toBe(false);
-    expect(updatingItself({ LAST_UPLOAD_AT: String(Math.floor(now / 1000) - 3600) }, down, u, now + 15 * min)).toBe(true);
+    expect(updatingItself({ MOD_AUTO_UPDATE: '1', LAST_UPLOAD_AT: String(Math.floor(now / 1000) + 880) }, down, u, now + 15 * min)).toBe(false);
+    expect(updatingItself({ MOD_AUTO_UPDATE: '1', LAST_UPLOAD_AT: String(Math.floor(now / 1000) - 3600) }, down, u, now + 15 * min)).toBe(true);
   });
 
   it('shows no update banner while a connected 2.15.0 mod updates itself', async () => {
     const s = await makeServer('auto-update-soon');
     const key = await newKey(s);
+    await selfUpdate(s, true);
     const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': `mcstats-chat/2.15.0 (Minecraft ${MOD.minecraft_built})` } });
     expect(res.status).toBe(101);
     const sock = res.webSocket;
@@ -239,10 +249,68 @@ describe('the mod updating itself (mod 2.14.0)', () => {
   });
 
   it('isn\'t offered when the game version has no jar of its own', async () => {
-    const m = modUpdateMessage('0.0.1', 3, '1.19.2', 'fabric');
+    const m = modUpdateMessage('0.0.1', 3, '1.19.2', 'fabric', true);
     expect(m.jar).toBeTruthy(); // the notice still links one to try
     expect(m.auto).toBeUndefined();
-    expect(modUpdateMessage('0.0.1', 3, null, 'paper').auto).toBeUndefined();
+    expect(modUpdateMessage('0.0.1', 3, null, 'paper', true).auto).toBeUndefined();
+  });
+
+  it('isn\'t offered unless the server let the mod update itself', () => {
+    expect(modUpdateMessage('0.0.1', 3, MOD.minecraft_built, 'fabric', true).auto).toBeTruthy();
+    expect(modUpdateMessage('0.0.1', 3, MOD.minecraft_built, 'fabric').auto).toBeUndefined();
+  });
+
+  // Opt-in: a server's owners switch it on in Admin → Mod; until then the mod is told about the update but not
+  // handed a jar, and a connected mod hears either way at once.
+  it('is off until an owner or admin switches it on, and a connected mod hears at once', async () => {
+    const s = await makeServer('auto-update-optin');
+    const key = await newKey(s);
+    const settings = (cookie, body) => call(`/${s.slug}/api/admin/server`, { method: body ? 'POST' : 'GET', cookie, body });
+    expect(await (await settings(s.cookie)).json()).toMatchObject({ mod_auto_update: false });
+
+    const res = await call('/api/ingest/link', { headers: { Upgrade: 'websocket', Authorization: `Bearer ${key}`, 'User-Agent': `mcstats-chat/2.15.0 (Minecraft ${MOD.minecraft_built})` } });
+    expect(res.status).toBe(101);
+    const sock = res.webSocket;
+    const got = [];
+    sock.addEventListener('message', (e) => { try { got.push(JSON.parse(e.data)); } catch { /* pong */ } });
+    sock.accept();
+    const updates = () => got.filter((m) => m.type === 'update');
+    const until = async (test) => { for (let i = 0; i < 50 && !test(); i++) await new Promise((r) => setTimeout(r, 10)); };
+    await until(() => got.some((m) => m.type === 'web'));
+    expect(updates()).toHaveLength(1);
+    expect(updates()[0].auto).toBeUndefined();
+    // the page asks for it by hand, with no grace period
+    const page = async () => (await (await call(`/${s.slug}/api/admin?season=1`, { cookie: s.cookie })).json());
+    expect(await page()).toMatchObject({ mod_auto_update: false, mod_update: { auto: null } });
+    // something the mod said from before it was switched off is no reason not to ask
+    sock.send(JSON.stringify({ type: 'update_state', state: 'failed', version: MOD.version, error: 'the download timed out' }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await page()).mod_update.auto).toBe(null);
+
+    // not for members, viewers or strangers
+    const member = idCookie(s, 'optin-member@example.org');
+    expect((await call(`/api/site/servers/${s.slug}/invite`, { method: 'POST', cookie: s.cookie, body: { email: 'optin-member@example.org', role: 'member' } })).status).toBe(200);
+    expect((await settings(await member, { mod_auto_update: true })).status).toBe(403);
+    expect((await settings(await viewerCookie(s), { mod_auto_update: true })).status).toBe(403);
+    expect((await settings(null, { mod_auto_update: true })).status).toBe(401);
+    expect(updates()).toHaveLength(1);
+
+    // an admin switches it on: the connected mod is offered the jar now, and the page leaves it to it
+    const admin = idCookie(s, 'optin-admin@example.org');
+    expect((await call(`/api/site/servers/${s.slug}/invite`, { method: 'POST', cookie: s.cookie, body: { email: 'optin-admin@example.org', role: 'admin' } })).status).toBe(200);
+    const on = await settings(await admin, { mod_auto_update: true });
+    expect(on.status).toBe(200);
+    expect(await on.json()).toMatchObject({ mod_auto_update: true, mod_told: true });
+    await until(() => updates().length === 2);
+    expect(updates()[1].auto).toMatchObject({ version: MOD.version, jar: expect.stringMatching(/^\/downloads\//) });
+    expect(await page()).toMatchObject({ mod_auto_update: true, mod_update: { auto: { state: 'soon', version: MOD.version } } });
+
+    // and off again: told the update without the jar, and asked for by hand at once
+    expect(await (await settings(s.cookie, { mod_auto_update: false })).json()).toMatchObject({ mod_auto_update: false, mod_told: true });
+    await until(() => updates().length === 3);
+    expect(updates()[2].auto).toBeUndefined();
+    expect((await page()).mod_update.auto).toBe(null);
+    sock.close();
   });
 });
 

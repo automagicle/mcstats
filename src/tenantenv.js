@@ -11,6 +11,7 @@
 //   LANG                    the language its pages are in: '' English, 'auto' each viewer's own, or a code (src/lang.js)
 //   COMMANDS_OFF, COMMANDS_FOLD  which /mcstats commands are switched off, and whether the Activity page's
 //                           commands box starts closed (src/commands.js)
+//   MOD_AUTO_UPDATE         '1' when its owners let the mod update itself (src/link.js offers it the jar); off otherwise
 //   EXTENSIONS, EXTENSION_OPTS      which extensions it has switched on, and their options (src/extensions.js)
 //   TEAM_SOURCE             where its teams come from: '' the roster, 'groups' LuckPerms groups, 'guilds' MMOCore
 //                           guilds, 'classes' MMOCore classes (src/teamsync.js)
@@ -31,7 +32,7 @@
 //   TENANT                  { id, slug, name }
 import { remoteDb } from './sql.js';
 
-export const SETTING_RE = /^(MC_SERVER|TZ_NAME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|COMMANDS_OFF|COMMANDS_FOLD|DATA_NOTE|TEAM_SOURCE|TEAM_USE|SEASON\d{1,2}_(START|OPENS))$/;
+export const SETTING_RE = /^(MC_SERVER|TZ_NAME|TZ_VIEWER|TZ_PICK|LANG|CURRENT_SEASON|CHAT_RESETS|PUBLIC|INDEXABLE|ACCENT|TAB_STYLE|LAYOUT|ABOUT|BANNER|BANNER_BG|EXTENSIONS|EXTENSION_OPTS|COMMANDS_OFF|COMMANDS_FOLD|MOD_AUTO_UPDATE|DATA_NOTE|TEAM_SOURCE|TEAM_USE|SEASON\d{1,2}_(START|OPENS))$/;
 
 // The site-wide values every server shares.
 const SHARED = ['ASSETS', 'MC_VERSION', 'SUPER_ADMIN_EMAIL', 'SESSION_SECRET', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_DEV_LOG', 'LIMITER', 'DEV_NO_AUTH', 'DEV_EMAIL'];

@@ -91,13 +91,14 @@ export function autoState(link, u) {
 // reconnecting (it waits 5 seconds at first, two minutes at most), the download (seconds; it gives up after five
 // minutes), the new version taking over and reconnecting, and its next upload, 20 seconds later at most, saying the
 // new version. Past that, or as soon as the mod says it can't (off, manual, failed) or needs a restart (staged), the
-// update is shown as before. Never for a mod that doesn't open that connection (web_chat=false with Liveview off), or
+// update is shown as before. Never on a server whose owners haven't let the mod update itself (Admin → Mod,
+// MOD_AUTO_UPDATE: it isn't offered the jar), nor for a mod that doesn't open that connection (web_chat=false with Liveview off), or
 // one with no jar built for its Minecraft version and software: those can't update themselves.
 const SELF_UPDATE_FROM = '2.15.0';
 const SELF_UPDATE_GRACE_MS = 15 * 60 * 1000;
 const SERVER_OFF_MS = 5 * 60 * 1000;
 export function updatingItself(env, link, u, now = Date.now()) {
-  if (!u || !link || compareVersions(u.current, SELF_UPDATE_FROM) < 0) return false;
+  if (!selfUpdateOn(env) || !u || !link || compareVersions(u.current, SELF_UPDATE_FROM) < 0) return false;
   if (!autoJar(link.minecraft, link.edition)) return false;
   const a = autoState(link, u);
   if (a && a.state !== 'downloading' && a.state !== 'live') return false;
@@ -111,17 +112,25 @@ export function updatingItself(env, link, u, now = Date.now()) {
   if (!up || now - up > SERVER_OFF_MS) return true;
   return now - Math.max(offered, seen, link.closed_at || 0) < SELF_UPDATE_GRACE_MS;
 }
+// Whether the server's owners let the mod update itself (Admin → Mod, src/link.js offers it the jar only then).
+export const selfUpdateOn = (env) => env.MOD_AUTO_UPDATE === '1';
+
 // The update's auto field for the page: { state: 'soon', version } while the mod is left to update itself
-// (updatingItself), otherwise how its update of itself is going (autoState).
-const autoField = (env, link, u) => (updatingItself(env, link, u) ? { state: 'soon', version: u.latest } : autoState(link, u));
+// (updatingItself), otherwise how its update of itself is going (autoState). With updating itself switched off, only
+// what's already happened counts (a new jar in place, or starting), not a try from before it was switched off.
+const autoField = (env, link, u) => {
+  if (updatingItself(env, link, u)) return { state: 'soon', version: u.latest };
+  const a = autoState(link, u);
+  return selfUpdateOn(env) || a?.state === 'staged' || a?.state === 'live' ? a : null;
+};
 
 // The mod update admins are told about, as the dashboard has it (modUpdate with the edition the server needs, and
 // autoField), for the Discord bot's /mcstats status (src/discord/commands.js). Null when the mod is up to date or
-// its version isn't known. `link` is linkStatus(env).
+// its version isn't known. `link` is linkStatus(env). self_update: whether the server lets the mod update itself.
 export function modUpdateNotice(env, link) {
   const ed = modEdition(env, link);
   const u = modUpdate(link?.last_version, undefined, link?.minecraft, ed.edition);
-  return u && { ...u, from: ed.from, software: ed.software, auto: autoField(env, link, u) };
+  return u && { ...u, from: ed.from, software: ed.software, auto: autoField(env, link, u), self_update: selfUpdateOn(env) };
 }
 
 // GET /api/me: who's signed in and what they may do (the page shows or hides things by it).
@@ -195,6 +204,8 @@ export async function adminState(env, season) {
     })(),
     mod_edition: ed,
     mod_quiet: await modQuiet(env, link, ed),
+    // whether the server's owners let the mod update itself (Admin → Mod; off unless switched on)
+    mod_auto_update: selfUpdateOn(env),
     // every jar the site has, for the Mod and commands page's download picker
     // suggested: the newest jar of the server's edition (Fabric, Paper or Forge) for the Minecraft version its mod last said it runs on
     mod: { version: MOD.version, minecraft_built: MOD.minecraft_built, downloads: MOD.downloads, server_minecraft: link?.minecraft ?? null, server_edition: ed.edition, suggested: ed.edition ? modJar(link?.minecraft, null, MOD, ed.edition).file : null },

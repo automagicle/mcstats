@@ -721,8 +721,11 @@ runs ("Paper 1.21.4", kept by `src/poll.js softwareFrom`), else what the mod sai
 (on the page and in game) offer that edition's jar, with the other two a click away; when nothing says, the notice asks
 which software the server runs. A jar for the wrong software doesn't load at all, so when the ping finds the server up
 but nothing has come from the mod for 15 minutes (`modQuiet`), admins get a notice on every page saying so, with the jar
-for each software. From mod 2.14.0 the mod updates itself: the update message it's sent on connecting names the jar for
-exactly its Minecraft version and edition, with its SHA-256 (`autoJar` in `src/modupdate.js`, hashes from
+for each software. From mod 2.14.0 the mod can update itself, on a server whose owners or admins switched that on
+(**Admin → Mod and commands → Updates**, the `MOD_AUTO_UPDATE` setting; off unless switched on, since it puts new code on
+their server, and switching it either way re-sends the update message to a connected mod at once, `tellSelfUpdate` in
+`src/link.js`). Only then does the update message it's sent on connecting name the jar for exactly its Minecraft
+version and edition, with its SHA-256 (`autoJar` in `src/modupdate.js`, hashes from
 `scripts/mod-info.mjs`), the mod downloads it and puts it in place of its own jar to start at the next restart, and
 says how that went (`update_state`, kept by the link object), which the Admin page and the notice show instead of the
 download steps (mod/README.md → Updating itself). From mod 2.15.0 it starts the new version at once, without a
@@ -731,7 +734,8 @@ it do itself once nobody's on (the `note` and `restart` it reports say so). So a
 update at all at first (`updatingItself` in `src/admin.js`, the update's `auto.state` is then `soon`): for 15 minutes
 from when the link object offered it the jar, or first knew of the release, or the connection last closed, or for as
 long as the server is off, provided the version it runs has opened the web chat connection, a jar is built for its
-game and software, and it hasn't said it can't. Its downloads aren't counted. `/mod` is linked from the home
+game and software, and it hasn't said it can't. Switched off, the update is shown with the download steps, and
+only what's already happened (a jar in place, starting now) is reported from what the mod said. Its downloads aren't counted. `/mod` is linked from the home
 page (top bar, the closing section, the footer) and, on a server's page, from **Admin → Mod and commands** (for its admins)
 and a small "Server owners: get the mod" link in the footer. Players never need it, and nothing else points them at it.
 The Worker serves `/downloads/` itself so it can count jar downloads for the [site analytics](#site-analytics).
