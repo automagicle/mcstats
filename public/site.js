@@ -1447,6 +1447,7 @@
   const mineLabel = h('span');
   const mineLink = h('a', { class: 'top-link top-mine', href: '/servers', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-current': page === 'servers' ? 'page' : null }, mineLabel, chevron());
   const mineList = h('div', { class: 'top-drop', role: 'menu', 'aria-label': TL('Your servers') });
+  window.mcstatsUI?.holdScroll(mineList); // a long list scrolled to its end doesn't scroll the page on (public/ui.js)
   const mine = h('div', { class: 'top-menu top-acct', hidden: true }, mineLink, mineList);
   // (ahead of the light/dark switch, or of the group it's in with the language menu, on the landing page)
   (toggle?.closest('.top-prefs') ?? toggle)?.before(mine, acct);

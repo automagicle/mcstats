@@ -28,6 +28,7 @@ Nothing yet.
 
 ### Website
 
+- Scrolling to the end of a dropdown's list (the language menu, the gear menu, player search, Your servers) no longer scrolls the page behind it and closes the list.
 - Pick your own language: a language menu at the bottom of every server's pages, beside the time zone, and at the
   top right of mcstats.live. Your pick follows you to every server and wins over the server's own language; picking
   the server's default goes back to it. Admin → Server → Language is now what visitors see until they pick.

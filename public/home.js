@@ -1059,6 +1059,8 @@
   // puts it in the model's hand (app.js, openGearMenu).
   const gearMenu = h('div', { class: 'gear-menu', role: 'menu', hidden: true });
   document.body.append(gearMenu);
+  // scrolled to its end, it keeps the wheel to itself: the page scrolling on would close it (public/ui.js)
+  window.mcstatsUI?.holdScroll(gearMenu);
   function closeGearMenu() {
     if (gearMenu.hidden) return;
     gearMenu.hidden = true;

@@ -4203,6 +4203,10 @@ function renderModelNote(name, gear, mainhand) {
 // puts it in the model's hand.
 const gearMenu = el('div', { class: 'gear-menu', role: 'menu', hidden: '' });
 document.body.append(gearMenu);
+// scrolled to its end, it keeps the wheel to itself: the page scrolling on would close it (public/ui.js)
+window.mcstatsUI?.holdScroll(gearMenu);
+// and so does the find-a-player list in the top bar
+window.mcstatsUI?.holdScroll($('#pfind-list'));
 function closeGearMenu() {
   if (gearMenu.hidden) return;
   gearMenu.hidden = true;

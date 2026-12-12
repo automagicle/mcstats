@@ -111,6 +111,7 @@
     list.setAttribute('role', 'listbox');
     list.id = `mc-select-list-${Math.random().toString(36).slice(2, 8)}`;
     list.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus on the button
+    holdScroll(list);
     (document.fullscreenElement || document.body).append(list);
     open = { sel, btn, list, items: [], active: sel.selectedIndex };
     btn.setAttribute('aria-expanded', 'true');
@@ -229,6 +230,23 @@
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }
 
+  // A list (or any popup that scrolls) keeps the wheel and a finger to itself: scrolled to its end, it doesn't hand the
+  // rest on to the page behind it. Browsers' overscroll-behavior: contain doesn't always manage that (a trackpad's
+  // momentum, Safari), and the page scrolling would close the very list being read. Also mcstatsUI.holdScroll.
+  function holdScroll(el) {
+    const stuck = (dy) => (el.scrollHeight <= el.clientHeight + 1)
+      || (dy < 0 && el.scrollTop <= 0) || (dy > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1);
+    el.addEventListener('wheel', (e) => { if (!e.ctrlKey && e.deltaY && stuck(e.deltaY)) e.preventDefault(); }, { passive: false });
+    let y = null;
+    el.addEventListener('touchstart', (e) => { y = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (y == null || e.touches.length !== 1) return;
+      const dy = y - e.touches[0].clientY; // above 0: scrolling on down the list
+      y = e.touches[0].clientY;
+      if (dy && stuck(dy) && e.cancelable) e.preventDefault();
+    }, { passive: false });
+  }
+
   // Clicking elsewhere, scrolling the page or resizing it closes the list.
   document.addEventListener('mousedown', (e) => { if (open && !open.list.contains(e.target) && !open.btn.contains(e.target)) close(); }, true);
   window.addEventListener('scroll', (e) => { if (open && !open.list.contains(e.target)) close(); }, true);
@@ -317,5 +335,5 @@
       : `mcs-lang=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
   }
 
-  window.mcstatsUI = { setLang, modDownload, editionChoice, savedEdition, EDITIONS, enhance, sync };
+  window.mcstatsUI = { setLang, holdScroll, modDownload, editionChoice, savedEdition, EDITIONS, enhance, sync };
 })();
