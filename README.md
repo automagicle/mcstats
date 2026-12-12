@@ -55,8 +55,7 @@ scores, and a live death log.
 
 ### Liveview (for admins)
 
-A live 3D view of your world in the browser. Fly through the terrain, follow a player, look in their inventory, ender
-chest or any chest, and watch what happens as it happens. Admins can also run commands and move items, once the server
+A live 3D view of your world in the browser, just like spectator mode. Fly through the terrain, and click a player to look in their inventory. You can also look into any chest, and watch what happens as it happens. Admins can also run commands and move items, once the server
 allows it.
 
 ### Discord bot
@@ -87,15 +86,18 @@ summary, and share chat both ways, with players talking into the game through `/
 ## Privacy
 
 Your server's data is kept apart from every other server's. A private server's pages open only with its password or
-join link. Chatting from the site and the admin pages need an mcstats account that's a member of your server. See the
+join link. Chatting from the site and the admin pages need an mcstats account that's a member of your server. Liveview is opt-in and must be authorized and linked by a operator-only command from the server. See the
 [Privacy Policy](https://mcstats.live/privacy) and [Terms of Service](https://mcstats.live/terms).
+
+## Become a partner!
+We'd love to partner with your server! We can implement custom features and extensions for your server on mcstats.live. Contact us at @emptyconsolegamedev or email [consoleempty@gmail.com](mailto:consoleempty@gmail.com)!
 
 ## Links
 
 - [What's new](CHANGELOG.md): changes to the site and the mod, by date.
 - [Mod releases](https://github.com/EmptyConsole/mcstats.live/releases): every version's notes and jars.
 - [The mod's setup and options](mod/README.md).
-- Questions or want to partner with us? Email [consoleempty@gmail.com](mailto:consoleempty@gmail.com).
+- Questions or want to partner with us? Discord @emptyconsolegamedev, or email [consoleempty@gmail.com](mailto:consoleempty@gmail.com).
 
 For developers: how it's built and deployed is in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md), the Discord bot in
 [DISCORD.md](DISCORD.md), the design system in [DESIGN.md](DESIGN.md), and the mod's wire format in
