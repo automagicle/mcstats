@@ -214,14 +214,21 @@ Admin it is a draft on the Save bar; nothing changes until Save.
 | **Private or public** | owners and admins | New servers start public (the owner can pick private on /new). A public server can only be made private once it has a join password. |
 | **Join password** | owners and admins | 8 characters or more. A new one makes everyone who joined with the old one join again. |
 | **Join link** | admins | One address (`/<server>/join/<token>`) that lets in whoever opens it, with no name or password to type: made, copied, replaced and turned off here, at once (not with the Save bar). A new link stops the old one working; people it already let in stay in until the join password changes. Not offered while the server is public. |
-| **Language** | admins | What visitors see the server's pages in: English (the default), one of 16 other languages, or **Each viewer's own language** (their browser's, else English). See Languages, below. |
+| **Language** | admins | What visitors see the server's pages in, unless they pick their own with the language menu at the bottom of the page: English (the default), one of 16 other languages, or **Each viewer's own language** (their browser's, else English). See Languages, below. |
 | **Before the data** (Seasons card) | admins | On by default: a leaderboard range reaching back before mcstats started recording says "Data starts Nov 20" (red) instead of naming the season, for a server that was running before it was linked. Off names the season, as for a server whose stats began with it; /new's "This is a new server" switches it off from the start (`DATA_NOTE`). |
 | **Accent color**, **Tab style**, **Header**, **Header backdrop** | admins | Moved to Admin → **Layout & UI**, below. The backdrop (`BANNER_BG`) is what's behind the About header: Plain (the card as it was), Icon art (the icon blown up behind it with square pixels, like the home page's partner banners), Accent or Night; the three backdrops make the header taller with light words, and Icon art shows as Plain until there's an icon. |
 | **Extensions** | owners and admins (Egg SMP: the site's operators, `SUPER_ADMIN_EMAIL`) | Have their own section, Admin → **Extensions**; see Extensions below. |
 
 #### Languages
 
-The `LANG` setting (`src/lang.js`) is `''` English, `auto` each viewer's own, or one of the codes in `LANGS`: Arabic,
+Every visitor can pick their own language with the language menu: at the bottom of a server's pages, beside the time
+zone menu, and at the right of the landing page's top bar. The pick is kept in the site-wide cookie `mcs-lang` (one of
+the codes in `LANGS`, `en` included; `mcstatsUI.setLang` in `public/ui.js` writes it) and wins everywhere: over a
+server's own setting on its pages, and over English on the landing page. Picking the server's default in a footer (or
+English on the landing page) forgets it. The footer's menu is told what was picked and what the server would show
+instead (`MCS.lang_menu`).
+
+The `LANG` setting (`src/lang.js`) is what a server's pages are in for a visitor who hasn't picked: `''` English, `auto` each viewer's own, or one of the codes in `LANGS`: Arabic,
 Chinese (Simplified), French, German, Hindi, Indonesian, Italian, Japanese, Korean, Polish, Portuguese (Brazil),
 Russian, Spanish, Turkish, Ukrainian and Vietnamese. When the page is served, the Worker picks the language (for
 `auto`, the first one in the browser's `Accept-Language` the site has; Traditional Chinese isn't matched to
@@ -232,9 +239,18 @@ stats.html once at the start, and shows dates and numbers the language's way. `n
 `scripts/i18n-check.mjs`, which fails when a dictionary is missing something the page asks for, has something it no
 longer asks for, or gets a `{placeholder}` wrong.
 
-What's translated is what visitors see: the top bar, the Activity, player, chat log and combat pages. The admin
-pages, Liveview, extensions, the sign-in box, the Discord bot and the site's own pages (/join, /new, /account…) stay
-in English, and chat and death messages stay as the game wrote them.
+What's translated is what visitors see: the top bar, the Activity, player, chat log and combat pages, and the landing
+page. The admin pages, Liveview, extensions, the sign-in box, the Discord bot and the site's other pages (/join, /new,
+/account…) stay in English, and chat and death messages stay as the game wrote them.
+
+The landing page (`/`) is served by the Worker (`homePage` in `src/index.js`) so it can be in the visitor's language:
+for one other than English it gets that language's dashboard dictionary (the example dashboard says the same words as
+the real one) and its own, `public/i18n/home/<code>.js` (`window.MCS_HOME_I18N`), ahead of its scripts. `public/home.js`
+puts index.html's words in place at the start (all but what's marked `data-l10n-skip`: the Liveview example, names,
+addresses) and says the rest through its own `L()` and `Ln()`; the top bar's account words come through `TL()` in
+`public/site.js`. Because the same address is in every language, it's sent with no ETag, `Cache-Control: private,
+no-cache` and `Vary: Cookie`. `scripts/i18n-check.mjs` checks the landing page's words too, and that the menu in
+index.html lists `LANGS`.
 
 The look (on Layout & UI) is tried on the page as you pick, and put back if you leave without saving. Once saved, the Worker writes it
 on the page's `<html>` before anything is drawn (`data-accent`, `data-tabs`; `src/look.js`), so there's no flash of

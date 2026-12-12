@@ -444,4 +444,7 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "{name} is on your servers list": "{name} có trong danh sách máy chủ của bạn",
   "Added {name} to your servers.": "Đã thêm {name} vào máy chủ của bạn.",
   "Took {name} off your servers.": "Đã bỏ {name} khỏi máy chủ của bạn.",
+  // the footer's language menu
+  "Language": "Ngôn ngữ",
+  "Server’s: {lang}": "Của máy chủ: {lang}"
 } };

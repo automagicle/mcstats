@@ -444,4 +444,7 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "{name} is on your servers list": "{name} sunucu listende",
   "Added {name} to your servers.": "{name} sunucularına eklendi.",
   "Took {name} off your servers.": "{name} sunucularından çıkarıldı.",
+  // the footer's language menu
+  "Language": "Dil",
+  "Server’s: {lang}": "Sunucunun: {lang}"
 } };

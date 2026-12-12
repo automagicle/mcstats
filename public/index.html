@@ -58,24 +58,30 @@
 <body class="site home" data-page="home">
   <header class="top">
     <div class="top-left">
-      <a class="brand" href="/">
+      <a class="brand" href="/" data-l10n-skip>
         <span class="logo" aria-hidden="true"></span>
         <span>mcstats</span>
       </a>
       <nav class="home-nav" aria-label="On this page">
         <a href="#players">Player pages</a>
         <a href="#chat">Chat log</a>
-        <a href="#liveview">Liveview</a>
+        <a href="#liveview" data-l10n-skip>Liveview</a>
       </nav>
     </div>
     <div class="top-right">
       <a class="btn home-top-join" href="/join">View a linked server</a>
       <a class="btn btn-primary" href="/new">Link a new server</a>
+      <!-- the visitor's own settings, light or dark and the language: kept together, so they wrap as one on a phone -->
+      <span class="top-prefs">
       <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode">
         <span class="theme-knob"></span>
         <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9"/></svg>
         <svg class="icon-moon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>
       </button>
+      <!-- the visitor's own language, for the whole site (src/lang.js; public/home.js switches it): each named in its own
+           words, the button showing its short name. The list is src/lang.js's LANGS (scripts/i18n-check.mjs checks it). -->
+      <select id="lang-pick" class="lang-pick" aria-label="Language" translate="no" data-l10n-skip><option value="en" lang="en" data-short="EN">English</option><option value="ar" lang="ar" data-short="AR">العربية</option><option value="de" lang="de" data-short="DE">Deutsch</option><option value="es" lang="es" data-short="ES">Español</option><option value="fr" lang="fr" data-short="FR">Français</option><option value="hi" lang="hi" data-short="HI">हिन्दी</option><option value="id" lang="id" data-short="ID">Bahasa Indonesia</option><option value="it" lang="it" data-short="IT">Italiano</option><option value="ja" lang="ja" data-short="JA">日本語</option><option value="ko" lang="ko" data-short="KO">한국어</option><option value="pl" lang="pl" data-short="PL">Polski</option><option value="pt-BR" lang="pt-BR" data-short="PT">Português (Brasil)</option><option value="ru" lang="ru" data-short="RU">Русский</option><option value="tr" lang="tr" data-short="TR">Türkçe</option><option value="uk" lang="uk" data-short="UK">Українська</option><option value="vi" lang="vi" data-short="VI">Tiếng Việt</option><option value="zh-CN" lang="zh-CN" data-short="ZH">简体中文</option></select>
+      </span>
     </div>
   </header>
 
@@ -101,13 +107,13 @@
     <div class="home-shot" id="activity">
       <div class="home-window" aria-label="An example server’s Activity page" role="figure">
         <div class="home-wbar">
-          <span class="home-wbrand"><span class="logo" aria-hidden="true"></span>Birchwood SMP</span>
+          <span class="home-wbrand" data-l10n-skip><span class="logo" aria-hidden="true"></span>Birchwood SMP</span>
           <nav class="tabs home-wtabs" aria-label="Example pages">
             <a href="#activity" aria-current="page" onclick="return false">Activity</a>
             <a href="#more">Combat</a>
             <a href="#chat">Chat log</a>
           </nav>
-          <span class="live" data-state="up"><span class="dot"></span><span id="w-live">4 online</span></span>
+          <span class="live" data-state="up"><span class="dot"></span><span id="w-live" data-l10n-skip>4 online</span></span>
         </div>
         <div class="home-wbody">
           <div class="now">
@@ -121,7 +127,7 @@
           </div>
           <section class="card">
             <div class="card-head">
-              <div class="card-title"><h2>Players online</h2> <span class="card-sub" id="w-label">Last 24 hours</span></div>
+              <div class="card-title"><h2>Players online</h2> <span class="card-sub" id="w-label" data-l10n-skip>Last 24 hours</span></div>
               <div class="range-ctl" id="w-ctl"></div>
             </div>
             <div class="legend-row"><div class="legend" id="w-legend"></div></div>
@@ -227,7 +233,7 @@
         <p>Each server has its own password. Or make it public.</p>
         <!-- the join page's form, filled in; the button goes to the real one -->
         <div class="site-form home-join">
-          <div class="site-field" aria-hidden="true"><span class="site-label">Server name</span><span class="adm-input site-input">Birchwood SMP</span></div>
+          <div class="site-field" aria-hidden="true"><span class="site-label">Server name</span><span class="adm-input site-input" data-l10n-skip>Birchwood SMP</span></div>
           <div class="site-field" aria-hidden="true"><span class="site-label">Server password</span><span class="adm-input site-input home-pass">••••••••<i></i></span></div>
           <a class="btn btn-primary site-go" href="/join">Join</a>
         </div>
@@ -241,7 +247,7 @@
         <p>Liveview is the admins’ window into the game: fly anywhere, follow a player, see what they’re carrying. This is Birchwood SMP right now.</p>
         <p class="home-try">Try it: click the world to fly, or click a player to open their inventory.</p>
       </div>
-      <div class="home-live-body" id="lv-demo">
+      <div class="home-live-body" id="lv-demo" data-l10n-skip>
         <section class="card lv-world">
           <div class="card-head">
             <div class="card-title">
@@ -373,11 +379,11 @@
         <span class="home-partner-art" aria-hidden="true"></span>
         <img class="home-partner-icon" src="/partners/wysterncraft.png" alt="" width="64" height="64">
         <div class="home-partner-text">
-          <h3 class="home-partner-name">WysternCraft</h3>
-          <p class="home-partner-about">A Skyblock MMORPG survival server, now in its second season. Pick a class, level up, and learn abilities and spells. Collect from over 500 custom items, unique enchantments and pets, then take on more than 100 custom mobs and bosses across its islands and quests. New things arrive almost every day, and you can play on Java or right in your browser with Eaglercraft.</p>
+          <h3 class="home-partner-name" data-l10n-skip>WysternCraft</h3>
+          <p class="home-partner-about" data-l10n-skip>A Skyblock MMORPG survival server, now in its second season. Pick a class, level up, and learn abilities and spells. Collect from over 500 custom items, unique enchantments and pets, then take on more than 100 custom mobs and bosses across its islands and quests. New things arrive almost every day, and you can play on Java or right in your browser with Eaglercraft.</p>
           <div class="home-partner-ips">
-            <button type="button" class="home-partner-ip" data-copy="play.wysterncraft.xyz" title="Copy the Java address"><span>Java</span><code>play.wysterncraft.xyz</code></button>
-            <button type="button" class="home-partner-ip" data-copy="wss://play.wysterncraft.xyz" title="Copy the Eagler address"><span>Eagler</span><code>wss://play.wysterncraft.xyz</code></button>
+            <button type="button" class="home-partner-ip" data-copy="play.wysterncraft.xyz" title="Copy the Java address"><span data-l10n-skip>Java</span><code>play.wysterncraft.xyz</code></button>
+            <button type="button" class="home-partner-ip" data-copy="wss://play.wysterncraft.xyz" title="Copy the Eagler address"><span data-l10n-skip>Eagler</span><code>wss://play.wysterncraft.xyz</code></button>
           </div>
           <div class="home-partner-actions">
             <a class="home-partner-go" href="https://mcstats.live/wysterncraft#/">View their stats</a>
@@ -397,7 +403,7 @@
             <li>
               <button type="button" class="home-partner-chip" data-copy="emptyconsolegamedev" title="Copy our Discord username">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>
-              <span class="home-partner-via">Discord</span>
+              <span class="home-partner-via" data-l10n-skip>Discord</span>
               <code>emptyconsolegamedev</code>
               </button>
             </li>
@@ -431,11 +437,11 @@
     <!-- a slice down through a world, overworld into the Nether, drawn with the game's textures (public/homefoot.js) -->
     <div class="home-foot-world" aria-hidden="true"><canvas></canvas></div>
     <div class="home-foot-in">
-    <span class="home-foot-brand"><span class="logo" aria-hidden="true"></span>mcstats</span>
+    <span class="home-foot-brand" data-l10n-skip><span class="logo" aria-hidden="true"></span>mcstats</span>
     <span><a class="home-foot-by" href="/mod">Download the mod</a></span>
     <span><a class="home-foot-by" href="/terms">Terms</a> · <a class="home-foot-by" href="/privacy">Privacy</a></span>
-    <span>By <a class="home-foot-by" href="https://emptyconsole.com">Empty Console</a></span>
-    <span class="home-foot-copy">© 2026 Empty Console.<br>All Rights Reserved.</span>
+    <span>By <a class="home-foot-by" href="https://emptyconsole.com" data-l10n-skip>Empty Console</a></span>
+    <span class="home-foot-copy"><span data-l10n-skip>© 2026 Empty Console.</span><br>All Rights Reserved.</span>
     <span>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</span>
     </div>
   </footer>

@@ -444,4 +444,7 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "{name} is on your servers list": "{name} はサーバーリストに入っています",
   "Added {name} to your servers.": "{name} をサーバーに追加しました。",
   "Took {name} off your servers.": "{name} をサーバーから外しました。",
+  // the footer's language menu
+  "Language": "言語",
+  "Server’s: {lang}": "サーバー：{lang}"
 } };

@@ -46,6 +46,66 @@
   const title = (s) => s.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
   const any = (list) => list[Math.floor(Math.random() * list.length)];
 
+  /* ---------------- language ----------------
+     The page is written in English. In another language (picked with the menu in the top bar, src/lang.js) the
+     Worker puts two dictionaries on the page ahead of this script: the dashboard's (public/i18n/<code>.js,
+     window.MCS_I18N), for the words the example dashboard shares with the real one, and the landing page's own
+     (public/i18n/home/<code>.js, window.MCS_HOME_I18N). Both are keyed by the English they replace, the landing
+     page's own first; whatever neither has stays in English. L, Ln and num work as app.js's do. The Liveview example
+     (public/homelive.js) stays in English, as Liveview does on a server's pages; so do the players' chat and the
+     game's own messages. scripts/i18n-check.mjs says what a dictionary is missing. */
+  const I18N = window.MCS_I18N?.strings ? window.MCS_I18N : null;
+  const HOME_WORDS = window.MCS_HOME_I18N?.strings || {};
+  const LOCALE = I18N?.locale || I18N?.lang || 'en-US';
+  const pluralRules = new Intl.PluralRules(LOCALE);
+  const word = (s) => HOME_WORDS[s] ?? I18N?.strings[s];
+  const fillIn = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s);
+  const L = (s, vars) => {
+    const to = word(s);
+    return fillIn(typeof to === 'string' ? to : to?.other ?? s, vars);
+  };
+  const num = (n) => Number(n).toLocaleString(LOCALE);
+  const Ln = (n, one, other, vars) => {
+    const to = word(other);
+    const s = typeof to === 'string' ? to : to ? (to[pluralRules.select(n)] ?? to.other) : n === 1 ? one : other;
+    return fillIn(s, { n: num(n), ...vars });
+  };
+  // The page's own words (index.html), put in place before anything is drawn, as app.js does on a server's page.
+  // A part marked data-l10n-skip is left as it is: the Liveview example, names, addresses.
+  if (I18N) {
+    const swap = (str) => {
+      const key = str.trim().replace(/\s+/g, ' ');
+      const to = key && word(key);
+      return typeof to === 'string' ? str.replace(/^(\s*)[\s\S]*?(\s*)$/, (_m, a, b) => `${a}${to}${b}`) : null;
+    };
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE' || (n.nodeType === 1 && n.hasAttribute('data-l10n-skip'))
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.nodeType === Node.TEXT_NODE) {
+        const to = swap(n.nodeValue);
+        if (to != null) n.nodeValue = to;
+        continue;
+      }
+      for (const a of ['title', 'aria-label', 'placeholder', 'alt']) {
+        const to = n.hasAttribute(a) ? swap(n.getAttribute(a)) : null;
+        if (to != null) n.setAttribute(a, to);
+      }
+    }
+  }
+  // The language menu in the top bar: the visitor's own, for every page of the site (src/lang.js). English is the
+  // landing page's own, so picking it forgets the pick, and each server's page is in its own language again.
+  {
+    const pickLang = $('lang-pick');
+    pickLang.setAttribute('aria-label', L('Language'));
+    pickLang.value = [...pickLang.options].some((o) => o.value === document.documentElement.lang) ? document.documentElement.lang : 'en';
+    pickLang.addEventListener('change', () => {
+      window.mcstatsUI?.setLang(pickLang.value === 'en' ? null : pickLang.value);
+      location.reload();
+    });
+  }
+
   // the same name always rolls the same numbers
   function rng(seed) {
     let s = 0;
@@ -84,25 +144,33 @@
   const at = (t) => new Date(MIDNIGHT.getFullYear(), MIDNIGHT.getMonth(), MIDNIGHT.getDate() + Math.floor(t / DAY), 0, mod(t, DAY));
   const hourOf = (t) => Math.floor(mod(t, DAY) / 60);
   const dowOf = (t) => at(t).getDay();
-  const DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  // written as the dashboard writes them: "8:34 PM", "Nov 24", "9p", "1h 5m", "3h ago"
+  // the days of the week as the page's language shortens them
+  const DOWS = I18N ? [0, 1, 2, 3, 4, 5, 6].map((d) => new Intl.DateTimeFormat(LOCALE, { weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + d)))
+    : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  // written as the dashboard writes them: "8:34 PM", "Nov 24", "9p", "1h 5m", "3h ago" (in another language, its way)
   const fmts = new Map();
   const fmt = (t, opts) => {
     const key = JSON.stringify(opts);
-    if (!fmts.has(key)) fmts.set(key, new Intl.DateTimeFormat('en-US', opts));
+    if (!fmts.has(key)) fmts.set(key, new Intl.DateTimeFormat(LOCALE, opts));
     return fmts.get(key).format(at(t));
   };
   const clock = (t) => fmt(t, { hour: 'numeric', minute: '2-digit' });
-  const hourName = (hr, short) => `${hr % 12 || 12}${hr < 12 ? (short ? 'a' : ' AM') : (short ? 'p' : ' PM')}`;
+  const hourFmt = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', timeZone: 'UTC' });
+  // "3 PM" (short "3p") in English; elsewhere the hour as that language says it ("15 Uhr", short "15"), as app.js does
+  const hourName = (hr, short) => (I18N ? (short ? String(hr) : hourFmt.format(Date.UTC(2000, 0, 1, hr)))
+    : `${hr % 12 || 12}${hr < 12 ? (short ? 'a' : ' AM') : (short ? 'p' : ' PM')}`);
   const dur = (mins) => {
     const m = Math.round(mins);
-    return m < 60 ? `${m}m` : m >= 6000 ? `${Math.floor(m / 60).toLocaleString()}h` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+    return m < 60 ? `${m}m` : m >= 6000 ? `${num(Math.floor(m / 60))}h` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
   };
+  const relTime = new Intl.RelativeTimeFormat(LOCALE, { style: 'narrow' });
   const ago = (t) => {
     const m = now() - t;
-    return m < 3 ? 'just now' : m < 60 ? `${m}m ago` : m < DAY ? `${Math.round(m / 60)}h ago` : `${Math.round(m / DAY)}d ago`;
+    if (m < 3) return L('just now');
+    if (I18N) return m < 60 ? relTime.format(-m, 'minute') : m < DAY ? relTime.format(-Math.round(m / 60), 'hour') : relTime.format(-Math.round(m / DAY), 'day');
+    return m < 60 ? `${m}m ago` : m < DAY ? `${Math.round(m / 60)}h ago` : `${Math.round(m / DAY)}d ago`;
   };
-  const fmtHours = (hrs) => (hrs >= 100 ? Math.round(hrs).toLocaleString() : hrs >= 10 ? hrs.toFixed(0) : hrs.toFixed(1));
+  const fmtHours = (hrs) => (hrs >= 100 ? num(Math.round(hrs)) : hrs >= 10 ? num(Math.round(hrs)) : num(Number(hrs.toFixed(1))));
   // [start, end) cut into pieces that each fall inside one hour
   function eachHourChunk(start, end, fn) {
     for (let t = start; t < end;) {
@@ -204,7 +272,7 @@
       if (!tipHeads.has(name)) tipHeads.set(name, head(byName.get(name), 14));
       list.append(h('div', { class: 'tip-player' }, tipHeads.get(name), h('span', { text: name })));
     }
-    if (names.length > 10) list.append(h('div', { class: 'tip-more', text: `+${names.length - 10} more` }));
+    if (names.length > 10) list.append(h('div', { class: 'tip-more', text: L('+{n} more', { n: num(names.length - 10) }) }));
     return list;
   }
   // rows: [{ value, label, color } | { players } | { node, adv }]
@@ -428,14 +496,14 @@
     const kills = DEATHS.filter((d) => d.by === p.name).length, mine = DEATHS.filter((d) => d.who === p.name);
     return { name: p.name, kills, deaths: mine.length, pvpDeaths: mine.filter((d) => d.by).length, kd: kills / Math.max(1, mine.length) };
   });
-  const fmtKd = (p) => (p.kills + p.deaths === 0 ? '–' : p.kd.toFixed(2));
+  const fmtKd = (p) => (p.kills + p.deaths === 0 ? '–' : p.kd.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
   /* ---------------- the hero window: the Activity page ---------------- */
 
   // A player badge (app.js, makeChip). Clicking one opens their card.
   function chip(p, fresh) {
     return h('a', { class: `chip${fresh && !reduced() ? ' chip-enter' : ''}`, href: '#players', 'data-name': p.name, 'data-card': p.name },
-      head(p, 24), h('span', { class: 'chip-name', text: p.name }), h('span', { class: 'since', text: `since ${clock(sessionsOf(p).at(-1)[0])}` }));
+      head(p, 24), h('span', { class: 'chip-name', text: p.name }), h('span', { class: 'since', text: L('since {time}', { time: clock(sessionsOf(p).at(-1)[0]) }) }));
   }
   // Keeps a row of badges in step with who's online: a new one pops in, one that left folds away.
   function syncChips(list, fresh) {
@@ -456,25 +524,25 @@
   $('w-week-mode').addEventListener('change', () => renderTiles());
   function renderTiles() {
     const n = online.size, t = now();
-    $('w-online').textContent = n;
-    $('w-live').textContent = `${n} online`;
-    $('c-online-n').textContent = `${n} online`;
-    $('w-peak').textContent = Math.max(n, ...counts(today() * DAY, t + 1));
+    $('w-online').textContent = num(n);
+    $('w-live').textContent = L('{n} online', { n: num(n) });
+    $('c-online-n').textContent = L('{n} online', { n: num(n) });
+    $('w-peak').textContent = num(Math.max(n, ...counts(today() * DAY, t + 1)));
     // all time, or the last 7 days (app.js, renderTiles)
     const week = $('w-week-mode').value === '7d';
-    $('w-week-label').textContent = week ? 'Played this week' : 'Total played';
+    $('w-week-label').textContent = week ? L('Played this week') : L('Total played');
     $('w-week').textContent = fmtHours(PLAYERS.reduce((sum, p) => sum + playedBetween(p, week ? t - 7 * DAY : START, t), 0) / 60);
-    $('w-seen').textContent = PLAYERS.length;
+    $('w-seen').textContent = num(PLAYERS.length);
   }
 
   /* the Players online chart's range (app.js: TL_PRESETS, resolveWindow, shiftWindow, windowLabel) */
   const PRESETS = [
-    { v: '6h', count: 360, long: 'Last 6 hours' },
+    { v: '6h', count: 360, long: L('Last {n} hours', { n: num(6) }) },
     // Live it's the last 24 hours; stepping back pages through whole days, midnight to midnight.
-    { v: '24h', count: DAY, long: 'Last 24 hours' },
-    { v: '7d', count: 7 * DAY, long: 'Last 7 days' },
-    { v: '30d', count: 30 * DAY, long: 'Last 30 days' },
-    { v: '90d', count: 90 * DAY, long: 'Last 90 days' },
+    { v: '24h', count: DAY, long: L('Last {n} hours', { n: num(24) }) },
+    { v: '7d', count: 7 * DAY, long: L('Last {n} days', { n: num(7) }) },
+    { v: '30d', count: 30 * DAY, long: L('Last {n} days', { n: num(30) }) },
+    { v: '90d', count: 90 * DAY, long: L('Last {n} days', { n: num(90) }) },
   ];
   // { count (minutes), end (null: up to now), preset, day (a whole day, when paging the 24h range) }
   let win = { count: DAY, end: null, preset: '24h' };
@@ -494,7 +562,7 @@
     const md = { month: 'short', day: 'numeric' }, hm = { hour: 'numeric', minute: '2-digit' };
     if (w.day != null) return fmt(w.day * DAY, md);
     const [from, to] = spanOf(w);
-    if (isLive(w)) return `${fmt(from, { ...md, ...hm })} – now`;
+    if (isLive(w)) return `${fmt(from, { ...md, ...hm })} – ${L('now')}`;
     const sameDay = Math.floor(from / DAY) === Math.floor((to - 1) / DAY);
     return `${fmt(from, { ...md, ...hm })} – ${fmt(to, sameDay ? hm : { ...md, ...hm })}`;
   }
@@ -521,13 +589,13 @@
       drawTimeline(shift);
     };
     syncCtl = sync;
-    const cal = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Choose a date range', title: 'Choose a date range', onclick: () => toggle() },
+    const cal = h('button', { type: 'button', class: 'icon-btn', 'aria-label': L('Choose a date range'), title: L('Choose a date range'), onclick: () => toggle() },
       icon(['M2.5 4.5h11v9h-11z', 'M2.5 7.5h11', 'M5.5 2.5v3', 'M10.5 2.5v3']));
-    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Time range' });
+    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': L('Time range') });
     const presets = PRESETS.map((p) => [p.v, seg.appendChild(h('button', { type: 'button', text: p.v, onclick: () => set({ count: p.count, end: null, preset: p.v }) }))]);
-    const custom = seg.appendChild(h('button', { type: 'button', text: 'Custom', hidden: true, onclick: () => toggle() }));
-    const prev = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Earlier', title: 'Earlier', onclick: () => set(shiftWindow(win, -1), -1) }, icon(['M10 3.5 5.5 8l4.5 4.5']));
-    const next = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Later', title: 'Later', onclick: () => set(shiftWindow(win, 1), 1) }, icon(['M6 3.5 10.5 8 6 12.5']));
+    const custom = seg.appendChild(h('button', { type: 'button', text: L('Custom'), hidden: true, onclick: () => toggle() }));
+    const prev = h('button', { type: 'button', class: 'icon-btn', 'aria-label': L('Earlier'), title: L('Earlier'), onclick: () => set(shiftWindow(win, -1), -1) }, icon(['M10 3.5 5.5 8l4.5 4.5']));
+    const next = h('button', { type: 'button', class: 'icon-btn', 'aria-label': L('Later'), title: L('Later'), onclick: () => set(shiftWindow(win, 1), 1) }, icon(['M6 3.5 10.5 8 6 12.5']));
     host.replaceChildren(cal, seg, prev, next);
     function sync() {
       for (const [v, b] of presets) b.setAttribute('aria-pressed', String(win.preset === v));
@@ -555,14 +623,14 @@
       const field = (t) => h('input', { type: 'datetime-local', min: local(START), max: local(now()), value: local(Math.min(t, now())) });
       const fromIn = field(from), toIn = field(to);
       const error = h('div', { class: 'range-error', role: 'alert', hidden: true });
-      pop = h('form', { class: 'range-pop', 'aria-label': 'Choose a date range' },
-        h('label', {}, h('span', { text: 'From' }), fromIn), h('label', {}, h('span', { text: 'To' }), toIn), error,
+      pop = h('form', { class: 'range-pop', 'aria-label': L('Choose a date range') },
+        h('label', {}, h('span', { text: L('From') }), fromIn), h('label', {}, h('span', { text: L('To') }), toIn), error,
         h('div', { class: 'range-actions' },
-          h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: close }), h('button', { type: 'submit', class: 'btn btn-primary', text: 'Apply' })));
+          h('button', { type: 'button', class: 'btn', text: L('Cancel'), onclick: close }), h('button', { type: 'submit', class: 'btn btn-primary', text: L('Apply') })));
       pop.addEventListener('submit', (e) => {
         e.preventDefault();
         const a = Math.max(START, parse(fromIn.value)), b = Math.min(now(), parse(toIn.value));
-        const bad = !fromIn.value || !toIn.value ? 'Pick both a start and an end.' : b - a < 10 ? 'Pick a range of at least 10 minutes.' : null;
+        const bad = !fromIn.value || !toIn.value ? L('Pick both a start and an end.') : b - a < 10 ? L('Pick a range of at least 10 minutes.') : null;
         if (bad) { error.textContent = bad; error.hidden = false; return; }
         set({ count: b - a, end: b >= now() - 1 ? null : b, preset: PRESETS.find((p) => p.count === b - a)?.v ?? 'custom' });
       });
@@ -593,7 +661,7 @@
     let opts;
     if (to - from <= 8 * DAY) {
       const pts = each.map((v, i) => ({ t: lo + i, v }));
-      const series = [{ name: 'online', cls: '1', color: c1, area: true, pts }];
+      const series = [{ name: L('online'), cls: '1', color: c1, area: true, pts }];
       const trend = to - from > 361;
       if (trend && pts.length) {
         // the average over the hour around each minute
@@ -604,14 +672,14 @@
           while (pts[a].t < p.t - 30) sum -= pts[a++].v;
           avg.push({ t: p.t, v: sum / (b - a) });
         }
-        series.push({ name: 'avg (1 hour)', cls: '2', color: c2, pts: avg });
+        series.push({ name: L('avg (1 hour)'), cls: '2', color: c2, pts: avg });
       }
       opts = {
         from, to, step: 1, series, whoAt: (t) => whoAt(t),
-        fmtValue: (v) => (Number.isInteger(v) ? `${v} ${v === 1 ? 'player' : 'players'}` : v.toFixed(1)),
+        fmtValue: (v) => (Number.isInteger(v) ? Ln(v, '{n} player', '{n} players') : num(Number(v.toFixed(1)))),
         fmtTime: (t) => fmt(t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
       };
-      $('w-legend').replaceChildren(...(trend ? [key(c1, 'Players online'), key(c2, 'Average online (1 hour)')] : []));
+      $('w-legend').replaceChildren(...(trend ? [key(c1, L('Players online')), key(c2, L('Average online (1 hour)'))] : []));
     } else {
       const avg = [], peak = [];
       for (let t = Math.ceil(lo / 60) * 60; t < hi; t += 60) {
@@ -621,11 +689,11 @@
       }
       opts = {
         from, to, step: 60, whoAt: (t) => whoAt(t, 60),
-        series: [{ name: 'average', cls: '1', color: c1, area: true, pts: avg }, { name: 'peak', cls: '3', color: c3, pts: peak }],
-        fmtValue: (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1)),
+        series: [{ name: L('average'), cls: '1', color: c1, area: true, pts: avg }, { name: L('peak'), cls: '3', color: c3, pts: peak }],
+        fmtValue: (v) => num(Number.isInteger(v) ? v : Number(v.toFixed(1))),
         fmtTime: (t) => `${fmt(t, { weekday: 'short', month: 'short', day: 'numeric' })}, ${hourName(hourOf(t))}`,
       };
-      $('w-legend').replaceChildren(key(c1, 'Average online'), key(c3, 'Peak online'));
+      $('w-legend').replaceChildren(key(c1, L('Average online')), key(c3, L('Peak online')));
     }
     lineChart($('w-chart'), opts, slide, slideOpts);
   }
@@ -680,7 +748,7 @@
     const old = slide ? root.firstElementChild : null;
     if (root.matches(':hover')) hideTip(); // its tooltip is about a point that's being redrawn
     if (!pts0.some((p) => p.t >= from - step && p.t <= to + step)) {
-      root.replaceChildren(h('div', { class: 'empty-chart', text: 'No data in this range yet' }));
+      root.replaceChildren(h('div', { class: 'empty-chart', text: L('No data in this range yet') }));
       slideIn(root, old, slide, slideOpts);
       return;
     }
@@ -696,13 +764,13 @@
     const n2 = (v) => Math.round(v * 100) / 100;
     const x = (t) => n2(m.l + ((t - from) / (to - from)) * pw), y = (v) => n2(m.t + ph - (v / ytop) * ph);
     const text = (attrs, s) => { const t = sv('text', { class: 'axis-text', ...attrs }); t.textContent = s; return t; };
-    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Players online over time' });
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L('Players online over time') });
     const yaxis = sv('g', { class: 'yaxis' }), body = sv('g', { class: 'slide' });
     svg.append(yaxis, sv('g', { class: 'slide-clip' }, body)); // clipped to the plot while a slide is under way
 
     for (let v = 0; v <= ymax; v += ystep) {
       if (v > 0) yaxis.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gridline' }));
-      yaxis.append(text({ x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, v));
+      yaxis.append(text({ x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, num(v)));
     }
     yaxis.append(sv('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: 'baseline' }));
 
@@ -879,12 +947,12 @@
   function weekGrid(root, grid, describe) {
     const max = Math.max(0, ...grid.flat());
     const level = (v) => (v <= 0 || max <= 0 ? 0 : Math.min(4, Math.ceil((v / max) * 4)));
-    const g = h('div', { class: 'weekgrid', role: 'img', 'aria-label': 'Activity by weekday and hour' }, h('span'), DOWS.map((d) => h('span', { class: 'dlabel', text: d })));
+    const g = h('div', { class: 'weekgrid', role: 'img', 'aria-label': L('Activity by weekday and hour') }, h('span'), DOWS.map((d) => h('span', { class: 'dlabel', text: d })));
     for (let hr = 0; hr < 24; hr++) {
       g.append(h('span', { class: 'hlabel', text: hr % 3 ? '' : hourName(hr, true) }));
       for (let d = 0; d < 7; d++) g.append(h('span', { class: `wcell lv${level(grid[d][hr])}`, 'data-d': d, 'data-h': hr, style: `--d:${d};--h:${hr}` }));
     }
-    const scale = h('div', { class: 'scale' }, h('span', { class: 'lbl', text: 'Less' }), [0, 1, 2, 3, 4].map((i) => h('span', { class: `sw lv${i}` })), h('span', { class: 'lbl', text: 'More' }));
+    const scale = h('div', { class: 'scale' }, h('span', { class: 'lbl', text: L('Less') }), [0, 1, 2, 3, 4].map((i) => h('span', { class: `sw lv${i}` })), h('span', { class: 'lbl', text: L('More') }));
     root.replaceChildren(g, scale);
     // the tooltips are attached once, and read whatever was drawn last
     const first = !root.week;
@@ -915,8 +983,8 @@
     const on = online.has(p.name), last = sessions.at(-1), first = sessions[0][0];
     $('p-head').replaceWith(Object.assign(head(p, 64, 'p-avatar'), { id: 'p-head' }));
     $('p-name').textContent = p.name;
-    $('p-status').replaceChildren(...(on ? [h('span', { class: 'badge', text: 'Online' }), `since ${clock(last[0])}`] : [`Last seen ${ago(last[1])}`]),
-      ` · first seen ${fmt(first, { month: 'short', day: 'numeric', year: 'numeric' })}`);
+    $('p-status').replaceChildren(...(on ? [h('span', { class: 'badge', text: L('Online') }), L('since {time}', { time: clock(last[0]) })] : [L('Last seen {ago}', { ago: ago(last[1]) })]),
+      ` · ${L('first seen {date}', { date: fmt(first, { month: 'short', day: 'numeric', year: 'numeric' }) })}`);
 
     let total = 0, longest = [0, 0];
     for (const [a, b] of sessions) {
@@ -925,9 +993,9 @@
       if (len > longest[0]) longest = [len, a];
     }
     $('p-total').textContent = dur(total);
-    $('p-total-sub').textContent = `${dur(playedBetween(p, t - 7 * DAY, t))} in the last 7 days`;
-    $('p-sessions').textContent = sessions.length;
-    $('p-avg').textContent = `avg ${dur(total / sessions.length)}`;
+    $('p-total-sub').textContent = L('{time} in the last 7 days', { time: dur(playedBetween(p, t - 7 * DAY, t)) });
+    $('p-sessions').textContent = num(sessions.length);
+    $('p-avg').textContent = `${L('avg')} ${dur(total / sessions.length)}`;
     $('p-longest').textContent = dur(longest[0]);
     $('p-longest-sub').textContent = fmt(longest[1], { month: 'short', day: 'numeric', year: 'numeric' });
     renderChatTile();
@@ -936,9 +1004,10 @@
   // Chat messages sent, all time or today (app.js, renderPlayerChatTile)
   function renderChatTile() {
     const c = chatsOf(byName.get(current));
-    $('p-chat').textContent = ($('p-chat-mode').value === 'today' ? c.today : c.total).toLocaleString();
+    $('p-chat').textContent = num($('p-chat-mode').value === 'today' ? c.today : c.total);
     const from = START + 16 * 60; // the chat mod went in on the first afternoon
-    $('p-chat-sub').textContent = `data starts ${fmt(from, { month: 'numeric', day: 'numeric' })} ${fmt(from, { hour: 'numeric' }).replace(/\s/g, '').toLowerCase()}`;
+    $('p-chat-sub').textContent = L('data starts {date}', { date: I18N ? fmt(from, { month: 'numeric', day: 'numeric', hour: 'numeric' })
+      : `${fmt(from, { month: 'numeric', day: 'numeric' })} ${fmt(from, { hour: 'numeric' }).replace(/\s/g, '').toLowerCase()}` });
   }
   $('p-chat-mode').addEventListener('change', renderChatTile);
 
@@ -946,7 +1015,7 @@
   // (app.js, renderPlayerCombat; the list of their latest ones is left out here).
   function renderCombat() {
     const everyone = fighters().filter((f) => f.kills + f.deaths > 0), me = everyone.find((f) => f.name === current);
-    const rank = (k) => (!me[k] || everyone.length < 2 ? '' : `#${1 + everyone.filter((f) => f[k] > me[k]).length} of ${everyone.length}`);
+    const rank = (k) => (!me[k] || everyone.length < 2 ? '' : L('#{rank} of {n}', { rank: num(1 + everyone.filter((f) => f[k] > me[k]).length), n: num(everyone.length) }));
     const stat = (label, value, sub, cls = '') => h('div', { class: `pcb-stat ${cls}` },
       h('div', { class: 'pcb-label', text: label }), h('div', { class: 'pcb-value', text: value }), h('div', { class: 'pcb-sub', text: sub }));
     const tally = (list, keyOf) => {
@@ -956,19 +1025,19 @@
     };
     const person = ([who, n]) => h('li', {},
       h('a', { class: 'pcb-who', href: '#players', 'data-card': who }, head(byName.get(who), 16), h('span', { text: who })), h('span', { class: 'pcb-n', text: `×${n}` }));
-    const thing = ([what, n]) => h('li', {}, h('span', { class: 'pcb-who', text: what }), h('span', { class: 'pcb-n', text: `×${n}` }));
+    const thing = ([what, n]) => h('li', {}, h('span', { class: 'pcb-who', text: L(what) }), h('span', { class: 'pcb-n', text: `×${n}` }));
     const list = (heading, items, render, none) => h('div', { class: 'pcb-list' }, h('h3', { text: heading }),
       items.length ? h('ul', { class: 'pcb-scroll', tabindex: '0' }, items.map(render)) : h('div', { class: 'muted pcb-none', text: none }));
     const mine = DEATHS.filter((d) => d.who === current);
     $('p-combat').replaceChildren(
       h('div', { class: 'pcb-stats' },
-        stat('Kills', me.kills, rank('kills'), 'kills'),
-        stat('Deaths', me.deaths, me.deaths ? `${me.pvpDeaths} PvP · ${me.deaths - me.pvpDeaths} other` : '', 'deaths'),
+        stat(L('Kills'), num(me.kills), rank('kills'), 'kills'),
+        stat(L('Deaths'), num(me.deaths), me.deaths ? L('{pvp} PvP · {other} other', { pvp: num(me.pvpDeaths), other: num(me.deaths - me.pvpDeaths) }) : '', 'deaths'),
         stat('K/D', fmtKd(me), rank('kd'))),
       h('div', { class: 'pcb-lists' },
-        list('Killed most', tally(DEATHS.filter((d) => d.by === current), (d) => d.who), person, 'No kills yet'),
-        list('Killed by most', tally(mine.filter((d) => d.by), (d) => d.by), person, 'Never killed by a player'),
-        list('Other deaths', tally(mine.filter((d) => !d.by), (d) => d.cause), thing, 'None')));
+        list(L('Killed most'), tally(DEATHS.filter((d) => d.by === current), (d) => d.who), person, L('No kills yet')),
+        list(L('Killed by most'), tally(mine.filter((d) => d.by), (d) => d.by), person, L('Never killed by a player')),
+        list(L('Other deaths'), tally(mine.filter((d) => !d.by), (d) => d.cause), thing, L('None'))));
   }
 
   // Under the model: the weapon in their hand as the game styles it (hover for its tooltip), with a
@@ -978,13 +1047,13 @@
     closeGearMenu();
     const toggle = h('button', {
       type: 'button', class: 'p-gear-toggle', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
-      title: `All ${all.length} weapons and tools they carry`, 'aria-label': `All ${all.length} weapons and tools they carry`,
+      title: L('All {n} weapons and tools they carry', { n: num(all.length) }), 'aria-label': L('All {n} weapons and tools they carry', { n: num(all.length) }),
       onclick: (e) => { e.stopPropagation(); if (gearMenu.hidden) openGearMenu(toggle, p); else closeGearMenu(); },
     }, h('span', { class: 'p-gear-count', text: all.length }), icon(['M4 6l4 4 4-4'], 12));
     const on = online.has(p.name);
     $('p-model-note').replaceChildren(
       h('div', { class: 'p-model-held' }, itemTip(h('span', { class: 'msg-item p-weapon' }, mc(itemColor(held), itemName(held))), held), toggle),
-      h('div', { class: 'muted p-model-when', text: `Gear updated ${on ? 'just now' : ago(sessionsOf(p).at(-1)[1])}` }));
+      h('div', { class: 'muted p-model-when', text: L('Gear updated {ago}', { ago: on ? L('just now') : ago(sessionsOf(p).at(-1)[1]) }) }));
   }
   // The list of everything they carry, each in its game colors (hover for its tooltip); picking one
   // puts it in the model's hand (app.js, openGearMenu).
@@ -998,12 +1067,12 @@
   }
   function openGearMenu(toggle, p) {
     const held = heldOf(p);
-    gearMenu.replaceChildren(h('div', { class: 'gear-menu-head', text: 'Weapons and tools they carry' }), ...gearOf(p).carry.map((it, i) => {
+    gearMenu.replaceChildren(h('div', { class: 'gear-menu-head', text: L('Weapons and tools they carry') }), ...gearOf(p).carry.map((it, i) => {
       const on = it === held;
       const row = h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(on), class: `gear-row${on ? ' picked' : ''}` },
         h('span', { class: 'gear-check' }, on ? icon(['M3.5 8.5l3 3 6-7'], 12) : null),
         h('span', { class: 'gear-name msg-item' }, mc(itemColor(it), itemName(it))),
-        h('span', { class: 'gear-sub muted', text: [it.name ? title(it.id) : '', i === 0 ? 'best' : ''].filter(Boolean).join(' · ') }));
+        h('span', { class: 'gear-sub muted', text: [it.name ? title(it.id) : '', i === 0 ? L('best') : ''].filter(Boolean).join(' · ') }));
       // its tooltip beside the list
       const show = () => { const r = row.getBoundingClientRect(); showTip(r.right + 4, r.top + 12, [{ node: itemTipNode(tipLines(it)) }]); };
       row.addEventListener('pointerenter', show);
@@ -1153,8 +1222,8 @@
       p ? h('a', { class: 'msg-lead', href: '#players', tabindex: '-1', 'aria-hidden': 'true', 'data-card': m.name }, head(p, 24, 'chat-head'))
         : h('span', { class: 'msg-lead' }, h('span', { class: 'logo chat-logo', style: 'width:24px;height:24px' })),
       h('div', { class: 'msg-body' }, h('div', { class: 'msg-meta' },
-        m.you ? h('span', { class: 'msg-name msg-admin', text: 'You' }) : nameLink(m.name),
-        m.you ? h('span', { class: 'msg-tag', text: 'web', title: 'Sent from this dashboard' }) : null,
+        m.you ? h('span', { class: 'msg-name msg-admin', text: L('You') }) : nameLink(m.name),
+        m.you ? h('span', { class: 'msg-tag', text: 'web', title: L('Sent from this dashboard') }) : null,
         h('time', { class: 'msg-time', text: clock(m.t) }))));
   }
   const chatLine = (m) => h('div', { class: 'msg-line' }, h('time', { class: 'msg-gutter', 'aria-hidden': 'true', text: clock(m.t).replace(/\s?[AP]M$/, '') }), m.text);
@@ -1171,7 +1240,7 @@
         h('div', { class: 'adv-tip-title', text: a.title }),
         h('div', { class: 'adv-tip-body' },
           a.desc ? h('div', { class: 'adv-tip-desc', text: a.desc }) : null,
-          h('div', { class: 'adv-tip-when', text: `${a.frame === 'task' ? '' : `${a.frame === 'goal' ? 'Goal' : 'Challenge'} · `}Earned ${fmt(m.t, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` }))) }]);
+          h('div', { class: 'adv-tip-when', text: `${a.frame === 'task' ? '' : `${a.frame === 'goal' ? L('Goal') : L('Challenge')} · `}${L('Earned {date}', { date: fmt(m.t, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) })}` }))) }]);
       body.append(br[1], span, br[3]);
     } else if (br) {
       const it = gearOf(byName.get(m.cause)).carry.find((c) => c.name === br[2]);
@@ -1416,7 +1485,7 @@
 
   /* ---------------- a player's card: click a name or a badge anywhere (app.js: openCard, renderCard) ---------------- */
 
-  const pcard = h('div', { class: 'pcard', role: 'dialog', 'aria-label': 'Player', hidden: true });
+  const pcard = h('div', { class: 'pcard', role: 'dialog', 'aria-label': L('Player'), hidden: true });
   document.body.append(pcard);
   let cardFor = null;
   const pcStat = (value, label) => h('div', { class: 'pc-stat' }, h('div', { class: 'pc-value', text: value }), h('div', { class: 'pc-label', text: label }));
@@ -1434,8 +1503,8 @@
       const hr = hourOf(first + i * 60);
       return {
         v, now: i === 23,
-        tip: [{ value: v < 0.5 ? 'Not on' : `${Math.round(v)} min` },
-          { label: `${i === 23 ? 'This hour' : fmt(first + i * 60, { weekday: 'short' })}, ${hourName(hr)}–${hourName((hr + 1) % 24)}` }],
+        tip: [{ value: v < 0.5 ? L('Not on') : L('{n} min', { n: num(Math.round(v)) }) },
+          { label: `${i === 23 ? L('This hour') : fmt(first + i * 60, { weekday: 'short' })}, ${hourName(hr)}–${hourName((hr + 1) % 24)}` }],
       };
     });
     const labels = [];
@@ -1443,18 +1512,18 @@
       const hr = hourOf(first + i * 60);
       if (hr % 6 === 0) labels.push([i / 24, hourName(hr, true)]);
     }
-    labels.push([1, 'now']);
+    labels.push([1, L('now')]);
     pcard.replaceChildren(
       h('div', { class: 'pc-head' }, head(p, 48, 'pc-avatar'), h('div', { class: 'pc-who' },
         h('div', { class: 'pc-name', text: p.name }),
-        h('div', { class: 'pc-status' }, last[1] == null ? [h('span', { class: 'pc-dot' }), `Online since ${clock(last[0])}`] : `Last seen ${ago(last[1])}`))),
+        h('div', { class: 'pc-status' }, last[1] == null ? [h('span', { class: 'pc-dot' }), `${L('Online')} ${L('since {time}', { time: clock(last[0]) })}`] : L('Last seen {ago}', { ago: ago(last[1]) })))),
       h('div', { class: 'pc-stats' },
-        pcStat(sent, sent === 1 ? 'message today' : 'messages today'),
-        pcStat(dur(playedBetween(p, today() * DAY, t)), 'played today'),
-        pcStat(dur(playedBetween(p, t - 7 * DAY, t)), 'last 7 days')),
-      h('div', { class: 'pc-section', text: 'Past 24 hours' }),
-      hourBars(bars, labels, 'Time online in each of the last 24 hours', 40, 60), // a full bar is the whole hour
-      h('a', { class: 'pc-open', href: '#players', onclick: () => { closeCard(); showPlayer(p.name); } }, 'View profile'));
+        pcStat(num(sent), Ln(sent, 'message today', 'messages today')),
+        pcStat(dur(playedBetween(p, today() * DAY, t)), L('played today')),
+        pcStat(dur(playedBetween(p, t - 7 * DAY, t)), L('last 7 days'))),
+      h('div', { class: 'pc-section', text: L('Past 24 hours') }),
+      hourBars(bars, labels, L('Time online in each of the last 24 hours'), 40, 60), // a full bar is the whole hour
+      h('a', { class: 'pc-open', href: '#players', onclick: () => { closeCard(); showPlayer(p.name); } }, L('View profile')));
     pcard.hidden = false;
     if (!reduced()) pcard.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'ease-out' });
     // under what was clicked, or above it when there's no room
@@ -1487,15 +1556,15 @@
     const happened = Array(7).fill(0); // how many of each weekday there have been
     for (let d = -SEASON_DAYS; d <= today(); d++) happened[dowOf(d * DAY)]++;
     weekGrid($('m-week'), weekOf(PLAYERS).map((row, d) => row.map((v) => v / 60 / happened[d])),
-      (v, label) => [{ value: `${v.toFixed(1)} players`, label: 'avg' }, { label: `${label} · last 90 days` }]);
+      (v, label) => [{ value: L('{n} players', { n: num(Number(v.toFixed(1))) }), label: L('avg') }, { label: `${label} · ${L('last 90 days')}` }]);
   }
 
   // the Combat page's leaderboard: click a heading to sort by it (app.js, renderCombatLeaderboard)
   const COLS = [
-    { key: 'name', label: 'Player', first: 1, hint: 'Sort by name' },
-    { key: 'kills', label: 'Kills', first: -1, hint: 'Players they killed' },
-    { key: 'deaths', label: 'Deaths', first: -1, hint: 'Every time they died, to a player or not' },
-    { key: 'kd', label: 'K/D', first: -1, hint: 'Kills for every death' },
+    { key: 'name', label: L('Player'), first: 1, hint: L('Sort by name') },
+    { key: 'kills', label: L('Kills'), first: -1, hint: L('Players they killed') },
+    { key: 'deaths', label: L('Deaths'), first: -1, hint: L('Every time they died, to a player or not') },
+    { key: 'kd', label: 'K/D', first: -1, hint: L('Kills for every death') },
   ];
   let sort = { key: 'kills', dir: -1 };
   function renderFights() {
@@ -1510,20 +1579,20 @@
     const heads = COLS.map((c) => {
       const on = c.key === key;
       return h('th', { class: `sortable${c.key === 'name' ? '' : ' num'}${on ? ' sorted' : ''}`, 'aria-sort': on ? (dir < 0 ? 'descending' : 'ascending') : 'none' },
-        h('button', { type: 'button', title: on ? `${c.hint} (click to reverse)` : c.hint, onclick: () => { sort = on ? { key, dir: -dir } : { key: c.key, dir: c.first }; renderFights(); } },
+        h('button', { type: 'button', title: on ? `${c.hint} ${L('(click to reverse)')}` : c.hint, onclick: () => { sort = on ? { key, dir: -dir } : { key: c.key, dir: c.first }; renderFights(); } },
           h('span', { text: c.label }), arrow(on ? dir : 0)));
     });
     const cell = (k, text, tip2) => h('td', { class: `num${k === key ? ' sorted' : ''}${text === '0' ? ' zero' : ''}`, text, title: tip2 });
     $('m-fights').replaceChildren(h('table', { class: 'cb-table' },
       h('thead', {}, h('tr', {}, h('th'), heads)),
       h('tbody', {}, players.map((p, i) => h('tr', { class: 'link', onclick: () => showPlayer(p.name) },
-        h('td', { class: 'rank', text: String(i + 1) }),
+        h('td', { class: 'rank', text: num(i + 1) }),
         h('td', { class: key === 'name' ? 'sorted' : '' },
           h('div', { class: 'pname' }, head(byName.get(p.name), 22), h('a', { href: '#players', text: p.name })),
           h('div', { class: `bar${barKey === 'deaths' ? ' bar-deaths' : ''}`, style: `width:${Math.max(1, (p[barKey] / top) * 100)}%;--i:${i}` })),
-        cell('kills', String(p.kills)),
-        cell('deaths', String(p.deaths), `${p.pvpDeaths} by players · ${p.deaths - p.pvpDeaths} other`),
-        cell('kd', fmtKd(p), `${p.kills} ${p.kills === 1 ? 'kill' : 'kills'} ÷ ${p.deaths} ${p.deaths === 1 ? 'death' : 'deaths'}`))))));
+        cell('kills', num(p.kills)),
+        cell('deaths', num(p.deaths), L('{pvp} by players · {other} other', { pvp: num(p.pvpDeaths), other: num(p.deaths - p.pvpDeaths) })),
+        cell('kd', fmtKd(p), `${Ln(p.kills, '{n} kill', '{n} kills')} ÷ ${Ln(p.deaths, '{n} death', '{n} deaths')}`))))));
   }
 
   /* ---------------- first drawing, and what changes while the page is open ---------------- */
@@ -1534,7 +1603,7 @@
   drawTimeline();
   renderProfile();
   renderModelNote();
-  list.append(h('div', { class: 'chat-day', role: 'separator' }, h('span', { text: 'Today' })));
+  list.append(h('div', { class: 'chat-day', role: 'separator' }, h('span', { text: L('Today') })));
   for (const m of LOG) put(m);
   log.scrollTop = log.scrollHeight;
   renderBusiest();
@@ -1673,12 +1742,18 @@
     };
     // The numbers written in an element count up to what they are: "182h" from 0h, "1,204" from 0. If
     // it's written again meanwhile (the minute passed, someone died), that stands and the counting stops.
+    // (numbers are read and written the way the page's language writes them: "1,204", "1.204", "1 204")
+    const parts = Object.fromEntries(new Intl.NumberFormat(LOCALE).formatToParts(12345.6).map((x) => [x.type, x.value]));
+    const esc = (c) => (c || '').replace(/[\\^$.*+?()[\]{}|-]/g, '\\$&');
+    const GROUP = parts.group || ',', DECIMAL = parts.decimal || '.';
+    const NUMBER = new RegExp(`\\d(?:[\\d${esc(GROUP)}]*\\d)?(?:${esc(DECIMAL)}\\d+)?`, 'g');
     const roll = (el, ms = 900, wait = 0) => {
       const final = el.textContent;
       if (!/\d/.test(final) || el.childElementCount) return;
-      const at = (k) => final.replace(/\d[\d,]*(?:\.\d+)?/g, (n) => {
-        const v = parseFloat(n.replace(/,/g, '')) * k;
-        return n.includes(',') ? Math.round(v).toLocaleString() : v.toFixed((n.split('.')[1] || '').length);
+      const at = (k) => final.replace(NUMBER, (n) => {
+        const [whole, frac = ''] = n.split(DECIMAL);
+        const v = parseFloat(`${whole.split(GROUP).join('')}.${frac || 0}`) * k;
+        return n.includes(GROUP) ? num(Math.round(v)) : v.toLocaleString(LOCALE, { useGrouping: false, minimumFractionDigits: frac.length, maximumFractionDigits: frac.length });
       });
       let shown = (el.textContent = at(0));
       const t0 = performance.now() + wait;
@@ -1749,7 +1824,7 @@
         clearTimeout(timer);
         const tip = h('span', { class: `copied${ok ? '' : ' copied-not'}`, role: 'status' },
           ok ? sv('svg', { width: 9, height: 7, viewBox: '0 0 9 7', 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' }, sv('path', { d: CHECK, fill: 'currentColor' })) : null,
-          ok ? 'Copied' : 'Select it to copy');
+          ok ? L('Copied') : L('Select it to copy'));
         chip.append(tip);
         timer = setTimeout(() => { tip.classList.add('out'); setTimeout(() => tip.remove(), 200); }, 1300);
       });

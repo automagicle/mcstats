@@ -2600,7 +2600,8 @@ function renderLive() {
       el('a', { class: 'foot-mark', href: SITE_LINK, 'aria-label': 'mcstats.live' }, el('span', { class: 'logo', 'aria-hidden': 'true' }), 'mcstats'),
       el('a', { class: 'foot-own', href: SITE_LINK, text: L('Track your own server at mcstats.live') })));
     // the time zone: a menu when viewers may pick their own (made once, like the season menu), else just its name
-    foot.append(el('span', { class: 'foot-info' }, canPickTz() ? tzPicker() : el('span', { id: 'foot-tz' }), el('span', { id: 'foot-info' })));
+    // with the language menu before it, for everyone: each visitor picks their own (src/lang.js)
+    foot.append(el('span', { class: 'foot-info' }, langPicker(), canPickTz() ? tzPicker() : el('span', { id: 'foot-tz' }), el('span', { id: 'foot-info' })));
     const picker = seasonPicker();
     if (picker) foot.append(picker);
   }
@@ -2637,6 +2638,25 @@ function tzPicker() {
     location.reload();
   });
   return el('label', { class: 'foot-tz' }, el('span', { text: L('Time zone:') }), select);
+}
+
+// The footer's language menu, for every visitor: the server's own language for them (its admins' setting, Admin →
+// Server), or one they pick. The pick is theirs for every page of the site, kept in a cookie the Worker reads when it
+// serves a page (src/lang.js; mcstatsUI.setLang in public/ui.js), so the page loads again in it. Each language is
+// named in its own words, so it can be found whatever the page is in now; its button shows a globe and the name.
+function langPicker() {
+  const menu = MCS.lang_menu;
+  if (!menu?.all?.length || !window.mcstatsUI?.setLang) return null;
+  const names = Object.fromEntries(menu.all);
+  const select = el('select', { class: 'tile-select foot-lang-select lang-pick', 'aria-label': L('Language') },
+    el('option', { value: '', text: L('Server’s: {lang}', { lang: names[menu.fallback] || 'English' }) }),
+    ...menu.all.map(([code, name]) => el('option', { value: code, text: name })));
+  select.value = menu.pick || '';
+  select.addEventListener('change', () => {
+    window.mcstatsUI.setLang(select.value || null);
+    location.reload();
+  });
+  return el('label', { class: 'foot-lang' }, select);
 }
 
 // Switching seasons: a menu at the far end of the footer, away from its links, so it takes two deliberate
@@ -8349,7 +8369,7 @@ function renderServerAdmin(focusKey) {
     redraw('srv:lang');
   });
   const langField = field('Language', langBox,
-    'What visitors read the Activity, player, chat log and combat pages in, with dates and numbers written their way. “Each viewer’s own” follows their browser, and English when it’s none of these. The admin pages stay in English for now; chat and death messages are as the game sends them.', 'lang');
+    'What visitors read the Activity, player, chat log and combat pages in, with dates and numbers written their way, unless they pick their own with the language menu at the bottom of the page. “Each viewer’s own” follows their browser, and English when it’s none of these. The admin pages stay in English for now; chat and death messages are as the game sends them.', 'lang');
 
   /* ---- name and address ---- */
   const slugBox = text('slug', { type: 'text', maxlength: '32', spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', 'aria-label': 'Address',

@@ -1,13 +1,17 @@
-// The language a server's pages are in. It's the server's own setting (LANG), changed on Admin → Server, and
-// read here when its page is served (src/index.js): the page's <html lang> says it, and the one dictionary it
-// needs, public/i18n/<code>.js, is put on the page ahead of app.js, which reads it as window.MCS_I18N (app.js
-// "language"). English needs no dictionary: it's what the pages are written in.
+// The language a page is in. A visitor can pick their own with the language menu (in a server's footer, and in the
+// landing page's top bar), which is kept in the site-wide cookie mcs-lang and wins everywhere. Without one, a server's
+// pages are in the server's own setting (LANG), changed on Admin → Server, and the landing page is in English. It's
+// read here when the page is served (src/index.js): the page's <html lang> says it, and the dictionary it needs,
+// public/i18n/<code>.js (and for the landing page public/i18n/home/<code>.js too), is put on the page ahead of its
+// script, which reads it as window.MCS_I18N (app.js "language"; home.js). English needs no dictionary: it's what the
+// pages are written in.
 //
 // LANG: '' English (the default), 'auto' each viewer's own (their browser's languages, from Accept-Language, else
-// English), or one of the codes in LANGS.
+// English), or one of the codes in LANGS. The cookie: one of the codes in LANGS, en included.
 //
 // What's translated is what visitors see: the top bar, the Activity, player, chat log and combat pages, dates and
-// numbers. The admin pages, extensions, the Discord bot and the site's own pages (/join, /new, …) stay in English.
+// numbers, and the landing page (all but its Liveview example). The admin pages, extensions, the Discord bot and the
+// site's other pages (/join, /new, …) stay in English.
 
 // code → its name in its own language, in the order Admin → Server lists them
 export const LANGS = {
@@ -59,9 +63,31 @@ export function fromAcceptLanguage(header) {
   return 'en';
 }
 
-// The code this page is shown in: the server's setting, or for 'auto' the viewer's own.
-export function langOf(settings, request) {
+// The cookie that keeps a visitor's own pick, for every page of the site (public/ui.js, mcstatsUI.setLang, writes it).
+export const LANG_COOKIE = 'mcs-lang';
+
+// The language this visitor picked with the language menu, from its cookie: a code from LANGS (en included), or null
+// when they haven't picked one (or it's something the site doesn't have).
+export function pickedLang(request) {
+  const raw = (request?.headers.get('Cookie') || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${LANG_COOKIE}=`));
+  if (!raw) return null;
+  let v = raw.slice(LANG_COOKIE.length + 1);
+  try { v = decodeURIComponent(v); } catch { return null; }
+  return Object.keys(LANGS).find((k) => k.toLowerCase() === v.trim().toLowerCase()) ?? null;
+}
+
+// The language a server's pages are in for someone who hasn't picked their own: its setting, or for 'auto' their
+// browser's.
+export function serverLangOf(settings, request) {
   const set = cleanLang(settings?.LANG) ?? '';
   if (set === 'auto') return fromAcceptLanguage(request?.headers.get('Accept-Language'));
   return set || 'en';
 }
+
+// The code a server's page is shown in, for this visitor: their own pick, else the server's.
+export function langOf(settings, request) {
+  return pickedLang(request) ?? serverLangOf(settings, request);
+}
+
+// The code the landing page (/) is shown in: the visitor's own pick, else English.
+export const homeLangOf = (request) => pickedLang(request) ?? 'en';

@@ -444,4 +444,7 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "{name} is on your servers list": "{name} 已在你的服务器列表中",
   "Added {name} to your servers.": "已将 {name} 加入你的服务器。",
   "Took {name} off your servers.": "已将 {name} 移出你的服务器。",
+  // the footer's language menu
+  "Language": "语言",
+  "Server’s: {lang}": "服务器：{lang}"
 } };

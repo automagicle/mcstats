@@ -444,4 +444,7 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "{name} is on your servers list": "{name}은(는) 내 서버 목록에 있습니다",
   "Added {name} to your servers.": "{name}을(를) 내 서버에 추가했습니다.",
   "Took {name} off your servers.": "{name}을(를) 내 서버에서 뺐습니다.",
+  // the footer's language menu
+  "Language": "언어",
+  "Server’s: {lang}": "서버: {lang}"
 } };

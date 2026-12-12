@@ -78,7 +78,8 @@ summary, and share chat both ways, with players talking into the game through `/
   permissions.
 - **Layout and look**: choose which sections each page shows, in what order and how wide, plus your accent color, icon
   and description. Light and dark themes.
-- **17 languages**, or each visitor's own, and times shown in your server's time zone or each viewer's.
+- **17 languages**: each visitor can pick theirs from the menu at the bottom of the page (or at the top of
+  mcstats.live), or you pick one for everyone. Times show in your server's time zone or each viewer's.
 - **Extensions** for servers that need more, such as LuckPerms groups, all-advancements runs, and bounties, fishing and
   classes for servers with those plugins.
 - **Updates**: the dashboard tells you when a new mod version is out. If you let it, the mod updates itself.

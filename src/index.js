@@ -37,7 +37,7 @@ import { json } from './util.js';
 import { serveHomeAsset } from './mcassets.js';
 import { EXTENSIONS, extensionList, extensionOptions } from './extensions.js';
 import { lookAttrs, lookOf } from './look.js';
-import { langOf, RTL } from './lang.js';
+import { homeLangOf, langOf, LANGS, pickedLang, RTL, serverLangOf } from './lang.js';
 import { layoutOf } from './layout.js';
 import { commandsOf } from './commands.js';
 import { handleDiscord } from './discord/index.js';
@@ -114,6 +114,35 @@ const absoluteOgImage = (rw, url) => rw.on('meta[property="og:image"]', {
 async function withPreviewTags(res, url) {
   if (!(res.headers.get('Content-Type') || '').includes('text/html')) return res;
   return absoluteOgImage(new HTMLRewriter(), url).transform(res);
+}
+
+// The landing page (/), in the language its visitor picked with the menu in its top bar (src/lang.js; English unless
+// they did): that language's dashboard dictionary (the example dashboard on the page says the same words as the
+// real one) and the landing page's own (public/i18n/home/<code>.js) go on ahead of its scripts, which put them in
+// place (public/home.js). It's the same address in every language, so it isn't kept by caches as one: each request
+// is answered afresh (no ETag to answer 304 with in the language it was before).
+async function homePage(request, env, url) {
+  const lang = homeLangOf(request);
+  const res = await env.ASSETS.fetch(new Request(new URL('/', url)));
+  if (!res.ok || !(res.headers.get('Content-Type') || '').includes('text/html')) return res;
+  let rw = absoluteOgImage(new HTMLRewriter(), url);
+  if (lang !== 'en') {
+    rw = rw
+      .on('html', { element(e) {
+        e.setAttribute('lang', lang);
+        if (RTL.includes(lang)) e.setAttribute('dir', 'rtl');
+      } })
+      .on('script[src="/ui.js"]', { element(e) {
+        e.before(`<script src="/i18n/${lang}.js" defer></script><script src="/i18n/home/${lang}.js" defer></script>`, { html: true });
+      } });
+  }
+  const out = rw.transform(res);
+  const headers = new Headers(out.headers);
+  headers.delete('ETag');
+  headers.delete('Last-Modified');
+  headers.set('Cache-Control', 'private, no-cache');
+  headers.set('Vary', 'Cookie');
+  return new Response(request.method === 'HEAD' ? null : out.body, { status: out.status, headers });
 }
 
 const joinPage = (slug) => page(`/join?server=${encodeURIComponent(slug)}`);
@@ -246,11 +275,14 @@ async function server(request, env, url, ctx, slug, rest) {
   const look = lookOf(g.settings);
   // the language it's shown in, for this viewer (src/lang.js): its dictionary goes on the page before app.js
   const lang = langOf(g.settings, request);
+  // and for the footer's language menu: what they picked ('' nothing), what the server would show them instead, and
+  // every language there is, [code, its own name]
+  const langMenu = { pick: pickedLang(request) || '', fallback: serverLangOf(g.settings, request), all: Object.entries(LANGS) };
   const extensions = extensionList(g.settings);
   const config = {
     base: `/${row.slug}`, slug: row.slug, name: row.name, season: current,
     // email: who they are on this server (a member). account: the mcstats account that's signed in, member or not.
-    email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, extensions,
+    email: g.who.email, account: who.email, public: g.settings.PUBLIC === '1', accent: look.accent, tabs: look.tabs, lang, lang_menu: langMenu, extensions,
     // how its admins set its extensions' options ({ extension: { key: true|false } }), for the extensions' own scripts
     extension_options: extensionOptions(g.settings),
     // whether this server is on the signed-in account's list (/servers); null when nobody's signed in
@@ -370,6 +402,8 @@ export default {
 
     // The stats page only makes sense inside a server.
     if (p === '/stats' || p === '/stats.html') return new Response('Not found', { status: 404 });
+    // the landing page, in the language its visitor picked (English unless they did)
+    if (p === '/' && (request.method === 'GET' || request.method === 'HEAD')) return homePage(request, env, url);
     // the landing page's example players, in the game's own textures (only the few it uses)
     if (p.startsWith('/api/mc/') && request.method === 'GET') return serveHomeAsset(env, p.slice(8));
     if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);

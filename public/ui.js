@@ -4,6 +4,9 @@
 //              a list in its pixel style. The <select> stays in the page, hidden, and stays what everything else
 //              reads and writes: .value, its options and its "change" event work as before, so code that makes
 //              or changes a select needs nothing new. A select with data-native, multiple or size > 1 is left be.
+//              An option with data-short shows that on the button instead of its whole label ("EN" for English).
+//   Language   mcstatsUI.setLang(code): keeps the visitor's own language (the menus in a server's footer and the
+//              landing page's top bar) in the site-wide cookie the Worker reads (src/lang.js), or forgets it (null).
 //   Mod jars   mcstatsUI.modDownload(downloads, { suggested, latest, edition }): the mod's download, as on /mod,
 //              with a Minecraft version and a mod version to pick (used by /mod, /new and the admin pages).
 //              mcstatsUI.editionChoice(initial, onChange): Fabric, Paper or Forge, the three editions of the mod, as
@@ -29,7 +32,7 @@
     const btn = buttons.get(sel);
     if (!btn) return;
     const opt = sel.options[sel.selectedIndex];
-    btn.firstChild.textContent = label(opt) || ' ';
+    btn.firstChild.textContent = opt?.dataset.short || label(opt) || ' ';
     btn.disabled = sel.disabled;
     btn.hidden = sel.hidden;
     btn.className = ['mc-select', ...[...sel.classList].filter((c) => c !== 'mc-select-native')].join(' ');
@@ -305,5 +308,14 @@
       make('div', { class: 'mod-get' }, link, hint));
   }
 
-  window.mcstatsUI = { modDownload, editionChoice, savedEdition, EDITIONS, enhance, sync };
+  // The visitor's own language, for every page of the site, a year at a time; null forgets it, so each page is in its
+  // own language again (a server's setting, or English). Whoever calls this loads the page again.
+  function setLang(code) {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = code
+      ? `mcs-lang=${encodeURIComponent(code)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`
+      : `mcs-lang=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+  }
+
+  window.mcstatsUI = { setLang, modDownload, editionChoice, savedEdition, EDITIONS, enhance, sync };
 })();

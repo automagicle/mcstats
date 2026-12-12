@@ -24,6 +24,16 @@ their number was set, or shipped without an entry in mod/CHANGELOG.md; those ent
 
 Nothing yet.
 
+## 2026-12-11
+
+### Website
+
+- Pick your own language: a language menu at the bottom of every server's pages, beside the time zone, and at the
+  top right of mcstats.live. Your pick follows you to every server and wins over the server's own language; picking
+  the server's default goes back to it. Admin → Server → Language is now what visitors see until they pick.
+- mcstats.live itself is in all 16 other languages too, from the same menu, dates and numbers included. The Liveview
+  example stays in English, as Liveview does on a server's pages.
+
 ## 2026-12-10
 
 **Breaking:** the mod no longer updates itself unless the server opts in. To keep it updating itself, an owner or

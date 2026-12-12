@@ -444,4 +444,7 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "{name} is on your servers list": "{name} у вашому списку серверів",
   "Added {name} to your servers.": "{name} додано до ваших серверів.",
   "Took {name} off your servers.": "{name} прибрано з ваших серверів.",
+  // the footer's language menu
+  "Language": "Мова",
+  "Server’s: {lang}": "Сервера: {lang}"
 } };

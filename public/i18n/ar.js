@@ -445,4 +445,7 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "{name} is on your servers list": "{name} في قائمة خوادمك",
   "Added {name} to your servers.": "أُضيف {name} إلى خوادمك.",
   "Took {name} off your servers.": "أُزيل {name} من خوادمك.",
+  // the footer's language menu
+  "Language": "اللغة",
+  "Server’s: {lang}": "الخادم: {lang}"
 } };

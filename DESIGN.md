@@ -188,6 +188,7 @@ multiple of its size (24px heads in badges, 14px in tooltips).
 | Quiet button | `.btn-quiet` | transparent, `--muted`, `padding: 4px 10px`; hover `--surface-2` |
 | Text input | `input`, `textarea`, `.adm-input` | every text, email, password, search, url, number and date field, and every textarea: 1px `--edge` border, `--surface-2`, `--ink`, no radius. `.adm-input` is 13px with `padding: 4px 8px`. Placeholder `--muted`. Autofill is painted `--surface-2` too. The search field in the search popover stays borderless |
 | Dropdown | `select:not(.tile-select)` | the same box as a text input; caret is a 10×6px pixel arrow in `--muted`, 9px from the right, `padding-right: 28px`. Options use `--surface` and `--ink`. `.tile-select` (a dropdown inside a sentence, including the season picker) stays transparent |
+| Language menu | `.lang-pick` | a dropdown with a 12px pixel globe before what's picked, each language named in its own words in the list. In a server's footer it's a `.tile-select` beside the time zone menu, showing the language's name. In the landing page's top bar it's a 28px block like the light/dark switch beside it (`--surface-2`, 12.5px/600 `--ink-2`), showing the short name (EN, DE) so the bar keeps its shape; under 600px it's a 28px square with the globe alone. The switch and the menu are one group (`.top-prefs`) that wraps as one |
 | Checkbox | `input[type=checkbox]` | 16×16, set in like an inventory slot (cut corners, dark top-left and light bottom-right); ticked: `--good` with the white pixel check (`--pixel-check-white`) and a drop. The /new checklist is the same box at 20×20 |
 | Radio | `input[type=radio]` | 16×16 set-in square; chosen: a 6px `--series-1` square in the middle. `.wiz-vis-radio` is hidden; its card is the control |
 | Colour well | `input[type=color]` | 28×28 inventory slot, `--surface-2`, the chosen colour filling the inside with square corners |
@@ -306,6 +307,10 @@ has is a bug.
   "Copied" label (`.copied`: `--surface`, frame + lift, a `--good` pixel tick) rises a step over the chip and fades.
   The email chip also opens the mail app; the address is copied either way, for browsers with no mail app.
 - Clicking a player anywhere opens the dashboard's player card (`.pcard`).
+- **In the visitor's language**: the language menu at the right of the top bar puts the whole page in one of 16
+  languages (all but the Liveview example, the players' chat and the game's own messages), dates and numbers too.
+  Under 860px the top bar's right-hand group (buttons, the switch and the language) stays together at the right
+  edge, and where a long language makes it too wide for one row it wraps inside itself, still against the right.
 
 What is different here and nowhere else:
 

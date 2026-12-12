@@ -58,5 +58,46 @@ for (const file of fs.readdirSync('public/i18n').filter((f) => f.endsWith('.js')
   const wrong = out.filter((x) => x.k in dict).flatMap((x) => { const v = dict[x.k]; const forms = typeof v === 'string' ? [v] : x.one ? Object.values(v) : [null]; return forms.filter((f) => f == null || holes(f).split(',').some((h) => h && !holes(x.k).split(',').includes(h))).map(() => x.k); });
   for (const [what, list] of [['missing', missing], ['not used', extra], ['placeholders', wrong]]) if (list.length) { bad++; console.log(`${file} ${what} (${list.length}):`); for (const k of list) console.log(`  ${JSON.stringify(k)}`); }
 }
+
+// The landing page (/): the words in public/index.html (all but what's marked data-l10n-skip: the Liveview example,
+// names, addresses) and L() and Ln() in public/home.js. Each language has them in its landing page dictionary
+// (public/i18n/home/<code>.js) or, for the words it shares with the dashboard, in the dashboard's.
+const homeJs = fs.readFileSync('public/home.js', 'utf8');
+const homeKeys = new Map();
+for (const m of homeJs.matchAll(/\bL\('((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[1]), null);
+for (const m of homeJs.matchAll(/\bLn\([^,]+,\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[2]), [unq(m[1]), unq(m[2])]);
+// and the top bar's words public/site.js says through TL (signed in or not), in the landing page's language
+for (const m of fs.readFileSync('public/site.js', 'utf8').matchAll(/\bTL\('((?:[^'\\]|\\.)*)'/g)) homeKeys.set(unq(m[1]), null);
+let page = fs.readFileSync('public/index.html', 'utf8');
+// the language menu lists every language src/lang.js has, each by its own name
+const menu = /<select id="lang-pick"[^>]*>([\s\S]*?)<\/select>/.exec(page)?.[1] ?? '';
+const listed = [...menu.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)<\/option>/g)].map((m) => `${m[1]}=${m[2]}`).join('|');
+if (listed !== Object.entries(LANGS).map(([c, n]) => `${c}=${n}`).join('|')) { bad++; console.log('public/index.html: the language menu (#lang-pick) doesn\'t list src/lang.js\'s LANGS, in order, by their own names'); }
+page = page.slice(page.indexOf('<body')).replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<code>[\s\S]*?<\/code>/g, '');
+for (let m; (m = /<(\w+)\b[^>]*\sdata-l10n-skip\b[^>]*>/.exec(page));) {
+  const re = new RegExp(`<(/?)${m[1]}\\b[^>]*>`, 'g');
+  re.lastIndex = m.index;
+  let depth = 0, end = page.length;
+  for (let x; (x = re.exec(page));) { depth += x[1] ? -1 : 1; if (!depth) { end = re.lastIndex; break; } }
+  page = page.slice(0, m.index) + page.slice(end);
+}
+for (const m of page.matchAll(/>([^<]+)</g)) { const k = ent(m[1].trim().replace(/\s+/g, ' ')); if (/[A-Za-z]{2}/.test(k)) homeKeys.set(k, null); }
+for (const m of page.matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)) { const k = ent(m[2].trim()); if (/[A-Za-z]{2}/.test(k)) homeKeys.set(k, null); }
+const homeOut = [...homeKeys].map(([k, p]) => (p ? { k, one: p[0] } : { k }));
+for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) {
+  const file = `public/i18n/home/${code}.js`;
+  if (!fs.existsSync(file)) { bad++; console.log(`${code}: offered in src/lang.js but ${file} is missing`); continue; }
+  const window = {};
+  new Function('window', fs.readFileSync(`public/i18n/${code}.js`, 'utf8'))(window);
+  new Function('window', fs.readFileSync(file, 'utf8'))(window);
+  const dash = window.MCS_I18N.strings, own = window.MCS_HOME_I18N?.strings ?? {};
+  if (window.MCS_HOME_I18N?.lang !== code) { bad++; console.log(`${file}: says it's '${window.MCS_HOME_I18N?.lang}', not '${code}'`); }
+  const either = (k) => (k in own ? own[k] : dash[k]);
+  const missing = homeOut.filter((x) => either(x.k) === undefined).map((x) => x.k);
+  const extra = Object.keys(own).filter((k) => !homeKeys.has(k));
+  const wrong = homeOut.filter((x) => either(x.k) !== undefined).flatMap((x) => { const v = either(x.k); const forms = typeof v === 'string' ? [v] : x.one ? Object.values(v) : [v.other ?? null]; return forms.filter((f) => f == null || holes(f).split(',').some((h) => h && !holes(x.k).split(',').includes(h))).map(() => x.k); });
+  for (const [what, list] of [['missing', missing], ['not used', extra], ['placeholders', wrong]]) if (list.length) { bad++; console.log(`${file} ${what} (${list.length}):`); for (const k of list) console.log(`  ${JSON.stringify(k)}`); }
+}
+
 if (bad) process.exit(1);
-console.log(`${out.length} strings, ${out.filter((x) => x.one).length} of them counts`);
+console.log(`${out.length} strings, ${out.filter((x) => x.one).length} of them counts; the landing page ${homeOut.length}`);

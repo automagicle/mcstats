@@ -270,6 +270,40 @@ a { color: inherit; }
 .theme-toggle[aria-checked="true"] .icon-moon { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .theme-knob { transition: none; } }
 
+/* the language menu (a server's footer, the landing page's top bar; public/ui.js draws the button): a pixel globe,
+   then the language picked */
+.mc-select.lang-pick { gap: 6px; }
+.mc-select.lang-pick::before {
+  content: ''; flex: none; width: 12px; height: 12px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -0.5 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h4v1H2zM1 1h1v1H1zM3 1h2v1H3zM6 1h1v1H6zM0 2h1v1H0zM3 2h2v1H3zM7 2h1v1H7zM0 3h8v1H0zM0 4h1v1H0zM3 4h2v1H3zM7 4h1v1H7zM1 5h1v1H1zM3 5h2v1H3zM6 5h1v1H6zM2 6h4v1H2z'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -0.5 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h4v1H2zM1 1h1v1H1zM3 1h2v1H3zM6 1h1v1H6zM0 2h1v1H0zM3 2h2v1H3zM7 2h1v1H7zM0 3h8v1H0zM0 4h1v1H0zM3 4h2v1H3zM7 4h1v1H7zM1 5h1v1H1zM3 5h2v1H3zM6 5h1v1H6zM2 6h4v1H2z'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+/* in the top bar it's a block like the light/dark switch beside it: the same height and color, and only the
+   language's short name ("EN"), so the bar keeps its shape whichever is picked */
+.top-right .mc-select.lang-pick {
+  flex: none; height: 28px; padding: 0 24px 0 8px; border: 0; background-color: var(--surface-2);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-2); background-position: right 8px center;
+}
+.top-right .mc-select.lang-pick:hover:not(:disabled) { color: var(--ink); }
+.top-right .mc-select.lang-pick:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+/* the landing page's light/dark switch and language menu, as one group */
+.top-prefs { display: flex; flex: none; align-items: center; gap: 8px; }
+@media (max-width: 420px) { .top-prefs { gap: 6px; } }
+/* on a phone it's a square, the globe alone (the list still names every language), so the bar keeps to one row */
+@media (max-width: 600px) {
+  .top-right .mc-select.lang-pick { width: 28px; padding: 0; justify-content: center; background-image: none; }
+  .top-right .mc-select.lang-pick .mc-select-text { display: none; }
+}
+/* the landing page's bar on a narrower screen: its buttons, the light/dark switch and the language stay one group at
+   the right, and where a language's words make them too wide for one row, the group wraps inside itself, still
+   against the right edge, rather than scattering onto a second line */
+@media (max-width: 860px) {
+  .home .top-right { display: flex; flex: 1 1 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; min-width: 0; }
+}
+@media (max-width: 420px) {
+  .home .top-right .btn { padding-left: 9px; padding-right: 9px; }
+}
+
 
 .live .dot {
   width: 8px;
@@ -561,6 +595,9 @@ tr.link:hover td { background: var(--hover); }
 /* the time zone menu at the start of the footer's line, when viewers may pick their own */
 .foot-tz { display: inline-flex; align-items: center; gap: 6px; margin-right: 2px; }
 .foot-tz-select { margin-left: 0; width: auto; max-width: 240px; font-size: inherit; color: var(--ink-2); field-sizing: content; }
+/* the language menu before it, for every visitor */
+.foot-lang { display: inline-flex; align-items: center; margin-right: 14px; }
+.foot-lang-select { margin-left: 0; width: auto; max-width: 240px; font-size: inherit; color: var(--ink-2); field-sizing: content; }
 .foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .foot a:hover { color: var(--ink); }
 /* mcstats.live's mark at the start of the footer, its line underneath */

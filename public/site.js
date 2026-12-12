@@ -1428,6 +1428,13 @@
   // their Google picture, one they uploaded, or the first letter of their email) in a square (the whole address is
   // its tooltip), a link to /account. Beside it, "Your servers": a link to /servers that
   // opens a list of them when pointed at or focused, each one a link straight to that server.
+  // Its words are in the landing page's language when it's in one (src/lang.js; public/home.js puts the rest of the page
+  // in place); the site's other pages are in English. scripts/i18n-check.mjs checks what TL says.
+  const TL = (s, vars) => {
+    const to = window.MCS_HOME_I18N?.strings[s] ?? window.MCS_I18N?.strings[s];
+    const out = typeof to === 'string' ? to : to?.other ?? s;
+    return vars ? out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : out;
+  };
   const acct = h('a', { class: 'btn btn-quiet acct-btn top-acct', href: '/account', hidden: true });
   const chevron = () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1439,23 +1446,24 @@
   };
   const mineLabel = h('span');
   const mineLink = h('a', { class: 'top-link top-mine', href: '/servers', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-current': page === 'servers' ? 'page' : null }, mineLabel, chevron());
-  const mineList = h('div', { class: 'top-drop', role: 'menu', 'aria-label': 'Your servers' });
+  const mineList = h('div', { class: 'top-drop', role: 'menu', 'aria-label': TL('Your servers') });
   const mine = h('div', { class: 'top-menu top-acct', hidden: true }, mineLink, mineList);
-  toggle?.before(mine, acct);
+  // (ahead of the light/dark switch, or of the group it's in with the language menu, on the landing page)
+  (toggle?.closest('.top-prefs') ?? toggle)?.before(mine, acct);
   // the list: asked for the first time the menu opens, and again if that was over a minute ago
   let mineAt = 0, mineOpen = false, mineTimer = 0;
   const mineRow = (sv) => {
     const state = sv.access === false || sv.access == null ? 'none' : sv.status;
-    const what = state === 'up' ? (sv.online ? `${sv.online} online` : 'Nobody on') : state === 'down' ? 'Offline' : state === 'paused' ? 'Paused' : '';
+    const what = state === 'up' ? (sv.online ? TL('{n} online', { n: sv.online }) : TL('Nobody on')) : state === 'down' ? TL('Offline') : state === 'paused' ? TL('Paused') : '';
     return h('a', { class: 'top-drop-row', role: 'menuitem', href: sv.access === false ? `/join?server=${encodeURIComponent(sv.slug)}` : `/${sv.slug}` },
       h('span', { class: 'my-dot', 'data-state': state }), h('span', { class: 'top-drop-name', text: sv.name || sv.slug }),
       what ? h('span', { class: 'top-drop-what', text: what }) : null);
   };
   const drawMine = (servers) => mineList.replaceChildren(
-    ...(servers == null ? [h('p', { class: 'top-drop-note', text: 'Loading…' })]
+    ...(servers == null ? [h('p', { class: 'top-drop-note', text: TL('Loading…') })]
       : servers.length ? servers.map(mineRow)
-        : [h('p', { class: 'top-drop-note', text: 'No servers yet. Join one or create your own, and it shows up here.' })]),
-    h('a', { class: 'top-drop-all', role: 'menuitem', href: '/servers', text: servers?.length ? 'Manage your servers' : 'Open your servers' }));
+        : [h('p', { class: 'top-drop-note', text: TL('No servers yet. Join one or create your own, and it shows up here.') })]),
+    h('a', { class: 'top-drop-all', role: 'menuitem', href: '/servers', text: servers?.length ? TL('Manage your servers') : TL('Open your servers') }));
   drawMine(null);
   const openMine = (on) => {
     clearTimeout(mineTimer);
@@ -1486,12 +1494,12 @@
   function markAccount(email, picture = null) {
     const small = matchMedia('(max-width: 640px)').matches;
     mine.hidden = !email;
-    mineLabel.textContent = small ? 'Servers' : 'Your servers';
+    mineLabel.textContent = small ? TL('Servers') : TL('Your servers');
     acct.className = email ? `acct-btn acct-me top-acct${picture?.url ? ' has-pic' : ''}` : 'btn btn-quiet acct-btn top-acct';
     if (email) acct.replaceChildren(pictureEl(picture, email));
-    else acct.textContent = 'Sign in';
-    acct.title = email ? `Signed in as ${email}` : '';
-    if (email) acct.setAttribute('aria-label', `Account: ${email}`);
+    else acct.textContent = TL('Sign in');
+    acct.title = email ? TL('Signed in as {email}', { email }) : '';
+    if (email) acct.setAttribute('aria-label', TL('Account: {email}', { email }));
     else acct.removeAttribute('aria-label');
     acct.hidden = page === 'account' && !email;
   }

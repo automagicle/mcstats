@@ -444,4 +444,7 @@ window.MCS_I18N = { lang: 'id', strings: {
   "{name} is on your servers list": "{name} ada di daftar servermu",
   "Added {name} to your servers.": "{name} ditambahkan ke servermu.",
   "Took {name} off your servers.": "{name} dihapus dari servermu.",
+  // the footer's language menu
+  "Language": "Bahasa",
+  "Server’s: {lang}": "Server: {lang}"
 } };

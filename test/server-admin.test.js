@@ -268,6 +268,71 @@ describe('the language (src/lang.js)', () => {
     expect((await (await settings(a, owner)).json()).lang).toBe('auto');
   });
 
+  it('a visitor’s own pick (the footer’s menu, a site-wide cookie) wins over the server’s, and the footer is told both', async () => {
+    const a = await makeServer('sa-lang-pick');
+    const owner = await idCookie(a, a.owner);
+    expect((await settings(a, owner, { lang: 'de' })).status).toBe(200);
+    const menuOf = (html) => JSON.parse(html.match(/window\.MCS=(\{.*?\});<\/script>/)[1]).lang_menu;
+
+    // nothing picked: the server's language, and the menu says it's the server's
+    let html = await pageIn(a.slug, owner);
+    expect(dictionary(html)).toBe('de');
+    expect(menuOf(html)).toMatchObject({ pick: '', fallback: 'de', all: expect.arrayContaining([['en', 'English'], ['ja', '日本語']]) });
+
+    // picked: theirs, whoever they are here (a member or someone who joined with the password)
+    html = await pageIn(a.slug, `${owner}; mcs-lang=ja`);
+    expect(dictionary(html)).toBe('ja');
+    expect(html).toMatch(/<html lang="ja"/);
+    expect(menuOf(html)).toMatchObject({ pick: 'ja', fallback: 'de' });
+    expect(dictionary(await pageIn(a.slug, `${await viewerCookie(a)}; mcs-lang=ar`))).toBe('ar');
+    // English picked is English, even on a server that's in German
+    html = await pageIn(a.slug, `mcs-lang=en; ${owner}`);
+    expect(dictionary(html)).toBeNull();
+    expect(html).toMatch(/<html lang="en"/);
+    // the code in any case; something that isn't a language is no pick at all
+    expect(dictionary(await pageIn(a.slug, `${owner}; mcs-lang=PT-br`))).toBe('pt-BR');
+    for (const bad of ['xx', '..%2Fde', 'de-AT', '%E0%A4%A']) {
+      html = await pageIn(a.slug, `${owner}; mcs-lang=${bad}`);
+      expect(dictionary(html), bad).toBe('de');
+      expect(menuOf(html).pick, bad).toBe('');
+    }
+    // a server that follows each viewer's browser: the pick still wins over it
+    expect((await settings(a, owner, { lang: 'auto' })).status).toBe(200);
+    expect(dictionary(await pageIn(a.slug, `${owner}; mcs-lang=ko`, 'fr'))).toBe('ko');
+    expect(menuOf(await pageIn(a.slug, owner, 'fr')).fallback).toBe('fr');
+  });
+
+  it('the landing page is English unless its visitor picked a language, and is never cached as one', async () => {
+    const home = async (cookie, method = 'GET') => {
+      const res = await call('/', { method, cookie });
+      return { res, html: await res.text() };
+    };
+    let { res, html } = await home();
+    expect(res.status).toBe(200);
+    expect(html).toMatch(/<html lang="en"/);
+    expect(html).not.toContain('/i18n/');
+    expect(html).toContain('id="lang-pick"');
+    expect(res.headers.get('Vary')).toMatch(/Cookie/);
+    expect(res.headers.get('ETag')).toBeNull();
+    expect(res.headers.get('Cache-Control')).toMatch(/no-cache/);
+
+    ({ html } = await home('mcs-lang=ja'));
+    expect(html).toMatch(/<html lang="ja"/);
+    expect(html).not.toContain('dir="rtl"');
+    // both dictionaries, the dashboard's and the landing page's own, ahead of the scripts that use them
+    expect(html.indexOf('<script src="/i18n/ja.js" defer></script>')).toBeGreaterThan(0);
+    expect(html.indexOf('<script src="/i18n/home/ja.js" defer></script>')).toBeGreaterThan(html.indexOf('/i18n/ja.js'));
+    expect(html.indexOf('/i18n/home/ja.js')).toBeLessThan(html.indexOf('src="/ui.js"'));
+    expect(html.indexOf('src="/ui.js"')).toBeLessThan(html.indexOf('src="/home.js"'));
+
+    ({ html } = await home('mcs-lang=ar'));
+    expect(html).toMatch(/<html lang="ar" dir="rtl"/);
+    for (const c of ['mcs-lang=en', 'mcs-lang=xx', 'other=1']) expect((await home(c)).html, c).not.toContain('/i18n/');
+    ({ res, html } = await home('mcs-lang=de', 'HEAD'));
+    expect(res.status).toBe(200);
+    expect(html).toBe('');
+  });
+
   it('reads a browser’s languages in order of preference', () => {
     expect(fromAcceptLanguage('de;q=0.2, es;q=0.9')).toBe('es');
     expect(fromAcceptLanguage('pt')).toBe('pt-BR');
