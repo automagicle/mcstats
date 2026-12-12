@@ -446,5 +446,10 @@ window.MCS_I18N = { lang: 'tr', strings: {
   "Took {name} off your servers.": "{name} sunucularından çıkarıldı.",
   // the footer's language menu
   "Language": "Dil",
-  "Server’s: {lang}": "Sunucunun: {lang}"
+  "Server’s: {lang}": "Sunucunun: {lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Bu hesabın ({email}) panele erişimi yok. Bir yöneticiden izin vermesini iste.",
+  "This page is only for admins.": "Bu sayfa yalnızca yöneticiler içindir.",
+  "The sample data has no server to change.": "Örnek verilerde değiştirilecek bir sunucu yok.",
+  "The sample data has no Discord.": "Örnek verilerde Discord yok."
 } };

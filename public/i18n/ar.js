@@ -447,5 +447,10 @@ window.MCS_I18N = { lang: 'ar', locale: 'ar-u-nu-latn', strings: {
   "Took {name} off your servers.": "أُزيل {name} من خوادمك.",
   // the footer's language menu
   "Language": "اللغة",
-  "Server’s: {lang}": "الخادم: {lang}"
+  "Server’s: {lang}": "الخادم: {lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "هذا الحساب ({email}) لا يملك صلاحية الوصول إلى لوحة التحكم. اطلب من مشرف السماح له.",
+  "This page is only for admins.": "هذه الصفحة للمشرفين فقط.",
+  "The sample data has no server to change.": "البيانات التجريبية لا تحتوي على خادم لتغييره.",
+  "The sample data has no Discord.": "البيانات التجريبية لا تحتوي على Discord."
 } };

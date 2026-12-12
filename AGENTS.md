@@ -156,7 +156,8 @@ Real player names (rosters) never go in the repo: `roster-*.json` is gitignored 
   counts through `Ln(n, 'one form', 'other form')`, and stats.html's words are translated at startup. A new or
   changed string needs an entry in every `public/i18n/*.js`; `npm test` runs `scripts/i18n-check.mjs`, which lists
   what's missing, unused or has the wrong `{placeholders}`. Don't wrap user content (names, chat, server text) in
-  `L()`, and keep `'en-US'` wherever formatted output is parsed back. The admin pages and Liveview aren't translated.
+  `L()`, and keep `'en-US'` wherever formatted output is parsed back. The admin pages say theirs through `LA()`/`LAn()`, from
+  `public/i18n/admin/<code>.js` (loaded only for a server's admins); Liveview isn't translated.
 - Team UI (By team / Share toggles, team splits) appears only when there's more than one team:
   `teamViews()` in app.js.
 - Follow DESIGN.md for colours (tokens on `:root`, light and dark), the 2px shape system, type and motion.

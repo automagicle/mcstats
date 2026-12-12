@@ -446,5 +446,10 @@ window.MCS_I18N = { lang: 'ko', strings: {
   "Took {name} off your servers.": "{name}을(를) 내 서버에서 뺐습니다.",
   // the footer's language menu
   "Language": "언어",
-  "Server’s: {lang}": "서버: {lang}"
+  "Server’s: {lang}": "서버: {lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "이 계정({email})은 대시보드에 접근할 수 없습니다. 관리자에게 허용을 요청하세요.",
+  "This page is only for admins.": "이 페이지는 관리자 전용입니다.",
+  "The sample data has no server to change.": "샘플 데이터에는 바꿀 서버가 없습니다.",
+  "The sample data has no Discord.": "샘플 데이터에는 Discord가 없습니다."
 } };

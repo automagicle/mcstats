@@ -239,9 +239,16 @@ stats.html once at the start, and shows dates and numbers the language's way. `n
 `scripts/i18n-check.mjs`, which fails when a dictionary is missing something the page asks for, has something it no
 longer asks for, or gets a `{placeholder}` wrong.
 
-What's translated is what visitors see: the top bar, the Activity, player, chat log and combat pages, and the landing
-page. The admin pages, Liveview, extensions, the sign-in box, the Discord bot and the site's other pages (/join, /new,
-/account…) stay in English, and chat and death messages stay as the game wrote them.
+What's translated: the top bar, the Activity, player, chat log and combat pages, the admin pages, and the landing
+page. Liveview, extensions, the sign-in box, the Discord bot and the site's other pages (/join, /new, /account…) stay
+in English, and chat and death messages stay as the game wrote them.
+
+The admin pages' words are a dictionary of their own, `public/i18n/admin/<code>.js` (`window.MCS_ADMIN_I18N`), so
+members and viewers don't download them: the Worker puts it on the page only when the visitor is an owner or admin of
+that server (the Tenant's `gate()` says so as `admin`) and the language isn't English. app.js says the admin pages'
+words through `LA()` and `LAn()`, which look in the admin dictionary first and then the dashboard's, so a word both
+use (Save, Cancel, Off…) is translated once. Admin search finds settings by their translated words.
+`scripts/i18n-check.mjs` checks the admin dictionaries the same way.
 
 The landing page (`/`) is served by the Worker (`homePage` in `src/index.js`) so it can be in the visitor's language:
 for one other than English it gets that language's dashboard dictionary (the example dashboard says the same words as

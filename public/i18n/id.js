@@ -446,5 +446,10 @@ window.MCS_I18N = { lang: 'id', strings: {
   "Took {name} off your servers.": "{name} dihapus dari servermu.",
   // the footer's language menu
   "Language": "Bahasa",
-  "Server’s: {lang}": "Server: {lang}"
+  "Server’s: {lang}": "Server: {lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Akun ini ({email}) tidak punya akses ke dasbor. Minta admin untuk mengizinkannya.",
+  "This page is only for admins.": "Halaman ini hanya untuk admin.",
+  "The sample data has no server to change.": "Data contoh tidak punya server untuk diubah.",
+  "The sample data has no Discord.": "Data contoh tidak punya Discord."
 } };

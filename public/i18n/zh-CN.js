@@ -446,5 +446,10 @@ window.MCS_I18N = { lang: 'zh-CN', strings: {
   "Took {name} off your servers.": "已将 {name} 移出你的服务器。",
   // the footer's language menu
   "Language": "语言",
-  "Server’s: {lang}": "服务器：{lang}"
+  "Server’s: {lang}": "服务器：{lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "此账号（{email}）无权访问仪表盘。请让管理员授权。",
+  "This page is only for admins.": "此页面仅供管理员使用。",
+  "The sample data has no server to change.": "示例数据没有可更改的服务器。",
+  "The sample data has no Discord.": "示例数据没有 Discord。"
 } };

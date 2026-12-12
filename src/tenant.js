@@ -543,11 +543,12 @@ export class Tenant extends DurableObject {
   }
 
   // For the Worker's own handling of a request (WebSockets, textures): who it is, and what it needs.
-  // member: the signed-in account has a role here (not just a super admin looking in).
+  // member: the signed-in account has a role here (not just a super admin looking in). admin: it may open the
+  // admin pages here (so the page gets their dictionary too, src/index.js).
   async gate(proof) {
     const who = await this.access(proof);
-    const member = !!who?.email && !!(await loadPerms(this.serverEnv(), { email: who.email })).role;
-    return { who, member, tenant: this.tenant, settings: { ...this.settings } };
+    const perms = who?.email ? await loadPerms(this.serverEnv(), { email: who.email }) : null;
+    return { who, member: !!perms?.role, admin: !!(perms?.admin || perms?.super), tenant: this.tenant, settings: { ...this.settings } };
   }
 
   // One row of an account's "Your servers" list (src/myservers.js): what the account is here, and who's on now.

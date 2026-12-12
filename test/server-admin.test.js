@@ -236,6 +236,24 @@ describe('the language (src/lang.js)', () => {
     expect(dictionary(await pageIn(a.slug, owner))).toBeNull();
   });
 
+  it('the admin pages’ own dictionary goes only to those who can open them', async () => {
+    const a = await makeServer('sa-lang-admin');
+    const owner = await idCookie(a, a.owner);
+    const admin = await invite(a, 'lang-admin@example.org', 'admin');
+    const member = await invite(a, 'lang-plain@example.org', 'member');
+    expect((await settings(a, owner, { lang: 'de' })).status).toBe(200);
+    const adminDict = (html) => /<script src="\/i18n\/admin\/de\.js" defer><\/script>/.test(html);
+    for (const [who, cookie, gets] of [['owner', owner, true], ['admin', admin, true], ['member', member, false], ['viewer', await viewerCookie(a), false]]) {
+      const html = await pageIn(a.slug, cookie);
+      expect(dictionary(html), who).toBe('de');
+      expect(adminDict(html), who).toBe(gets);
+      if (gets) expect(html.indexOf('/i18n/admin/de.js'), who).toBeLessThan(html.indexOf('src="/app.js"'));
+    }
+    // in English there's nothing to load, admin or not
+    expect(adminDict(await pageIn(a.slug, `${owner}; mcs-lang=en`))).toBe(false);
+    expect(await pageIn(a.slug, `${owner}; mcs-lang=en`)).not.toContain('/i18n/admin/');
+  });
+
   it('each viewer’s own: the first of their browser’s languages the site has, else English', async () => {
     const a = await makeServer('sa-lang-auto');
     const owner = await idCookie(a, a.owner);

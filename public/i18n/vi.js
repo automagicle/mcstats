@@ -446,5 +446,10 @@ window.MCS_I18N = { lang: 'vi', strings: {
   "Took {name} off your servers.": "Đã bỏ {name} khỏi máy chủ của bạn.",
   // the footer's language menu
   "Language": "Ngôn ngữ",
-  "Server’s: {lang}": "Của máy chủ: {lang}"
+  "Server’s: {lang}": "Của máy chủ: {lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Tài khoản này ({email}) không có quyền vào bảng điều khiển. Hãy nhờ admin cho phép.",
+  "This page is only for admins.": "Trang này chỉ dành cho admin.",
+  "The sample data has no server to change.": "Dữ liệu mẫu không có máy chủ nào để thay đổi.",
+  "The sample data has no Discord.": "Dữ liệu mẫu không có Discord."
 } };

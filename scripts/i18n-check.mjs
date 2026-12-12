@@ -2,6 +2,8 @@
 // in a language — L() and Ln() in public/app.js, T() in public/tenant.js, the few it says through L() from its own lists (presets, chart
 // series, death causes, the in-game commands) and the words in public/stats.html outside the admin pages and
 // Liveview — is in each one, nothing is left there that's no longer asked for, and the {placeholders} match.
+// The admin pages' words (LA() and LAn() in app.js, and the admin page's own HTML) the same way against their own
+// dictionaries (public/i18n/admin/<code>.js), which may leave out what the dashboard's already has.
 // Run by npm test; exits 1 and lists what's wrong.
 //   node scripts/i18n-check.mjs
 import fs from 'fs';
@@ -33,6 +35,7 @@ const cut = (id) => {
   for (let m; (m = re.exec(h));) { depth += m[1] ? -1 : 1; if (!depth) { i = re.lastIndex; break; } }
   h = h.slice(0, a) + h.slice(h.indexOf('>', i) + 1);
 };
+const adminHtml = (() => { const a = h.indexOf('<section id="view-admin"'); return h.slice(a, h.indexOf('<section id="view-live"', a)); })();
 cut('view-admin'); cut('view-live');
 h = h.replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '');
 h = h.slice(h.indexOf('<body'));
@@ -99,5 +102,34 @@ for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) {
   for (const [what, list] of [['missing', missing], ['not used', extra], ['placeholders', wrong]]) if (list.length) { bad++; console.log(`${file} ${what} (${list.length}):`); for (const k of list) console.log(`  ${JSON.stringify(k)}`); }
 }
 
+// The admin pages: LA() and LAn() in public/app.js, the few said through LA() from data (Discord's setups, from
+// src/discord/store.js), and the admin page's HTML in public/stats.html. Each language has them in its admin
+// dictionary or, for the words it shares with the dashboard, in the dashboard's.
+const adminKeys = new Map();
+for (const m of app.matchAll(/\bLA\('((?:[^'\\]|\\.)*)'/g)) adminKeys.set(unq(m[1]), null);
+for (const m of app.matchAll(/\bLAn\([^,]+,\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'/g)) adminKeys.set(unq(m[2]), [unq(m[1]), unq(m[2])]);
+for (const m of fs.readFileSync('src/discord/store.js', 'utf8').matchAll(/^\s+\w+: \{ label: '([^']+)'/gm)) adminKeys.set(m[1], null);
+{
+  const a = adminHtml.replace(/<!--[\s\S]*?-->/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '');
+  for (const m of a.matchAll(/>([^<]+)</g)) { const k = ent(m[1].trim().replace(/\s+/g, ' ')); if (/[A-Za-z]{2}/.test(k)) adminKeys.set(k, null); }
+  for (const m of a.matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)) { const k = ent(m[2].trim()); if (/[A-Za-z]{2}/.test(k)) adminKeys.set(k, null); }
+}
+for (const k of ['Discord', 'Liveview']) adminKeys.delete(k);
+const adminOut = [...adminKeys].map(([k, p]) => (p ? { k, one: p[0] } : { k }));
+for (const code of Object.keys(LANGS).filter((c) => c !== 'en')) {
+  const file = `public/i18n/admin/${code}.js`;
+  if (!fs.existsSync(file)) { bad++; console.log(`${code}: offered in src/lang.js but ${file} is missing`); continue; }
+  const window = {};
+  new Function('window', fs.readFileSync(`public/i18n/${code}.js`, 'utf8'))(window);
+  new Function('window', fs.readFileSync(file, 'utf8'))(window);
+  const dash = window.MCS_I18N.strings, own = window.MCS_ADMIN_I18N?.strings ?? {};
+  if (window.MCS_ADMIN_I18N?.lang !== code) { bad++; console.log(`${file}: says it's '${window.MCS_ADMIN_I18N?.lang}', not '${code}'`); }
+  const either = (k) => (k in own ? own[k] : dash[k]);
+  const missing = adminOut.filter((x) => either(x.k) === undefined).map((x) => x.k);
+  const extra = Object.keys(own).filter((k) => !adminKeys.has(k));
+  const wrong = adminOut.filter((x) => either(x.k) !== undefined).flatMap((x) => { const v = either(x.k); const forms = typeof v === 'string' ? [v] : x.one ? Object.values(v) : [v.other ?? null]; return forms.filter((f) => f == null || holes(f).split(',').some((h) => h && !holes(x.k).split(',').includes(h))).map(() => x.k); });
+  for (const [what, list] of [['missing', missing], ['not used', extra], ['placeholders', wrong]]) if (list.length) { bad++; console.log(`${file} ${what} (${list.length}):`); for (const k of list) console.log(`  ${JSON.stringify(k)}`); }
+}
+
 if (bad) process.exit(1);
-console.log(`${out.length} strings, ${out.filter((x) => x.one).length} of them counts; the landing page ${homeOut.length}`);
+console.log(`${out.length} strings, ${out.filter((x) => x.one).length} of them counts; the landing page ${homeOut.length}; the admin pages ${adminOut.length}`);

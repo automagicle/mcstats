@@ -446,5 +446,10 @@ window.MCS_I18N = { lang: 'es', strings: {
   "Took {name} off your servers.": "{name} quitado de tus servidores.",
   // the footer's language menu
   "Language": "Idioma",
-  "Server’s: {lang}": "Del servidor: {lang}"
+  "Server’s: {lang}": "Del servidor: {lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Esta cuenta ({email}) no tiene acceso al panel. Pide a un admin que la permita.",
+  "This page is only for admins.": "Esta página es solo para admins.",
+  "The sample data has no server to change.": "Los datos de ejemplo no tienen servidor que cambiar.",
+  "The sample data has no Discord.": "Los datos de ejemplo no tienen Discord."
 } };

@@ -446,5 +446,10 @@ window.MCS_I18N = { lang: 'uk', strings: {
   "Took {name} off your servers.": "{name} прибрано з ваших серверів.",
   // the footer's language menu
   "Language": "Мова",
-  "Server’s: {lang}": "Сервера: {lang}"
+  "Server’s: {lang}": "Сервера: {lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "Цей обліковий запис ({email}) не має доступу до панелі. Попросіть адміна його надати.",
+  "This page is only for admins.": "Ця сторінка лише для адмінів.",
+  "The sample data has no server to change.": "У прикладових даних немає сервера, який можна змінити.",
+  "The sample data has no Discord.": "У прикладових даних немає Discord."
 } };

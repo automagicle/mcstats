@@ -307,6 +307,8 @@ async function server(request, env, url, ctx, slug, rest) {
   // Only this server's extensions are put on its page (src/extensions.js), ahead of app.js so they're there when it starts.
   const extras = [
     ...(lang === 'en' ? [] : [`<script src="/i18n/${lang}.js" defer></script>`]),
+    // and the admin pages' own words, only for those who can open them
+    ...(lang === 'en' || !g.admin ? [] : [`<script src="/i18n/admin/${lang}.js" defer></script>`]),
     ...extensions.flatMap((id) => [
       ...EXTENSIONS[id].styles.map((href) => `<link rel="stylesheet" href="${href}">`),
       ...EXTENSIONS[id].scripts.map((src) => `<script src="${src}" defer></script>`),

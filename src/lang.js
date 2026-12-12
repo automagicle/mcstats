@@ -9,9 +9,10 @@
 // LANG: '' English (the default), 'auto' each viewer's own (their browser's languages, from Accept-Language, else
 // English), or one of the codes in LANGS. The cookie: one of the codes in LANGS, en included.
 //
-// What's translated is what visitors see: the top bar, the Activity, player, chat log and combat pages, dates and
-// numbers, and the landing page (all but its Liveview example). The admin pages, extensions, the Discord bot and the
-// site's other pages (/join, /new, …) stay in English.
+// What's translated: the top bar, the Activity, player, chat log and combat pages, the admin pages, dates and numbers,
+// and the landing page (all but its Liveview example). The admin pages' own words are a second dictionary,
+// public/i18n/admin/<code>.js, put on the page only for a server's owners and admins. Liveview, extensions, the Discord
+// bot and the site's other pages (/join, /new, …) stay in English.
 
 // code → its name in its own language, in the order Admin → Server lists them
 export const LANGS = {

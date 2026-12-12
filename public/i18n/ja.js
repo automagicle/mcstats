@@ -446,5 +446,10 @@ window.MCS_I18N = { lang: 'ja', strings: {
   "Took {name} off your servers.": "{name} をサーバーから外しました。",
   // the footer's language menu
   "Language": "言語",
-  "Server’s: {lang}": "サーバー：{lang}"
+  "Server’s: {lang}": "サーバー：{lang}",
+  // the admin pages’ refusals and the sample data
+  "This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.": "このアカウント（{email}）はダッシュボードを利用できません。管理者に許可を依頼してください。",
+  "This page is only for admins.": "このページは管理者専用です。",
+  "The sample data has no server to change.": "サンプルデータには変更できるサーバーがありません。",
+  "The sample data has no Discord.": "サンプルデータには Discord がありません。"
 } };

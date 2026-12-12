@@ -28,6 +28,9 @@ Nothing yet.
 
 ### Website
 
+- The admin pages are in every language too: Server, Layout & UI, Players, Teams, Roles, Discord, Mod and commands
+  and the rest, for owners and admins who pick a language (or whose server is set to one). Searching the admin pages
+  finds settings by their translated names. Liveview stays in English.
 - Scrolling to the end of a dropdown's list (the language menu, the gear menu, player search, Your servers) no longer scrolls the page behind it and closes the list.
 - Pick your own language: a language menu at the bottom of every server's pages, beside the time zone, and at the
   top right of mcstats.live. Your pick follows you to every server and wins over the server's own language; picking

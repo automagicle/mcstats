@@ -54,8 +54,11 @@ function headImg(name, size, attrs = {}) {
 //   L('Season {n}', { n: 3 })                with values put in where it says {name}
 //   Ln(n, '{n} death', '{n} deaths')         a count: the dictionary's entry for the English plural has the
 //                                            language's own forms by its plural rules ({ one, few, many, other })
-// The admin pages, Liveview and extensions aren't translated yet; they stay in English.
+// The admin pages say theirs through LA() and LAn(), which work the same but look in the admin pages' own dictionary
+// first (public/i18n/admin/<code>.js, window.MCS_ADMIN_I18N), which the Worker puts on the page only for the server's
+// admins; what it doesn't have comes from the dashboard's. Liveview and extensions aren't translated yet.
 const I18N = window.MCS_I18N?.strings ? window.MCS_I18N : null;
+const ADMIN_I18N = I18N && window.MCS_ADMIN_I18N?.strings ? window.MCS_ADMIN_I18N.strings : null;
 // (a dictionary may name a locale of its own for numbers and dates: Arabic keeps 0-9, which the counters roll)
 const LOCALE = I18N?.locale || I18N?.lang || 'en-US';
 const pluralRules = new Intl.PluralRules(LOCALE);
@@ -71,6 +74,17 @@ function Ln(n, one, other, vars) {
   const s = typeof to === 'string' ? to : to ? (to[pluralRules.select(n)] ?? to.other) : n === 1 ? one : other;
   return fillIn(s, { n: num(n), ...vars });
 }
+// the admin pages' words: their own dictionary, then the dashboard's
+const adminWord = (s) => ADMIN_I18N?.[s] ?? I18N?.strings[s];
+function LA(s, vars) {
+  const to = adminWord(s);
+  return fillIn(typeof to === 'string' ? to : to?.other ?? s, vars);
+}
+function LAn(n, one, other, vars) {
+  const to = adminWord(other);
+  const s = typeof to === 'string' ? to : to ? (to[pluralRules.select(n)] ?? to.other) : n === 1 ? one : other;
+  return fillIn(s, { n: num(n), ...vars });
+}
 
 // The page's own HTML (stats.html) is in English: at the start, each piece of text in it, and each title, label and
 // placeholder, that the dictionary has is put in its place. It runs before anything is drawn, so only the page's
@@ -79,7 +93,7 @@ function translateStatic(root) {
   if (!I18N) return;
   const swap = (s) => {
     const key = s.trim().replace(/\s+/g, ' ');
-    const to = key && I18N.strings[key];
+    const to = key && (I18N.strings[key] ?? ADMIN_I18N?.[key]);
     return typeof to === 'string' ? s.replace(/^(\s*)[\s\S]*?(\s*)$/, (_m, a, b) => `${a}${to}${b}`) : null;
   };
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
@@ -610,36 +624,36 @@ async function showExtensionPage(page, opts = {}) {
 //   section: [id, name, glyph (the little drawing Admin → Layout shows), renamable, note?]
 const LAYOUT_PAGES = {
   home: {
-    name: 'Activity', href: '#/',
+    name: LA('Activity'), href: '#/',
     sections: [
-      ['about', 'About the server', 'about', false, 'Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).'],
-      ['now', 'Right now', 'tiles', false, 'The number tiles and who’s online'],
-      ['timeline', 'Players online', 'line', true],
-      ['daily', 'Daily activity', 'bars', true],
-      ['leaderboard', 'Leaderboard', 'rows', true],
-      ['busiest', 'Busiest times', 'grid', true],
-      ['commands', 'In-game commands', 'rows', true],
+      ['about', LA('About the server'), 'about', false, LA('Icon, name and description from Server. Shown when Server → Header is on (on by default once there’s an icon).')],
+      ['now', LA('Right now'), 'tiles', false, LA('The number tiles and who’s online')],
+      ['timeline', LA('Players online'), 'line', true],
+      ['daily', LA('Daily activity'), 'bars', true],
+      ['leaderboard', LA('Leaderboard'), 'rows', true],
+      ['busiest', LA('Busiest times'), 'grid', true],
+      ['commands', LA('In-game commands'), 'rows', true],
     ],
-    tiles: [['online', 'Online now'], ['peak', 'Peak today'], ['played', 'Total played'], ['seen', 'Players seen']],
+    tiles: [['online', LA('Online now')], ['peak', LA('Peak today')], ['played', LA('Total played')], ['seen', LA('Players seen')]],
     // who's online as name chips, or (names off) just their heads, with the name and time on hover
-    toggles: { now: [['names', 'Names', true]] },
+    toggles: { now: [['names', LA('Names'), true]] },
   },
   player: {
-    name: 'Player', href: null,
+    name: LA('Player'), href: null,
     sections: [
-      ['extension', 'Extension card', 'card', false, 'What the server’s extensions show beside Combat. Only there with an extension.'],
-      ['combat', 'Combat', 'score', true],
-      ['extensionwide', 'Extension details', 'card', false, 'More from the server’s extensions (the MMOCore extension: professions, attributes, stats and level over time). Only there with an extension that has some.'],
-      ['activity', 'Activity', 'bars', true],
-      ['when', 'When they play', 'grid', true],
-      ['recent', 'Recent sessions', 'rows', true],
-      ['advancements', 'Advancements', 'tree', true, 'Shows once the mod has sent their advancements.'],
+      ['extension', LA('Extension card'), 'card', false, LA('What the server’s extensions show beside Combat. Only there with an extension.')],
+      ['combat', LA('Combat'), 'score', true],
+      ['extensionwide', LA('Extension details'), 'card', false, LA('More from the server’s extensions (the MMOCore extension: professions, attributes, stats and level over time). Only there with an extension that has some.')],
+      ['activity', LA('Activity'), 'bars', true],
+      ['when', LA('When they play'), 'grid', true],
+      ['recent', LA('Recent sessions'), 'rows', true],
+      ['advancements', LA('Advancements'), 'tree', true, LA('Shows once the mod has sent their advancements.')],
     ],
-    tiles: [['total', 'Total played'], ['sessions', 'Sessions'], ['longest', 'Longest session'], ['chat', 'Chat messages']],
+    tiles: [['total', LA('Total played')], ['sessions', LA('Sessions')], ['longest', LA('Longest session')], ['chat', LA('Chat messages')]],
   },
   combat: {
-    name: 'Combat', href: '#/combat',
-    sections: [['score', 'Teams', 'score', true], ['chart', 'Kills and deaths over time', 'bars', true], ['leaderboard', 'Leaderboard', 'rows', true]],
+    name: LA('Combat'), href: '#/combat',
+    sections: [['score', LA('Teams'), 'score', true], ['chart', LA('Kills and deaths over time'), 'bars', true], ['leaderboard', LA('Leaderboard'), 'rows', true]],
     tiles: null,
   },
 };
@@ -692,9 +706,9 @@ const hiddenAtFirst = (page, id) => !!LAYOUT_DEFAULT_HIDE[page]?.has(id);
 // The colors a board's bars can be given in Admin → Layout & UI (the pages that list `accents`: the MMOCore
 // extension's boards), as src/layout.js ACCENTS; none is the board's own colors (a class's, a currency's, …).
 const LAYOUT_ACCENTS = [
-  ['accent', 'The site’s accent', 'var(--series-1)'], ['red', 'Red', 'var(--rpg-red, var(--critical))'], ['orange', 'Orange', 'var(--series-2)'],
-  ['amber', 'Gold', 'var(--series-3)'], ['green', 'Green', 'var(--good)'], ['teal', 'Teal', 'var(--rpg-teal, #14918c)'],
-  ['blue', 'Blue', 'var(--accent-blue)'], ['purple', 'Purple', 'var(--rpg-purple, #8a55d6)'], ['pink', 'Pink', 'var(--rpg-pink, #cf4689)'],
+  ['accent', LA('The site’s accent'), 'var(--series-1)'], ['red', LA('Red'), 'var(--rpg-red, var(--critical))'], ['orange', LA('Orange'), 'var(--series-2)'],
+  ['amber', LA('Gold'), 'var(--series-3)'], ['green', LA('Green'), 'var(--good)'], ['teal', LA('Teal'), 'var(--rpg-teal, #14918c)'],
+  ['blue', LA('Blue'), 'var(--accent-blue)'], ['purple', LA('Purple'), 'var(--rpg-purple, #8a55d6)'], ['pink', LA('Pink'), 'var(--rpg-pink, #cf4689)'],
 ];
 const accentOf = (c) => LAYOUT_ACCENTS.find(([k]) => k === c);
 // A board's switches (its page's `toggles`): the ones set, kept as given (or null), and whether one is on now.
@@ -710,7 +724,7 @@ const toggleOn = (page, s, [k, , first]) => (typeof s.t?.[k] === 'boolean' ? s.t
 // `layoutNames`: the MMOCore extension's Character card and RPG profile), with what they show; Admin → Layout & UI
 // keeps the place's own name ("Extension card") in grey under it. (Another server's extensions never load here.)
 const LAYOUT_KIND = {}; // 'page:id' -> the place's own name, where an extension's name stands in for it
-for (const [id, kind] of [['extension', 'Extension card'], ['extensionwide', 'Extension details']]) {
+for (const [id, kind] of [['extension', LA('Extension card')], ['extensionwide', LA('Extension details')]]) {
   const named = EXTENSIONS.map((a) => a.layoutNames?.[id]).filter((x) => Array.isArray(x) && x[0]);
   const row = LAYOUT_PAGES.player.sections.find(([x]) => x === id);
   if (!named.length || !row) continue;
@@ -860,10 +874,10 @@ applyLayout(layoutSaved, { redraw: false });
 // Shown only when the owner switches it on; until they choose, it's on once there's an icon.
 // What can be behind it (BANNER_BGS in src/layout.js, and '' the plain card): [value, name, what it is].
 const BANNER_BGS = [
-  ['', 'Plain', 'The card as every other card on the page.'],
-  ['art', 'Icon art', 'The icon blown up behind it, pixels kept square, fading to dark under the words.'],
-  ['accent', 'Accent', 'The accent color, darkened under the words.'],
-  ['night', 'Night', 'A deep purple, with the words in white.'],
+  ['', LA('Plain'), LA('The card as every other card on the page.')],
+  ['art', LA('Icon art'), LA('The icon blown up behind it, pixels kept square, fading to dark under the words.')],
+  ['accent', LA('Accent'), LA('The accent color, darkened under the words.')],
+  ['night', LA('Night'), LA('A deep purple, with the words in white.')],
 ];
 const bannerOn = (setting, iconUrl) => (setting === '1' ? true : setting === '0' ? false : !!iconUrl);
 function renderAbout() {
@@ -902,14 +916,14 @@ const MC_COMMANDS = [
 ];
 // The mod's /liveview commands (LiveviewCommands.java), for Admin → Mod and commands. op: operators only.
 const LIVEVIEW_COMMANDS = [
-  ['/liveview help', 'List these commands in game', false],
-  ['/liveview who', 'Who is watching right now', true],
-  ['/liveview access', 'Which dashboard accounts may use Liveview', true],
-  ['/liveview access viewer <account>', 'Let an account watch', true],
-  ['/liveview access control <account>', 'Let an account watch and use controls', true],
-  ['/liveview access remove <account>', 'Take an account off the list', true],
-  ['/liveview key viewer', 'Make a new viewer key (the old one stops working)', true],
-  ['/liveview key control', 'Make a new control key (the old one stops working)', true],
+  ['/liveview help', LA('List these commands in game'), false],
+  ['/liveview who', LA('Who is watching right now'), true],
+  ['/liveview access', LA('Which dashboard accounts may use Liveview'), true],
+  ['/liveview access viewer <account>', LA('Let an account watch'), true],
+  ['/liveview access control <account>', LA('Let an account watch and use controls'), true],
+  ['/liveview access remove <account>', LA('Take an account off the list'), true],
+  ['/liveview key viewer', LA('Make a new viewer key (the old one stops working)'), true],
+  ['/liveview key control', LA('Make a new control key (the old one stops working)'), true],
 ];
 // The In-game commands box on the Activity page: the commands that are on (MCS.commands.off are the ones the
 // server's admins switched off), each a button that copies it. Unless the admins chose otherwise the box
@@ -7254,7 +7268,7 @@ function setMe(r) {
   renderModUpdate();
   $('#adm-tab-roles').hidden = !site.super;
   // someone a super admin has switched "view" off for: every other request is refused, so say why
-  if (site.perms && !site.perms.view) showError(`This account (${r.email}) doesn’t have access to the dashboard. Ask an admin to allow it.`);
+  if (site.perms && !site.perms.view) showError(L('This account ({email}) doesn’t have access to the dashboard. Ask an admin to allow it.', { email: r.email }));
 }
 
 // The server mod's download, as on /mod: a Minecraft version and a mod version to pick (public/ui.js).
@@ -7265,9 +7279,9 @@ function modPicker(downloads, { suggested = null, latest = null, edition = 'fabr
 // The three editions of the mod, as the banner and Admin → Mod and commands name them: a jar for the wrong one
 // doesn't load at all (a Fabric jar on a Paper server is just ignored), so the server goes untracked.
 const MOD_EDS = {
-  fabric: { name: 'Fabric', kind: 'Fabric mod', folder: 'mods', old: 'mcstats-chat', hint: 'a Fabric server' },
-  paper: { name: 'Paper', kind: 'Paper plugin', folder: 'plugins', old: 'mcstats-paper', hint: 'Paper, or a fork of it like Purpur or Spigot' },
-  forge: { name: 'Forge', kind: 'Forge mod', folder: 'mods', old: 'mcstats-forge', hint: 'a Forge server' },
+  fabric: { name: 'Fabric', kind: LA('Fabric mod'), folder: 'mods', old: 'mcstats-chat', hint: LA('a Fabric server') },
+  paper: { name: 'Paper', kind: LA('Paper plugin'), folder: 'plugins', old: 'mcstats-paper', hint: LA('Paper, or a fork of it like Purpur or Spigot') },
+  forge: { name: 'Forge', kind: LA('Forge mod'), folder: 'mods', old: 'mcstats-forge', hint: LA('a Forge server') },
 };
 // A download link for each edition's jar ("Paper · Fabric · Forge"), `first` first and in bold.
 function editionLinks(jars, first = null) {
@@ -7277,13 +7291,13 @@ function editionLinks(jars, first = null) {
     const j = jars?.[e];
     if (!j?.url) continue;
     if (out.length) out.push(' · ');
-    const a = el('a', { href: j.url, download: j.file || '', title: `${j.file} — for ${MOD_EDS[e].hint}; it goes in the ${MOD_EDS[e].folder} folder` }, MOD_EDS[e].name);
+    const a = el('a', { href: j.url, download: j.file || '', title: LA('{file} — for {hint}; it goes in the {folder} folder', { file: j.file, hint: MOD_EDS[e].hint, folder: MOD_EDS[e].folder }) }, MOD_EDS[e].name);
     out.push(e === first ? el('strong', {}, a) : a);
   }
   return out;
 }
 // How the page knows which software the server runs, said plainly.
-const editionWhy = (x) => (x.from === 'ping' && x.software ? ` (the server says it runs ${x.software})` : '');
+const editionWhy = (x) => (x.from === 'ping' && x.software ? LA(' (the server says it runs {software})', { software: x.software }) : '');
 // The first mod that updates itself (its AutoUpdater): older ones must be updated by hand once more.
 const MOD_AUTO_FROM = [2, 14, 0];
 const modUpdatesItself = (v) => {
@@ -7310,7 +7324,7 @@ function renderModUpdate() {
   const show = (kids, dismiss) => {
     const parts = [el('div', { class: 'mod-update-text' }, ...kids)];
     if (dismiss) {
-      const b = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': 'Hide this until the next version', title: 'Not now' },
+      const b = el('button', { type: 'button', class: 'icon-btn mod-update-close', 'aria-label': LA('Hide this until the next version'), title: LA('Not now') },
         icon(['M4 4l8 8', 'M12 4l-8 8'], 13));
       b.addEventListener('click', () => {
         try { localStorage.setItem(dismiss[0], dismiss[1]); } catch {}
@@ -7326,12 +7340,12 @@ function renderModUpdate() {
     const ed = MOD_EDS[q.edition];
     box.classList.add('mod-update-urgent');
     show([
-      el('strong', { text: 'The mcstats mod has stopped reporting. ' }),
-      `Nothing has come from it for ${dur(Math.max(60, nowSec() - q.since))}, though the server is online, so nothing is being tracked. `,
-      ed ? `If it was just updated, make sure it’s the ${ed.kind}: this server runs ${q.from === 'ping' && q.software ? q.software : ed.name}, and a jar for other software won’t load. `
-        : 'If it was just updated, make sure the jar is for the server’s software (Fabric, Paper or Forge): one for other software won’t load. ',
-      `Download ${q.latest} for `, ...editionLinks(q.jars, q.edition), ' · ',
-      el('a', { href: '#/admin/data', text: 'Connection details' })], [MOD_QUIET_KEY, String(q.since)]);
+      el('strong', { text: LA('The mcstats mod has stopped reporting.') + ' ' }),
+      LA('Nothing has come from it for {time}, though the server is online, so nothing is being tracked.', { time: dur(Math.max(60, nowSec() - q.since)) }) + ' ',
+      (ed ? LA('If it was just updated, make sure it’s the {kind}: this server runs {software}, and a jar for other software won’t load.', { kind: ed.kind, software: q.from === 'ping' && q.software ? q.software : ed.name })
+        : LA('If it was just updated, make sure the jar is for the server’s software (Fabric, Paper or Forge): one for other software won’t load.')) + ' ',
+      LA('Download {version} for', { version: q.latest }) + ' ', ...editionLinks(q.jars, q.edition), ' · ',
+      el('a', { href: '#/admin/data', text: LA('Connection details') })], [MOD_QUIET_KEY, String(q.since)]);
     return;
   }
   // a mod from 2.15.0 that's left a few minutes to update itself (src/admin.js updatingItself): nothing to ask yet
@@ -7344,24 +7358,26 @@ function renderModUpdate() {
   if (u.auto?.state === 'staged' || u.auto?.state === 'live') {
     const live = u.auto.state === 'live', itself = u.auto.restart === 'when_empty';
     show([
-      el('strong', { text: live ? 'Mod updating. ' : u.urgent ? 'Urgent mod update ready. ' : 'Mod update ready. ' }),
-      live ? `mcstats ${u.latest} is starting in place of ${u.current}, without a restart. `
-        : `mcstats ${u.latest} is downloaded and in place of ${u.current}; it starts the next time the server restarts`
-          + (itself ? ', which the mod does once nobody is on. ' : u.urgent ? '. It fixes something serious, so restart soon. ' : '. '),
-      el('a', { href: '#/admin/mod', text: 'See what changed' })], u.urgent ? null : [MOD_SEEN_KEY, u.latest]);
+      el('strong', { text: (live ? LA('Mod updating.') : u.urgent ? LA('Urgent mod update ready.') : LA('Mod update ready.')) + ' ' }),
+      (live ? LA('mcstats {new} is starting in place of {old}, without a restart.', { new: u.latest, old: u.current })
+        : itself ? LA('mcstats {new} is downloaded and in place of {old}; it starts the next time the server restarts, which the mod does once nobody is on.', { new: u.latest, old: u.current })
+          : u.urgent ? LA('mcstats {new} is downloaded and in place of {old}; it starts the next time the server restarts. It fixes something serious, so restart soon.', { new: u.latest, old: u.current })
+            : LA('mcstats {new} is downloaded and in place of {old}; it starts the next time the server restarts.', { new: u.latest, old: u.current })) + ' ',
+      el('a', { href: '#/admin/mod', text: LA('See what changed') })], u.urgent ? null : [MOD_SEEN_KEY, u.latest]);
     return;
   }
   const ed = MOD_EDS[u.edition];
   // the server's own jar, with the others a click away in case it's wrong; or, not knowing, all three to pick from
   const get = ed && u.jar_url
-    ? [el('a', { href: u.jar_url, download: u.jar || '', title: `${u.jar}${editionWhy(u)}` }, `Download ${u.latest} for ${ed.name}`),
-      el('span', { class: 'muted' }, ` (not ${ed.name}? `, ...editionLinks(Object.fromEntries(Object.entries(u.jars || {}).filter(([e]) => e !== u.edition))), ')')]
-    : [`Download ${u.latest} for your server’s software: `, ...editionLinks(u.jars)];
+    ? [el('a', { href: u.jar_url, download: u.jar || '', title: `${u.jar}${editionWhy(u)}` }, LA('Download {version} for {software}', { version: u.latest, software: ed.name })),
+      el('span', { class: 'muted' }, ' (' + LA('not {software}?', { software: ed.name }) + ' ', ...editionLinks(Object.fromEntries(Object.entries(u.jars || {}).filter(([e]) => e !== u.edition))), ')')]
+    : [LA('Download {version} for your server’s software:', { version: u.latest }) + ' ', ...editionLinks(u.jars)];
+  const behind = u.behind > 1 ? ' ' + LAn(u.behind, '({n} release newer)', '({n} releases newer)') : '';
   show([
-    el('strong', { text: u.urgent ? 'Urgent mod update. ' : 'Mod update available. ' }),
-    `The server runs mcstats ${u.current}; ${u.latest} is out${u.behind > 1 ? ` (${u.behind} releases newer)` : ''}`
-      + (u.urgent ? ' and fixes something serious, so update it soon. ' : '. '),
-    el('a', { href: '#/admin/mod', text: 'See what changed' }),
+    el('strong', { text: (u.urgent ? LA('Urgent mod update.') : LA('Mod update available.')) + ' ' }),
+    (u.urgent ? LA('The server runs mcstats {old}; {new} is out{behind} and fixes something serious, so update it soon.', { old: u.current, new: u.latest, behind })
+      : LA('The server runs mcstats {old}; {new} is out{behind}.', { old: u.current, new: u.latest, behind })) + ' ',
+    el('a', { href: '#/admin/mod', text: LA('See what changed') }),
     ' · ', ...get], u.urgent ? null : [MOD_SEEN_KEY, u.latest]);
 }
 
@@ -7417,7 +7433,7 @@ async function adminPost(body) {
   });
   const out = await res.json().catch(() => ({}));
   if (res.status === 503 && out.error === 'db_limit') throw new DbLimitError(dbLimitMessage(out.resets_at));
-  if (!res.ok) throw new Error(out.error || `failed (${res.status})`);
+  if (!res.ok) throw new Error(out.error || LA('failed ({status})', { status: res.status }));
   return out;
 }
 
@@ -7464,37 +7480,38 @@ function adminChanges() {
   const out = { teams: [], roster: [], history: [], hidden: [], aliases: [], emails: [] };
   if (!base || !draft) return out;
   const lower = (v) => v.toLowerCase();
-  const tName = (id) => draft.teams.find((t) => t.id === id)?.name || (base.teams || []).find((t) => t.id === id)?.name || id || 'no team';
+  const tName = (id) => draft.teams.find((t) => t.id === id)?.name || (base.teams || []).find((t) => t.id === id)?.name || id || LA('no team');
 
   // teams
   const baseTeams = base.teams || [];
   for (const t of draft.teams) {
     const was = baseTeams.find((x) => x.id === t.id);
-    if (!was) { out.teams.push(`New team: ${t.name}`); continue; }
+    if (!was) { out.teams.push(LA('New team: {name}', { name: t.name })); continue; }
     const what = [];
-    if (was.name !== t.name) what.push('name');
-    if (was.short !== t.short) what.push('short name');
-    if (was.color.toLowerCase() !== t.color.toLowerCase()) what.push('color');
-    if (was.bar !== t.bar || was.middle !== t.middle) what.push('scoreboard');
-    if (was.chart !== t.chart) what.push('kills chart');
-    if (was.activity !== t.activity || (was.activity_with || null) !== (t.activity_with || null)) what.push('activity charts');
+    if (was.name !== t.name) what.push(LA('name'));
+    if (was.short !== t.short) what.push(LA('short name'));
+    if (was.color.toLowerCase() !== t.color.toLowerCase()) what.push(LA('color'));
+    if (was.bar !== t.bar || was.middle !== t.middle) what.push(LA('scoreboard'));
+    if (was.chart !== t.chart) what.push(LA('kills chart'));
+    if (was.activity !== t.activity || (was.activity_with || null) !== (t.activity_with || null)) what.push(LA('activity charts'));
+    // (Admin → Teams marks a team's row by this line starting with its name)
     if (what.length) out.teams.push(`${t.name}: ${what.join(', ')}`);
   }
-  for (const t of baseTeams) if (!draft.teams.some((x) => x.id === t.id)) out.teams.push(`Remove the team ${t.name}`);
+  for (const t of baseTeams) if (!draft.teams.some((x) => x.id === t.id)) out.teams.push(LA('Remove the team {name}', { name: t.name }));
   const kept = (list, other) => list.filter((t) => other.some((x) => x.id === t.id)).map((t) => t.id).join(' ');
-  if (kept(baseTeams, draft.teams) !== kept(draft.teams, baseTeams)) out.teams.push('The order of the teams');
+  if (kept(baseTeams, draft.teams) !== kept(draft.teams, baseTeams)) out.teams.push(LA('The order of the teams'));
 
   // roster
   for (const r of draft.roster) {
     const was = base.roster.find((x) => lower(x.ign) === lower(r.ign));
-    if (!was) { out.roster.push(`Add ${r.ign} (${tName(r.team)})${r.name ? `, real name ${r.name}` : ''}`); continue; }
+    if (!was) { out.roster.push(r.name ? LA('Add {name} ({team}), real name {real}', { name: r.ign, team: tName(r.team), real: r.name }) : LA('Add {name} ({team})', { name: r.ign, team: tName(r.team) })); continue; }
     if (was.team !== r.team) out.roster.push(`${r.ign}: ${tName(was.team)} → ${tName(r.team)}`);
-    if ((was.name || '') !== (r.name || '')) out.roster.push(`${r.ign}: real name → ${r.name || 'none'}`);
+    if ((was.name || '') !== (r.name || '')) out.roster.push(LA('{name}: real name → {real}', { name: r.ign, real: r.name || LA('none') }));
     for (const c of extensions('rosterColumn')) {
-      if ((was[c.key] || null) !== (r[c.key] || null)) out.roster.push(`${r.ign}: ${c.title.toLowerCase()} → ${r[c.key] ? c.label(r[c.key]) : 'none'}`);
+      if ((was[c.key] || null) !== (r[c.key] || null)) out.roster.push(`${r.ign}: ${c.title.toLowerCase()} → ${r[c.key] ? c.label(r[c.key]) : LA('none')}`);
     }
   }
-  for (const r of base.roster) if (!draft.roster.some((x) => lower(x.ign) === lower(r.ign))) out.roster.push(`Remove ${r.ign} from the roster`);
+  for (const r of base.roster) if (!draft.roster.some((x) => lower(x.ign) === lower(r.ign))) out.roster.push(LA('Remove {name} from the roster', { name: r.ign }));
 
   // each player's teams over time
   const periods = (list) => {
@@ -7509,28 +7526,28 @@ function adminChanges() {
   const was = periods(base.history || []), now = periods(draft.history);
   for (const key of new Set([...was.keys(), ...now.keys()])) {
     if ((was.get(key)?.rows.join('|') || '') !== (now.get(key)?.rows.join('|') || '')) {
-      out.history.push(`${(now.get(key) || was.get(key)).ign}: teams over time`);
+      out.history.push(LA('{name}: teams over time', { name: (now.get(key) || was.get(key)).ign }));
     }
   }
 
   // hidden players, merged accounts, sign-in emails
   for (const h of draft.hidden) {
     const b = base.hidden.find((x) => lower(x.name) === lower(h.name));
-    if (!b) out.hidden.push(`Hide ${h.name}`);
-    else if ((b.note || '') !== (h.note || '')) out.hidden.push(`${h.name}: note`);
+    if (!b) out.hidden.push(LA('Hide {name}', { name: h.name }));
+    else if ((b.note || '') !== (h.note || '')) out.hidden.push(LA('{name}: note', { name: h.name }));
   }
-  for (const h of base.hidden) if (!draft.hidden.some((x) => lower(x.name) === lower(h.name))) out.hidden.push(`Show ${h.name} again`);
+  for (const h of base.hidden) if (!draft.hidden.some((x) => lower(x.name) === lower(h.name))) out.hidden.push(LA('Show {name} again', { name: h.name }));
   for (const a of draft.aliases) {
     const b = base.aliases.find((x) => lower(x.alias) === lower(a.alias));
-    if (!b || lower(b.name) !== lower(a.name)) out.aliases.push(`Count ${a.alias} as ${a.name}`);
+    if (!b || lower(b.name) !== lower(a.name)) out.aliases.push(LA('Count {alias} as {name}', { alias: a.alias, name: a.name }));
   }
-  for (const a of base.aliases) if (!draft.aliases.some((x) => lower(x.alias) === lower(a.alias))) out.aliases.push(`Unmerge ${a.alias}`);
+  for (const a of base.aliases) if (!draft.aliases.some((x) => lower(x.alias) === lower(a.alias))) out.aliases.push(LA('Unmerge {name}', { name: a.alias }));
   const baseEmails = base.emails || [];
   for (const e of draft.emails) {
     const b = baseEmails.find((x) => x.email === e.email);
-    if (!b || lower(b.ign) !== lower(e.ign)) out.emails.push(`${e.email} chats as ${e.ign}`);
+    if (!b || lower(b.ign) !== lower(e.ign)) out.emails.push(LA('{email} chats as {name}', { email: e.email, name: e.ign }));
   }
-  for (const e of baseEmails) if (!draft.emails.some((x) => x.email === e.email)) out.emails.push(`${e.email} no longer chats as ${e.ign}`);
+  for (const e of baseEmails) if (!draft.emails.some((x) => x.email === e.email)) out.emails.push(LA('{email} no longer chats as {name}', { email: e.email, name: e.ign }));
   return out;
 }
 const adminDirty = () => Object.values(adminChanges()).some((list) => list.length);
@@ -7568,21 +7585,21 @@ window.addEventListener('beforeunload', (e) => {
 
 // The admin page's sections, and the box each draws in (Players, Teams and the two at-once ones share #admin).
 const ADMIN_SECTIONS = {
-  players: ['admin', 'Players'], teams: ['admin', 'Teams'], layout: ['layout-admin', 'Layout & UI'], server: ['server-admin', 'Server'], extensions: ['extensions-admin', 'Extensions'],
-  roles: ['roles', 'Roles'], moderation: ['admin', 'Chat and deaths'], mod: ['admin', 'Mod and commands'], data: ['admin', 'Connection and data'], analytics: ['analytics', 'Analytics'],
+  players: ['admin', LA('Players')], teams: ['admin', LA('Teams')], layout: ['layout-admin', LA('Layout & UI')], server: ['server-admin', LA('Server')], extensions: ['extensions-admin', LA('Extensions')],
+  roles: ['roles', LA('Roles')], moderation: ['admin', LA('Chat and deaths')], mod: ['admin', LA('Mod and commands')], data: ['admin', LA('Connection and data')], analytics: ['analytics', LA('Analytics')],
   discord: ['discord-admin', 'Discord'],
 };
 function adminTab(name) {
   admin.tab = name;
   for (const box of new Set(Object.values(ADMIN_SECTIONS).map(([b]) => b))) $(`#${box}`).hidden = ADMIN_SECTIONS[name][0] !== box;
   $('#adm-tab-roles').hidden = !site.super;
-  $('#adm-season-cap').textContent = `Season ${SEASON}`;
+  $('#adm-season-cap').textContent = L('Season {n}', { n: SEASON });
   for (const t of Object.keys(ADMIN_SECTIONS)) {
     const a = $(`#adm-tab-${t}`);
     if (t === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
-  document.title = `${ADMIN_SECTIONS[name][1]} · Admin · ${SITE}`;
+  document.title = `${ADMIN_SECTIONS[name][1]} · ${LA('Admin')} · ${SITE}`;
   renderAdminBar();
   admToc.refresh();
 }
@@ -7608,7 +7625,7 @@ const admToc = (() => {
   function listFor(tab) {
     if (lists.has(tab)) return lists.get(tab);
     const list = el('div', { class: 'adm-toc-list' });
-    const wrap = el('div', { class: 'adm-toc', role: 'navigation', 'aria-label': `${ADMIN_SECTIONS[tab][1]}: on this page` }, list);
+    const wrap = el('div', { class: 'adm-toc', role: 'navigation', 'aria-label': LA('{section}: on this page', { section: ADMIN_SECTIONS[tab][1] }) }, list);
     document.getElementById(`adm-tab-${tab}`)?.after(wrap);
     const t = { wrap, list, cards: [], key: '' };
     lists.set(tab, t);
@@ -7681,12 +7698,12 @@ async function showAdmin(section = 'players', pick = null) {
     if (r) setMe(r);
   }
   if (!site.admin) {
-    root.replaceChildren(el('div', { class: 'card empty', text: 'This page is only for admins.' }));
+    root.replaceChildren(el('div', { class: 'card empty', text: L('This page is only for admins.') }));
     return;
   }
   // moving between players doesn't fetch everything again; coming back after a while does
   if (!admin.data || Date.now() - admin.loadedAt > 60_000) {
-    if (!admin.data) root.replaceChildren(el('div', { class: 'card empty', text: 'Loading…' }));
+    if (!admin.data) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
     const keep = admin.draft && adminDirty(); // unsaved changes from an earlier visit stay
     [admin.data] = await Promise.all([api('/api/admin'), loadStatus()]);
     admin.loadedAt = Date.now();
@@ -7717,7 +7734,7 @@ function renderAdminBar() {
     const badge = $(`#adm-tab-${t} .adm-rail-n`);
     badge.hidden = !n;
     badge.textContent = n ? String(n) : '';
-    badge.title = n ? `${n} unsaved` : '';
+    badge.title = n ? LA('{n} unsaved', { n }) : '';
   }
   const all = [...(a ? Object.values(a).flat() : []), ...s];
   if (!all.length) { box.replaceChildren(); return; }
@@ -7729,16 +7746,16 @@ function renderAdminBar() {
     return b;
   };
   const list = el('details', { class: 'adm-bar-list' },
-    el('summary', { text: 'What changes' }),
-    el('ul', {}, ...all.slice(0, 60).map((c) => el('li', { text: c })), all.length > 60 ? el('li', { class: 'muted', text: `and ${all.length - 60} more` }) : null));
+    el('summary', { text: LA('What changes') }),
+    el('ul', {}, ...all.slice(0, 60).map((c) => el('li', { text: c })), all.length > 60 ? el('li', { class: 'muted', text: LA('and {n} more', { n: all.length - 60 }) }) : null));
   if (admin.barOpen) list.open = true;
   list.addEventListener('toggle', () => { admin.barOpen = list.open; });
-  box.replaceChildren(el('div', { class: 'adm-bar', role: 'region', 'aria-label': 'Unsaved changes' },
+  box.replaceChildren(el('div', { class: 'adm-bar', role: 'region', 'aria-label': LA('Unsaved changes') },
     el('i', { class: 'adm-bar-mark', 'aria-hidden': 'true' }),
     el('div', { class: 'adm-bar-text' },
-      el('strong', { text: `${all.length} unsaved ${all.length === 1 ? 'change' : 'changes'}` }),
-      el('span', { class: 'muted', text: 'Nobody else sees them until you save.' }), list),
-    el('div', { class: 'adm-bar-actions' }, button('Reset', 'btn-quiet', adminResetAll), button(busy ? 'Saving…' : 'Save', 'btn-primary', adminSaveAll))));
+      el('strong', { text: LAn(all.length, '{n} unsaved change', '{n} unsaved changes') }),
+      el('span', { class: 'muted', text: LA('Nobody else sees them until you save.') }), list),
+    el('div', { class: 'adm-bar-actions' }, button(LA('Reset'), 'btn-quiet', adminResetAll), button(busy ? LA('Saving…') : LA('Save'), 'btn-primary', adminSaveAll))));
 }
 
 async function adminSaveAll() {
@@ -7764,7 +7781,7 @@ function adminResetAll() {
     if (admin.tab === 'layout') renderLayoutAdmin();
   }
   renderAdminBar();
-  toast('Back to what’s saved');
+  toast(LA('Back to what’s saved'));
 }
 
 /* ---------- admin: the server's own details (Admin → Server) ---------- */
@@ -7840,14 +7857,14 @@ function srvExtensionChanges() {
   if (!d || !f) return [];
   const out = [];
   for (const a of d.known_extensions || []) {
-    if (f.extensions.includes(a.id) !== d.extensions.includes(a.id)) out.push(`${f.extensions.includes(a.id) ? 'Switch on' : 'Switch off'} the extension ${a.name}`);
+    if (f.extensions.includes(a.id) !== d.extensions.includes(a.id)) out.push(f.extensions.includes(a.id) ? LA('Switch on the extension {name}', { name: a.name }) : LA('Switch off the extension {name}', { name: a.name }));
   }
   for (const o of srvOptChanges()) if (!o.tab_name) out.push(optLine(o));
   return out;
 }
 const optLine = (o) => {
   const v = optDraft(o);
-  const shown = !o.type ? (v ? 'on' : 'off') : o.type === 'choice' ? o.choices.find(([c]) => c === v)?.[1] : v ? `“${v}”` : (o.placeholder ? `as it comes (${o.placeholder})` : 'empty');
+  const shown = !o.type ? (v ? LA('on') : LA('off')) : o.type === 'choice' ? o.choices.find(([c]) => c === v)?.[1] : v ? `“${v}”` : (o.placeholder ? LA('as it comes ({example})', { example: o.placeholder }) : LA('empty'));
   return `${srv.data.known_extensions?.find((a) => a.id === o.extension)?.name || o.extension}, ${o.name}: ${shown}`;
 };
 // Admin → Layout & UI's share besides the layout itself: the accent, the tab style, the Activity page's header, and
@@ -7856,12 +7873,12 @@ function srvLookChanges() {
   const d = srv.data, f = srv.draft;
   if (!d || !f) return [];
   const out = [];
-  const accentName = (a) => (HEX6.test(a) ? a : a[0].toUpperCase() + a.slice(1));
-  if (f.accent !== d.accent) out.push(`Accent: ${accentName(d.accent)} → ${accentName(f.accent)}`);
-  if (f.tab_style !== d.tab_style) out.push(`Tab style: ${f.tab_style === 'line' ? 'Line' : 'Frame'}`);
-  if (f.banner !== (d.banner || '')) out.push(f.banner === '1' ? 'Show the header on the Activity page' : 'Hide the header on the Activity page');
-  if (f.banner_bg !== (d.banner_bg || '')) out.push(`Header backdrop: ${BANNER_BGS.find(([v]) => v === f.banner_bg)?.[1] || 'Plain'}`);
-  for (const o of srvOptChanges()) if (o.tab_name) out.push(optDraft(o) ? `The ${o.placeholder || o.tab_name} tab called “${optDraft(o)}”` : `The ${o.placeholder || o.tab_name} tab named back`);
+  const accentName = (a) => (HEX6.test(a) ? a : LA(a[0].toUpperCase() + a.slice(1)));
+  if (f.accent !== d.accent) out.push(LA('Accent: {old} → {new}', { old: accentName(d.accent), new: accentName(f.accent) }));
+  if (f.tab_style !== d.tab_style) out.push(LA('Tab style: {style}', { style: f.tab_style === 'line' ? LA('Line') : LA('Frame') }));
+  if (f.banner !== (d.banner || '')) out.push(f.banner === '1' ? LA('Show the header on the Activity page') : LA('Hide the header on the Activity page'));
+  if (f.banner_bg !== (d.banner_bg || '')) out.push(LA('Header backdrop: {backdrop}', { backdrop: BANNER_BGS.find(([v]) => v === f.banner_bg)?.[1] || LA('Plain') }));
+  for (const o of srvOptChanges()) if (o.tab_name) out.push(optDraft(o) ? LA('The {tab} tab called “{name}”', { tab: o.placeholder || o.tab_name, name: optDraft(o) }) : LA('The {tab} tab named back', { tab: o.placeholder || o.tab_name }));
   return out;
 }
 // What Save would change, one line each.
@@ -7869,25 +7886,25 @@ function srvChanges() {
   const d = srv.data, f = srv.draft;
   if (!d || !f) return [];
   const out = [];
-  if (f.name.trim() !== d.name) out.push(`Name: ${d.name} → ${f.name.trim() || '(empty)'}`);
-  if (f.slug.trim().toLowerCase() !== d.slug) out.push(`Address: /${d.slug} → /${f.slug.trim().toLowerCase()} (old links stop working, the join link included, and everyone joins again)`);
-  if (f.public !== d.public) out.push(f.public ? 'Public: anyone with the address can look' : 'Private: looking needs the join password');
-  if (f.indexable !== !!d.indexable) out.push(f.indexable ? 'Search engines: may list its pages in search results' : 'Search engines: asked not to list its pages');
-  if (f.password) out.push(d.has_password ? 'A new join password (everyone who joined with the old one joins again)' : 'A join password');
-  if (f.tz !== (d.tz || 'UTC')) out.push(`Time zone: ${tzLabel(d.tz || 'UTC')} → ${tzLabel(f.tz)} (how times read; nothing recorded changes)`);
-  if (f.tz_viewer !== !!d.tz_viewer) out.push(f.tz_viewer ? 'Times: in each viewer’s own time zone' : 'Times: in the server’s time zone');
-  if (f.tz_pick !== (d.tz_pick !== false)) out.push(f.tz_pick ? 'Viewers can pick their own time zone' : 'Viewers can’t pick their own time zone');
-  if (f.lang !== (d.lang || '')) out.push(`Language: ${langName(d, d.lang)} → ${langName(d, f.lang)}`);
-  if (f.data_note !== (d.data_note !== false)) out.push(f.data_note ? 'Leaderboard: says where the data starts when a range reaches back before it' : 'Leaderboard: names the season, as for a new server');
-  if (f.about.trim() !== (d.about || '')) out.push(f.about.trim() ? (d.about ? 'A new description' : 'A description') : 'No description');
-  if (f.icon !== undefined) out.push(f.icon ? (d.icon ? 'A new icon' : 'An icon') : 'Remove the icon');
+  if (f.name.trim() !== d.name) out.push(LA('Name: {old} → {new}', { old: d.name, new: f.name.trim() || LA('(empty)') }));
+  if (f.slug.trim().toLowerCase() !== d.slug) out.push(LA('Address: /{old} → /{new} (old links stop working, the join link included, and everyone joins again)', { old: d.slug, new: f.slug.trim().toLowerCase() }));
+  if (f.public !== d.public) out.push(f.public ? LA('Public: anyone with the address can look') : LA('Private: looking needs the join password'));
+  if (f.indexable !== !!d.indexable) out.push(f.indexable ? LA('Search engines: may list its pages in search results') : LA('Search engines: asked not to list its pages'));
+  if (f.password) out.push(d.has_password ? LA('A new join password (everyone who joined with the old one joins again)') : LA('A join password'));
+  if (f.tz !== (d.tz || 'UTC')) out.push(LA('Time zone: {old} → {new} (how times read; nothing recorded changes)', { old: tzLabel(d.tz || 'UTC'), new: tzLabel(f.tz) }));
+  if (f.tz_viewer !== !!d.tz_viewer) out.push(f.tz_viewer ? LA('Times: in each viewer’s own time zone') : LA('Times: in the server’s time zone'));
+  if (f.tz_pick !== (d.tz_pick !== false)) out.push(f.tz_pick ? LA('Viewers can pick their own time zone') : LA('Viewers can’t pick their own time zone'));
+  if (f.lang !== (d.lang || '')) out.push(LA('Language: {old} → {new}', { old: langName(d, d.lang), new: langName(d, f.lang) }));
+  if (f.data_note !== (d.data_note !== false)) out.push(f.data_note ? LA('Leaderboard: says where the data starts when a range reaches back before it') : LA('Leaderboard: names the season, as for a new server'));
+  if (f.about.trim() !== (d.about || '')) out.push(f.about.trim() ? (d.about ? LA('A new description') : LA('A description')) : LA('No description'));
+  if (f.icon !== undefined) out.push(f.icon ? (d.icon ? LA('A new icon') : LA('An icon')) : LA('Remove the icon'));
   out.push(...layoutChanges(d.layout, f.layout));
   out.push(...srvLookChanges());
   out.push(...srvExtensionChanges());
   return out;
 }
 // A language setting by name: '' English, 'auto' each viewer's own, or one of d.langs ([code, its own name]).
-const langName = (d, v) => (!v ? 'English' : v === 'auto' ? 'Each viewer’s own' : d.langs?.find(([c]) => c === v)?.[1] || v);
+const langName = (d, v) => (!v ? 'English' : v === 'auto' ? LA('Each viewer’s own') : d.langs?.find(([c]) => c === v)?.[1] || v);
 
 // Leaving the tab with a look that wasn't saved: the page goes back to the saved one.
 function srvLeave() {
@@ -7904,10 +7921,10 @@ async function showServerAdmin(tab = 'server') {
   }
   adminTab(tab);
   if (!site.admin || DUMMY) {
-    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? 'The sample data has no server to change.' : 'This page is only for admins.' }));
+    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? L('The sample data has no server to change.') : L('This page is only for admins.') }));
     return;
   }
-  if (!srv.data) root.replaceChildren(el('div', { class: 'card empty', text: 'Loading…' }));
+  if (!srv.data) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
   const keep = srv.draft && srvChanges().length; // unsaved changes from an earlier visit stay
   [srv.data, srv.seasons] = await Promise.all([api('/api/admin/server'), api('/api/admin/seasons').catch(() => null)]);
   // season times are typed and shown in the server's time zone, which this tab may have opened before learning
@@ -7955,9 +7972,9 @@ async function srvSave() {
     });
     const r = await res.json().catch(() => null);
     if (!res.ok) {
-      srv.errors = { [r?.field || 'form']: r?.error || `The server answered ${res.status}.` };
-      const where = r?.field === 'extension_options' ? 'Extensions' : ['accent', 'tab_style', 'banner', 'banner_bg', 'layout'].includes(r?.field) ? 'Layout & UI' : 'Server';
-      toast(r?.field ? `That wasn’t saved. See the note by the field, under ${where}.` : `Not saved: ${srv.errors.form}`, { error: true, ms: 5000 });
+      srv.errors = { [r?.field || 'form']: r?.error || LA('The server answered {status}.', { status: res.status }) };
+      const where = r?.field === 'extension_options' ? LA('Extensions') : ['accent', 'tab_style', 'banner', 'banner_bg', 'layout'].includes(r?.field) ? LA('Layout & UI') : LA('Server');
+      toast(r?.field ? LA('That wasn’t saved. See the note by the field, under {where}.', { where }) : LA('Not saved: {why}', { why: srv.errors.form }), { error: true, ms: 5000 });
       return;
     }
     // what every page shows from here on
@@ -7972,9 +7989,9 @@ async function srvSave() {
     if (body.name || body.extensions || body.tz || 'tz_viewer' in body || 'tz_pick' in body || 'lang' in body || body.extension_options) { srv.draft = null; location.reload(); return; }
     srv.data = r;
     srv.draft = srvDraftFrom(r);
-    toast('Saved');
+    toast(LA('Saved'));
   } catch {
-    srv.errors = { form: 'Couldn’t reach the server. Nothing was saved.' };
+    srv.errors = { form: LA('Couldn’t reach the server. Nothing was saved.') };
   } finally {
     srv.busy = false;
     $('#server-admin').classList.remove('adm-busy');
@@ -8002,7 +8019,7 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
   const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
     el('div', { class: 'card-head' }, el('div', { class: 'card-title' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null)), ...kids);
 
-  const switches = d.known_extensions?.length ? card('Extensions', 'features only some servers have, switched on here for this server',
+  const switches = d.known_extensions?.length ? card(LA('Extensions'), LA('features only some servers have, switched on here for this server'),
     el('div', { class: 'adm-extension-list' }, ...d.known_extensions.map((a) => {
       const box = el('input', { type: 'checkbox', 'data-fk': `srv:extension:${a.id}`, ...(a.locked && { disabled: '' }) });
       box.checked = f.extensions.includes(a.id);
@@ -8013,8 +8030,8 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
       return el('label', { class: `srv-extension${a.locked ? ' srv-extension-locked' : ''}` }, box, el('span', {},
         el('strong', { text: a.name }),
         el('span', { class: 'site-hint', text: a.about }),
-        ...(a.locked ? [el('span', { class: 'srv-extension-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), 'Only the site’s operators can switch this one on or off.')] : [])));
-    }))) : card('Extensions', null, el('div', { class: 'empty', text: 'Only the server’s owners and admins can switch extensions on or off.' }));
+        ...(a.locked ? [el('span', { class: 'srv-extension-lock' }, icon(['M5 7V5a3 3 0 0 1 6 0v2', 'M4 7h8v6H4z'], 12), LA('Only the site’s operators can switch this one on or off.'))] : [])));
+    }))) : card(LA('Extensions'), null, el('div', { class: 'empty', text: LA('Only the server’s owners and admins can switch extensions on or off.') }));
 
   // one setting: a tick, a line of text, or a pick of a few
   const setting = (o) => {
@@ -8086,11 +8103,11 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
       const many = new Set(kids.map((x) => x.extension)).size > 1;
       const pages = [...new Set(kids.map((x) => x.page || ''))].sort((a, b) => PLACE_PAGES.findIndex(([p]) => p === a) - PLACE_PAGES.findIndex(([p]) => p === b));
       const fold = el('details', { class: 'adm-extension-fold' },
-        el('summary', {}, 'Choose for each place', set ? el('span', { class: 'adm-extension-fold-n', text: ` · ${set} set` }) : null),
+        el('summary', {}, LA('Choose for each place'), set ? el('span', { class: 'adm-extension-fold-n', text: ' · ' + LA('{n} set', { n: set }) }) : null),
         el('div', { class: 'adm-place-list' },
-          many ? el('span', { class: 'site-hint', text: `Every place amounts show, with ${[...new Set(kids.map((x) => extName(x.extension)))].join(' and ')}’s together: a change here shows under each. Default follows that extension’s own Amounts.` }) : null,
+          many ? el('span', { class: 'site-hint', text: LA('Every place amounts show, with {names}’s together: a change here shows under each. Default follows that extension’s own Amounts.', { names: [...new Set(kids.map((x) => extName(x.extension)))].join(LA(' and ')) }) }) : null,
           ...pages.map((pg) => {
-            const [, title, color] = PLACE_PAGES.find(([p]) => p === pg) || [pg, 'Elsewhere', 'var(--ink-2)'];
+            const [, title, color] = PLACE_PAGES.find(([p]) => p === pg) || [pg, LA('Elsewhere'), 'var(--ink-2)'];
             return el('div', { class: 'adm-place-page', style: `--c:${color}` }, el('h4', { class: 'adm-place-h', text: title }),
               // (this extension's own first)
               ...kids.filter((x) => (x.page || '') === pg).sort((a, b) => (a.extension !== o.extension) - (b.extension !== o.extension)).map((x) => placeRow(x, many)));
@@ -8099,20 +8116,20 @@ function renderExtensionsAdmin(focusKey = document.activeElement?.dataset?.fk) {
       fold.addEventListener('toggle', () => { if (fold.open) srvFolds.add(key); else srvFolds.delete(key); });
       return el('div', {}, setting(o), fold);
     });
-    return card(name, 'settings', ...sections.map(([sec, opts]) => el('div', { class: 'adm-extension-sec' },
+    return card(name, LA('settings'), ...sections.map(([sec, opts]) => el('div', { class: 'adm-extension-sec' },
       sec ? el('h3', { class: 'adm-extension-sec-h', text: sec }) : null,
       el('div', { class: 'adm-extension-opts' }, ...folded(opts)))));
   });
   // an extension switched on here but not saved yet: its settings come once it's saved
   const pending = f.extensions.filter((id) => !d.extensions.includes(id) && EXTENSION_HAS_SETTINGS(id));
-  const later = pending.length ? el('div', { class: 'notice', text: `Save to set up ${pending.map((id) => d.known_extensions.find((a) => a.id === id)?.name || id).join(' and ')}: its settings show here once it’s on.` }) : null;
+  const later = pending.length ? el('div', { class: 'notice', text: LA('Save to set up {names}: its settings show here once it’s on.', { names: pending.map((id) => d.known_extensions.find((a) => a.id === id)?.name || id).join(LA(' and ')) }) }) : null;
 
   const formErr = srv.errors.extension_options || (admin.tab === 'extensions' && srv.errors.form) ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.extension_options || srv.errors.form }) : null;
   root.replaceChildren(...[formErr, switches, later, ...settingCards].filter(Boolean));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
 // The pages places are on (an extension setting's `page`), in the order Admin → Extensions lists them, with their colors.
-const PLACE_PAGES = [['rpg', 'RPG tab', 'var(--series-3)'], ['combat', 'Combat page', 'var(--critical)'], ['player', 'Player pages', 'var(--accent-blue)'], ['', 'Elsewhere', 'var(--ink-2)']];
+const PLACE_PAGES = [['rpg', LA('RPG tab'), 'var(--series-3)'], ['combat', LA('Combat page'), 'var(--critical)'], ['player', LA('Player pages'), 'var(--accent-blue)'], ['', LA('Elsewhere'), 'var(--ink-2)']];
 // the folds of finer settings open on Admin → Extensions ('extension.key'), so a redraw keeps them open
 const srvFolds = new Set();
 // whether an extension has settings, before the server has it (only the ones it has are listed with theirs)
@@ -8138,9 +8155,9 @@ async function seasonsPost(body) {
       body: JSON.stringify(body),
     });
     const r = await res.json().catch(() => null);
-    return res.ok ? { ok: true, data: r } : { ok: false, error: r?.error || `The server answered ${res.status}.`, field: r?.field };
+    return res.ok ? { ok: true, data: r } : { ok: false, error: r?.error || LA('The server answered {status}.', { status: res.status }), field: r?.field };
   } catch {
-    return { ok: false, error: 'Couldn’t reach the server. Nothing was changed.' };
+    return { ok: false, error: LA('Couldn’t reach the server. Nothing was changed.') };
   }
 }
 
@@ -8155,8 +8172,8 @@ function seasonsReload() {
 function seasonDialog({ title, intro, phrase, go, danger, build }) {
   const dialog = el('dialog', { class: 'lv-dialog sea-dialog' });
   const err = el('div', { class: 'lv-gate-error', role: 'alert' });
-  const typed = el('input', { class: 'adm-input', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: phrase, 'aria-label': `Type ${phrase} to confirm` });
-  const cancel = el('button', { class: 'btn', type: 'button', text: 'Cancel' });
+  const typed = el('input', { class: 'adm-input', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: phrase, 'aria-label': LA('Type {phrase} to confirm', { phrase }) });
+  const cancel = el('button', { class: 'btn', type: 'button', text: LA('Cancel') });
   const submit = el('button', { class: `btn ${danger ? 'sea-danger' : 'btn-primary'}`, type: 'submit', text: go });
   submit.disabled = true;
   const matches = () => typed.value.trim().replace(/\s+/g, ' ').toLowerCase() === phrase.toLowerCase();
@@ -8164,7 +8181,7 @@ function seasonDialog({ title, intro, phrase, go, danger, build }) {
   const form = el('form', { autocomplete: 'off' }, el('h2', { text: title }), ...intro.map((t) => el('p', { text: t })));
   const more = build ? build(form) : () => ({});
   form.append(
-    el('label', { class: 'sea-confirm' }, el('span', {}, 'To confirm, type ', el('strong', { text: phrase })), typed),
+    el('label', { class: 'sea-confirm' }, el('span', {}, LA('To confirm, type') + ' ', el('strong', { text: phrase })), typed),
     err, el('div', { class: 'range-actions' }, cancel, submit));
   dialog.append(form);
   cancel.addEventListener('click', () => dialog.close());
@@ -8189,25 +8206,26 @@ function seasonDialog({ title, intro, phrase, go, danger, build }) {
 function newSeasonDialog() {
   const cur = srv.seasons.current, n = cur + 1;
   seasonDialog({
-    title: `Start Season ${n}`,
+    title: LA('Start Season {n}', { n }),
     intro: [
-      `The main page becomes Season ${n} and starts empty. Season ${cur} ends when Season ${n} starts, and stays as an archive you can switch to at the bottom of the page.`,
-      'Nothing is deleted. A season is only a stretch of time: you can move its start later, or remove the season again, here.',
+      LA('The main page becomes Season {n} and starts empty. Season {cur} ends when Season {n} starts, and stays as an archive you can switch to at the bottom of the page.', { n, cur }),
+      LA('Nothing is deleted. A season is only a stretch of time: you can move its start later, or remove the season again, here.'),
     ],
+    // (typed back to confirm, and checked by the server, so it stays in English)
     phrase: `Season ${n}`,
-    go: `Start Season ${n}`,
+    go: LA('Start Season {n}', { n }),
     build(form) {
       const pick = (value, label) => {
         const radio = el('input', { type: 'radio', name: 'sea-when', value });
         return [radio, el('label', { class: 'sea-opt' }, radio, el('span', { text: label }))];
       };
-      const [nowRadio, nowOpt] = pick('now', 'It starts now');
-      const [laterRadio, laterOpt] = pick('later', 'It starts at a set time');
+      const [nowRadio, nowOpt] = pick('now', LA('It starts now'));
+      const [laterRadio, laterOpt] = pick('later', LA('It starts at a set time'));
       nowRadio.checked = true;
-      const at = el('input', { class: 'adm-input adm-time', type: 'datetime-local', 'aria-label': `When Season ${n} starts`, min: localInput(nowSec()) });
+      const at = el('input', { class: 'adm-input adm-time', type: 'datetime-local', 'aria-label': LA('When Season {n} starts', { n }), min: localInput(nowSec()) });
       at.value = localInput(currentHourEnd());
       at.disabled = true;
-      const note = el('span', { class: 'site-hint', text: `Times are in ${TZ}. Until then the main page says when Season ${n} starts, and Season ${cur} keeps recording.` });
+      const note = el('span', { class: 'site-hint', text: LA('Times are in {zone}. Until then the main page says when Season {n} starts, and Season {cur} keeps recording.', { zone: TZ, n, cur }) });
       const later = el('div', { class: 'sea-later', hidden: '' }, at, note);
       const sync = () => { at.disabled = !laterRadio.checked; later.hidden = !laterRadio.checked; };
       nowRadio.addEventListener('change', sync);
@@ -8215,15 +8233,15 @@ function newSeasonDialog() {
       const copy = el('input', { type: 'checkbox' });
       copy.checked = true;
       form.append(
-        el('div', { class: 'sea-opts', role: 'radiogroup', 'aria-label': 'When it starts' }, nowOpt, laterOpt, later),
+        el('div', { class: 'sea-opts', role: 'radiogroup', 'aria-label': LA('When it starts') }, nowOpt, laterOpt, later),
         el('label', { class: 'sea-opt sea-copy' }, copy, el('span', {},
-          `Bring over Season ${cur}’s teams, players and sign-in emails`,
-          el('span', { class: 'site-hint', text: `Without them Season ${n} has no teams, and nobody can chat from the website until players are added in Admin → Players.` }))));
+          LA('Bring over Season {cur}’s teams, players and sign-in emails', { cur }),
+          el('span', { class: 'site-hint', text: LA('Without them Season {n} has no teams, and nobody can chat from the website until players are added in Admin → Players.', { n }) }))));
       return () => {
         const out = { action: 'create', copy: copy.checked };
         if (laterRadio.checked) {
           const ts = inputTs(at.value);
-          if (!ts) return { error: 'Pick when it starts.' };
+          if (!ts) return { error: LA('Pick when it starts.') };
           out.start = ts;
         }
         return out;
@@ -8235,13 +8253,13 @@ function newSeasonDialog() {
 function removeSeasonDialog() {
   const cur = srv.seasons.current;
   seasonDialog({
-    title: `Remove Season ${cur}`,
+    title: LA('Remove Season {n}', { n: cur }),
     intro: [
-      `Season ${cur} stops existing. Everything recorded since it started counts as Season ${cur - 1} again, and Season ${cur - 1} goes back to being the main page.`,
-      `Nothing is deleted, and Season ${cur}’s teams and players are kept in case you make it again.`,
+      LA('Season {n} stops existing. Everything recorded since it started counts as Season {prev} again, and Season {prev} goes back to being the main page.', { n: cur, prev: cur - 1 }),
+      LA('Nothing is deleted, and Season {n}’s teams and players are kept in case you make it again.', { n: cur }),
     ],
     phrase: `Season ${cur}`,
-    go: `Remove Season ${cur}`,
+    go: LA('Remove Season {n}', { n: cur }),
     danger: true,
     build: () => () => ({ action: 'remove' }),
   });
@@ -8253,32 +8271,34 @@ function renderSeasons(card, redraw) {
   const rows = [...seasons].reverse().map((s) => {
     const n = s.n;
     const tag = n === current
-      ? (s.started ? ['Current', 'on'] : [`Starts ${seasonWhen(s.start)}`, 'wait'])
-      : (s.ended ? ['Archive', ''] : [`Still recording until Season ${n + 1} starts`, 'wait']);
-    const head = el('div', { class: 'sea-head' }, el('strong', { text: `Season ${n}` }), el('span', { class: `sea-tag ${tag[1]}`, text: tag[0] }));
-    const ends = s.end != null ? `${s.ended ? 'Ended' : 'Ends'} ${seasonWhen(s.end)}, when Season ${n + 1} ${s.ended ? 'started' : 'starts'}.` : 'No end yet: it runs until a new season starts.';
+      ? (s.started ? [LA('Current'), 'on'] : [LA('Starts {when}', { when: seasonWhen(s.start) }), 'wait'])
+      : (s.ended ? [LA('Archive'), ''] : [LA('Still recording until Season {n} starts', { n: n + 1 }), 'wait']);
+    const head = el('div', { class: 'sea-head' }, el('strong', { text: L('Season {n}', { n }) }), el('span', { class: `sea-tag ${tag[1]}`, text: tag[0] }));
+    const ends = s.end == null ? LA('No end yet: it runs until a new season starts.')
+      : s.ended ? LA('Ended {when}, when Season {n} started.', { when: seasonWhen(s.end), n: n + 1 })
+        : LA('Ends {when}, when Season {n} starts.', { when: seasonWhen(s.end), n: n + 1 });
     if (n === 1) {
       return el('div', { class: 'sea-row' }, head,
-        el('span', { class: 'site-hint', text: `Starts at the first thing recorded. ${ends}` }));
+        el('span', { class: 'site-hint', text: `${LA('Starts at the first thing recorded.')} ${ends}` }));
     }
     const saved = { start: s.start ? localInput(s.start) : '', opens: s.opens ? localInput(s.opens) : '' };
     const edit = srv.seasonEdits[n] || (srv.seasonEdits[n] = { ...saved });
     const box = (key, label) => {
-      const input = el('input', { class: 'adm-input adm-time', type: 'datetime-local', 'aria-label': `Season ${n}: ${label}`, 'data-fk': `sea:${n}:${key}` });
+      const input = el('input', { class: 'adm-input adm-time', type: 'datetime-local', 'aria-label': `${L('Season {n}', { n })}: ${label}`, 'data-fk': `sea:${n}:${key}` });
       input.value = edit[key];
       input.addEventListener('input', () => { edit[key] = input.value; save.disabled = !changed(); });
       return el('label', { class: 'sea-field' }, el('span', { class: 'site-label', text: label }), input);
     };
     const changed = () => edit.start !== saved.start || edit.opens !== saved.opens;
-    const save = el('button', { type: 'button', class: 'btn', text: 'Save', 'data-fk': `sea:${n}:save` });
+    const save = el('button', { type: 'button', class: 'btn', text: LA('Save'), 'data-fk': `sea:${n}:save` });
     save.disabled = !changed();
     save.addEventListener('click', async () => {
       const start = inputTs(edit.start), opens = inputTs(edit.opens);
-      if (!start) { srv.seasonErrors[n] = 'Pick when it starts.'; return redraw(`sea:${n}:start`); }
+      if (!start) { srv.seasonErrors[n] = LA('Pick when it starts.'); return redraw(`sea:${n}:start`); }
       // moving a start across time that's already been recorded changes which season that time counts for
       if (start !== s.start && Math.min(start, s.start ?? start) <= now) {
         const [a, b] = start < s.start ? [n, n - 1] : [n - 1, n];
-        if (!confirm(`Move the start of Season ${n} to ${seasonWhen(start)}?\n\nWhat was recorded between the old and new start will count as Season ${a} instead of Season ${b}. Nothing is deleted, and you can move it back.`)) return;
+        if (!confirm(LA('Move the start of Season {n} to {when}?', { n, when: seasonWhen(start) }) + '\n\n' + LA('What was recorded between the old and new start will count as Season {a} instead of Season {b}. Nothing is deleted, and you can move it back.', { a, b }))) return;
       }
       save.disabled = true;
       const r = await seasonsPost({ action: 'update', n, start, ...(opens && { opens }) });
@@ -8288,22 +8308,22 @@ function renderSeasons(card, redraw) {
     const err = srv.seasonErrors[n] ? el('span', { class: 'site-err', role: 'alert', text: srv.seasonErrors[n] }) : null;
     delete srv.seasonErrors[n];
     return el('div', { class: 'sea-row' }, head,
-      el('div', { class: 'sea-fields' }, box('start', 'Starts'), box('opens', 'Officially opens (optional)'), save),
+      el('div', { class: 'sea-fields' }, box('start', LA('Starts')), box('opens', LA('Officially opens (optional)')), save),
       err,
-      el('span', { class: 'site-hint', text: `${ends} A start on the hour is tidiest. Set “officially opens” only if recording starts before the season does: charts then mark the opening, and what’s recorded before it still counts.` }));
+      el('span', { class: 'site-hint', text: `${ends} ${LA('A start on the hour is tidiest. Set “officially opens” only if recording starts before the season does: charts then mark the opening, and what’s recorded before it still counts.')}` }));
   });
-  const add = el('button', { type: 'button', class: 'btn', text: `Start Season ${current + 1}…`, 'data-fk': 'sea:new' });
+  const add = el('button', { type: 'button', class: 'btn', text: LA('Start Season {n}…', { n: current + 1 }), 'data-fk': 'sea:new' });
   add.addEventListener('click', newSeasonDialog);
   const waiting = !seasons.at(-1).started;
   add.disabled = waiting || current >= 99;
-  const remove = current > 1 ? el('button', { type: 'button', class: 'btn sea-remove', text: `Remove Season ${current}…`, 'data-fk': 'sea:remove' }) : null;
+  const remove = current > 1 ? el('button', { type: 'button', class: 'btn sea-remove', text: LA('Remove Season {n}…', { n: current }), 'data-fk': 'sea:remove' }) : null;
   remove?.addEventListener('click', removeSeasonDialog);
-  return card('Seasons', `each season is a stretch of time; times are in ${TZ}`,
+  return card(LA('Seasons'), LA('each season is a stretch of time; times are in {zone}', { zone: TZ }),
     el('div', { class: 'sea-list' }, ...rows),
     el('div', { class: 'sea-actions' }, add, remove),
     el('span', { class: 'site-hint', text: waiting
-      ? `Season ${current} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.`
-      : 'A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.' }));
+      ? LA('Season {n} hasn’t started yet, so another can’t be made. Change when it starts above, or remove it.', { n: current })
+      : LA('A new season gives the main page a fresh start and keeps this one as an archive. Nothing recorded is ever deleted by changing seasons.') }));
 }
 
 function renderServerAdmin(focusKey) {
@@ -8324,7 +8344,7 @@ function renderServerAdmin(focusKey) {
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter') srvSave(); });
     return box;
   };
-  const ownerOnly = owner ? null : 'Only the server’s owners and admins can change this.';
+  const ownerOnly = owner ? null : LA('Only the server’s owners and admins can change this.');
   const card = (title, sub, ...kids) => el('section', { class: 'card adm-card' },
     el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null),
     el('div', { class: 'srv-fields' }, ...kids));
@@ -8340,20 +8360,21 @@ function renderServerAdmin(focusKey) {
     return box;
   };
   const region = tzRegion(f.tz);
-  const regionBox = select('srv:tz-region', 'Region', Object.keys(regions).map((r) => [r, r]), region, (r) => {
+  const regionBox = select('srv:tz-region', LA('Region'), Object.keys(regions).map((r) => [r, r]), region, (r) => {
     // a new region starts at this browser's own place when it's in there, else its first
     f.tz = mine && tzRegion(mine) === r ? mine : regions[r][0];
     redraw('srv:tz-place');
   });
-  const placeBox = region === 'UTC' ? null : select('srv:tz-place', 'Place', regions[region].map((z) => [z, tzLabel(z.slice(region.length + 1))]), f.tz, (z) => {
+  const placeBox = region === 'UTC' ? null : select('srv:tz-place', LA('Place'), regions[region].map((z) => [z, tzLabel(z.slice(region.length + 1))]), f.tz, (z) => {
     f.tz = z;
     redraw('srv:tz-place');
   });
   const there = tzNow(f.tz);
-  const useMine = mine && mine !== f.tz ? el('button', { type: 'button', class: 'btn btn-quiet', text: `Use mine (${tzLabel(mine)})`, 'data-fk': 'srv:tz-mine' }) : null;
+  const useMine = mine && mine !== f.tz ? el('button', { type: 'button', class: 'btn btn-quiet', text: LA('Use mine ({zone})', { zone: tzLabel(mine) }), 'data-fk': 'srv:tz-mine' }) : null;
   useMine?.addEventListener('click', () => { f.tz = mine; redraw('srv:tz-place'); });
-  const tzField = field('Time zone', el('div', { class: 'srv-row srv-tz' }, regionBox, placeBox, useMine),
-    `${there ? `It’s ${there.time} there now (${there.offset}). ` : ''}Times and days on every page are shown in it. Changing it loses nothing.${there?.odd ? ' This zone isn’t a whole number of hours from UTC, so hours and days on the charts sit up to 45 minutes off.' : ''}`, 'tz');
+  const tzField = field(LA('Time zone'), el('div', { class: 'srv-row srv-tz' }, regionBox, placeBox, useMine),
+    [there ? LA('It’s {time} there now ({offset}).', there) : '', LA('Times and days on every page are shown in it. Changing it loses nothing.'),
+      there?.odd ? LA('This zone isn’t a whole number of hours from UTC, so hours and days on the charts sit up to 45 minutes off.') : ''].filter(Boolean).join(' '), 'tz');
 
   // whether each viewer sees times in their own zone, and whether they may pick one in the footer
   const check = (key, label) => {
@@ -8362,21 +8383,21 @@ function renderServerAdmin(focusKey) {
     box.addEventListener('change', () => { f[key] = box.checked; redraw(`srv:${key}`); });
     return el('label', { class: 'srv-check' }, box, el('span', { text: label }));
   };
-  const tzViewerField = field('Viewers’ time', check('tz_viewer', 'Show times in each viewer’s own time zone'),
-    'Each visitor sees times and days in the zone their browser is set to, instead of the one above.', 'tz_viewer');
-  const tzPickField = field('Choosing a zone', check('tz_pick', 'Let viewers pick their own time zone'),
-    'The footer then has a Time zone menu: the server’s zone, their own (found from their browser) or any place. Their pick is kept in their browser.', 'tz_pick');
+  const tzViewerField = field(LA('Viewers’ time'), check('tz_viewer', LA('Show times in each viewer’s own time zone')),
+    LA('Each visitor sees times and days in the zone their browser is set to, instead of the one above.'), 'tz_viewer');
+  const tzPickField = field(LA('Choosing a zone'), check('tz_pick', LA('Let viewers pick their own time zone')),
+    LA('The footer then has a Time zone menu: the server’s zone, their own (found from their browser) or any place. Their pick is kept in their browser.'), 'tz_pick');
 
   /* ---- the language its pages are in (src/lang.js) ---- */
-  const langBox = select('srv:lang', 'Language', [['', 'English'], ...(d.langs || []), ['auto', 'Each viewer’s own language']], f.lang, (v) => {
+  const langBox = select('srv:lang', LA('Language'), [['', 'English'], ...(d.langs || []), ['auto', LA('Each viewer’s own language')]], f.lang, (v) => {
     f.lang = v;
     redraw('srv:lang');
   });
-  const langField = field('Language', langBox,
-    'What visitors read the Activity, player, chat log and combat pages in, with dates and numbers written their way, unless they pick their own with the language menu at the bottom of the page. “Each viewer’s own” follows their browser, and English when it’s none of these. The admin pages stay in English for now; chat and death messages are as the game sends them.', 'lang');
+  const langField = field(LA('Language'), langBox,
+    LA('What visitors read the pages in, the admin pages included, with dates and numbers written their way, unless they pick their own with the language menu at the bottom of the page. “Each viewer’s own” follows their browser, and English when it’s none of these. Liveview stays in English; chat and death messages are as the game sends them.'), 'lang');
 
   /* ---- name and address ---- */
-  const slugBox = text('slug', { type: 'text', maxlength: '32', spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', 'aria-label': 'Address',
+  const slugBox = text('slug', { type: 'text', maxlength: '32', spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', 'aria-label': LA('Address'),
     disabled: owner && !d.slug_locked ? null : '' });
   slugBox.className = 'wiz-url-input srv-url-input';
   // the icon: what's saved, or what was picked and isn't saved yet
@@ -8393,27 +8414,27 @@ function renderServerAdmin(focusKey) {
   };
   file.addEventListener('change', () => { if (file.files[0]) takeIcon(file.files[0]); });
   const slot = el('div', { class: `srv-icon-slot${iconNow ? '' : ' empty'}` },
-    iconNow ? el('img', { src: iconNow, alt: 'The server’s icon', width: '64', height: '64' }) : el('span', { class: 'srv-icon-none', 'aria-hidden': 'true' }));
+    iconNow ? el('img', { src: iconNow, alt: LA('The server’s icon'), width: '64', height: '64' }) : el('span', { class: 'srv-icon-none', 'aria-hidden': 'true' }));
   slot.addEventListener('dragover', (e) => { e.preventDefault(); slot.classList.add('drop'); });
   slot.addEventListener('dragleave', () => slot.classList.remove('drop'));
   slot.addEventListener('drop', (e) => { e.preventDefault(); slot.classList.remove('drop'); const got = e.dataTransfer?.files?.[0]; if (got) takeIcon(got); });
-  const upload = el('button', { type: 'button', class: 'btn', text: iconNow ? 'Upload another…' : 'Upload an image…', 'data-fk': 'srv:icon' });
+  const upload = el('button', { type: 'button', class: 'btn', text: iconNow ? LA('Upload another…') : LA('Upload an image…'), 'data-fk': 'srv:icon' });
   upload.addEventListener('click', () => file.click());
-  const unicon = iconNow ? el('button', { type: 'button', class: 'btn btn-quiet', text: 'Remove', 'data-fk': 'srv:icon-remove' }) : null;
+  const unicon = iconNow ? el('button', { type: 'button', class: 'btn btn-quiet', text: LA('Remove'), 'data-fk': 'srv:icon-remove' }) : null;
   unicon?.addEventListener('click', () => { f.icon = d.icon ? '' : undefined; redraw('srv:icon'); });
-  const iconField = field('Icon', el('div', { class: 'srv-icon' }, slot, el('div', { class: 'srv-icon-actions' }, upload, unicon, file)),
-    'Square works best; anything else is cropped to the middle. The game’s 64×64 server-icon.png stays sharp. Also the icon in the browser tab.', 'icon');
-  const aboutBox = el('textarea', { class: 'adm-input srv-input srv-about', rows: '3', maxlength: '280', placeholder: 'What the server is, who plays, when it’s on…', 'aria-label': 'Description', 'data-fk': 'srv:about' });
+  const iconField = field(LA('Icon'), el('div', { class: 'srv-icon' }, slot, el('div', { class: 'srv-icon-actions' }, upload, unicon, file)),
+    LA('Square works best; anything else is cropped to the middle. The game’s 64×64 server-icon.png stays sharp. Also the icon in the browser tab.'), 'icon');
+  const aboutBox = el('textarea', { class: 'adm-input srv-input srv-about', rows: '3', maxlength: '280', placeholder: LA('What the server is, who plays, when it’s on…'), 'aria-label': LA('Description'), 'data-fk': 'srv:about' });
   aboutBox.value = f.about;
   const aboutCount = el('span', { class: 'srv-count', text: `${f.about.length} / 280` });
   aboutBox.addEventListener('input', () => { f.about = aboutBox.value; aboutCount.textContent = `${f.about.length} / 280`; renderAdminBar(); });
-  const details = card('Server', null,
-    field('Name', text('name', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': 'Name' }), 'Shown at the top of its pages and in emails.', 'name'),
+  const details = card(LA('Server'), null,
+    field(LA('Name'), text('name', { type: 'text', maxlength: '60', autocomplete: 'off', 'aria-label': LA('Name') }), LA('Shown at the top of its pages and in emails.'), 'name'),
     iconField,
-    field('Description', el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), 'Shown under the name at the top of the Activity page (whether that header shows is on Layout & UI). Plain text; a line break starts a new line.', 'about'),
+    field(LA('Description'), el('div', { class: 'srv-about-wrap' }, aboutBox, aboutCount), LA('Shown under the name at the top of the Activity page (whether that header shows is on Layout & UI). Plain text; a line break starts a new line.'), 'about'),
     tzField, tzViewerField, tzPickField, langField,
-    field('Address', el('div', { class: 'wiz-url srv-url' }, el('span', { class: 'wiz-url-host', text: `${location.host}/` }), slugBox),
-      d.slug_locked || ownerOnly || '3 to 32 lowercase letters, digits and dashes. Changing it moves the server: old links stop working, and everyone joins again at the new address.', 'slug'));
+    field(LA('Address'), el('div', { class: 'wiz-url srv-url' }, el('span', { class: 'wiz-url-host', text: `${location.host}/` }), slugBox),
+      d.slug_locked || ownerOnly || LA('3 to 32 lowercase letters, digits and dashes. Changing it moves the server: old links stop working, and everyone joins again at the new address.'), 'slug'));
 
   /* ---- who can see it, and the join password ---- */
   const vis = (pub, title, about) => {
@@ -8424,14 +8445,14 @@ function renderServerAdmin(focusKey) {
     return el('label', { class: 'wiz-vis-opt' }, radio, el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
   };
   const pass = (key, label) => text(key, { type: 'password', autocomplete: 'new-password', maxlength: '200', placeholder: label, 'aria-label': label, disabled: owner ? null : '' });
-  const access = card('Who can see it', null,
-    field('Stats', el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': 'Who can see the stats' },
-      vis(false, 'Private', 'Players get in with a join link, or with the server’s name and its join password.'),
-      vis(true, 'Public', 'Anyone with the address can look. No password needed.')), ownerOnly, 'public'),
-    field(d.has_password ? 'New join password' : 'Join password', el('div', { class: 'srv-row' }, pass('password', 'New password'), pass('confirm', 'The same again')),
+  const access = card(LA('Who can see it'), null,
+    field(LA('Stats'), el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': LA('Who can see the stats') },
+      vis(false, LA('Private'), LA('Players get in with a join link, or with the server’s name and its join password.')),
+      vis(true, LA('Public'), LA('Anyone with the address can look. No password needed.'))), ownerOnly, 'public'),
+    field(d.has_password ? LA('New join password') : LA('Join password'), el('div', { class: 'srv-row' }, pass('password', LA('New password')), pass('confirm', LA('The same again'))),
       ownerOnly || (d.has_password
-        ? 'Leave empty to keep the one it has. 8 characters or more. A new one makes everyone who joined with the old one join again.'
-        : 'This server has none yet. 8 characters or more; it needs one before it can be made private.'), srv.errors.confirm ? 'confirm' : 'password'),
+        ? LA('Leave empty to keep the one it has. 8 characters or more. A new one makes everyone who joined with the old one join again.')
+        : LA('This server has none yet. 8 characters or more; it needs one before it can be made private.')), srv.errors.confirm ? 'confirm' : 'password'),
     searchField(f, owner, ownerOnly, field, redraw),
     joinLinkField(d, field));
 
@@ -8441,8 +8462,8 @@ function renderServerAdmin(focusKey) {
   const noteBox = el('input', { type: 'checkbox', 'data-fk': 'srv:data_note' });
   noteBox.checked = f.data_note;
   noteBox.addEventListener('change', () => { f.data_note = noteBox.checked; redraw('srv:data_note'); });
-  const noteField = field('Before the data', el('label', { class: 'srv-check' }, noteBox, el('span', { text: 'Say “Data starts …” when a leaderboard range reaches back before mcstats started recording' })),
-    'For a server that was running before it was linked. Off, the leaderboard names the season instead, as for a server whose stats began with it.', 'data_note');
+  const noteField = field(LA('Before the data'), el('label', { class: 'srv-check' }, noteBox, el('span', { text: LA('Say “Data starts …” when a leaderboard range reaches back before mcstats started recording') })),
+    LA('For a server that was running before it was linked. Off, the leaderboard names the season instead, as for a server whose stats began with it.'), 'data_note');
   (seasonsCard?.querySelector('.srv-fields') || details.querySelector('.srv-fields')).append(noteField);
   const formErr = srv.errors.form ? el('div', { class: 'notice notice-error', role: 'alert', text: srv.errors.form }) : null;
   root.replaceChildren(...(formErr ? [formErr] : []), details, access, ...(seasonsCard ? [seasonsCard] : []));
@@ -8452,11 +8473,9 @@ function renderServerAdmin(focusKey) {
 
 // Admin → Server → Who can see it: whether search engines may list a public server's pages (src/seo.js). Off unless
 // the owner turns it on, and only while the server is public; turning it on asks first, since it can't quickly be undone.
-const SEARCH_WARNING = 'Show this server in search engines?\n\n'
-  + 'Google, Bing and other search engines will be allowed to crawl its pages and list them in search results. '
-  + 'Anyone could then find it by searching for its name or its players, without being given the address. '
-  + 'What they’d see is what anyone with the address already can: its name and description, the players’ names, playtimes, deaths and advancements, and the chat if it’s shown.\n\n'
-  + 'You can turn this off again, but search engines can take days or weeks to drop pages they’ve listed.';
+const SEARCH_WARNING = LA('Show this server in search engines?') + '\n\n'
+  + LA('Google, Bing and other search engines will be allowed to crawl its pages and list them in search results. Anyone could then find it by searching for its name or its players, without being given the address. What they’d see is what anyone with the address already can: its name and description, the players’ names, playtimes, deaths and advancements, and the chat if it’s shown.') + '\n\n'
+  + LA('You can turn this off again, but search engines can take days or weeks to drop pages they’ve listed.');
 function searchField(f, owner, ownerOnly, field, redraw) {
   const box = el('input', { type: 'checkbox', 'data-fk': 'srv:indexable', disabled: owner && f.public ? null : '' });
   box.checked = f.public && f.indexable;
@@ -8465,12 +8484,12 @@ function searchField(f, owner, ownerOnly, field, redraw) {
     f.indexable = box.checked;
     redraw('srv:indexable');
   });
-  const label = el('label', { class: `srv-check${f.public ? '' : ' srv-check-off'}` }, box, el('span', { text: 'Make it findable in search engines like Google' }));
-  return field('Search engines', label, ownerOnly || (f.public
+  const label = el('label', { class: `srv-check${f.public ? '' : ' srv-check-off'}` }, box, el('span', { text: LA('Make it findable in search engines like Google') }));
+  return field(LA('Search engines'), label, ownerOnly || (f.public
     ? (f.indexable
-      ? 'Search engines may list its pages. New pages can take a few days to show up in results.'
-      : 'Off: search engines are asked not to list its pages, even though it’s public.')
-    : 'Only a public server can be shown in search engines. Make it Public above to turn this on.'), 'indexable');
+      ? LA('Search engines may list its pages. New pages can take a few days to show up in results.')
+      : LA('Off: search engines are asked not to list its pages, even though it’s public.'))
+    : LA('Only a public server can be shown in search engines. Make it Public above to turn this on.')), 'indexable');
 }
 
 // Admin → Server → Who can see it: the join link, one address that lets players in without typing the server's
@@ -8484,12 +8503,12 @@ async function joinLinkSet(action) {
       body: JSON.stringify({ join_link: action }),
     });
     const r = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(r?.error || `The server answered ${res.status}.`);
+    if (!res.ok) throw new Error(r?.error || LA('The server answered {status}.', { status: res.status }));
     // only the link: whatever else is being edited on this page stays as it is
     srv.data.join_link = r.join_link;
     return true;
   } catch (err) {
-    toast(`The join link wasn’t changed: ${err.message}`, { error: true, ms: 5000 });
+    toast(LA('The join link wasn’t changed: {why}', { why: err.message }), { error: true, ms: 5000 });
     return false;
   } finally {
     if (admin.tab === 'server') renderServerAdmin('srv:link');
@@ -8499,7 +8518,7 @@ async function joinLinkSet(action) {
 // Replacing or turning off the link stops it working for whoever still has it, so both ask first.
 function joinLinkDialog({ title, lines, go, action, done }) {
   const dialog = el('dialog', { class: 'lv-dialog sea-dialog' });
-  const cancel = el('button', { class: 'btn', type: 'button', text: 'Cancel' });
+  const cancel = el('button', { class: 'btn', type: 'button', text: LA('Cancel') });
   const submit = el('button', { class: 'btn btn-primary', type: 'submit', text: go });
   const form = el('form', {}, el('h2', { text: title }), ...lines.map((text) => el('p', { text })), el('div', { class: 'range-actions' }, cancel, submit));
   dialog.append(form);
@@ -8518,54 +8537,54 @@ function joinLinkDialog({ title, lines, go, action, done }) {
 
 function joinLinkField(d, field) {
   if (d.public) {
-    return field('Join link', el('span', { class: 'site-hint', text: 'Not needed while the server is public: its address is all anyone needs.' }));
+    return field(LA('Join link'), el('span', { class: 'site-hint', text: LA('Not needed while the server is public: its address is all anyone needs.') }));
   }
   if (!d.join_link) {
-    const make = el('button', { type: 'button', class: 'btn', text: 'Create a join link', 'data-fk': 'srv:link' });
+    const make = el('button', { type: 'button', class: 'btn', text: LA('Create a join link'), 'data-fk': 'srv:link' });
     make.addEventListener('click', async () => {
       make.disabled = true;
-      if (await joinLinkSet('new')) toast('Join link created');
+      if (await joinLinkSet('new')) toast(LA('Join link created'));
     });
-    return field('Join link', el('div', { class: 'srv-row' }, make),
-      'One link to send players: opening it lets them straight in, with no server name or password to type.');
+    return field(LA('Join link'), el('div', { class: 'srv-row' }, make),
+      LA('One link to send players: opening it lets them straight in, with no server name or password to type.'));
   }
   const link = `${location.origin}${d.join_link}`;
-  const box = el('input', { class: 'adm-input srv-input srv-link', type: 'text', readonly: '', 'aria-label': 'Join link', 'data-fk': 'srv:link' });
+  const box = el('input', { class: 'adm-input srv-input srv-link', type: 'text', readonly: '', 'aria-label': LA('Join link'), 'data-fk': 'srv:link' });
   box.value = link;
   box.addEventListener('focus', () => box.select());
-  const copy = el('button', { type: 'button', class: 'btn', text: 'Copy' });
+  const copy = el('button', { type: 'button', class: 'btn', text: LA('Copy') });
   copy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(link);
-      toast('Join link copied');
+      toast(LA('Join link copied'));
     } catch {
       box.focus();
-      toast('Couldn’t copy. Select the link and copy it.', { error: true });
+      toast(LA('Couldn’t copy. Select the link and copy it.'), { error: true });
     }
   });
-  const renew = el('button', { type: 'button', class: 'btn', text: 'New link…' });
+  const renew = el('button', { type: 'button', class: 'btn', text: LA('New link…') });
   renew.addEventListener('click', () => joinLinkDialog({
-    title: 'Make a new join link', go: 'Make a new link', action: 'new', done: 'New join link made. The old one no longer works.',
-    lines: ['The link you have now stops working at once, for everyone you sent it to. Send players the new one.',
-      'People who already got in stay in. To make everyone join again, an owner or admin changes the join password.'],
+    title: LA('Make a new join link'), go: LA('Make a new link'), action: 'new', done: LA('New join link made. The old one no longer works.'),
+    lines: [LA('The link you have now stops working at once, for everyone you sent it to. Send players the new one.'),
+      LA('People who already got in stay in. To make everyone join again, an owner or admin changes the join password.')],
   }));
-  const off = el('button', { type: 'button', class: 'btn btn-quiet', text: 'Turn off…' });
+  const off = el('button', { type: 'button', class: 'btn btn-quiet', text: LA('Turn off…') });
   off.addEventListener('click', () => joinLinkDialog({
-    title: 'Turn off the join link', go: 'Turn off', action: 'off', done: 'Join link turned off',
-    lines: ['The link stops working at once. Players then need the server’s name and join password, until you create a link again.',
-      'People who already got in stay in. To make everyone join again, an owner or admin changes the join password.'],
+    title: LA('Turn off the join link'), go: LA('Turn off'), action: 'off', done: LA('Join link turned off'),
+    lines: [LA('The link stops working at once. Players then need the server’s name and join password, until you create a link again.'),
+      LA('People who already got in stay in. To make everyone join again, an owner or admin changes the join password.')],
   }));
-  return field('Join link', el('div', { class: 'srv-row srv-link-row' }, box, copy, renew, off),
-    'Opening it lets anyone straight in to see the stats, with nothing to type, so send it only to players. If it gets out, make a new link.');
+  return field(LA('Join link'), el('div', { class: 'srv-row srv-link-row' }, box, copy, renew, off),
+    LA('Opening it lets anyone straight in to see the stats, with nothing to type, so send it only to players. If it gets out, make a new link.'));
 }
 
 // A picked image as the server's icon: a 128-pixel square PNG (data: URL), cropped to its middle. Pixel art
 // that fits 128 a whole number of times (the game's 64×64 server-icon.png) is scaled up without blurring.
 async function makeIcon(file) {
-  if (!file || !/^image\//.test(file.type)) throw new Error('Pick an image: a PNG, JPG, WebP or GIF.');
-  if (file.size > 10 * 1024 * 1024) throw new Error('That image is too large to use (at most 10 MB).');
+  if (!file || !/^image\//.test(file.type)) throw new Error(LA('Pick an image: a PNG, JPG, WebP or GIF.'));
+  if (file.size > 10 * 1024 * 1024) throw new Error(LA('That image is too large to use (at most 10 MB).'));
   let bmp;
-  try { bmp = await createImageBitmap(file); } catch { throw new Error('That image couldn’t be read. Try a PNG or JPG.'); }
+  try { bmp = await createImageBitmap(file); } catch { throw new Error(LA('That image couldn’t be read. Try a PNG or JPG.')); }
   const side = Math.min(bmp.width, bmp.height);
   const draw = (size) => {
     const c = el('canvas', { width: String(size), height: String(size) });
@@ -8577,7 +8596,7 @@ async function makeIcon(file) {
   };
   let url = draw(128);
   if (url.length > 87_000) url = draw(64); // past 64 KB as a PNG: a busy photo
-  if (url.length > 87_000) throw new Error('That image is too detailed to use as an icon. Try a simpler one.');
+  if (url.length > 87_000) throw new Error(LA('That image is too detailed to use as an icon. Try a simpler one.'));
   return url;
 }
 
@@ -8588,7 +8607,7 @@ async function makeIcon(file) {
 // Full, switched off into the tray under the plan, and their headings renamed. It's kept in Server's draft (srv), so
 // it's saved with the Save bar, and it's tried on the real pages as it's changed: a strip on each page says so.
 
-const LAYOUT_W_NAMES = { narrow: 'a third', half: 'half', wide: 'two thirds', full: 'full width' };
+const LAYOUT_W_NAMES = { narrow: LA('a third'), half: LA('half'), wide: LA('two thirds'), full: LA('full width') };
 
 // What would change, one line per page: [] when nothing does.
 function layoutChanges(baseRaw, draftRaw) {
@@ -8599,25 +8618,25 @@ function layoutChanges(baseRaw, draftRaw) {
     const a = base[page], b = draft[page];
     const what = [];
     const order = (list) => list.filter((s) => !s.hide).map((s) => s.id).join(' ');
-    if (order(a) !== order(b) && a.map((s) => s.id).join() !== b.map((s) => s.id).join()) what.push('new order');
+    if (order(a) !== order(b) && a.map((s) => s.id).join() !== b.map((s) => s.id).join()) what.push(LA('new order'));
     for (const s of b) {
       const was = a.find((x) => x.id === s.id);
-      if (!!was.hide !== !!s.hide) what.push(`${nameOf(s.id)} ${s.hide ? 'off' : 'on'}`);
+      if (!!was.hide !== !!s.hide) what.push(s.hide ? LA('{name} off', { name: nameOf(s.id) }) : LA('{name} on', { name: nameOf(s.id) }));
       if (!s.hide && was.w !== s.w) what.push(`${nameOf(s.id)} ${LAYOUT_W_NAMES[s.w]}`);
-      if ((was.title || '') !== (s.title || '')) what.push(s.title ? `${nameOf(s.id)} called “${s.title}”` : `${nameOf(s.id)} renamed back`);
-      for (const tg of info.toggles?.[s.id] || []) if (toggleOn(page, was, tg) !== toggleOn(page, s, tg)) what.push(`${nameOf(s.id)}: ${tg[1].toLowerCase()} ${toggleOn(page, s, tg) ? 'shown' : 'left out'}`);
-      if ((was.c || '') !== (s.c || '')) what.push(s.c ? `${nameOf(s.id)} in ${accentOf(s.c)[1].toLowerCase()}` : `${nameOf(s.id)} in its own colors`);
+      if ((was.title || '') !== (s.title || '')) what.push(s.title ? LA('{name} called “{title}”', { name: nameOf(s.id), title: s.title }) : LA('{name} renamed back', { name: nameOf(s.id) }));
+      for (const tg of info.toggles?.[s.id] || []) if (toggleOn(page, was, tg) !== toggleOn(page, s, tg)) what.push(toggleOn(page, s, tg) ? LA('{name}: {what} shown', { name: nameOf(s.id), what: tg[1].toLowerCase() }) : LA('{name}: {what} left out', { name: nameOf(s.id), what: tg[1].toLowerCase() }));
+      if ((was.c || '') !== (s.c || '')) what.push(s.c ? LA('{name} in {color}', { name: nameOf(s.id), color: accentOf(s.c)[1].toLowerCase() }) : LA('{name} in its own colors', { name: nameOf(s.id) }));
     }
     if (info.tiles) {
       const ta = base.tiles[page], tb = draft.tiles[page];
-      if (ta.map((t) => t.id).join() !== tb.map((t) => t.id).join()) what.push('tiles in a new order');
+      if (ta.map((t) => t.id).join() !== tb.map((t) => t.id).join()) what.push(LA('tiles in a new order'));
       for (const t of tb) {
-        if (!!ta.find((x) => x.id === t.id).hide !== !!t.hide) what.push(`${info.tiles.find(([x]) => x === t.id)[1]} tile ${t.hide ? 'off' : 'on'}`);
+        if (!!ta.find((x) => x.id === t.id).hide !== !!t.hide) what.push(t.hide ? LA('{name} tile off', { name: info.tiles.find(([x]) => x === t.id)[1] }) : LA('{name} tile on', { name: info.tiles.find(([x]) => x === t.id)[1] }));
       }
     }
-    if (what.length) out.push(`${info.name} page layout: ${[...new Set(what)].join(', ')}`);
+    if (what.length) out.push(LA('{page} page layout: {what}', { page: info.name, what: [...new Set(what)].join(', ') }));
   }
-  if ((base.tabs || []).join() !== (draft.tabs || []).join()) out.push('The top bar’s tabs in a new order');
+  if ((base.tabs || []).join() !== (draft.tabs || []).join()) out.push(LA('The top bar’s tabs in a new order'));
   return out;
 }
 
@@ -8628,8 +8647,8 @@ function renderLayoutNote(view) {
   const trying = view !== 'admin' && srv.draft && layoutChanges(srv.data.layout, srv.draft.layout).length;
   note.hidden = !trying;
   if (!trying) return;
-  note.replaceChildren(el('strong', { text: 'You’re seeing a layout that isn’t saved. ' }),
-    'Everyone else still sees the saved one. ', el('a', { href: '#/admin/layout', text: 'Back to Layout' }));
+  note.replaceChildren(el('strong', { text: LA('You’re seeing a layout that isn’t saved.') + ' ' }),
+    LA('Everyone else still sees the saved one.') + ' ', el('a', { href: '#/admin/layout', text: LA('Back to Layout') }));
 }
 
 // The little drawings on the blocks: pixels on a 4px grid, in the ink and the accent.
@@ -8669,7 +8688,7 @@ function layoutGlyph(kind) {
 function lookCards(redraw) {
   const d = srv.data, f = srv.draft;
   const owner = d.can.owner;
-  const ownerOnly = owner ? null : 'Only the server’s owners and admins can change this.';
+  const ownerOnly = owner ? null : LA('Only the server’s owners and admins can change this.');
   const error = (key) => (srv.errors[key] ? el('span', { class: 'site-err', role: 'alert', text: srv.errors[key] }) : null);
   const field = (label, control, hint, key) => el('div', { class: 'site-field srv-field' },
     el('span', { class: 'site-label', text: label }), control, key ? error(key) : null, hint ? el('span', { class: 'site-hint', text: hint }) : null);
@@ -8686,9 +8705,9 @@ function lookCards(redraw) {
     b.addEventListener('click', () => { f.accent = value === 'custom' ? srv.custom : value; redraw(`srv:accent:${value}`); });
     return b;
   };
-  const picker = el('input', { type: 'color', class: 'srv-color', 'aria-label': 'Custom accent color', 'data-fk': 'srv:color' });
+  const picker = el('input', { type: 'color', class: 'srv-color', 'aria-label': LA('Custom accent color'), 'data-fk': 'srv:color' });
   picker.value = srv.custom;
-  const hex = el('input', { type: 'text', class: 'adm-input srv-hex', maxlength: '7', spellcheck: 'false', 'aria-label': 'Custom accent color as a hex code', 'data-fk': 'srv:hex' });
+  const hex = el('input', { type: 'text', class: 'adm-input srv-hex', maxlength: '7', spellcheck: 'false', 'aria-label': LA('Custom accent color as a hex code'), 'data-fk': 'srv:hex' });
   hex.value = srv.custom;
   const setCustom = (v, from) => {
     srv.custom = f.accent = v;
@@ -8707,15 +8726,15 @@ function lookCards(redraw) {
     radio.checked = f.tab_style === value;
     radio.addEventListener('change', () => { f.tab_style = value; redraw(`srv:tabs:${value}`); });
     return el('label', { class: 'wiz-vis-opt srv-tabs-opt' }, radio,
-      el('span', { class: `srv-demo srv-demo-${value}`, 'aria-hidden': 'true' }, el('span', { class: 'on', text: 'Activity' }), el('span', { text: 'Combat' }), el('span', { text: 'Chat log' })),
+      el('span', { class: `srv-demo srv-demo-${value}`, 'aria-hidden': 'true' }, el('span', { class: 'on', text: L('Activity') }), el('span', { text: L('Combat') }), el('span', { text: L('Chat log') })),
       el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
   };
   // whether the header (icon, name, description) shows at the top of the Activity page: the owner's choice
   const bannerBox = el('input', { type: 'checkbox', 'data-fk': 'srv:banner', disabled: owner ? null : '' });
   bannerBox.checked = bannerOn(f.banner, iconNow);
   bannerBox.addEventListener('change', () => { f.banner = bannerBox.checked ? '1' : '0'; renderAbout(); redraw('srv:banner'); });
-  const bannerField = field('Header', el('label', { class: 'srv-check' }, bannerBox, el('span', { text: 'Show the icon, name and description at the top of the Activity page' })),
-    ownerOnly || 'On by default once there’s an icon. It needs an icon or a description to show (both are on Server).', 'banner');
+  const bannerField = field(LA('Header'), el('label', { class: 'srv-check' }, bannerBox, el('span', { text: LA('Show the icon, name and description at the top of the Activity page') })),
+    ownerOnly || LA('On by default once there’s an icon. It needs an icon or a description to show (both are on Server).'), 'banner');
   // what's behind that header: a picture of each, tried on the Activity page as it's picked
   const bgOpt = ([value, title, about]) => {
     const radio = el('input', { type: 'radio', name: 'srv-banner-bg', class: 'wiz-vis-radio', 'data-fk': `srv:bg:${value}`, disabled: owner ? null : '' });
@@ -8728,16 +8747,16 @@ function lookCards(redraw) {
     return el('label', { class: 'wiz-vis-opt srv-tabs-opt' }, radio, demo,
       el('span', { class: 'wiz-vis-title', text: title }), el('span', { class: 'wiz-vis-text', text: about }));
   };
-  const bgField = field('Header backdrop', el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': 'Header backdrop' }, ...BANNER_BGS.map(bgOpt)),
-    ownerOnly || (iconNow ? null : 'Icon art needs an icon (on Server); until there is one it shows as Plain.'), 'banner_bg');
-  const look = card('Look', 'tried on this page as you pick; everyone sees it once it’s saved',
-    field('Accent color', el('div', { class: 'srv-swatches' },
-      swatch('green', 'Green', 'var(--accent-green)'), swatch('blue', 'Blue', 'var(--accent-blue)'), swatch('custom', 'Custom', srv.custom),
+  const bgField = field(LA('Header backdrop'), el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': LA('Header backdrop') }, ...BANNER_BGS.map(bgOpt)),
+    ownerOnly || (iconNow ? null : LA('Icon art needs an icon (on Server); until there is one it shows as Plain.')), 'banner_bg');
+  const look = card(LA('Look'), LA('tried on this page as you pick; everyone sees it once it’s saved'),
+    field(LA('Accent color'), el('div', { class: 'srv-swatches' },
+      swatch('green', LA('Green'), 'var(--accent-green)'), swatch('blue', LA('Blue'), 'var(--accent-blue)'), swatch('custom', LA('Custom'), srv.custom),
       custom ? el('span', { class: 'srv-custom' }, picker, hex) : null),
-    'Charts, links, the main buttons and the line under whatever’s picked. A custom color is lightened a little in dark mode.', 'accent'),
-    field('Tab style', el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': 'Tab style' },
-      tabs('line', 'Line', 'The current tab is a shade greyer, with a line in the accent color under it.'),
-      tabs('frame', 'Frame', 'The current tab is set in, with a frame around it and no color.')), null, 'tab_style'),
+    LA('Charts, links, the main buttons and the line under whatever’s picked. A custom color is lightened a little in dark mode.'), 'accent'),
+    field(LA('Tab style'), el('div', { class: 'wiz-vis srv-vis', role: 'radiogroup', 'aria-label': LA('Tab style') },
+      tabs('line', LA('Line'), LA('The current tab is a shade greyer, with a line in the accent color under it.')),
+      tabs('frame', LA('Frame'), LA('The current tab is set in, with a frame around it and no color.'))), null, 'tab_style'),
     bannerField, bgField);
 
   // the top bar's tabs: their order (Admin stays last), and the names of extensions' tabs (src/extensions.js tabName).
@@ -8748,10 +8767,10 @@ function lookCards(redraw) {
   const order = [...(f.layout.tabs || []).filter((id) => known.includes(id)), ...known.filter((id) => !(f.layout.tabs || []).includes(id))];
   const named = (d.extension_options || []).filter((o) => o.tab_name && f.extensions.includes(o.extension) && d.extensions.includes(o.extension));
   const tabLabel = (id) => document.getElementById(`tab-${id}`)?.firstChild?.textContent?.trim() || id;
-  const tabsCard = card('Tabs', 'the top bar’s tabs, in order; Admin stays last',
-    el('ol', { class: 'lay-tabs', 'aria-label': 'Tabs, in order' }, ...order.map((id, i) => {
+  const tabsCard = card(LA('Tabs'), LA('the top bar’s tabs, in order; Admin stays last'),
+    el('ol', { class: 'lay-tabs', 'aria-label': LA('Tabs, in order') }, ...order.map((id, i) => {
       const move = (by, label, d2) => {
-        const b = el('button', { type: 'button', class: 'btn btn-quiet lay-mv', 'data-fk': `tabs:${id}:${by}`, 'aria-label': `Move ${tabLabel(id)} ${label}` }, icon([d2], 12));
+        const b = el('button', { type: 'button', class: 'btn btn-quiet lay-mv', 'data-fk': `tabs:${id}:${by}`, 'aria-label': label === 'earlier' ? LA('Move {name} earlier', { name: tabLabel(id) }) : LA('Move {name} later', { name: tabLabel(id) }) }, icon([d2], 12));
         b.disabled = i + by < 0 || i + by >= order.length;
         b.addEventListener('click', () => {
           const next = [...order];
@@ -8766,17 +8785,17 @@ function lookCards(redraw) {
       let rename = null;
       if (opt) {
         const fk = `${opt.extension}.${opt.key}`;
-        rename = el('input', { class: 'adm-input lay-tab-name', 'data-fk': `srv:opt:${fk}`, maxlength: String(opt.max || 16), placeholder: opt.placeholder || '', 'aria-label': `Name of the ${opt.placeholder || id} tab` });
+        rename = el('input', { class: 'adm-input lay-tab-name', 'data-fk': `srv:opt:${fk}`, maxlength: String(opt.max || 16), placeholder: opt.placeholder || '', 'aria-label': LA('Name of the {tab} tab', { tab: opt.placeholder || id }) });
         rename.value = f.extension_opts[fk] ?? '';
         rename.addEventListener('input', () => { f.extension_opts[fk] = rename.value; renderAdminBar(); });
       }
       return el('li', { class: 'lay-tab' },
         el('span', { class: 'lay-tab-n', text: String(i + 1) }),
-        rename ? el('span', { class: 'lay-tab-label' }, rename, el('span', { class: 'site-hint', text: 'an extension’s tab: type its name' })) : el('span', { class: 'lay-tab-label', text: tabLabel(id) }),
+        rename ? el('span', { class: 'lay-tab-label' }, rename, el('span', { class: 'site-hint', text: LA('an extension’s tab: type its name') })) : el('span', { class: 'lay-tab-label', text: tabLabel(id) }),
         el('span', { class: 'lay-spacer' }),
         move(-1, 'earlier', 'M3.5 10 8 5.5 12.5 10'), move(1, 'later', 'M3.5 6 8 10.5 12.5 6'));
     })),
-    el('span', { class: 'site-hint', text: 'The order shows in the top bar as you change it, for you only, until it’s saved. A renamed tab shows its new name once it’s saved.' }));
+    el('span', { class: 'site-hint', text: LA('The order shows in the top bar as you change it, for you only, until it’s saved. A renamed tab shows its new name once it’s saved.') }));
   return [look, tabsCard].filter(Boolean);
 }
 
@@ -8793,11 +8812,11 @@ async function showLayoutAdmin() {
   adminTab('layout');
   const root = $('#layout-admin');
   if (!site.admin || DUMMY) {
-    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? 'The sample data has no server to change.' : 'This page is only for admins.' }));
+    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? L('The sample data has no server to change.') : L('This page is only for admins.') }));
     return;
   }
   if (!srv.data) {
-    root.replaceChildren(el('div', { class: 'card empty', text: 'Loading…' }));
+    root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
     srv.data = await api('/api/admin/server');
   }
   srv.draft ??= srvDraftFrom(srv.data);
@@ -8846,32 +8865,33 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
   }
 
   /* ---- which page ---- */
-  const pages = el('div', { class: 'seg lay-pages', role: 'group', 'aria-label': 'Page' });
+  const pages = el('div', { class: 'seg lay-pages', role: 'group', 'aria-label': LA('Page') });
   for (const [p, pi] of Object.entries(LAYOUT_PAGES)) {
-    const n = layoutChanges({ [p]: srv.data.layout[p], tiles: srv.data.layout.tiles }, { [p]: f.layout[p], tiles: f.layout.tiles }).filter((l) => l.startsWith(`${pi.name} `)).length;
-    const b = el('button', { type: 'button', 'aria-pressed': String(p === page), 'data-fk': `lay:page:${p}` }, pi.name, n ? el('i', { class: 'adm-seg-dot', title: 'Unsaved changes' }) : null);
+    // (given only this page, so whatever it finds is this page's)
+    const n = layoutChanges({ [p]: srv.data.layout[p], tiles: srv.data.layout.tiles }, { [p]: f.layout[p], tiles: f.layout.tiles }).length;
+    const b = el('button', { type: 'button', 'aria-pressed': String(p === page), 'data-fk': `lay:page:${p}` }, pi.name, n ? el('i', { class: 'adm-seg-dot', title: LA('Unsaved changes') }) : null);
     b.addEventListener('click', () => { layoutUi.page = p; layoutUi.rename = null; renderLayoutAdmin(`lay:page:${p}`); });
     pages.append(b);
   }
 
   /* ---- the plan ---- */
-  const plan = el('div', { class: 'lay-plan', role: 'list', 'aria-label': `${info.name} page, top to bottom` });
+  const plan = el('div', { class: 'lay-plan', role: 'list', 'aria-label': LA('{page} page, top to bottom', { page: info.name }) });
   const clearDrop = () => plan.querySelectorAll('.drop-before, .drop-after').forEach((n) => n.classList.remove('drop-before', 'drop-after', 'drop-side'));
   shown.forEach((s, i) => {
     const [, name, glyph, renamable, note] = nameOf(s.id);
     const block = el('div', { class: 'lay-block', role: 'listitem', draggable: 'true', 'data-id': s.id, style: `--span:${spans.get(s.id)}` });
     // width
-    const widths = el('div', { class: 'seg lay-w', role: 'group', 'aria-label': `${name}: width` });
-    for (const [w, label, full] of [['narrow', '⅓', 'A third'], ['half', '½', 'Half'], ['wide', '⅔', 'Two thirds'], ['full', 'Full', 'Full width']]) {
+    const widths = el('div', { class: 'seg lay-w', role: 'group', 'aria-label': LA('{name}: width', { name }) });
+    for (const [w, label, full] of [['narrow', '⅓', LA('A third')], ['half', '½', LA('Half')], ['wide', '⅔', LA('Two thirds')], ['full', LA('Full'), LA('Full width')]]) {
       const b = el('button', { type: 'button', 'aria-pressed': String(s.w === w), 'aria-label': full, title: full, text: label, 'data-fk': `lay:${s.id}:w:${w}` });
       b.addEventListener('click', () => { s.w = w; changed(); });
       widths.append(b);
     }
-    const earlier = btn(icon(['M10 3.5 5.5 8l4.5 4.5'], 12), 'btn-quiet lay-mv', `lay:${s.id}:up`, () => { move(s.id, list.indexOf(shown[i - 1])); changed(); }, { 'aria-label': `Move ${name} earlier`, title: 'Earlier' });
-    const later = btn(icon(['M6 3.5 10.5 8 6 12.5'], 12), 'btn-quiet lay-mv', `lay:${s.id}:down`, () => { move(s.id, list.indexOf(shown[i + 1]) + 1); changed(); }, { 'aria-label': `Move ${name} later`, title: 'Later' });
+    const earlier = btn(icon(['M10 3.5 5.5 8l4.5 4.5'], 12), 'btn-quiet lay-mv', `lay:${s.id}:up`, () => { move(s.id, list.indexOf(shown[i - 1])); changed(); }, { 'aria-label': LA('Move {name} earlier', { name }), title: LA('Earlier') });
+    const later = btn(icon(['M6 3.5 10.5 8 6 12.5'], 12), 'btn-quiet lay-mv', `lay:${s.id}:down`, () => { move(s.id, list.indexOf(shown[i + 1]) + 1); changed(); }, { 'aria-label': LA('Move {name} later', { name }), title: LA('Later') });
     earlier.disabled = i === 0;
     later.disabled = i === shown.length - 1;
-    const off = btn('Hide', 'btn-quiet lay-off-btn', `lay:${s.id}:hide`, () => { s.hide = true; changed(); }, { 'aria-label': `Hide ${name}` });
+    const off = btn(LA('Hide'), 'btn-quiet lay-off-btn', `lay:${s.id}:hide`, () => { s.hide = true; changed(); }, { 'aria-label': LA('Hide {name}', { name }) });
     // its bars' color, on the boards that have one to change: their own (Auto) or one of the palette. Shut, it's the
     // color it has now; clicked, the palette opens beside it, and picking one shuts it again.
     let colors = null;
@@ -8881,12 +8901,12 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
       // Auto shows the board's own colors, so it reads as a color too
       const auto = info.accents.get(s.id) || 'var(--series-1)';
       const toggle = el('button', { type: 'button', class: `lay-accent lay-accent-now${now ? '' : ' lay-accent-auto'}`, 'aria-expanded': String(open), 'data-fk': `lay:${s.id}:c`,
-        title: open ? 'Close the colors' : 'Change the bars’ color', 'aria-label': `${name}: bars color, ${now ? now[1] : 'its own colors'}. Change it`, style: `--sw:${now ? now[2] : auto}`, text: now ? '' : 'Auto' });
+        title: open ? LA('Close the colors') : LA('Change the bars’ color'), 'aria-label': LA('{name}: bars color, {color}. Change it', { name, color: now ? now[1] : LA('its own colors') }), style: `--sw:${now ? now[2] : auto}`, text: now ? '' : LA('Auto') });
       toggle.addEventListener('click', () => { layoutUi.colors = open ? null : s.id; renderLayoutAdmin(`lay:${s.id}:c`); });
-      colors = el('div', { class: 'lay-accents', role: 'group', 'aria-label': `${name}: bars color` }, el('span', { class: 'lay-accents-k', text: 'Bars color' }), toggle,
-        ...(open ? [el('span', { class: 'lay-accents-pick' }, ...[[null, 'Auto', null], ...LAYOUT_ACCENTS].filter(([k]) => k !== (s.c || null)).map(([k, label, css]) => {
+      colors = el('div', { class: 'lay-accents', role: 'group', 'aria-label': LA('{name}: bars color', { name }) }, el('span', { class: 'lay-accents-k', text: LA('Bars color') }), toggle,
+        ...(open ? [el('span', { class: 'lay-accents-pick' }, ...[[null, LA('Auto'), null], ...LAYOUT_ACCENTS].filter(([k]) => k !== (s.c || null)).map(([k, label, css]) => {
           const b = el('button', { type: 'button', class: `lay-accent${k ? '' : ' lay-accent-auto'}`, 'data-fk': `lay:${s.id}:c:${k || 'auto'}`,
-            title: k ? label : 'Its own colors', 'aria-label': k ? label : 'Its own colors', style: `--sw:${css || auto}`, text: k ? '' : 'Auto' });
+            title: k ? label : LA('Its own colors'), 'aria-label': k ? label : LA('Its own colors'), style: `--sw:${css || auto}`, text: k ? '' : LA('Auto') });
           b.addEventListener('click', () => { if (k) s.c = k; else delete s.c; layoutUi.colors = null; changed(); });
           return b;
         }))] : []));
@@ -8895,7 +8915,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
     let title = null;
     if (renamable) {
       if (layoutUi.rename === s.id) {
-        title = el('input', { class: 'adm-input lay-title-in', type: 'text', maxlength: '40', placeholder: name, 'aria-label': `${name}: heading`, 'data-fk': `lay:${s.id}:title` });
+        title = el('input', { class: 'adm-input lay-title-in', type: 'text', maxlength: '40', placeholder: name, 'aria-label': LA('{name}: heading', { name }), 'data-fk': `lay:${s.id}:title` });
         title.value = s.title || '';
         let closed = false;
         const done = () => {
@@ -8911,11 +8931,11 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
         title.addEventListener('input', () => { const h = document.querySelector(`.lay[data-page="${page}"] > [data-sec="${s.id}"] .card-head h2`); if (h) h.textContent = title.value.trim() || h.dataset.title0; });
       } else {
         title = btn(icon(['M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z', 'M9.5 4l2.5 2.5'], 12), 'btn-quiet lay-mv', `lay:${s.id}:rename`, () => { layoutUi.rename = s.id; renderLayoutAdmin(`lay:${s.id}:title`); },
-          { 'aria-label': `Rename ${name}`, title: 'Rename its heading' });
+          { 'aria-label': LA('Rename {name}', { name }), title: LA('Rename its heading') });
       }
     }
     // what it shows or leaves out (the profession boards' highest and lowest)
-    const toggles = info.toggles?.[s.id] ? el('div', { class: 'lay-toggles' }, el('span', { class: 'lay-accents-k', text: 'Show' }),
+    const toggles = info.toggles?.[s.id] ? el('div', { class: 'lay-toggles' }, el('span', { class: 'lay-accents-k', text: LA('Show') }),
       ...info.toggles[s.id].map((tg) => {
         const box = el('input', { type: 'checkbox', 'data-fk': `lay:${s.id}:t:${tg[0]}` });
         box.checked = toggleOn(page, s, tg);
@@ -8924,7 +8944,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
       })) : null;
     block.append(...[
       el('div', { class: 'lay-block-head' },
-        el('span', { class: 'lay-grip', 'aria-hidden': 'true', title: 'Drag to move' }),
+        el('span', { class: 'lay-grip', 'aria-hidden': 'true', title: LA('Drag to move') }),
         el('span', { class: 'lay-block-name' },
           el('strong', { text: s.title || name }),
           s.title ? el('span', { class: 'lay-was', text: name }) : LAYOUT_KIND[`${page}:${s.id}`] ? el('span', { class: 'lay-was', text: LAYOUT_KIND[`${page}:${s.id}`] }) : null),
@@ -8967,24 +8987,24 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
     });
     plan.append(block);
   });
-  if (!shown.length) plan.append(el('div', { class: 'lay-empty muted', text: 'Every section is hidden. Show one from the list below.' }));
+  if (!shown.length) plan.append(el('div', { class: 'lay-empty muted', text: LA('Every section is hidden. Show one from the list below.') }));
 
   /* ---- what's switched off ---- */
   const hidden = list.filter((s) => s.hide);
   const tray = el('div', { class: 'lay-tray' },
-    el('h3', { text: hidden.length ? 'Hidden from the page' : 'Nothing hidden' }),
+    el('h3', { text: hidden.length ? LA('Hidden from the page') : LA('Nothing hidden') }),
     hidden.length ? el('div', { class: 'lay-tray-list' }, ...hidden.map((s) => {
       const [, name, glyph] = nameOf(s.id);
       return el('div', { class: 'lay-chip' }, layoutGlyph(glyph), el('span', { text: s.title || name }),
-        btn('Show', 'btn-quiet', `lay:${s.id}:show`, () => { delete s.hide; changed(); }, { 'aria-label': `Show ${name}` }));
-    })) : el('span', { class: 'site-hint', text: 'Hide a section to leave it off the page for everyone. It can be shown again here.' }));
+        btn(LA('Show'), 'btn-quiet', `lay:${s.id}:show`, () => { delete s.hide; changed(); }, { 'aria-label': LA('Show {name}', { name }) }));
+    })) : el('span', { class: 'site-hint', text: LA('Hide a section to leave it off the page for everyone. It can be shown again here.') }));
 
   /* ---- the number tiles ---- */
   let tilesCard = null;
   if (info.tiles) {
     const tiles = f.layout.tiles[page];
     const left = tiles.filter((t) => !t.hide).length;
-    const row = el('div', { class: 'lay-tiles', role: 'list', 'aria-label': 'Number tiles, in order' });
+    const row = el('div', { class: 'lay-tiles', role: 'list', 'aria-label': LA('Number tiles, in order') });
     tiles.forEach((t, i) => {
       const label = info.tiles.find(([x]) => x === t.id)[1];
       const box = el('input', { type: 'checkbox', 'data-fk': `lay:tile:${t.id}` });
@@ -8992,7 +9012,7 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
       box.disabled = !t.hide && left === 1; // one stays, or the row would be an empty frame
       box.addEventListener('change', () => { if (box.checked) delete t.hide; else t.hide = true; changed(); });
       const mv = (by, label2, d) => {
-        const b = btn(icon([d], 12), 'btn-quiet lay-mv', `lay:tile:${t.id}:${by}`, () => { const [x] = tiles.splice(i, 1); tiles.splice(i + by, 0, x); changed(); }, { 'aria-label': `Move ${label} ${label2}` });
+        const b = btn(icon([d], 12), 'btn-quiet lay-mv', `lay:tile:${t.id}:${by}`, () => { const [x] = tiles.splice(i, 1); tiles.splice(i + by, 0, x); changed(); }, { 'aria-label': label2 === 'earlier' ? LA('Move {name} earlier', { name: label }) : LA('Move {name} later', { name: label }) });
         b.disabled = i + by < 0 || i + by >= tiles.length;
         return b;
       };
@@ -9001,23 +9021,23 @@ function renderLayoutAdmin(focusKey = document.activeElement?.dataset?.fk) {
         el('span', { class: 'lay-spacer' }),
         mv(-1, 'earlier', 'M10 3.5 5.5 8l4.5 4.5'), mv(1, 'later', 'M6 3.5 10.5 8 6 12.5')));
     });
-    tilesCard = el('div', { class: 'lay-tiles-box' }, el('h3', { text: page === 'home' ? 'Number tiles in Right now' : page === 'player' ? 'Number tiles beside their model' : 'Number tiles at the top' }), row);
+    tilesCard = el('div', { class: 'lay-tiles-box' }, el('h3', { text: page === 'home' ? LA('Number tiles in Right now') : page === 'player' ? LA('Number tiles beside their model') : LA('Number tiles at the top') }), row);
   }
 
   const isDefault = JSON.stringify(f.layout[page]) === JSON.stringify(defaultLayout()[page])
     && (!info.tiles || JSON.stringify(f.layout.tiles[page]) === JSON.stringify(defaultLayout().tiles[page]));
-  const reset = btn('Back to the default', 'btn-quiet', 'lay:default', () => {
+  const reset = btn(LA('Back to the default'), 'btn-quiet', 'lay:default', () => {
     f.layout[page] = defaultLayout()[page];
     if (info.tiles) f.layout.tiles[page] = defaultLayout().tiles[page];
     changed();
   });
   reset.disabled = isDefault;
-  const look = info.href ? el('a', { class: 'btn', href: info.href, text: `Open ${info.name}` }) : el('span', { class: 'site-hint', text: 'Open any player to see it.' });
+  const look = info.href ? el('a', { class: 'btn', href: info.href, text: LA('Open {page}', { page: info.name }) }) : el('span', { class: 'site-hint', text: LA('Open any player to see it.') });
 
   root.replaceChildren(el('section', { class: 'card adm-card lay-card' },
-    el('div', { class: 'card-head' }, el('h2', { text: 'Layout' }), el('span', { class: 'card-sub', text: 'what each page shows, in what order, and how wide; for everyone who looks' })),
+    el('div', { class: 'card-head' }, el('h2', { text: LA('Layout') }), el('span', { class: 'card-sub', text: LA('what each page shows, in what order, and how wide; for everyone who looks') })),
     el('div', { class: 'lay-bar' }, pages, el('span', { class: 'lay-spacer' }), reset, look),
-    el('p', { class: 'site-hint lay-how', text: 'Drag a block to move it, or use its arrows. Blocks fill each row left to right; the last one in a row stretches to the end, so two half-width blocks sit side by side. On phones every section is full width. Changes show on the pages as you make them, for you only, until they’re saved.' }),
+    el('p', { class: 'site-hint lay-how', text: LA('Drag a block to move it, or use its arrows. Blocks fill each row left to right; the last one in a row stretches to the end, so two half-width blocks sit side by side. On phones every section is full width. Changes show on the pages as you make them, for you only, until they’re saved.') }),
     plan, tray, tilesCard), ...(srv.data.can ? lookCards((fk) => renderLayoutAdmin(fk)) : []));
   if (focusKey) root.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   renderAdminBar();
@@ -9057,11 +9077,11 @@ const stats = { days: 30, data: null, noAdmins: true };
 // (POST /api/admin/roles, src/roles.js). The two Liveview permissions are only the dashboard's half:
 // the Minecraft server keeps its own list of who it lets in, shown in the last column.
 const ROLE_PERMS = [
-  ['view', 'View', 'See the dashboard: Activity, Combat, the Chat log and player pages'],
-  ['chat', 'Chat', 'Send chat and whispers from the Chat log, as whoever “Chats as” says: the player their email is linked to on Players, or Admin'],
-  ['admin', 'Admin page', 'Settings and Analytics on the admin page (not Roles)'],
-  ['liveview', 'Liveview', 'Watch the world live. The Minecraft server also has to let the account in'],
-  ['liveview_op', 'Liveview controls', 'Run commands and move items from Liveview. The Minecraft server also has to allow it'],
+  ['view', LA('View'), LA('See the dashboard: Activity, Combat, the Chat log and player pages')],
+  ['chat', LA('Chat'), LA('Send chat and whispers from the Chat log, as whoever “Chats as” says: the player their email is linked to on Players, or Admin')],
+  ['admin', LA('Admin page'), LA('Settings and Analytics on the admin page (not Roles)')],
+  ['liveview', 'Liveview', LA('Watch the world live. The Minecraft server also has to let the account in')],
+  ['liveview_op', LA('Liveview controls'), LA('Run commands and move items from Liveview. The Minecraft server also has to allow it')],
 ];
 const roles = { data: null, busy: false };
 
@@ -9072,7 +9092,7 @@ async function rolesPost(body) {
     body: JSON.stringify(body),
   });
   const r = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(r?.error || `the server answered ${res.status}`);
+  if (!res.ok) throw new Error(r?.error || LA('the server answered {status}', { status: res.status }));
   return r;
 }
 
@@ -9083,21 +9103,21 @@ function ownerDialog(email, cancelled) {
   const me = MCS.account || MCS.email || '';
   const dialog = el('dialog', { class: 'lv-dialog sea-dialog' });
   const err = el('div', { class: 'lv-gate-error', role: 'alert' });
-  const pass = el('input', { class: 'adm-input', type: 'password', autocomplete: 'current-password', 'aria-label': 'Your mcstats account password' });
-  const cancel = el('button', { class: 'btn', type: 'button', text: 'Cancel' });
-  const submit = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Make owner' });
+  const pass = el('input', { class: 'adm-input', type: 'password', autocomplete: 'current-password', 'aria-label': LA('Your mcstats account password') });
+  const cancel = el('button', { class: 'btn', type: 'button', text: LA('Cancel') });
+  const submit = el('button', { class: 'btn btn-primary', type: 'submit', text: LA('Make owner') });
   submit.disabled = true;
   pass.addEventListener('input', () => { submit.disabled = !pass.value; });
   // the account the password belongs to, for password managers
   const user = el('input', { type: 'email', autocomplete: 'username', hidden: '', 'aria-hidden': 'true', tabindex: '-1' });
   user.value = me;
   const form = el('form', {},
-    el('h2', { text: 'Make an owner' }),
-    el('p', {}, el('strong', { text: email }), ' becomes an owner of this server.'),
-    el('p', { text: 'An owner can do everything you can: change the address, the join password and who can see the server, use Roles, and make more owners.' }),
-    el('p', { text: 'An owner can’t be changed back or removed from this page, by you or anyone else here. Only make owners of people you’d hand the server to.' }),
+    el('h2', { text: LA('Make an owner') }),
+    el('p', { text: LA('{email} becomes an owner of this server.', { email }) }),
+    el('p', { text: LA('An owner can do everything you can: change the address, the join password and who can see the server, use Roles, and make more owners.') }),
+    el('p', { text: LA('An owner can’t be changed back or removed from this page, by you or anyone else here. Only make owners of people you’d hand the server to.') }),
     user,
-    el('label', { class: 'sea-confirm' }, el('span', {}, 'To confirm, type the password of your mcstats account', me ? el('span', { class: 'muted', text: ` (${me})` }) : null), pass),
+    el('label', { class: 'sea-confirm' }, el('span', {}, LA('To confirm, type the password of your mcstats account'), me ? el('span', { class: 'muted', text: ` (${me})` }) : null), pass),
     err, el('div', { class: 'range-actions' }, cancel, submit));
   dialog.append(form);
   let done = false;
@@ -9113,7 +9133,7 @@ function ownerDialog(email, cancelled) {
       done = true;
       dialog.close();
       renderRoles();
-      toast(`${email} is now an owner.`);
+      toast(LA('{email} is now an owner.', { email }));
     } catch (ex) {
       err.textContent = ex.message.replace(/^./, (c) => c.toUpperCase());
       cancel.disabled = false;
@@ -9128,7 +9148,7 @@ function ownerDialog(email, cancelled) {
 
 async function showRoles() {
   showView('admin');
-  document.title = `Roles · ${SITE}`;
+  document.title = `${LA('Roles')} · ${SITE}`;
   const root = $('#roles');
   if (!site.perms) {
     const r = DUMMY ? null : await api('/api/me').catch(() => null);
@@ -9136,10 +9156,10 @@ async function showRoles() {
   }
   adminTab('roles');
   if (!site.super) {
-    root.replaceChildren(el('div', { class: 'card empty', text: 'This page is only for the server’s owners and admins.' }));
+    root.replaceChildren(el('div', { class: 'card empty', text: LA('This page is only for the server’s owners and admins.') }));
     return;
   }
-  if (!roles.data) root.replaceChildren(el('div', { class: 'card empty', text: 'Loading…' }));
+  if (!roles.data) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
   roles.data = await api('/api/admin/roles');
   renderRoles();
 }
@@ -9156,7 +9176,7 @@ function renderRoles() {
       roles.data = await rolesPost(body);
     } catch (err) {
       undo?.();
-      toast(`That wasn’t saved: ${err.message}`, { error: true, ms: 5000 });
+      toast(LA('That wasn’t saved: {why}', { why: err.message }), { error: true, ms: 5000 });
     } finally {
       roles.busy = false;
       root.classList.remove('adm-busy');
@@ -9165,21 +9185,21 @@ function renderRoles() {
   };
   const serverCell = (u) => {
     if (!d.linked) return d.lv_off
-      ? el('span', { class: 'muted', text: 'Liveview off', title: 'Liveview is turned off in the mod’s config file on the Minecraft server. Change liveview=false to true in mcstats-chat.properties to turn it on.' })
+      ? el('span', { class: 'muted', text: LA('Liveview off'), title: LA('Liveview is turned off in the mod’s config file on the Minecraft server. Change liveview=false to true in mcstats-chat.properties to turn it on.') })
       : d.chat_off
-      ? el('span', { class: 'muted', text: 'web chat off', title: 'Web chat is turned off in the mod’s config file (web_chat=false). This mod is older than 2.8.0, so Liveview can’t work until web chat is on again or the mod is updated.' })
-      : el('span', { class: 'muted', text: 'server off' });
-    if (u.server === 'control') return el('span', { class: 'role-server control', text: 'Watch and control', title: 'The Minecraft server lets this account watch and use controls' });
-    if (u.server === 'viewer') return el('span', { class: 'role-server', text: 'Watch', title: 'The Minecraft server lets this account watch' });
-    return el('span', { class: 'muted', text: 'Not let in', title: 'They enter the viewer key in the Liveview tab, or an operator runs /liveview access viewer with their email in game' });
+      ? el('span', { class: 'muted', text: LA('web chat off'), title: LA('Web chat is turned off in the mod’s config file (web_chat=false). This mod is older than 2.8.0, so Liveview can’t work until web chat is on again or the mod is updated.') })
+      : el('span', { class: 'muted', text: LA('server off') });
+    if (u.server === 'control') return el('span', { class: 'role-server control', text: LA('Watch and control'), title: LA('The Minecraft server lets this account watch and use controls') });
+    if (u.server === 'viewer') return el('span', { class: 'role-server', text: LA('Watch'), title: LA('The Minecraft server lets this account watch') });
+    return el('span', { class: 'muted', text: LA('Not let in'), title: LA('They enter the viewer key in the Liveview tab, or an operator runs /liveview access viewer with their email in game') });
   };
-  const ago = (ts) => { const s = nowSec() - ts; return s < 120 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : fmt(ts, { month: 'short', day: 'numeric' }); };
+  const ago = (ts) => { const s = nowSec() - ts; return s < 120 ? L('just now') : s < 3600 ? LA('{n} min ago', { n: Math.round(s / 60) }) : s < 86400 ? LA('{n} h ago', { n: Math.round(s / 3600) }) : fmt(ts, { month: 'short', day: 'numeric' }); };
   const roleCell = (u) => {
-    if (u.super) return el('span', { class: 'an-tag', text: 'Super admin' });
-    if (u.role === 'owner') return el('span', { class: 'an-tag', text: 'Owner' });
-    const pick = el('select', { class: 'adm-input', 'aria-label': `Role for ${u.email}` },
-      el('option', { value: '', text: 'Not a member' }), el('option', { value: 'member', text: 'Member' }), el('option', { value: 'admin', text: 'Admin' }),
-      site.owner ? el('option', { value: 'owner', text: 'Owner…' }) : null);
+    if (u.super) return el('span', { class: 'an-tag', text: LA('Super admin') });
+    if (u.role === 'owner') return el('span', { class: 'an-tag', text: LA('Owner') });
+    const pick = el('select', { class: 'adm-input', 'aria-label': LA('Role for {email}', { email: u.email }) },
+      el('option', { value: '', text: LA('Not a member') }), el('option', { value: 'member', text: LA('Member') }), el('option', { value: 'admin', text: LA('Admin') }),
+      site.owner ? el('option', { value: 'owner', text: LA('Owner…') }) : null);
     pick.value = u.role || '';
     pick.addEventListener('change', () => {
       // an owner is made in its own dialog, with a password; closing it puts the dropdown back
@@ -9193,39 +9213,39 @@ function renderRoles() {
   // between their player (the one their email is linked to on Players) and Admin, wherever there's a choice.
   const chatCell = (u) => {
     const member = !!(u.role || u.super);
-    if (!member) return el('span', { class: 'muted', text: '–', title: 'Not a member, so they can’t chat' });
-    if (!u.perms.chat) return el('span', { class: 'muted', text: 'Chat is off', title: 'Tick Chat to let them send chat from the Chat log' });
+    if (!member) return el('span', { class: 'muted', text: '–', title: LA('Not a member, so they can’t chat') });
+    if (!u.perms.chat) return el('span', { class: 'muted', text: LA('Chat is off'), title: LA('Tick Chat to let them send chat from the Chat log') });
     const staff = u.super || u.role === 'owner' || u.role === 'admin';
     // an owner or admin with no player always sends as Admin: nothing to choose until they have one
     if (staff && !u.player) {
-      return el('span', { class: 'role-chat-admin', text: 'Admin', title: 'Owners and admins with no player send as Admin. To chat as a player, link their email to one on Players.' });
+      return el('span', { class: 'role-chat-admin', text: LA('Admin'), title: LA('Owners and admins with no player send as Admin. To chat as a player, link their email to one on Players.') });
     }
-    const pick = el('select', { class: 'adm-input', 'aria-label': `Who ${u.email} chats as` },
-      el('option', { value: 'player', text: u.player || 'Nobody yet' }), el('option', { value: 'admin', text: 'Admin' }));
+    const pick = el('select', { class: 'adm-input', 'aria-label': LA('Who {email} chats as', { email: u.email }) },
+      el('option', { value: 'player', text: u.player || LA('Nobody yet') }), el('option', { value: 'admin', text: LA('Admin') }));
     pick.value = u.chat_admin ? 'admin' : 'player';
-    pick.title = u.chat_admin ? 'Their messages show with the yellow Admin tag instead of a name'
-      : u.player ? `Their messages show as ${u.player}, the player their email is linked to on Players`
-      : 'They can’t send chat until their email is linked to a player on Players, or they’re set to chat as Admin';
+    pick.title = u.chat_admin ? LA('Their messages show with the yellow Admin tag instead of a name')
+      : u.player ? LA('Their messages show as {player}, the player their email is linked to on Players', { player: u.player })
+      : LA('They can’t send chat until their email is linked to a player on Players, or they’re set to chat as Admin');
     pick.addEventListener('change', () => save({ email: u.email, chat_as: pick.value }, () => { pick.value = u.chat_admin ? 'admin' : 'player'; }));
     return pick;
   };
   // Reset (back to the role's ticks) and Remove (no longer a member), for anyone but an owner
   const actions = (u) => {
     if (fixed(u)) return null;
-    const reset = u.custom ? el('button', { type: 'button', class: 'btn btn-quiet', text: 'Reset', title: 'Back to what the role gives' }) : null;
+    const reset = u.custom ? el('button', { type: 'button', class: 'btn btn-quiet', text: LA('Reset'), title: LA('Back to what the role gives') }) : null;
     reset?.addEventListener('click', () => save({ email: u.email, reset: true }));
-    const remove = u.role ? el('button', { type: 'button', class: 'btn btn-quiet role-remove', text: 'Remove', 'aria-label': `Remove ${u.email}` }) : null;
+    const remove = u.role ? el('button', { type: 'button', class: 'btn btn-quiet role-remove', text: LA('Remove'), 'aria-label': LA('Remove {email}', { email: u.email }) }) : null;
     remove?.addEventListener('click', () => {
       const note = MCS.public
-        ? 'They lose their role and ticks. The server is public, so they can still look, and they become a member again if they choose to use their account here.'
-        : 'They lose their role and ticks, and can’t open the server again unless they have its join password.';
-      if (confirm(`Remove ${u.email} from this server?\n\n${note}`)) save({ email: u.email, remove: true });
+        ? LA('They lose their role and ticks. The server is public, so they can still look, and they become a member again if they choose to use their account here.')
+        : LA('They lose their role and ticks, and can’t open the server again unless they have its join password.');
+      if (confirm(`${LA('Remove {email} from this server?', { email: u.email })}\n\n${note}`)) save({ email: u.email, remove: true });
     });
     return reset || remove ? el('div', { class: 'role-acts' }, reset, remove) : null;
   };
   const body = d.users.map((u) => {
     const boxes = ROLE_PERMS.map(([key, label]) => {
-      const box = el('input', { type: 'checkbox', 'aria-label': `${label} for ${u.email}` });
+      const box = el('input', { type: 'checkbox', 'aria-label': LA('{what} for {email}', { what: label, email: u.email }) });
       box.checked = !!u.perms[key];
       box.disabled = fixed(u);
       box.addEventListener('change', () => save({ email: u.email, perms: { ...u.perms, [key]: box.checked } }, () => { box.checked = !box.checked; }));
@@ -9234,58 +9254,58 @@ function renderRoles() {
     return el('tr', { class: fixed(u) ? 'role-super' : '' },
       el('td', {},
         el('div', { class: 'role-who' }, el('span', { class: 'adm-ign', text: u.email }),
-          u.custom && !fixed(u) ? el('span', { class: 'an-tag', text: 'Changed' }) : null),
-        el('div', { class: 'role-sub muted', text: u.seen ? `here ${ago(u.seen)}` : 'hasn’t opened the site' })),
+          u.custom && !fixed(u) ? el('span', { class: 'an-tag', text: LA('Changed') }) : null),
+        el('div', { class: 'role-sub muted', text: u.seen ? LA('here {when}', { when: ago(u.seen) }) : LA('hasn’t opened the site') })),
       el('td', {}, roleCell(u)),
       el('td', {}, chatCell(u)),
       ...boxes,
       el('td', {}, serverCell(u)),
       el('td', { class: 'adm-act' }, actions(u)));
   });
-  const email = el('input', { class: 'adm-input', type: 'email', placeholder: 'someone@example.org', 'aria-label': 'Email to add', autocomplete: 'off' });
-  const role = el('select', { class: 'adm-input', 'aria-label': 'Role' }, el('option', { value: 'member', text: 'Member' }), el('option', { value: 'admin', text: 'Admin' }),
-    site.owner ? el('option', { value: 'owner', text: 'Owner…' }) : null);
-  const add = el('form', { class: 'adm-form role-add' }, email, role, el('button', { type: 'submit', class: 'btn', text: 'Add' }));
+  const email = el('input', { class: 'adm-input', type: 'email', placeholder: 'someone@example.org', 'aria-label': LA('Email to add'), autocomplete: 'off' });
+  const role = el('select', { class: 'adm-input', 'aria-label': LA('Role') }, el('option', { value: 'member', text: LA('Member') }), el('option', { value: 'admin', text: LA('Admin') }),
+    site.owner ? el('option', { value: 'owner', text: LA('Owner…') }) : null);
+  const add = el('form', { class: 'adm-form role-add' }, email, role, el('button', { type: 'submit', class: 'btn', text: LA('Add') }));
   add.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = email.value.trim().toLowerCase();
     if (!v) return;
     const known = d.users.find((u) => u.email === v && u.role);
-    if (known) { toast(`${v} is already a member.`); return; }
+    if (known) { toast(LA('{email} is already a member.', { email: v })); return; }
     if (role.value === 'owner') return ownerDialog(v);
     save({ email: v, role: role.value });
   });
   root.replaceChildren(
     el('section', { class: 'card adm-card' },
-      el('div', { class: 'card-head' }, el('h2', { text: 'Roles' }), el('span', { class: 'card-sub', text: 'who belongs to this server, and what they may do; a change is saved at once' })),
-      el('p', { class: 'adm-note', text: 'Members are people who signed in here with their email, or were added below. A role sets the ticks: Owner and Admin get everything, Member gets View and Chat. The difference: only an owner can make owners, and no one here can change or remove an owner; “Changed” means someone’s ticks differ from their role’s. Making someone an owner (owners only) asks for your account password, and can’t be undone here. “Chats as” is who their messages from the Chat log come from: their player (the one their email is linked to on Players) or Admin, with the yellow Admin tag instead of a name. Being a member here means nothing on any other server. For Liveview a tick here is half of it: the Minecraft server keeps its own list of who it lets in, and only the server can change that (the viewer and control keys, or /liveview access in game).' }),
+      el('div', { class: 'card-head' }, el('h2', { text: LA('Roles') }), el('span', { class: 'card-sub', text: LA('who belongs to this server, and what they may do; a change is saved at once') })),
+      el('p', { class: 'adm-note', text: LA('Members are people who signed in here with their email, or were added below. A role sets the ticks: Owner and Admin get everything, Member gets View and Chat. The difference: only an owner can make owners, and no one here can change or remove an owner; “Changed” means someone’s ticks differ from their role’s. Making someone an owner (owners only) asks for your account password, and can’t be undone here. “Chats as” is who their messages from the Chat log come from: their player (the one their email is linked to on Players) or Admin, with the yellow Admin tag instead of a name. Being a member here means nothing on any other server. For Liveview a tick here is half of it: the Minecraft server keeps its own list of who it lets in, and only the server can change that (the viewer and control keys, or /liveview access in game).') }),
       el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table role-table' },
         el('thead', {}, el('tr', {},
-          el('th', { text: 'Sign-in' }),
-          el('th', { text: 'Role' }),
-          el('th', { text: 'Chats as', title: 'Who their messages from the Chat log come from: their player, or Admin' }),
+          el('th', { text: LA('Sign-in') }),
+          el('th', { text: LA('Role') }),
+          el('th', { text: LA('Chats as'), title: LA('Who their messages from the Chat log come from: their player, or Admin') }),
           ...ROLE_PERMS.map(([, label, title]) => el('th', { class: 'role-box', text: label, title })),
-          el('th', { text: 'Minecraft server', title: 'What the server itself lets this account do in Liveview' }),
+          el('th', { text: LA('Minecraft server'), title: LA('What the server itself lets this account do in Liveview') }),
           el('th', {}))),
         el('tbody', {}, ...body))),
-      el('p', { class: 'adm-note', text: 'Add someone before they’ve signed in, to set what they can do when they do (they sign in with this email on this server):' }),
+      el('p', { class: 'adm-note', text: LA('Add someone before they’ve signed in, to set what they can do when they do (they sign in with this email on this server):') }),
       add));
 }
 
 async function showAnalytics({ refresh = false } = {}) {
   showView('admin');
   adminTab('analytics');
-  document.title = `Analytics · ${SITE}`;
+  document.title = `${LA('Analytics')} · ${SITE}`;
   const root = $('#analytics');
   if (!site.admin) {
     const r = DUMMY ? null : await api('/api/me').catch(() => null);
     if (r) setMe(r);
   }
   if (!site.admin) {
-    root.replaceChildren(el('div', { class: 'card empty', text: 'This page is only for admins.' }));
+    root.replaceChildren(el('div', { class: 'card empty', text: L('This page is only for admins.') }));
     return;
   }
-  if (!stats.data && !refresh) root.replaceChildren(el('div', { class: 'card empty', text: 'Loading…' }));
+  if (!stats.data && !refresh) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
   stats.data = await api(`/api/admin/analytics?days=${stats.days}`);
   renderAnalytics();
 }
@@ -9296,8 +9316,8 @@ function renderAnalytics() {
   const root = $('#analytics');
   const rows = d.rows.filter((r) => !(stats.noAdmins && d.visitors[r.visitor]?.admin));
   const who = (v) => d.visitors[v]?.name || v;
-  const pageName = (p) => (p.startsWith('player:') ? `Player · ${d.players[p.slice(7)] || 'unknown'}` : { home: 'Activity', chat: 'Chat log', combat: 'Combat', admin: 'Admin', live: 'Liveview', advancements: 'Advancements' }[p] || p);
-  const time = (min) => (min < 60 ? `${min} min` : `${fmtHours(min / 60)} h`);
+  const pageName = (p) => (p.startsWith('player:') ? `${LA('Player')} · ${d.players[p.slice(7)] || LA('unknown')}` : { home: LA('Activity'), chat: LA('Chat log'), combat: LA('Combat'), admin: LA('Admin'), live: 'Liveview', advancements: LA('Advancements') }[p] || p);
+  const time = (min) => (min < 60 ? LA('{n} min', { n: num(min) }) : LA('{n} h', { n: fmtHours(min / 60) }));
   const dayTs = (day) => Date.parse(`${day}T00:00:00Z`) / 1000;
 
   // the range's days, oldest first
@@ -9318,7 +9338,7 @@ function renderAnalytics() {
   const newCount = [...people.keys()].filter((v) => d.visitors[v]?.first >= d.from).length;
   const phones = [...people.values()].filter((v) => v.mobile).length;
 
-  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Range' }, ...[[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'Year']].map(([n, text]) => {
+  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': LA('Range') }, ...[[7, LAn(7, '{n} day', '{n} days')], [30, LAn(30, '{n} day', '{n} days')], [90, LAn(90, '{n} day', '{n} days')], [365, LA('Year')]].map(([n, text]) => {
     const b = el('button', { type: 'button', text, 'aria-pressed': String(stats.days === n) });
     b.addEventListener('click', () => { if (stats.days !== n) { stats.days = n; showAnalytics({ refresh: true }).catch((e) => showError(e.message)); } });
     return b;
@@ -9326,39 +9346,39 @@ function renderAnalytics() {
   const box = el('input', { type: 'checkbox' });
   box.checked = stats.noAdmins;
   box.addEventListener('change', () => { stats.noAdmins = box.checked; renderAnalytics(); });
-  const controls = el('div', { class: 'an-controls' }, seg, el('label', { class: 'an-check' }, box, ' Leave out admins'));
+  const controls = el('div', { class: 'an-controls' }, seg, el('label', { class: 'an-check' }, box, ' ' + LA('Leave out admins')));
 
   const tile = (label, value, sub) => el('div', { class: 'tile' }, el('div', { class: 'tile-label', text: label }), el('div', { class: 'tile-value', text: value }), el('div', { class: 'tile-sub', text: sub }));
-  const range = stats.days === 365 ? 'last year' : `last ${stats.days} days`;
+  const range = stats.days === 365 ? LA('last year') : LA('last {n} days', { n: stats.days });
   const tiles = el('div', { class: 'tiles' },
-    tile('Visitors', people.size.toLocaleString(), newCount ? `${newCount} new · ${range}` : range),
-    tile('Page views', total.views.toLocaleString(), range),
-    tile('Time on the site', time(total.minutes), people.size ? `${time(Math.round(total.minutes / people.size))} per visitor` : 'with the page open'),
-    tile('On a phone', people.size ? `${Math.round((phones / people.size) * 100)}%` : '–', `${phones} of ${people.size} visitors`));
+    tile(LA('Visitors'), num(people.size), newCount ? `${LA('{n} new', { n: num(newCount) })} · ${range}` : range),
+    tile(LA('Page views'), num(total.views), range),
+    tile(LA('Time on the site'), time(total.minutes), people.size ? LA('{time} per visitor', { time: time(Math.round(total.minutes / people.size)) }) : LA('with the page open')),
+    tile(LA('On a phone'), people.size ? `${num(Math.round((phones / people.size) * 100))}%` : '–', LA('{n} of {total} visitors', { n: num(phones), total: num(people.size) })));
 
   const chart = el('div', { class: 'chart an-chart' });
   const key = (color, text) => el('span', {}, el('span', { class: 'key', style: `background:${color}` }), text);
-  const legend = el('div', { class: 'legend' }, key('var(--series-1)', 'Visitors'), key('var(--series-2)', 'Page views'));
+  const legend = el('div', { class: 'legend' }, key('var(--series-1)', LA('Visitors')), key('var(--series-2)', LA('Page views')));
   const chartCard = el('section', { class: 'card' },
-    el('div', { class: 'card-head' }, el('h2', { text: 'Each day' }), el('span', { class: 'card-sub', text: 'days in UTC' })), legend, chart);
+    el('div', { class: 'card-head' }, el('h2', { text: LA('Each day') }), el('span', { class: 'card-sub', text: LA('days in UTC') })), legend, chart);
 
   const table = (head, body) => body.length
     ? el('div', { class: 'an-scroll' }, el('table', { class: 'an-table' }, el('thead', {}, el('tr', {}, ...head.map((h, i) => el('th', { class: i ? 'num' : '', text: h })))), el('tbody', {}, ...body)))
-    : el('div', { class: 'muted adm-empty', text: 'No visits in this range yet.' });
+    : el('div', { class: 'muted adm-empty', text: LA('No visits in this range yet.') });
   const pageRows = [...pages].sort((a, b) => b[1].views - a[1].views || b[1].minutes - a[1].minutes).map(([p, x]) => {
     const name = p.startsWith('player:') ? el('a', { href: `#/player/${p.slice(7)}`, text: pageName(p) }) : pageName(p);
-    return el('tr', {}, el('td', {}, name), el('td', { class: 'num', text: x.views.toLocaleString() }), el('td', { class: 'num', text: x.visitors.size }), el('td', { class: 'num', text: time(x.minutes) }));
+    return el('tr', {}, el('td', {}, name), el('td', { class: 'num', text: num(x.views) }), el('td', { class: 'num', text: num(x.visitors.size) }), el('td', { class: 'num', text: time(x.minutes) }));
   });
-  const ago = (ts) => { const s = nowSec() - ts; return s < 120 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : fmt(ts, { month: 'short', day: 'numeric' }); };
+  const ago = (ts) => { const s = nowSec() - ts; return s < 120 ? L('just now') : s < 3600 ? LA('{n} min ago', { n: Math.round(s / 60) }) : s < 86400 ? LA('{n} h ago', { n: Math.round(s / 3600) }) : fmt(ts, { month: 'short', day: 'numeric' }); };
   const personRows = [...people].sort((a, b) => b[1].last - a[1].last).map(([v, x]) => el('tr', {},
-    el('td', {}, who(v), d.visitors[v]?.first >= d.from ? el('span', { class: 'an-tag', text: 'new' }) : null, x.mobile ? el('span', { class: 'an-tag', text: 'phone', title: 'Visited on a phone' }) : null),
-    el('td', { class: 'num', text: x.views.toLocaleString() }), el('td', { class: 'num', text: x.days.size }), el('td', { class: 'num', text: time(x.minutes) }), el('td', { class: 'num muted', text: ago(x.last) })));
+    el('td', {}, who(v), d.visitors[v]?.first >= d.from ? el('span', { class: 'an-tag', text: LA('new') }) : null, x.mobile ? el('span', { class: 'an-tag', text: LA('phone'), title: LA('Visited on a phone') }) : null),
+    el('td', { class: 'num', text: num(x.views) }), el('td', { class: 'num', text: num(x.days.size) }), el('td', { class: 'num', text: time(x.minutes) }), el('td', { class: 'num muted', text: ago(x.last) })));
 
   root.replaceChildren(controls, tiles, chartCard,
     el('div', { class: 'grid2' },
-      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Pages' })), table(['Page', 'Views', 'Visitors', 'Time'], pageRows)),
-      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Visitors' }), el('span', { class: 'card-sub', text: 'by login' })), table(['Who', 'Views', 'Days', 'Time', 'Last seen'], personRows))),
-    el('p', { class: 'adm-intro', text: 'Counted by the site itself: a view each time someone opens a page, and a minute for each minute a page is open and visible. Only signed-in visitors can reach the site, so each one is counted by their login.' }));
+      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: LA('Pages') })), table([LA('Page'), LA('Views'), LA('Visitors'), LA('Time')], pageRows)),
+      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: LA('Visitors') }), el('span', { class: 'card-sub', text: LA('by login') })), table([LA('Who'), LA('Views'), LA('Days'), LA('Time'), LA('Last seen')], personRows))),
+    el('p', { class: 'adm-intro', text: LA('Counted by the site itself: a view each time someone opens a page, and a minute for each minute a page is open and visible. Only signed-in visitors can reach the site, so each one is counted by their login.') }));
 
   const pts = (f) => days.map((x) => ({ t: dayTs(x), v: f(byDay.get(x)) }));
   renderLineChart(chart, {
@@ -9370,7 +9390,7 @@ function renderAnalytics() {
       { name: 'visitors', cls: '1', color: 'var(--series-1)', area: true, pts: pts((b) => b.visitors.size) },
       { name: 'views', cls: '2', color: 'var(--series-2)', pts: pts((b) => b.views) },
     ],
-    fmtValue: (v) => String(Math.round(v)),
+    fmtValue: (v) => num(Math.round(v)),
     fmtTime: (t) => fmtDay(new Date(t * 1000).toISOString().slice(0, 10), { weekday: 'short', month: 'short', day: 'numeric' }),
   });
 }
@@ -9419,11 +9439,11 @@ async function adminSave() {
     admin.loadedAt = Date.now();
     admin.draft = adminDraftFrom(admin.data);
     await reloadRoster();
-    toast('Saved');
+    toast(LA('Saved'));
     ok = true;
   } catch (err) {
     if (err instanceof DbLimitError) showError(err.message);
-    toast(`Not saved: ${err.message}`, { error: true, ms: 6000 });
+    toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 6000 });
   } finally {
     admin.busy = false;
     $('#admin').classList.remove('adm-busy');
@@ -9481,16 +9501,16 @@ async function commandsSave(body, fk, done, game = false) {
       body: JSON.stringify(body),
     });
     const r = await res.json().catch(() => null);
-    if (!res.ok || !r?.commands) throw new Error(r?.error || `The server answered ${res.status}.`);
+    if (!res.ok || !r?.commands) throw new Error(r?.error || LA('The server answered {status}.', { status: res.status }));
     const c = admin.data.commands = { ...admin.data.commands, ...r.commands };
     MCS.commands = r.commands;
     if (srv.data) srv.data.commands = r.commands;
     renderCommands();
-    const where = !game ? '' : c.supported === false ? ` · in game once the mod is ${c.needs} or newer`
-      : r.commands_told ? ' in game now' : ' · the mod isn’t connected, so in game once it is';
+    const where = !game ? '' : c.supported === false ? ' · ' + LA('in game once the mod is {version} or newer', { version: c.needs })
+      : r.commands_told ? ' ' + LA('in game now') : ' · ' + LA('the mod isn’t connected, so in game once it is');
     toast(`${done}${where}`, { ms: where.length > 12 ? 5000 : 3000 });
   } catch (err) {
-    toast(`Not saved: ${err.message}`, { error: true, ms: 5000 });
+    toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 5000 });
   } finally {
     admin.cmdBusy = false;
     if (admin.tab === 'mod') renderAdmin();
@@ -9511,14 +9531,14 @@ async function modAutoSave(on) {
       body: JSON.stringify({ mod_auto_update: on }),
     });
     const r = await res.json().catch(() => null);
-    if (!res.ok || typeof r?.mod_auto_update !== 'boolean') throw new Error(r?.error || `The server answered ${res.status}.`);
+    if (!res.ok || typeof r?.mod_auto_update !== 'boolean') throw new Error(r?.error || LA('The server answered {status}.', { status: res.status }));
     admin.data = await api('/api/admin');
     admin.loadedAt = Date.now();
     const pending = !!admin.data.mod_update;
-    toast(on ? `The mod updates itself from now on${pending ? (r.mod_told ? ', starting now' : ' · the mod isn’t connected, so once it is') : ''}`
-      : 'The mod no longer updates itself', { ms: on && pending ? 5000 : 3000 });
+    toast(on ? (!pending ? LA('The mod updates itself from now on') : r.mod_told ? LA('The mod updates itself from now on, starting now') : LA('The mod updates itself from now on · the mod isn’t connected, so once it is'))
+      : LA('The mod no longer updates itself'), { ms: on && pending ? 5000 : 3000 });
   } catch (err) {
-    toast(`Not saved: ${err.message}`, { error: true, ms: 5000 });
+    toast(LA('Not saved: {why}', { why: err.message }), { error: true, ms: 5000 });
   } finally {
     admin.autoBusy = false;
     if (admin.tab === 'mod') renderAdmin();
@@ -9528,7 +9548,7 @@ async function modAutoSave(on) {
 
 // What there is to take teams from, for Admin → Teams (loaded once from Admin → Server's answer).
 const teamSources = { data: null, load: null };
-const TEAM_SOURCE_NAMES = { groups: 'LuckPerms groups', guilds: 'MMOCore guilds', classes: 'MMOCore classes' };
+const TEAM_SOURCE_NAMES = { groups: LA('LuckPerms groups'), guilds: LA('MMOCore guilds'), classes: LA('MMOCore classes') };
 function renderAdmin() {
   const d = admin.data;
   if (!d) return;
@@ -9544,7 +9564,7 @@ function renderAdmin() {
 
   const teamList = draft.teams;
   const teamIds = [...new Set([...teamList.map((t) => t.id), ...draft.roster.map((r) => r.team)])];
-  const teamName = (id) => teamList.find((x) => x.id === id)?.name || (id ? id[0].toUpperCase() + id.slice(1) : 'No team');
+  const teamName = (id) => teamList.find((x) => x.id === id)?.name || (id ? id[0].toUpperCase() + id.slice(1) : LA('No team'));
   // columns the server's extensions put on the roster (the Egg SMP extension: Egg)
   const rosterCols = extensions('rosterColumn');
   const players = el('datalist', { id: 'adm-players' }, ...d.players.map((n) => el('option', { value: n })));
@@ -9557,10 +9577,10 @@ function renderAdmin() {
   };
   // (a player's current team: set by the game when the teams come from LuckPerms groups or MMOCore guilds)
   const teamSelect = (v, fk) => {
-    const s = select(teamIds.map((t) => [t, teamName(t)]), v, 'Team', fk);
+    const s = select(teamIds.map((t) => [t, teamName(t)]), v, LA('Team'), fk);
     if (MCS.team_source) {
       s.disabled = true;
-      s.title = `Teams come from ${TEAM_SOURCE_NAMES[MCS.team_source] || 'the game'} (Teams → Teams come from): the game sets who’s on which.`;
+      s.title = LA('Teams come from {source} (Teams → Teams come from): the game sets who’s on which.', { source: TEAM_SOURCE_NAMES[MCS.team_source] || LA('the game') });
     }
     return s;
   };
@@ -9575,7 +9595,7 @@ function renderAdmin() {
     el('div', { class: 'card-head' }, el('h2', { text: title }), sub ? el('span', { class: 'card-sub', text: sub }) : null), ...kids);
   const empty = (text) => el('div', { class: 'muted adm-empty', text });
   const when = (ms) => fmt(ms / 1000, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const unsaved = (text = 'not saved yet') => el('span', { class: 'adm-unsaved', text });
+  const unsaved = (text = LA('not saved yet')) => el('span', { class: 'adm-unsaved', text });
   const onEnter = (input, run) => input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
   const field = (label, control, hint) => el('div', { class: 'site-field adm-field' },
     el('span', { class: 'site-label', text: label }), control, hint ? el('span', { class: 'site-hint', text: hint }) : null);
@@ -9595,24 +9615,24 @@ function renderAdmin() {
   };
   const teamRows = teamList.map((t, i) => {
     const base = (d.teams || []).find((x) => x.id === t.id);
-    const name = el('input', { class: 'adm-input', type: 'text', value: t.name, maxlength: '40', 'aria-label': 'Name', 'data-fk': `team:${t.id}:name` });
-    const short = el('input', { class: 'adm-input adm-short', type: 'text', value: t.short, maxlength: '16', 'aria-label': 'Short name', 'data-fk': `team:${t.id}:short` });
-    const color = el('input', { class: 'adm-color', type: 'color', value: t.color, 'aria-label': 'Color', title: 'Color (a lighter shade of it is used on a dark page)', 'data-fk': `team:${t.id}:color` });
+    const name = el('input', { class: 'adm-input', type: 'text', value: t.name, maxlength: '40', 'aria-label': LA('Name'), 'data-fk': `team:${t.id}:name` });
+    const short = el('input', { class: 'adm-input adm-short', type: 'text', value: t.short, maxlength: '16', 'aria-label': LA('Short name'), 'data-fk': `team:${t.id}:short` });
+    const color = el('input', { class: 'adm-color', type: 'color', value: t.color, 'aria-label': LA('Color'), title: LA('Color (a lighter shade of it is used on a dark page)'), 'data-fk': `team:${t.id}:color` });
     name.addEventListener('change', () => { if (name.value.trim()) t.name = name.value.trim().slice(0, 40); else name.value = t.name; adminEdited(); });
     short.addEventListener('change', () => { if (short.value.trim()) t.short = short.value.trim().slice(0, 16); else short.value = t.short; adminEdited(); });
     color.addEventListener('change', () => { t.color = color.value; redraw(); });
     // the Combat scoreboard: a side (or block) of its own, in the middle of the two sides, or not at all
-    const bar = select([['show', 'Shown'], ['middle', 'In the middle'], ['hide', 'Hidden']], !t.bar ? 'hide' : t.middle ? 'middle' : 'show', 'Combat scoreboard', `team:${t.id}:bar`);
-    bar.title = 'The Combat page’s scoreboard bar. In the middle: between the two sides of the bar, with no kills and deaths headline of its own: its deaths, with its kills of each side beside them.';
+    const bar = select([['show', LA('Shown')], ['middle', LA('In the middle')], ['hide', LA('Hidden')]], !t.bar ? 'hide' : t.middle ? 'middle' : 'show', LA('Combat scoreboard'), `team:${t.id}:bar`);
+    bar.title = LA('The Combat page’s scoreboard bar. In the middle: between the two sides of the bar, with no kills and deaths headline of its own: its deaths, with its kills of each side beside them.');
     bar.addEventListener('change', () => { t.bar = bar.value !== 'hide'; t.middle = bar.value === 'middle'; redraw(); });
     const chart = el('input', { type: 'checkbox', 'data-fk': `team:${t.id}:chart` });
     chart.checked = !!t.chart;
     chart.addEventListener('change', () => { t.chart = chart.checked; redraw(); });
     // the Activity page's by-team charts: a series of its own, none, or counted in another team's
     const hosts = teamList.filter((x) => x !== t && ownSeries(x));
-    const activity = select([['show', 'Show'], ['hide', 'Hide'], ...hosts.map((x) => [`with:${x.id}`, `Group with ${x.short}`])],
-      t.activity_with ? `with:${t.activity_with}` : t.activity ? 'show' : 'hide', 'Activity charts', `team:${t.id}:activity`);
-    activity.title = 'The Activity page’s by-team charts: Players online, Daily activity and Busiest times. Group with: the team isn’t shown there, and its players’ time counts as the other team’s.';
+    const activity = select([['show', LA('Show')], ['hide', LA('Hide')], ...hosts.map((x) => [`with:${x.id}`, LA('Group with {team}', { team: x.short })])],
+      t.activity_with ? `with:${t.activity_with}` : t.activity ? 'show' : 'hide', LA('Activity charts'), `team:${t.id}:activity`);
+    activity.title = LA('The Activity page’s by-team charts: Players online, Daily activity and Busiest times. Group with: the team isn’t shown there, and its players’ time counts as the other team’s.');
     activity.addEventListener('change', () => {
       t.activity = activity.value === 'show';
       t.activity_with = activity.value.startsWith('with:') ? activity.value.slice(5) : null;
@@ -9622,24 +9642,24 @@ function renderAdmin() {
     });
     const n = onTeam(t.id);
     return el('tr', { class: !base ? 'adm-row-new' : changes.teams.some((c) => c.startsWith(`${t.name}:`)) ? 'adm-row-changed' : '' },
-      el('td', { class: 'adm-order' }, arrow(i, -1, 'Move up'), arrow(i, 1, 'Move down')),
+      el('td', { class: 'adm-order' }, arrow(i, -1, LA('Move up')), arrow(i, 1, LA('Move down'))),
       el('td', {}, color), el('td', {}, name), el('td', {}, short),
       el('td', {}, bar),
-      el('td', {}, el('label', { class: 'adm-check', title: 'Its kills as their own color in the Combat page’s chart (otherwise with the other deaths)' }, chart, 'Own color')),
+      el('td', {}, el('label', { class: 'adm-check', title: LA('Its kills as their own color in the Combat page’s chart (otherwise with the other deaths)') }, chart, LA('Own color'))),
       el('td', {}, activity),
-      el('td', { class: 'muted adm-count', text: `${n} ${n === 1 ? 'player' : 'players'}` }),
-      el('td', { class: 'adm-act' }, !n ? button('Remove', () => {
+      el('td', { class: 'muted adm-count', text: LAn(n, '{n} player', '{n} players') }),
+      el('td', { class: 'adm-act' }, !n ? button(LA('Remove'), () => {
         draft.teams = teamList.filter((x) => x !== t);
         for (const x of draft.teams) if (x.activity_with === t.id) { x.activity_with = null; x.activity = false; }
         redraw();
       }, 'btn-quiet', `team:${t.id}:remove`) : null));
   });
-  const newTeamName = el('input', { class: 'adm-input', type: 'text', placeholder: 'New team’s name', 'aria-label': 'New team’s name', maxlength: '40', 'data-fk': 'team-new:name' });
-  const newTeamColor = el('input', { class: 'adm-color', type: 'color', value: '#7a7f87', 'aria-label': 'Color' });
+  const newTeamName = el('input', { class: 'adm-input', type: 'text', placeholder: LA('New team’s name'), 'aria-label': LA('New team’s name'), maxlength: '40', 'data-fk': 'team-new:name' });
+  const newTeamColor = el('input', { class: 'adm-color', type: 'color', value: '#7a7f87', 'aria-label': LA('Color') });
   const addTeam = () => {
     const name = newTeamName.value.trim();
     if (!name) return;
-    if (teamList.length >= 12) return toast('At most 12 teams', { error: true });
+    if (teamList.length >= 12) return toast(LA('At most 12 teams'), { error: true });
     // its id: the first word, as lowercase letters and digits (what the roster calls it)
     let id = name.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9-]/g, '').replace(/^[^a-z]+/, '').slice(0, 20);
     if (!id) id = 'team';
@@ -9649,12 +9669,12 @@ function renderAdmin() {
     redraw();
   };
   onEnter(newTeamName, addTeam);
-  const teamsCard = () => card('Teams', 'listed and stacked in this order',
+  const teamsCard = () => card(LA('Teams'), LA('listed and stacked in this order'),
     teamList.length ? el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table adm-teams' },
-      el('thead', {}, el('tr', {}, ...['', 'Color', 'Name', 'Short', 'Combat scoreboard', 'Kills chart', 'Activity charts', '', ''].map((h) => el('th', { text: h })))),
-      el('tbody', {}, ...teamRows))) : empty('No teams yet. Add one to put players on it.'),
-    el('div', { class: 'adm-form adm-team-add' }, newTeamColor, newTeamName, button('Add team', addTeam, 'btn-primary')),
-    el('p', { class: 'muted adm-note', text: 'Combat scoreboard: with two teams shown it’s the tug-of-war bar; with one, or three or more, each gets a block. A team “in the middle” sits between the two sides of the bar. Activity charts: “Group with” leaves the team out of the by-team charts and counts its players’ time as the other team’s. A team left out of a chart still has its players, in their color, everywhere else.' }));
+      el('thead', {}, el('tr', {}, ...['', LA('Color'), LA('Name'), LA('Short'), LA('Combat scoreboard'), LA('Kills chart'), LA('Activity charts'), '', ''].map((h) => el('th', { text: h })))),
+      el('tbody', {}, ...teamRows))) : empty(LA('No teams yet. Add one to put players on it.')),
+    el('div', { class: 'adm-form adm-team-add' }, newTeamColor, newTeamName, button(LA('Add team'), addTeam, 'btn-primary')),
+    el('p', { class: 'muted adm-note', text: LA('Combat scoreboard: with two teams shown it’s the tug-of-war bar; with one, or three or more, each gets a block. A team “in the middle” sits between the two sides of the bar. Activity charts: “Group with” leaves the team out of the by-team charts and counts its players’ time as the other team’s. A team left out of a chart still has its players, in their color, everywhere else.') }));
 
   // Where the teams come from (src/teamsync.js): the roster kept here, or the game's LuckPerms groups or MMOCore guilds
   // (mod 2.9.0), which then decide who's on which team. Changed at once, after asking, since it moves players.
@@ -9663,28 +9683,29 @@ function renderAdmin() {
     const seen = teamSources.data?.team_sources;
     if (!teamSources.data && !teamSources.load) teamSources.load = api('/api/admin/server').then((x) => { teamSources.data = x; if (admin.tab === 'teams') renderAdmin(); }).catch(() => {});
     const choices = [
-      ['', 'The roster', 'Kept here (Players and below): you put each player on a team.'],
-      ['groups', 'LuckPerms groups', seen?.groups === false ? 'Needs mod 2.9.0 on a server with LuckPerms: no groups have come in yet.' : 'Each player’s primary group, as LuckPerms ranks them; colours from their prefixes.'],
-      ['guilds', 'MMOCore guilds', seen?.guilds === false ? 'Needs mod 2.9.0 on Paper with MMOCore and PlaceholderAPI: no guilds have come in yet.' : 'Each player’s guild; a player in none has no team.'],
-      ['classes', 'MMOCore classes', seen?.classes === false ? 'Needs the mod on Paper with MMOCore and PlaceholderAPI: no classes have come in yet.' : 'Each player’s class; a player with none has no team.'],
+      ['', LA('The roster'), LA('Kept here (Players and below): you put each player on a team.')],
+      ['groups', LA('LuckPerms groups'), seen?.groups === false ? LA('Needs mod 2.9.0 on a server with LuckPerms: no groups have come in yet.') : LA('Each player’s primary group, as LuckPerms ranks them; colours from their prefixes.')],
+      ['guilds', LA('MMOCore guilds'), seen?.guilds === false ? LA('Needs mod 2.9.0 on Paper with MMOCore and PlaceholderAPI: no guilds have come in yet.') : LA('Each player’s guild; a player in none has no team.')],
+      ['classes', LA('MMOCore classes'), seen?.classes === false ? LA('Needs the mod on Paper with MMOCore and PlaceholderAPI: no classes have come in yet.') : LA('Each player’s class; a player with none has no team.')],
     ];
     const pick = async (v) => {
       if (v === now) return;
-      const what = TEAM_SOURCE_NAMES[v] || 'the roster';
+      const what = TEAM_SOURCE_NAMES[v] || LA('the roster');
       const ok = confirm(v
-        ? `Take this season’s teams from ${what}?\n\nEveryone the mod has reported goes on the team for their ${{ groups: 'group', guilds: 'guild', classes: 'class' }[v]}, and a team is made for each one (out of the Combat scoreboard until you show it). From then on, who’s on which team follows the game; colours, names and where each team shows stay yours to set here. What players did before still counts for the team they were on then.`
-        : 'Go back to the roster kept here?\n\nThe teams stay as they are now; from then on you put players on teams yourself.');
+        ? LA('Take this season’s teams from {source}?', { source: what }) + '\n\n' + { groups: LA('Everyone the mod has reported goes on the team for their group, and a team is made for each one (out of the Combat scoreboard until you show it).'), guilds: LA('Everyone the mod has reported goes on the team for their guild, and a team is made for each one (out of the Combat scoreboard until you show it).'), classes: LA('Everyone the mod has reported goes on the team for their class, and a team is made for each one (out of the Combat scoreboard until you show it).') }[v]
+          + ' ' + LA('From then on, who’s on which team follows the game; colours, names and where each team shows stay yours to set here. What players did before still counts for the team they were on then.')
+        : LA('Go back to the roster kept here?') + '\n\n' + LA('The teams stay as they are now; from then on you put players on teams yourself.'));
       if (!ok) return;
       try {
         const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team_source: v }) });
         const r = await res.json().catch(() => null);
-        if (!res.ok) { toast(`Not changed: ${r?.error || res.status}`, { error: true }); return; }
+        if (!res.ok) { toast(LA('Not changed: {why}', { why: r?.error || res.status }), { error: true }); return; }
         location.reload();
-      } catch { toast('Couldn’t reach the server. Nothing changed.', { error: true }); }
+      } catch { toast(LA('Couldn’t reach the server. Nothing changed.'), { error: true }); }
     };
-    return card('Teams come from', now ? 'the game decides who’s on which team' : 'you decide who’s on which team',
-      el('p', { class: 'muted adm-note', text: 'Not wanting the game’s groups as teams? Pick The roster. To keep teams but use them less, see Use teams for, below.' }),
-      el('div', { class: 'wiz-vis adm-source', role: 'radiogroup', 'aria-label': 'Teams come from' }, ...choices.map(([v, title, about]) => {
+    return card(LA('Teams come from'), now ? LA('the game decides who’s on which team') : LA('you decide who’s on which team'),
+      el('p', { class: 'muted adm-note', text: LA('Not wanting the game’s groups as teams? Pick The roster. To keep teams but use them less, see Use teams for, below.') }),
+      el('div', { class: 'wiz-vis adm-source', role: 'radiogroup', 'aria-label': LA('Teams come from') }, ...choices.map(([v, title, about]) => {
         const radio = el('input', { type: 'radio', name: 'adm-team-source', class: 'wiz-vis-radio', 'data-fk': `teams:source:${v}` });
         radio.checked = v === now;
         radio.disabled = !!v && seen?.[v] === false && v !== now;
@@ -9698,24 +9719,24 @@ function renderAdmin() {
   const useCard = () => {
     const use = { names: true, activity: true, combat: true, ...(MCS.team_use || {}) };
     const parts = [
-      ['names', 'Colour names by team', 'Players’ names in their team’s colour everywhere: leaderboards, the chat log, tooltips, player pages. Off, names keep the colour the game gives them.'],
-      ['activity', 'Split Activity by team', 'The By team and Share views of Players online, Daily activity and Busiest times. Off, those charts count everyone together.'],
-      ['combat', 'Teams in Combat', 'The team scoreboard and each team’s colour in the kills chart. Off, Combat counts players only.'],
+      ['names', LA('Colour names by team'), LA('Players’ names in their team’s colour everywhere: leaderboards, the chat log, tooltips, player pages. Off, names keep the colour the game gives them.')],
+      ['activity', LA('Split Activity by team'), LA('The By team and Share views of Players online, Daily activity and Busiest times. Off, those charts count everyone together.')],
+      ['combat', LA('Teams in Combat'), LA('The team scoreboard and each team’s colour in the kills chart. Off, Combat counts players only.')],
     ];
     const save = async (key, on) => {
       const next = { ...use, [key]: on };
       try {
         const res = await fetch('/api/admin/server', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team_use: next }) });
         const r = await res.json().catch(() => null);
-        if (!res.ok) { toast(`Not saved: ${r?.error || res.status}`, { error: true }); return redraw(); }
+        if (!res.ok) { toast(LA('Not saved: {why}', { why: r?.error || res.status }), { error: true }); return redraw(); }
         MCS.team_use = r?.team_use || next;
         Object.assign(teamUse, MCS.team_use);
         await reloadRoster().catch(() => {}); // the pages behind this one, redrawn with it
-        toast('Saved');
-      } catch { toast('Couldn’t reach the server. Nothing changed.', { error: true }); }
+        toast(LA('Saved'));
+      } catch { toast(LA('Couldn’t reach the server. Nothing changed.'), { error: true }); }
       redraw();
     };
-    return card('Use teams for', 'switch each apart: the teams and who’s on them stay',
+    return card(LA('Use teams for'), LA('switch each apart: the teams and who’s on them stay'),
       el('div', { class: 'adm-uses' }, ...parts.map(([key, title, about]) => {
         const box = el('input', { type: 'checkbox', 'data-fk': `teams:use:${key}` });
         box.checked = !!use[key];
@@ -9749,14 +9770,14 @@ function renderAdmin() {
 
   // from the season's start to now, in the colors of the teams they were on
   const timeline = (r, periods) => {
-    const bar = el('div', { class: 'adm-tl', role: 'img', 'aria-label': `${r.ign}’s teams over the season` });
+    const bar = el('div', { class: 'adm-tl', role: 'img', 'aria-label': LA('{name}’s teams over the season', { name: r.ign }) });
     let t = seasonFrom;
     for (const [team, end] of [...periods.map((h) => [h.team, h.until]), [r.team, now]]) {
       const to = Math.min(now, Math.max(t, end));
       if (to > t) {
         bar.append(el('span', {
           class: `adm-tl-seg${team ? '' : ' none'}`, style: `flex-grow:${to - t};${teamColor(team) ? `background:${teamColor(team)}` : ''}`,
-          title: `${teamName(team)}: ${t === seasonFrom ? 'the start of the season' : minute(t)} – ${to === now ? 'now' : minute(to)}`,
+          title: `${teamName(team)}: ${t === seasonFrom ? LA('the start of the season') : minute(t)} – ${to === now ? LA('now') : minute(to)}`,
         }));
       }
       t = to;
@@ -9768,28 +9789,28 @@ function renderAdmin() {
     const periods = periodsOf(r.ign);
     const key = lower(r.ign);
     const rows = periods.map((h, i) => {
-      const team = select([...teamIds.map((t) => [t, teamName(t)]), ['', 'No team']], h.team, 'Team then', `per:${key}:${i}:team`);
+      const team = select([...teamIds.map((t) => [t, teamName(t)]), ['', LA('No team')]], h.team, LA('Team then'), `per:${key}:${i}:team`);
       team.addEventListener('change', () => { h.team = team.value; delete h.auto; redraw(); });
-      const until = el('input', { class: 'adm-input adm-time', type: 'datetime-local', value: localInput(h.until), max: localInput(now), 'aria-label': 'Until', 'data-fk': `per:${key}:${i}:until` });
+      const until = el('input', { class: 'adm-input adm-time', type: 'datetime-local', value: localInput(h.until), max: localInput(now), 'aria-label': LA('Until'), 'data-fk': `per:${key}:${i}:until` });
       until.addEventListener('change', () => {
         const [date, time] = until.value.split('T');
         const [hh, mm] = (time || '').split(':').map(Number);
         const ts = date && Number.isFinite(hh) && Number.isFinite(mm) ? zonedTs(date, hh, mm) : NaN;
         if (!Number.isFinite(ts) || ts <= 0) { until.value = localInput(h.until); return; }
-        if (ts > nowSec()) { until.value = localInput(h.until); return toast('That time hasn’t come yet', { error: true }); }
-        if (periods.some((x) => x !== h && x.until === ts)) { until.value = localInput(h.until); return toast(`${r.ign} already has an earlier team ending then`, { error: true }); }
+        if (ts > nowSec()) { until.value = localInput(h.until); return toast(LA('That time hasn’t come yet'), { error: true }); }
+        if (periods.some((x) => x !== h && x.until === ts)) { until.value = localInput(h.until); return toast(LA('{name} already has an earlier team ending then', { name: r.ign }), { error: true }); }
         h.until = ts;
         delete h.auto;
         adminEdited();
       });
       return el('div', { class: 'adm-period' },
         dot(h.team), team,
-        el('span', { class: 'muted adm-period-from', text: i ? `from ${minute(periods[i - 1].until)}` : 'from the start' }),
-        el('span', { class: 'muted', text: 'until' }), until,
-        button('Remove', () => { draft.history = draft.history.filter((x) => x !== h); redraw(); }, 'btn-quiet', `per:${key}:${i}:remove`));
+        el('span', { class: 'muted adm-period-from', text: i ? LA('from {when}', { when: minute(periods[i - 1].until) }) : LA('from the start') }),
+        el('span', { class: 'muted', text: LA('until') }), until,
+        button(LA('Remove'), () => { draft.history = draft.history.filter((x) => x !== h); redraw(); }, 'btn-quiet', `per:${key}:${i}:remove`));
     });
     const last = periods.at(-1);
-    const add = button('Add an earlier team', () => {
+    const add = button(LA('Add an earlier team'), () => {
       // before everything there is so far (a day before the first change, or an hour ago), on another team than what follows
       const first = periods[0];
       let until = first ? Math.max(seasonFrom + 3600, first.until - 86400) : now - 3600;
@@ -9802,7 +9823,7 @@ function renderAdmin() {
       timeline(r, periods),
       ...rows,
       el('div', { class: 'adm-period adm-period-now' }, dot(r.team), el('strong', { text: teamName(r.team) }),
-        el('span', { class: 'muted', text: last ? `from ${minute(last.until)} on, and now` : 'the whole season, and now' })),
+        el('span', { class: 'muted', text: last ? LA('from {when} on, and now', { when: minute(last.until) }) : LA('the whole season, and now') })),
       el('div', { class: 'adm-form adm-period-add' }, add));
   };
 
@@ -9821,31 +9842,31 @@ function renderAdmin() {
       const periods = periodsOf(r.ign);
       const changed = !base ? 'adm-row-new' : playerState(d, key) !== playerState(draft, key) ? 'adm-row-changed' : '';
       return el('tr', { class: changed },
-        el('td', { class: 'adm-ign' }, el('a', { href: playerHref(r.ign), class: 'adm-ign-link' }, headImg(r.ign, 16, { class: 'adm-head16' }), r.ign), !base ? unsaved('new') : null),
+        el('td', { class: 'adm-ign' }, el('a', { href: playerHref(r.ign), class: 'adm-ign-link' }, headImg(r.ign, 16, { class: 'adm-head16' }), r.ign), !base ? unsaved(LA('new')) : null),
         el('td', {}, team), ...extras,
         el('td', { class: 'adm-tl-cell' }, periods.length ? timeline(r, periods) : el('span', { class: 'muted', text: '—' })),
-        el('td', { class: 'adm-act' }, el('a', { class: 'btn btn-quiet', href: playerHref(r.ign), text: 'Edit' })));
+        el('td', { class: 'adm-act' }, el('a', { class: 'btn btn-quiet', href: playerHref(r.ign), text: LA('Edit') })));
     });
     const newIgn = nameInput('IGN', 'ros-new:ign'), newTeam = teamSelect(teamIds[0], 'ros-new:team'), newExtras = rosterCols.map((c) => colSelect(c, ''));
     const addPlayer = () => {
       const ign = newIgn.value.trim();
       if (!ign) return;
-      if (!IGN_OK.test(ign)) return toast('An IGN is letters, digits and underscores', { error: true });
-      if (draft.roster.some((x) => lower(x.ign) === lower(ign))) return toast(`${ign} is already on the roster`, { error: true });
-      if (!newTeam.value) return toast('Add a team first', { error: true });
+      if (!IGN_OK.test(ign)) return toast(LA('An IGN is letters, digits and underscores'), { error: true });
+      if (draft.roster.some((x) => lower(x.ign) === lower(ign))) return toast(LA('{name} is already on the roster', { name: ign }), { error: true });
+      if (!newTeam.value) return toast(LA('Add a team first'), { error: true });
       const was = d.roster.find((x) => lower(x.ign) === lower(ign)); // taken off and put back: as they were known
       draft.roster.push({ ign: was?.ign || ign, team: newTeam.value, egg: null, name: was?.name || '', ...Object.fromEntries(rosterCols.map((c, i) => [c.key, newExtras[i].value || null])) });
       redraw();
     };
     onEnter(newIgn, addPlayer);
     const addRow = el('tr', { class: 'adm-add' }, el('td', {}, newIgn), el('td', {}, newTeam), ...newExtras.map((x) => el('td', {}, x)), el('td', {}),
-      el('td', { class: 'adm-act' }, button('Add', addPlayer, 'btn-primary')));
-    return card('Roster', `who’s on which team in Season ${d.season}`,
+      el('td', { class: 'adm-act' }, button(LA('Add'), addPlayer, 'btn-primary')));
+    return card(LA('Roster'), LA('who’s on which team in Season {n}', { n: d.season }),
       el('div', { class: 'adm-table-wrap' }, el('table', { class: 'adm-table adm-roster' },
-        el('thead', {}, el('tr', {}, ...['Player', 'Team', ...rosterCols.map((c) => c.title), 'Teams over time', ''].map((h) => el('th', { text: h })))),
+        el('thead', {}, el('tr', {}, ...[LA('Player'), LA('Team'), ...rosterCols.map((c) => c.title), LA('Teams over time'), ''].map((h) => el('th', { text: h })))),
         el('tbody', {}, ...rows, addRow))),
-      el('p', { class: 'adm-note adm-from-now' }, el('strong', { text: 'A team change counts from now on. ' }),
-        'What they did before stays with the team they were on then. Edit the player to move that moment, or to have everything count for the new team.'));
+      el('p', { class: 'adm-note adm-from-now' }, el('strong', { text: LA('A team change counts from now on.') + ' ' }),
+        LA('What they did before stays with the team they were on then. Edit the player to move that moment, or to have everything count for the new team.')));
   };
 
   /* ---- Players: everyone the server has seen, and one player's editor ---- */
@@ -9898,15 +9919,15 @@ function renderAdmin() {
       drawBulk();
       const rows = shown.map((k) => {
         const p = about(k);
-        const sub = p.aliasOf ? `counted as ${p.aliasOf.name}` : p.r ? [p.r.name, teamName(p.r.team)].filter(Boolean).join(' · ') : 'not on the roster';
+        const sub = p.aliasOf ? LA('counted as {name}', { name: p.aliasOf.name }) : p.r ? [p.r.name, teamName(p.r.team)].filter(Boolean).join(' · ') : LA('not on the roster');
         const a = el('a', { class: 'adm-prow', href: playerHref(p.name), 'aria-current': k === pick ? 'true' : null },
           headImg(p.name, 24, { class: 'adm-prow-head' }),
           el('span', { class: 'adm-prow-text' }, el('strong', { text: p.name }), el('span', { class: 'adm-prow-sub', text: sub })),
           el('span', { class: 'adm-prow-tags' },
-            p.hidden ? el('span', { class: 'adm-tag', text: 'Hidden', title: 'Left out of Activity and Combat' }) : null,
-            p.alts.length ? el('span', { class: 'adm-tag', text: `+${p.alts.length}`, title: `${p.alts.length} other ${p.alts.length === 1 ? 'account' : 'accounts'} counted as them` }) : null,
+            p.hidden ? el('span', { class: 'adm-tag', text: LA('Hidden'), title: LA('Left out of Activity and Combat') }) : null,
+            p.alts.length ? el('span', { class: 'adm-tag', text: `+${p.alts.length}`, title: LAn(p.alts.length, '{n} other account counted as them', '{n} other accounts counted as them') }) : null,
             p.r ? el('i', { class: 'adm-dot adm-prow-team', style: teamColor(p.r.team) ? `background:${teamColor(p.r.team)}` : '', title: teamName(p.r.team) }) : null,
-            changed.has(k) ? el('i', { class: 'adm-prow-unsaved', title: 'Unsaved changes' }) : null));
+            changed.has(k) ? el('i', { class: 'adm-prow-unsaved', title: LA('Unsaved changes') }) : null));
         return el('div', { role: 'listitem' }, a);
       });
       // a name nobody has, typed in the search: put them on the roster
@@ -9914,9 +9935,9 @@ function renderAdmin() {
       const offer = IGN_OK.test(typed) && !people.has(typed.toLowerCase()) && teamIds.length
         ? el('div', { role: 'listitem' }, el('a', { class: 'adm-prow adm-prow-new', href: playerHref(typed) },
           el('span', { class: 'adm-prow-plus', 'aria-hidden': 'true', text: '+' }),
-          el('span', { class: 'adm-prow-text' }, el('strong', { text: `Add ${typed}` }), el('span', { class: 'adm-prow-sub', text: 'a player the server hasn’t seen yet' }))))
+          el('span', { class: 'adm-prow-text' }, el('strong', { text: LA('Add {name}', { name: typed }) }), el('span', { class: 'adm-prow-sub', text: LA('a player the server hasn’t seen yet') }))))
         : null;
-      listBox.replaceChildren(...rows, ...(offer ? [offer] : []), ...(!rows.length && !offer ? [empty(q ? 'Nobody matches that.' : 'Nobody here yet.')] : []));
+      listBox.replaceChildren(...rows, ...(offer ? [offer] : []), ...(!rows.length && !offer ? [empty(q ? LA('Nobody matches that.') : LA('Nobody here yet.'))] : []));
     };
     // Everyone listed at once (narrow it with the search, the filter and the team first): hidden from Activity and
     // Combat, shown again, or taken off the roster. Like any edit here, nothing changes until Save.
@@ -9925,43 +9946,42 @@ function renderAdmin() {
       const toHide = ps.filter((p) => !p.hidden);
       const toShow = ps.filter((p) => p.hidden);
       const onRoster = ps.filter((p) => p.r);
-      const n = (k) => `${k} ${k === 1 ? 'player' : 'players'}`;
       const act = (text, list, run, title) => {
         const b = button(text, () => { run(list); redraw(); }, 'btn-quiet', `pl:bulk:${text}`);
         b.disabled = !list.length;
         if (title) b.title = title;
         return b;
       };
-      const offTitle = MCS.team_source ? `Teams come from ${TEAM_SOURCE_NAMES[MCS.team_source]}: the game puts players on the roster.` : 'Their team and real name are dropped for this season. Hidden players stay hidden.';
-      const off = act(`Take ${onRoster.length} off the roster`, onRoster, (list) => {
+      const offTitle = MCS.team_source ? LA('Teams come from {source}: the game puts players on the roster.', { source: TEAM_SOURCE_NAMES[MCS.team_source] }) : LA('Their team and real name are dropped for this season. Hidden players stay hidden.');
+      const off = act(LA('Take {n} off the roster', { n: onRoster.length }), onRoster, (list) => {
         const out = new Set(list.map((p) => p.r));
         draft.roster = draft.roster.filter((r) => !out.has(r));
       }, offTitle);
       if (MCS.team_source) off.disabled = true;
       bulk.replaceChildren(
-        el('span', { class: 'adm-bulk-label muted', text: `All ${n(ps.length)} listed:` }),
-        act(`Hide ${toHide.length}`, toHide, (list) => { for (const p of list) draft.hidden.push({ name: p.name, note: null }); },
-          'Leave them out of Activity and Combat (their pages and the chat log still have them).'),
-        act(`Unhide ${toShow.length}`, toShow, (list) => { const back = new Set(list.map((p) => p.hidden)); draft.hidden = draft.hidden.filter((h) => !back.has(h)); }),
+        el('span', { class: 'adm-bulk-label muted', text: LAn(ps.length, 'The {n} player listed:', 'All {n} players listed:') }),
+        act(LA('Hide {n}', { n: toHide.length }), toHide, (list) => { for (const p of list) draft.hidden.push({ name: p.name, note: null }); },
+          LA('Leave them out of Activity and Combat (their pages and the chat log still have them).')),
+        act(LA('Unhide {n}', { n: toShow.length }), toShow, (list) => { const back = new Set(list.map((p) => p.hidden)); draft.hidden = draft.hidden.filter((h) => !back.has(h)); }),
         off);
       bulk.hidden = !ps.length;
     }
     drawList();
-    const teamFilter = select([['', 'Any team'], ...teamIds.map((t) => [t, teamName(t)]), ['-', 'No team']], pf.team, 'Team', 'pl:team');
+    const teamFilter = select([['', LA('Any team')], ...teamIds.map((t) => [t, teamName(t)]), ['-', LA('No team')]], pf.team, LA('Team'), 'pl:team');
     teamFilter.classList.add('adm-pteam');
     teamFilter.addEventListener('change', () => { pf.team = teamFilter.value; drawList(); });
-    const search = el('input', { class: 'adm-input adm-psearch', type: 'search', placeholder: 'Find a player', 'aria-label': 'Find a player', autocomplete: 'off', spellcheck: 'false', 'data-fk': 'pl:search' });
+    const search = el('input', { class: 'adm-input adm-psearch', type: 'search', placeholder: LA('Find a player'), 'aria-label': LA('Find a player'), autocomplete: 'off', spellcheck: 'false', 'data-fk': 'pl:search' });
     search.value = pf.q;
     search.addEventListener('input', () => { pf.q = search.value; drawList(); });
     onEnter(search, () => { const first = listBox.querySelector('.adm-prow'); if (first) location.hash = first.getAttribute('href'); });
-    const filter = el('div', { class: 'seg adm-pfilter', role: 'group', 'aria-label': 'Show' });
-    for (const [v, text] of [['all', 'All'], ['roster', 'Roster'], ['off', 'Not on it'], ['hidden', 'Hidden']]) {
+    const filter = el('div', { class: 'seg adm-pfilter', role: 'group', 'aria-label': LA('Show') });
+    for (const [v, text] of [['all', LA('All')], ['roster', LA('Roster')], ['off', LA('Not on it')], ['hidden', LA('Hidden')]]) {
       const b = el('button', { type: 'button', 'aria-pressed': String(pf.show === v), 'data-fk': `pl:show:${v}` }, text, el('span', { class: 'adm-seg-n', text: String(tally[v]) }));
       b.addEventListener('click', () => { pf.show = v; redraw(); });
       filter.append(b);
     }
     const listCard = el('section', { class: 'card adm-card adm-plist-card' },
-      el('div', { class: 'card-head' }, el('h2', { text: 'Players' }), el('span', { class: 'card-sub', text: `${tally.roster} on the Season ${d.season} roster` })),
+      el('div', { class: 'card-head' }, el('h2', { text: LA('Players') }), el('span', { class: 'card-sub', text: LA('{n} on the Season {season} roster', { n: tally.roster, season: d.season }) })),
       search, filter, teamIds.length ? teamFilter : null, bulk, listBox);
 
     // the editor
@@ -9970,8 +9990,8 @@ function renderAdmin() {
       editor = el('section', { class: 'card adm-card adm-pedit adm-pedit-empty' },
         el('div', { class: 'adm-pick-hint' },
           el('span', { class: 'adm-pick-art', 'aria-hidden': 'true' }),
-          el('strong', { text: 'Pick a player to edit them' }),
-          el('span', { class: 'muted', text: 'Their team and real name, the teams they were on before, the emails they chat from the website with, and whether they’re hidden or merged with another account.' })));
+          el('strong', { text: LA('Pick a player to edit them') }),
+          el('span', { class: 'muted', text: LA('Their team and real name, the teams they were on before, the emails they chat from the website with, and whether they’re hidden or merged with another account.') })));
     } else {
       const p = about(pick);
       const name = p.name;
@@ -9984,66 +10004,66 @@ function renderAdmin() {
       if (r) {
         const team = teamSelect(r.team, `pe:${pick}:team`);
         team.addEventListener('change', () => { changeTeam(r, team.value); redraw(); });
-        const real = el('input', { class: 'adm-input srv-input', type: 'text', maxlength: '60', placeholder: 'Same as their IGN', autocomplete: 'off', 'aria-label': 'Real name', 'data-fk': `pe:${pick}:name` });
+        const real = el('input', { class: 'adm-input srv-input', type: 'text', maxlength: '60', placeholder: LA('Same as their IGN'), autocomplete: 'off', 'aria-label': LA('Real name'), 'data-fk': `pe:${pick}:name` });
         real.value = r.name || '';
         real.addEventListener('change', () => { r.name = real.value.trim().slice(0, 60); adminEdited(); });
         onEnter(real, () => real.blur());
         season.push(
           el('div', { class: 'adm-pgrid' },
-            field('Team', team),
+            field(LA('Team'), team),
             ...rosterCols.map((c) => {
               const sel = colSelect(c, r[c.key], `pe:${pick}:${c.key}`);
               sel.addEventListener('change', () => { r[c.key] = sel.value || null; redraw(); });
               return field(c.title, sel);
             }),
-            field('Real name', real, 'Shown when someone picks Name at the top of the page.')),
-          field('Teams over time', periodEditor(r), 'What they did before each change counts for the team they were on then: playtime in the by-team charts, kills and deaths in Combat.'));
+            field(LA('Real name'), real, LA('Shown when someone picks Name at the top of the page.'))),
+          field(LA('Teams over time'), periodEditor(r), LA('What they did before each change counts for the team they were on then: playtime in the by-team charts, kills and deaths in Combat.')));
       } else if (!p.aliasOf) {
         const team = teamSelect(teamIds[0], `pe:${pick}:newteam`);
-        const put = button(`Add ${name} to the roster`, () => {
-          if (!IGN_OK.test(name)) return toast('An IGN is letters, digits and underscores', { error: true });
-          if (!team.value) return toast('Add a team first, under Teams', { error: true });
+        const put = button(LA('Add {name} to the roster', { name }), () => {
+          if (!IGN_OK.test(name)) return toast(LA('An IGN is letters, digits and underscores'), { error: true });
+          if (!team.value) return toast(LA('Add a team first, under Teams'), { error: true });
           const was = d.roster.find((x) => lower(x.ign) === pick);
           draft.roster.push({ ign: was?.ign || name, team: team.value, egg: null, name: was?.name || '', ...Object.fromEntries(rosterCols.map((c) => [c.key, null])) });
           redraw();
         }, 'btn-primary', `pe:${pick}:add`);
         season.push(el('div', { class: 'adm-pjoin' },
-          el('p', { class: 'adm-note', text: teamIds.length ? `${name} isn’t on the Season ${d.season} roster, so they have no team and no real name here.` : 'There are no teams yet. Make one under Teams to put players on it.' }),
-          teamIds.length ? el('div', { class: 'adm-form' }, team, put) : el('a', { class: 'btn', href: '#/admin/teams', text: 'Go to Teams' })));
+          el('p', { class: 'adm-note', text: teamIds.length ? LA('{name} isn’t on the Season {season} roster, so they have no team and no real name here.', { name, season: d.season }) : LA('There are no teams yet. Make one under Teams to put players on it.') }),
+          teamIds.length ? el('div', { class: 'adm-form' }, team, put) : el('a', { class: 'btn', href: '#/admin/teams', text: LA('Go to Teams') })));
       }
 
       // the emails they chat from the website with
-      const emailBox = el('input', { class: 'adm-input', type: 'email', placeholder: 'name@example.com', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Add an email', 'data-fk': `pe:${pick}:email` });
+      const emailBox = el('input', { class: 'adm-input', type: 'email', placeholder: 'name@example.com', autocomplete: 'off', spellcheck: 'false', 'aria-label': LA('Add an email'), 'data-fk': `pe:${pick}:email` });
       const addEmail = () => {
         const e = emailBox.value.trim().toLowerCase();
         if (!e) return;
-        if (!EMAIL_OK.test(e)) return toast('That isn’t an email address', { error: true });
+        if (!EMAIL_OK.test(e)) return toast(LA('That isn’t an email address'), { error: true });
         const other = draft.emails.find((x) => x.email === e);
-        if (other) return toast(lower(other.ign) === pick ? 'They have that one already' : `${e} already chats as ${other.ign}`, { error: true });
+        if (other) return toast(lower(other.ign) === pick ? LA('They have that one already') : LA('{email} already chats as {name}', { email: e, name: other.ign }), { error: true });
         draft.emails.push({ email: e, ign: name });
         redraw();
       };
       onEnter(emailBox, addEmail);
       const savedEmails = (d.emails || []).filter((x) => lower(x.ign) === pick).map((x) => x.email);
-      season.push(field('Chats from the website as them',
+      season.push(field(LA('Chats from the website as them'),
         el('div', { class: 'adm-stack' },
           p.emails.length ? el('ul', { class: 'adm-list adm-emails' }, ...p.emails.map((e) => el('li', {},
-            el('span', { class: 'adm-main', text: e.email }), savedEmails.includes(e.email) ? null : unsaved('new'),
-            button('Remove', () => { draft.emails = draft.emails.filter((x) => x !== e); redraw(); }, 'btn-quiet', `pe:${pick}:email:${e.email}`)))) : null,
-          el('div', { class: 'adm-form' }, emailBox, button('Add email', addEmail, '', `pe:${pick}:email-add`))),
-        'Someone signed in to mcstats.live with one of these can send chat from the Chat log as this player.'));
+            el('span', { class: 'adm-main', text: e.email }), savedEmails.includes(e.email) ? null : unsaved(LA('new')),
+            button(LA('Remove'), () => { draft.emails = draft.emails.filter((x) => x !== e); redraw(); }, 'btn-quiet', `pe:${pick}:email:${e.email}`)))) : null,
+          el('div', { class: 'adm-form' }, emailBox, button(LA('Add email'), addEmail, '', `pe:${pick}:email-add`))),
+        LA('Someone signed in to mcstats.live with one of these can send chat from the Chat log as this player.')));
 
       // the email they connected themselves, in game with /mcstats connect (it counts once that account said yes)
       const own = (d.connected || []).find((c) => lower(c.name) === pick);
-      season.push(field('Connected account',
+      season.push(field(LA('Connected account'),
         own ? el('ul', { class: 'adm-list adm-emails' }, el('li', {},
           el('span', { class: 'adm-main', text: own.email }),
-          el('span', { class: 'muted', text: own.confirmed_at ? ` connected ${ago(own.confirmed_at)}` : ` asked ${ago(own.requested_at)}, waiting for that account to say yes` }),
-          button('Disconnect', () => {
-            if (confirm(`Disconnect ${own.email} from ${name}? They can connect again in game.`)) adminDo({ action: 'account.disconnect', uuid: own.uuid }, 'Disconnected');
+          el('span', { class: 'muted', text: ' ' + (own.confirmed_at ? LA('connected {when}', { when: ago(own.confirmed_at) }) : LA('asked {when}, waiting for that account to say yes', { when: ago(own.requested_at) })) }),
+          button(LA('Disconnect'), () => {
+            if (confirm(LA('Disconnect {email} from {name}? They can connect again in game.', { email: own.email, name }))) adminDo({ action: 'account.disconnect', uuid: own.uuid }, LA('Disconnected'));
           }, 'btn-quiet', `pe:${pick}:own-off`)))
-          : el('span', { class: 'muted', text: 'None. A player connects one themselves in game, with /mcstats connect.' }),
-        'The mcstats account the player connected in game. Signed in with it, someone chats from the website as this player.'));
+          : el('span', { class: 'muted', text: LA('None. A player connects one themselves in game, with /mcstats connect.') }),
+        LA('The mcstats account the player connected in game. Signed in with it, someone chats from the website as this player.')));
 
       // every season: hidden, merged
       const hide = el('input', { type: 'checkbox', 'data-fk': `pe:${pick}:hide` });
@@ -10053,17 +10073,17 @@ function renderAdmin() {
         else draft.hidden = draft.hidden.filter((h) => h !== p.hidden);
         redraw();
       });
-      const note = p.hidden ? el('input', { class: 'adm-input srv-input', type: 'text', maxlength: '200', placeholder: 'Why (only admins see this)', 'aria-label': 'Note', 'data-fk': `pe:${pick}:note` }) : null;
+      const note = p.hidden ? el('input', { class: 'adm-input srv-input', type: 'text', maxlength: '200', placeholder: LA('Why (only admins see this)'), 'aria-label': LA('Note'), 'data-fk': `pe:${pick}:note` }) : null;
       if (note) {
         note.value = p.hidden.note || '';
         note.addEventListener('change', () => { p.hidden.note = note.value.trim() || null; adminEdited(); });
       }
       const merge = (alias, into) => {
-        if (![alias, into].every((v) => IGN_OK.test(v))) return toast('A player’s name is letters, digits and underscores', { error: true });
-        if (lower(alias) === lower(into)) return toast('An account can’t be merged into itself', { error: true });
+        if (![alias, into].every((v) => IGN_OK.test(v))) return toast(LA('A player’s name is letters, digits and underscores'), { error: true });
+        if (lower(alias) === lower(into)) return toast(LA('An account can’t be merged into itself'), { error: true });
         const rest = draft.aliases.filter((a) => lower(a.alias) !== lower(alias));
         if (rest.some((a) => lower(a.alias) === lower(into)) || rest.some((a) => lower(a.name) === lower(alias))) {
-          return toast(`${into} is itself merged into another account, or ${alias} already has accounts merged into it; merge into the main account`, { error: true, ms: 6000 });
+          return toast(LA('{into} is itself merged into another account, or {alias} already has accounts merged into it; merge into the main account', { into, alias }), { error: true, ms: 6000 });
         }
         draft.aliases = [...rest, { alias, name: into }];
         redraw();
@@ -10071,70 +10091,69 @@ function renderAdmin() {
       let merged;
       if (p.aliasOf) {
         merged = el('div', { class: 'adm-form' },
-          el('span', {}, 'Counted as part of ', el('a', { href: playerHref(p.aliasOf.name), text: p.aliasOf.name }), '.'),
-          button('Unmerge', () => { draft.aliases = draft.aliases.filter((a) => a !== p.aliasOf); redraw(); }, 'btn-quiet', `pe:${pick}:unmerge`));
+          el('span', {}, LA('Counted as part of') + ' ', el('a', { href: playerHref(p.aliasOf.name), text: p.aliasOf.name }), '.'),
+          button(LA('Unmerge'), () => { draft.aliases = draft.aliases.filter((a) => a !== p.aliasOf); redraw(); }, 'btn-quiet', `pe:${pick}:unmerge`));
       } else {
-        const other = nameInput('Another account', `pe:${pick}:alt`);
+        const other = nameInput(LA('Another account'), `pe:${pick}:alt`);
         const go = () => { if (other.value.trim()) merge(other.value.trim(), name); };
         onEnter(other, go);
         merged = el('div', { class: 'adm-stack' },
           p.alts.length ? el('ul', { class: 'adm-list' }, ...p.alts.map((a) => el('li', {},
             headImg(a.alias, 16, { class: 'adm-head16' }), el('a', { class: 'adm-main', href: playerHref(a.alias), text: a.alias }),
             d.aliases.some((x) => lower(x.alias) === lower(a.alias) && lower(x.name) === pick) ? null : unsaved(),
-            button('Unmerge', () => { draft.aliases = draft.aliases.filter((x) => x !== a); redraw(); }, 'btn-quiet', `pe:${pick}:unmerge:${lower(a.alias)}`)))) : null,
-          el('div', { class: 'adm-form' }, other, button('Merge into them', go, '', `pe:${pick}:merge`)));
+            button(LA('Unmerge'), () => { draft.aliases = draft.aliases.filter((x) => x !== a); redraw(); }, 'btn-quiet', `pe:${pick}:unmerge:${lower(a.alias)}`)))) : null,
+          el('div', { class: 'adm-form' }, other, button(LA('Merge into them'), go, '', `pe:${pick}:merge`)));
       }
 
-      const status = [r ? `${teamName(r.team)}${r.name ? ` · ${r.name}` : ''}` : p.aliasOf ? `another account of ${p.aliasOf.name}` : 'not on the roster', p.hidden ? 'hidden' : null].filter(Boolean).join(' · ');
+      const status = [r ? `${teamName(r.team)}${r.name ? ` · ${r.name}` : ''}` : p.aliasOf ? LA('another account of {name}', { name: p.aliasOf.name }) : LA('not on the roster'), p.hidden ? LA('hidden') : null].filter(Boolean).join(' · ');
       editor = el('section', { class: 'card adm-card adm-pedit' },
-        el('a', { class: 'adm-back', href: '#/admin/players', text: '← All players' }),
+        el('a', { class: 'adm-back', href: '#/admin/players', text: '← ' + LA('All players') }),
         el('div', { class: 'adm-phead' },
           headImg(name, 48, { class: 'adm-phead-img', width: '48', height: '48' }),
           el('div', { class: 'adm-phead-text' },
             el('h2', { class: 'adm-pname', text: name }),
-            el('span', { class: 'adm-pmeta' }, r ? dot(r.team) : null, status, changed.has(pick) ? unsaved('unsaved changes') : null)),
-          uuid ? el('a', { class: 'btn btn-quiet', href: `#/player/${uuid}`, text: 'Their page' }) : null),
-        el('div', { class: 'adm-pblock' }, el('h3', { text: `Season ${d.season}` }), ...season,
-          r ? el('div', { class: 'adm-pfoot' }, button('Take off the roster', () => {
+            el('span', { class: 'adm-pmeta' }, r ? dot(r.team) : null, status, changed.has(pick) ? unsaved(LA('unsaved changes')) : null)),
+          uuid ? el('a', { class: 'btn btn-quiet', href: `#/player/${uuid}`, text: LA('Their page') }) : null),
+        el('div', { class: 'adm-pblock' }, el('h3', { text: L('Season {n}', { n: d.season }) }), ...season,
+          r ? el('div', { class: 'adm-pfoot' }, button(LA('Take off the roster'), () => {
             draft.roster = draft.roster.filter((x) => x !== r);
             draft.history = draft.history.filter((h) => lower(h.ign) !== pick);
             redraw();
-          }, 'btn-quiet adm-danger', `pe:${pick}:remove`), base ? el('span', { class: 'site-hint', text: 'Their stats stay; they lose their team and real name here.' }) : null) : null),
-        el('div', { class: 'adm-pblock' }, el('h3', { text: 'Every season' }),
-          field('Hidden', el('div', { class: 'adm-stack' }, el('label', { class: 'adm-check adm-check-lg' }, hide, 'Leave them out of Activity and Combat'), note),
-            'The chat log still shows them.'),
-          field(p.aliasOf ? 'Merged' : 'Other accounts', merged, p.aliasOf ? null : 'Another account’s playtime, kills and chat count as this player’s, under this name.')));
+          }, 'btn-quiet adm-danger', `pe:${pick}:remove`), base ? el('span', { class: 'site-hint', text: LA('Their stats stay; they lose their team and real name here.') }) : null) : null),
+        el('div', { class: 'adm-pblock' }, el('h3', { text: LA('Every season') }),
+          field(LA('Hidden'), el('div', { class: 'adm-stack' }, el('label', { class: 'adm-check adm-check-lg' }, hide, LA('Leave them out of Activity and Combat')), note),
+            LA('The chat log still shows them.')),
+          field(p.aliasOf ? LA('Merged') : LA('Other accounts'), merged, p.aliasOf ? null : LA('Another account’s playtime, kills and chat count as this player’s, under this name.'))));
     }
     return [el('div', { class: `adm-players${pick ? ' has-pick' : ''}` }, listCard, editor)];
   };
 
   /* ---- what happens at once: deaths left out of Combat, deleted messages, gaps, the link ---- */
-  const uncountedCard = () => card('Left out of Combat', 'right-click a death to leave it out',
+  const uncountedCard = () => card(LA('Left out of Combat'), LA('right-click a death to leave it out'),
     d.uncounted.length ? el('ul', { class: 'adm-list adm-scroll' }, ...d.uncounted.map((u) => el('li', {},
       el('span', { class: 'adm-main', text: u.text }), el('span', { class: 'muted adm-when', text: when(u.ts) }),
-      button('Count again', () => adminDo({ action: 'death.count', id: u.id }, 'Counted again'), 'btn-quiet'))))
-      : empty('Every death counts.'));
-  const deletedCard = () => card('Deleted messages', 'right-click a message to delete it',
+      button(LA('Count again'), () => adminDo({ action: 'death.count', id: u.id }, LA('Counted again')), 'btn-quiet'))))
+      : empty(LA('Every death counts.')));
+  const deletedCard = () => card(LA('Deleted messages'), LA('right-click a message to delete it'),
     d.deleted.length ? el('ul', { class: 'adm-list adm-scroll' }, ...d.deleted.map((m) => el('li', {},
       el('span', { class: 'adm-main', text: m.kind === 'chat' || m.kind === 'say' ? `<${m.name}> ${m.text}` : m.text }),
       el('span', { class: 'muted adm-when', text: when(m.ts) }),
-      button('Restore', () => adminDo({ action: 'chat.restore', event_id: m.event_id }, 'Restored'), 'btn-quiet'))))
-      : empty('Nothing deleted.'));
+      button(LA('Restore'), () => adminDo({ action: 'chat.restore', event_id: m.event_id }, LA('Restored')), 'btn-quiet'))))
+      : empty(LA('Nothing deleted.')));
 
   /* ---- chat log rules: which lines are left out (src/chatrules.js) ---- */
   const rulesCard = () => {
     const cr = d.chat_rules || { rules: [], hidden: 0 };
     const rf = (admin.ruleForm ??= { action: 'hide', kind: 'system', match: 'starts', text: '', from: '', to: '' });
-    const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-    const rAction = select([['hide', 'Hide'], ['show', 'Always show']], rf.action, 'Hide or show', 'cr:action');
-    const rKind = select([['', 'every kind of message'], ...RULE_KINDS.map(([k, name]) => [k, `${name} messages`])], rf.kind, 'Kind of message', 'cr:kind');
-    const rMatch = select(RULE_MATCHES, rf.match, 'Which ones', 'cr:match');
-    const rText = el('input', { class: 'adm-input', type: 'text', placeholder: 'text to match (capitals don’t matter)', maxlength: '300',
-      autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Text to match', 'data-fk': 'cr:text' });
+    const rAction = select([['hide', LA('Hide')], ['show', LA('Always show')]], rf.action, LA('Hide or show'), 'cr:action');
+    const rKind = select([['', LA('every kind of message')], ...RULE_KINDS], rf.kind, LA('Kind of message'), 'cr:kind');
+    const rMatch = select(RULE_MATCHES, rf.match, LA('Which ones'), 'cr:match');
+    const rText = el('input', { class: 'adm-input', type: 'text', placeholder: LA('text to match (capitals don’t matter)'), maxlength: '300',
+      autocomplete: 'off', spellcheck: 'false', 'aria-label': LA('Text to match'), 'data-fk': 'cr:text' });
     rText.value = rf.text;
     rText.hidden = rf.match === 'any';
-    const rFrom = el('input', { class: 'adm-input', type: 'datetime-local', 'aria-label': 'Only messages from this time on', 'data-fk': 'cr:from' });
-    const rTo = el('input', { class: 'adm-input', type: 'datetime-local', 'aria-label': 'Only messages before this time', 'data-fk': 'cr:to' });
+    const rFrom = el('input', { class: 'adm-input', type: 'datetime-local', 'aria-label': LA('Only messages from this time on'), 'data-fk': 'cr:from' });
+    const rTo = el('input', { class: 'adm-input', type: 'datetime-local', 'aria-label': LA('Only messages before this time'), 'data-fk': 'cr:to' });
     rFrom.value = rf.from;
     rTo.value = rf.to;
     rAction.addEventListener('change', () => { rf.action = rAction.value; });
@@ -10148,37 +10167,38 @@ function renderAdmin() {
       if (rf.match !== 'any' && !rf.text.trim()) { rText.focus(); return; }
       const rule = { action: rf.action, kind: rf.kind || null, match: rf.match, text: rf.text, from_ms: ms(rf.from), to_ms: ms(rf.to) };
       const before = cr.rules.length;
-      await adminDo({ action: 'rule.add', rule }, rf.action === 'hide' ? 'Rule added · the chat log is updated' : 'Rule added · those messages show again');
+      await adminDo({ action: 'rule.add', rule }, rf.action === 'hide' ? LA('Rule added · the chat log is updated') : LA('Rule added · those messages show again'));
       if ((admin.data.chat_rules?.rules.length ?? 0) > before) Object.assign(rf, { text: '', from: '', to: '' });
       renderAdmin();
     };
     onEnter(rText, addRule);
-    return card('Chat log rules', 'right-click a message in the chat log to hide ones like it',
-      el('p', { class: 'adm-note', text: `A message is left out of the chat log when a Hide rule matches it and no Always show rule does. Rules cover messages already in the log too, unless you give them a start time. ${cr.hidden ? `${count(cr.hidden, 'message')} ${cr.hidden === 1 ? 'is' : 'are'} hidden now.` : 'Nothing is hidden now.'}` }),
+    return card(LA('Chat log rules'), LA('right-click a message in the chat log to hide ones like it'),
+      el('p', { class: 'adm-note', text: LA('A message is left out of the chat log when a Hide rule matches it and no Always show rule does. Rules cover messages already in the log too, unless you give them a start time.') + ' '
+        + (cr.hidden ? LAn(cr.hidden, '{n} message is hidden now.', '{n} messages are hidden now.') : LA('Nothing is hidden now.')) }),
       cr.rules.length ? el('ul', { class: 'adm-list adm-scroll' }, ...cr.rules.map((r) => el('li', { class: r.enabled ? '' : 'adm-rule-off' },
-        el('span', { class: `adm-rule-tag ${r.action}`, text: r.action === 'hide' ? 'Hide' : 'Show' }),
+        el('span', { class: `adm-rule-tag ${r.action}`, text: r.action === 'hide' ? LA('Hide') : LA('Show') }),
         el('span', { class: 'adm-main', text: ruleText(r, when) }),
-        el('span', { class: 'muted adm-when', text: r.enabled ? `matches ${count(r.matches, 'message')}` : 'turned off' }),
-        button(r.enabled ? 'Turn off' : 'Turn on', () => adminDo({ action: 'rule.update', id: r.id, enabled: !r.enabled }, r.enabled ? 'Rule turned off' : 'Rule turned on'), 'btn-quiet', `cr:t${r.id}`),
-        button('Delete', () => adminDo({ action: 'rule.delete', id: r.id }, 'Rule deleted'), 'btn-quiet', `cr:d${r.id}`))))
-        : empty('No rules yet: every message shows.'),
+        el('span', { class: 'muted adm-when', text: r.enabled ? LAn(r.matches, 'matches {n} message', 'matches {n} messages') : LA('turned off') }),
+        button(r.enabled ? LA('Turn off') : LA('Turn on'), () => adminDo({ action: 'rule.update', id: r.id, enabled: !r.enabled }, r.enabled ? LA('Rule turned off') : LA('Rule turned on')), 'btn-quiet', `cr:t${r.id}`),
+        button(LA('Delete'), () => adminDo({ action: 'rule.delete', id: r.id }, LA('Rule deleted')), 'btn-quiet', `cr:d${r.id}`))))
+        : empty(LA('No rules yet: every message shows.')),
       el('div', { class: 'adm-form adm-rule-form' }, rAction, rKind, rMatch, rText),
       el('div', { class: 'adm-form adm-rule-form' },
-        el('span', { class: 'muted', text: 'Only messages from' }), rFrom, el('span', { class: 'muted', text: 'until' }), rTo,
-        el('span', { class: 'muted', text: '(leave empty for all time)' }), button('Add rule', addRule, 'btn-primary', 'cr:add')));
+        el('span', { class: 'muted', text: LA('Only messages from') }), rFrom, el('span', { class: 'muted', text: LA('until') }), rTo,
+        el('span', { class: 'muted', text: LA('(leave empty for all time)') }), button(LA('Add rule'), addRule, 'btn-primary', 'cr:add')));
   };
 
   const gapsCard = () => {
     const gapNote = el('span', { class: 'muted adm-gap-note', text: admin.gapNote || '' });
-    return card('Missed checks', 'filled in every hour at :07 from joins and leaves, once the chat log catches up',
-      el('div', { class: 'adm-form' }, button('Fill gaps now', async () => {
-        gapNote.textContent = 'Working…';
+    return card(LA('Missed checks'), LA('filled in every hour at :07 from joins and leaves, once the chat log catches up'),
+      el('div', { class: 'adm-form' }, button(LA('Fill gaps now'), async () => {
+        gapNote.textContent = LA('Working…');
         try {
           const { gaps } = await adminPost({ action: 'gaps.fill' });
           const done = gaps.filter((g) => g.filled), waiting = gaps.filter((g) => !g.filled);
-          admin.gapNote = !gaps.length ? 'No gaps in the last 2 days.'
-            : [done.length ? `Filled ${done.length} gap${done.length === 1 ? '' : 's'} (${done.reduce((n, g) => n + g.minutes, 0)} minutes).` : '',
-              ...waiting.map((g) => `${when(g.from * 1000)} to ${when(g.to * 1000)}: waiting (${g.why}).`)].filter(Boolean).join(' ');
+          admin.gapNote = !gaps.length ? LA('No gaps in the last 2 days.')
+            : [done.length ? LAn(done.length, 'Filled {n} gap ({minutes} minutes).', 'Filled {n} gaps ({minutes} minutes).', { minutes: num(done.reduce((n, g) => n + g.minutes, 0)) }) : '',
+              ...waiting.map((g) => LA('{from} to {to}: waiting ({why}).', { from: when(g.from * 1000), to: when(g.to * 1000), why: g.why }))].filter(Boolean).join(' ');
         } catch (err) {
           admin.gapNote = err.message;
         }
@@ -10190,7 +10210,7 @@ function renderAdmin() {
   // is set to) and its live link (web chat into the game, and Liveview's handshake). Test checks the whole thing.
   const linkCard = () => {
     const l = d.link, up = d.uploads || {};
-    const secs = (n) => (n == null ? '–' : n < 90 ? `${n}s` : n < 5400 ? `${Math.round(n / 60)} min` : `${(n / 3600).toFixed(1)} h`);
+    const secs = (n) => (n == null ? '–' : n < 90 ? LA('{n}s', { n }) : n < 5400 ? LA('{n} min', { n: Math.round(n / 60) }) : LA('{n} h', { n: (n / 3600).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
     const sinceTs = (ts) => (ts ? secs(Math.max(0, Math.round(nowSec() - ts))) : null);
     // 2.8.0 and newer open the live link for Liveview even with web chat off
     const newer = (v) => { const m = /^(\d+)\.(\d+)/.exec(v || ''); return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 8)); };
@@ -10201,41 +10221,42 @@ function renderAdmin() {
     // the uploads: heard in the last minute counts as arriving (the who's-online report comes every 20 seconds)
     const lastUp = up.ago != null ? up.ago : up.last_at ? Math.round(nowSec() - up.last_at) : null;
     const arriving = lastUp != null && lastUp < 75;
-    const uploads = row(arriving ? true : lastUp == null ? null : false, arriving ? 'Uploads arriving' : lastUp == null ? 'No uploads yet' : 'Uploads stopped',
-      arriving ? `chat, stats and who’s online · last ${secs(lastUp)} ago${version ? ` · mod ${version}` : ''}`
-        : lastUp == null ? 'nothing from the mod yet: once it’s installed with this server’s key, it sends who’s online every 20 seconds'
-        : `last one ${sinceTs(up.last_at) || secs(lastUp)} ago: the server is off, or the mod isn’t running`);
+    const uploads = row(arriving ? true : lastUp == null ? null : false, arriving ? LA('Uploads arriving') : lastUp == null ? LA('No uploads yet') : LA('Uploads stopped'),
+      arriving ? LA('chat, stats and who’s online · last {time} ago', { time: secs(lastUp) }) + (version ? ' · ' + LA('mod {version}', { version }) : '')
+        : lastUp == null ? LA('nothing from the mod yet: once it’s installed with this server’s key, it sends who’s online every 20 seconds')
+        : LA('last one {time} ago: the server is off, or the mod isn’t running', { time: sinceTs(up.last_at) || secs(lastUp) }));
 
     // the live link
-    const live = !l ? row(null, 'Live link', 'couldn’t be checked')
-      : l.linked && l.off ? row(true, 'Live link connected, web chat off', 'Liveview works. Messages from this site don’t reach the game, because the mod’s config file says web_chat=false. Change it to true to turn web chat on.')
-      : l.linked ? row(true, 'Live link connected', `web chat and Liveview${l.connected_ago != null ? ` · connected ${secs(l.connected_ago)} ago` : ''} · last heard ${secs(l.heard_ago)} ago`)
-      : l.off && newer(version) ? row(false, 'Live link closed', 'Web chat and Liveview are both turned off in the mod’s config file (web_chat=false and liveview=false), so the link isn’t needed. Chat and stats still arrive. Change either line to true to turn it back on.')
-      : l.off ? row(false, 'Live link closed', `Web chat is turned off in the mod’s config file (web_chat=false). Chat and stats still arrive, but messages from this site can’t reach the game. Liveview needs mod 2.8.0 or newer to work with web chat off${version ? ` (this server runs ${version})` : ''}.`)
-      : row(false, 'Live link not connected', arriving ? 'Chat and stats arrive, but web chat and Liveview wait until the mod reconnects. It retries by itself.' : 'Web chat and Liveview wait until the mod reconnects.');
+    const live = !l ? row(null, LA('Live link'), LA('couldn’t be checked'))
+      : l.linked && l.off ? row(true, LA('Live link connected, web chat off'), LA('Liveview works. Messages from this site don’t reach the game, because the mod’s config file says web_chat=false. Change it to true to turn web chat on.'))
+      : l.linked ? row(true, LA('Live link connected'), [LA('web chat and Liveview'), l.connected_ago != null ? LA('connected {time} ago', { time: secs(l.connected_ago) }) : null, LA('last heard {time} ago', { time: secs(l.heard_ago) })].filter(Boolean).join(' · '))
+      : l.off && newer(version) ? row(false, LA('Live link closed'), LA('Web chat and Liveview are both turned off in the mod’s config file (web_chat=false and liveview=false), so the link isn’t needed. Chat and stats still arrive. Change either line to true to turn it back on.'))
+      : l.off ? row(false, LA('Live link closed'), LA('Web chat is turned off in the mod’s config file (web_chat=false). Chat and stats still arrive, but messages from this site can’t reach the game. Liveview needs mod 2.8.0 or newer to work with web chat off.') + (version ? ' ' + LA('This server runs {version}.', { version }) : ''))
+      : row(false, LA('Live link not connected'), arriving ? LA('Chat and stats arrive, but web chat and Liveview wait until the mod reconnects. It retries by itself.') : LA('Web chat and Liveview wait until the mod reconnects.'));
 
     const result = el('div', { class: 'adm-link-result', role: 'status' }, ...(admin.linkResult || []));
-    const test = button('Test connection', async () => {
-      admin.linkResult = [el('span', { class: 'muted', text: 'Testing… this waits up to 30 seconds for the mod’s next upload.' })];
+    const test = button(LA('Test connection'), async () => {
+      admin.linkResult = [el('span', { class: 'muted', text: LA('Testing… this waits up to 30 seconds for the mod’s next upload.') })];
       result.replaceChildren(...admin.linkResult);
       test.disabled = true;
       try {
         const t = await adminPost({ action: 'link.test' });
         const lines = [];
         const line = (ok, text, ...more) => lines.push(el('p', { class: `adm-link-line ${ok ? 'ok' : ok === null ? 'unsure' : 'bad'}` }, el('span', { class: 'adm-link-mark', text: ok ? '✓' : ok === null ? '–' : '✕', 'aria-hidden': 'true' }), el('span', {}, text, ...more)));
-        if (t.uploads.ok) line(true, `Uploads: the mod sent one ${t.uploads.ago ? `${t.uploads.ago}s ago` : 'just now'}.`);
-        else line(false, `Uploads: nothing from the mod in 30 seconds${t.uploads.last_at ? ` (the last was ${sinceTs(t.uploads.last_at)} ago)` : ''}.`);
+        if (t.uploads.ok) line(true, t.uploads.ago ? LA('Uploads: the mod sent one {n}s ago.', { n: t.uploads.ago }) : LA('Uploads: the mod sent one just now.'));
+        else line(false, LA('Uploads: nothing from the mod in 30 seconds.') + (t.uploads.last_at ? ' ' + LA('The last was {time} ago.', { time: sinceTs(t.uploads.last_at) }) : ''));
         const ln = t.link;
-        if (t.probe.ok) line(true, `Live link: the mod answered in ${t.probe.ms} ms${ln?.off ? ' (web chat is off, Liveview works)' : ''}. Nothing was shown in game.`);
-        else if (ln?.off && newer(ln?.last_version)) line(null, 'Live link: closed, because web chat and Liveview are both turned off in the mod’s config file. That’s fine if you don’t use them.');
-        else if (ln?.off) line(false, 'Live link: closed, because web chat is turned off in the mod’s config file and this mod is older than 2.8.0. Update the mod to use Liveview with web chat off.');
-        else line(false, `Live link: no answer (${t.probe.why}).`);
-        if (t.server_up === true) line(true, 'Server: online, by its status check.');
-        else if (t.server_up === false) line(false, 'Server: offline, by its status check.');
+        if (t.probe.ok) line(true, (ln?.off ? LA('Live link: the mod answered in {ms} ms (web chat is off, Liveview works).', { ms: t.probe.ms }) : LA('Live link: the mod answered in {ms} ms.', { ms: t.probe.ms })) + ' ' + LA('Nothing was shown in game.'));
+        else if (ln?.off && newer(ln?.last_version)) line(null, LA('Live link: closed, because web chat and Liveview are both turned off in the mod’s config file. That’s fine if you don’t use them.'));
+        else if (ln?.off) line(false, LA('Live link: closed, because web chat is turned off in the mod’s config file and this mod is older than 2.8.0. Update the mod to use Liveview with web chat off.'));
+        else line(false, LA('Live link: no answer ({why}).', { why: t.probe.why }));
+        if (t.server_up === true) line(true, LA('Server: online, by its status check.'));
+        else if (t.server_up === false) line(false, LA('Server: offline, by its status check.'));
         if (t.quiet) {
           const ed = t.quiet.edition && MOD_EDS[t.quiet.edition];
-          line(false, `The server is up but the mod is silent. Most often that’s a jar for the wrong software${ed ? `: this server runs ${ed.name}${editionWhy(t.quiet)}, so it needs the ${ed.kind}` : ''}. Download: `, ...editionLinks(t.quiet.jars, t.quiet.edition));
-        } else if (!t.uploads.ok && t.server_up !== true) line(null, 'If the server is running, check its log for lines starting with [mcstats].');
+          line(false, (ed ? LA('The server is up but the mod is silent. Most often that’s a jar for the wrong software: this server runs {software}, so it needs the {kind}.', { software: ed.name + editionWhy(t.quiet), kind: ed.kind })
+            : LA('The server is up but the mod is silent. Most often that’s a jar for the wrong software.')) + ' ' + LA('Download:') + ' ', ...editionLinks(t.quiet.jars, t.quiet.edition));
+        } else if (!t.uploads.ok && t.server_up !== true) line(null, LA('If the server is running, check its log for lines starting with [mcstats].'));
         admin.linkResult = lines;
         d.link = ln;
         if (t.uploads.ok) d.uploads = { ...(d.uploads || {}), ago: t.uploads.ago };
@@ -10244,12 +10265,12 @@ function renderAdmin() {
       }
       renderAdmin();
     });
-    return card('Mod connection', 'what the server mod sends, and its live link for web chat and Liveview',
+    return card(LA('Mod connection'), LA('what the server mod sends, and its live link for web chat and Liveview'),
       el('div', {}, uploads, live,
         el('div', { class: 'adm-form' }, test), result,
         l?.log?.length ? el('ul', { class: 'adm-list adm-scroll' }, ...l.log.slice().reverse().map((e) => el('li', {},
-          el('span', { class: 'adm-main', text: e.what }), el('span', { class: 'muted adm-when', text: `${secs(e.ago)} ago` }))))
-          : empty('Nothing has happened to the live link lately.')));
+          el('span', { class: 'adm-main', text: e.what }), el('span', { class: 'muted adm-when', text: LA('{time} ago', { time: secs(e.ago) }) }))))
+          : empty(LA('Nothing has happened to the live link lately.'))));
   };
 
   // every jar the site has, by edition (the Fabric mod, the Paper plugin or the Forge mod), Minecraft version and mod version,
@@ -10264,7 +10285,7 @@ function renderAdmin() {
     const where = el('div', { class: 'mod-edition-steps' });
     const fill = (e) => {
       if (!e) {
-        where.replaceChildren(el('p', { class: 'site-hint mod-edition-wait', text: 'Pick one to see what to download.' }));
+        where.replaceChildren(el('p', { class: 'site-hint mod-edition-wait', text: LA('Pick one to see what to download.') }));
         return;
       }
       const folder = e === 'paper' ? 'plugins/' : 'mods/';
@@ -10272,22 +10293,23 @@ function renderAdmin() {
       // the server's own edition starts on the jar for its Minecraft version; the other starts on the newest
       where.replaceChildren(
         modPicker(m.downloads, { suggested: e === known ? m.suggested : null, latest: m.version, edition: e }),
-        el('p', { class: 'site-sub' }, 'Put the jar in the server’s ', el('code', { text: folder }), ` folder in place of any older ${old} jar, and restart the server. The config file stays as it is. `,
-          el('a', { href: '/mod', text: 'What it needs and how to install it' })));
+        el('p', { class: 'site-sub' }, LA('Put the jar in the server’s') + ' ', el('code', { text: folder }), ' ' + LA('folder in place of any older {old} jar, and restart the server. The config file stays as it is.', { old }) + ' ',
+          el('a', { href: '/mod', text: LA('What it needs and how to install it') })));
     };
     fill(admin.edition);
     const said = d.mod_edition || {};
-    const what = known && UI.EDITIONS[known] && said.from === 'ping' && said.software ? `The server says it runs ${said.software}, so the ${UI.EDITIONS[known].kind} is picked below.`
-      : known && UI.EDITIONS[known] ? `The server runs the ${UI.EDITIONS[known].kind}${runs ? ` on Minecraft ${runs}` : ''}, so that’s picked below.`
-      : runs ? `The server runs Minecraft ${runs}, so that’s picked below.` : 'Players don’t install anything.';
+    const kindOf = (e) => MOD_EDS[e]?.kind || UI.EDITIONS[e].kind;
+    const what = known && UI.EDITIONS[known] && said.from === 'ping' && said.software ? LA('The server says it runs {software}, so the {kind} is picked below.', { software: said.software, kind: kindOf(known) })
+      : known && UI.EDITIONS[known] ? (runs ? LA('The server runs the {kind} on Minecraft {version}, so that’s picked below.', { kind: kindOf(known), version: runs }) : LA('The server runs the {kind}, so that’s picked below.', { kind: kindOf(known) }))
+      : runs ? LA('The server runs Minecraft {version}, so that’s picked below.', { version: runs }) : LA('Players don’t install anything.');
     return el('section', { class: 'card adm-card mod-page adm-mod-dl' },
-      el('h2', { class: 'site-title', text: 'The mcstats mod' }),
-      el('p', { class: 'site-sub', text: `It runs on the Minecraft server and sends what happens there to these pages, as a Fabric mod, a Paper plugin or a Forge mod. ${what}` }),
+      el('h2', { class: 'site-title', text: LA('The mcstats mod') }),
+      el('p', { class: 'site-sub', text: `${LA('It runs on the Minecraft server and sends what happens there to these pages, as a Fabric mod, a Paper plugin or a Forge mod.')} ${what}` }),
       UI.editionChoice(admin.edition, (e) => { admin.edition = e; fill(e); }),
       where,
       // the key that ties the mod to this server is made in setup, by its owners
-      site.super && MCS.slug ? el('p', { class: 'site-sub' }, 'The key in the mod’s config file is what ties it to this server. ',
-        el('a', { href: `/new?server=${encodeURIComponent(MCS.slug)}&step=4`, text: 'Make a new key in setup' }), ' (the old one stops working at once).') : null);
+      site.super && MCS.slug ? el('p', { class: 'site-sub' }, LA('The key in the mod’s config file is what ties it to this server.') + ' ',
+        el('a', { href: `/new?server=${encodeURIComponent(MCS.slug)}&step=4`, text: LA('Make a new key in setup') }), ' ' + LA('(the old one stops working at once).')) : null);
   };
 
   // whether the mod may update itself (mod 2.14.0): off unless the server's owners switch it on, since it puts new
@@ -10298,12 +10320,13 @@ function renderAdmin() {
     box.checked = !!d.mod_auto_update;
     box.addEventListener('change', () => modAutoSave(box.checked));
     const runs = d.link?.last_version;
-    return card('Updates', 'whether the mod updates itself · saved as you click',
-      field('New versions', el('label', { class: 'adm-check adm-check-lg' }, box, el('span', { text: 'Let the mod update itself' })),
-        'Off by default. When it’s on and a new version is out, the mod downloads the jar for this server’s software and Minecraft version from mcstats.live, checks it, and puts it in place of the old one. Most updates start at once, without a restart; the rest start with the next one. When it’s off, operators are told in game and this page says what to download.'),
-      el('p', { class: 'adm-note muted' }, `Needs mod ${MOD_AUTO_FROM.join('.')} or newer${runs && !modUpdatesItself(runs) ? ` (the server runs ${runs}, so update it by hand once more)` : ''}. The server can still refuse it with `,
-        el('code', { text: 'auto_update=false' }), ' in mcstats-chat.properties.'),
-      owner ? null : el('p', { class: 'adm-note', text: 'Only the server’s owners and admins can change this.' }));
+    return card(LA('Updates'), LA('whether the mod updates itself · saved as you click'),
+      field(LA('New versions'), el('label', { class: 'adm-check adm-check-lg' }, box, el('span', { text: LA('Let the mod update itself') })),
+        LA('Off by default. When it’s on and a new version is out, the mod downloads the jar for this server’s software and Minecraft version from mcstats.live, checks it, and puts it in place of the old one. Most updates start at once, without a restart; the rest start with the next one. When it’s off, operators are told in game and this page says what to download.')),
+      el('p', { class: 'adm-note muted' }, (runs && !modUpdatesItself(runs) ? LA('Needs mod {version} or newer (the server runs {runs}, so update it by hand once more).', { version: MOD_AUTO_FROM.join('.'), runs })
+        : LA('Needs mod {version} or newer.', { version: MOD_AUTO_FROM.join('.') })) + ' ' + LA('The server can still refuse it with') + ' ',
+        el('code', { text: 'auto_update=false' }), ' ' + LA('in mcstats-chat.properties.')),
+      owner ? null : el('p', { class: 'adm-note', text: LA('Only the server’s owners and admins can change this.') }));
   };
 
   // the mod's /mcstats commands, each with a switch: one that's off is gone in game for everyone (src/commands.js).
@@ -10325,35 +10348,35 @@ function renderAdmin() {
       box.checked = on;
       const name = rows[0][0];
       box.addEventListener('change', () => commandsSave(
-        { commands_off: box.checked ? c.off.filter((x) => x !== id) : [...c.off, id] }, fk, box.checked ? `${name} is on` : `${name} is off`, true));
+        { commands_off: box.checked ? c.off.filter((x) => x !== id) : [...c.off, id] }, fk, box.checked ? LA('{command} is on', { command: name }) : LA('{command} is off', { command: name }), true));
       return el('li', { class: on ? null : 'off' }, el('label', { class: 'adm-cmd' }, box,
         el('span', { class: 'adm-cmd-rows' }, ...rows.map(([cmd, what]) => el('span', { class: 'adm-cmd-row' },
-          el('code', { text: cmd === '/mcstats' ? '/mcstats · /mcstats view' : cmd }), el('span', { class: 'adm-cmd-what', text: what })))),
-        !id ? el('span', { class: 'muted adm-cmd-tag', text: 'always on' }) : on ? null : el('span', { class: 'adm-rule-tag hide', text: 'Off' })));
+          el('code', { text: cmd === '/mcstats' ? '/mcstats · /mcstats view' : cmd }), el('span', { class: 'adm-cmd-what', text: L(what) })))),
+        !id ? el('span', { class: 'muted adm-cmd-tag', text: LA('always on') }) : on ? null : el('span', { class: 'adm-rule-tag hide', text: LA('Off') })));
     };
     const old = c.supported === false
-      ? el('p', { class: 'adm-note adm-cmd-warn' }, `The server’s mod is ${d.link?.last_version || 'an older version'}, and switching commands off needs ${c.needs} or newer. Until it’s updated every command stays on in game, whatever is picked here.`)
-      : c.supported == null ? el('p', { class: 'adm-note', text: `Switching a command off needs mod ${c.needs} or newer on the server.` }) : null;
+      ? el('p', { class: 'adm-note adm-cmd-warn', text: LA('The server’s mod is {version}, and switching commands off needs {needs} or newer. Until it’s updated every command stays on in game, whatever is picked here.', { version: d.link?.last_version || LA('an older version'), needs: c.needs }) })
+      : c.supported == null ? el('p', { class: 'adm-note', text: LA('Switching a command off needs mod {version} or newer on the server.', { version: c.needs }) }) : null;
     const fold = el('input', { type: 'checkbox', 'data-fk': 'cmd:fold', disabled: busy ? '' : null });
     fold.checked = c.fold;
     fold.addEventListener('change', () => commandsSave({ commands_fold: fold.checked }, 'cmd:fold',
-      fold.checked ? 'The commands box starts closed' : 'The commands box starts open'));
-    return card('/mcstats commands', 'what players can type in game · saved as you click',
-      el('p', { class: 'adm-note', text: 'A command that’s switched off is gone for everyone within a moment: it doesn’t run, and it leaves tab completion, /mcstats help, the menus and the list on the Activity page.' }),
+      fold.checked ? LA('The commands box starts closed') : LA('The commands box starts open')));
+    return card(LA('/mcstats commands'), LA('what players can type in game · saved as you click'),
+      el('p', { class: 'adm-note', text: LA('A command that’s switched off is gone for everyone within a moment: it doesn’t run, and it leaves tab completion, /mcstats help, the menus and the list on the Activity page.') }),
       old,
       el('ul', { class: 'adm-cmds' }, ...groups.map(row)),
-      field('On the Activity page', el('label', { class: 'adm-check adm-check-lg adm-cmd-fold' }, fold, el('span', { text: 'Keep the In-game commands box closed until someone opens it' })),
-        'On by default. The box’s heading opens it. Switched off, the list is always showing.'));
+      field(LA('On the Activity page'), el('label', { class: 'adm-check adm-check-lg adm-cmd-fold' }, fold, el('span', { text: LA('Keep the In-game commands box closed until someone opens it') })),
+        LA('On by default. The box’s heading opens it. Switched off, the list is always showing.')));
   };
 
   // the mod's /liveview commands, to read: they aren't switched on or off here
   const liveviewCard = () => {
     const list = (rows) => el('ul', { class: 'adm-cmds adm-cmds-ro' }, ...rows.map(([cmd, what]) => el('li', {},
       el('span', { class: 'adm-cmd-row' }, el('code', { text: cmd }), el('span', { class: 'adm-cmd-what', text: what })))));
-    return card('/liveview commands', 'for reference; these can’t be switched off here',
-      el('p', { class: 'adm-note', text: 'They come with Liveview. All but help only work for the Minecraft server’s operators, so players can’t run them.' }),
-      el('h3', { class: 'adm-cmds-cap', text: 'Everyone' }), list(LIVEVIEW_COMMANDS.filter((r) => !r[2])),
-      el('h3', { class: 'adm-cmds-cap', text: 'Operators' }), list(LIVEVIEW_COMMANDS.filter((r) => r[2])));
+    return card(LA('/liveview commands'), LA('for reference; these can’t be switched off here'),
+      el('p', { class: 'adm-note', text: LA('They come with Liveview. All but help only work for the Minecraft server’s operators, so players can’t run them.') }),
+      el('h3', { class: 'adm-cmds-cap', text: LA('Everyone') }), list(LIVEVIEW_COMMANDS.filter((r) => !r[2])),
+      el('h3', { class: 'adm-cmds-cap', text: LA('Operators') }), list(LIVEVIEW_COMMANDS.filter((r) => r[2])));
   };
 
   // How to update: the jar for the server's software (src/admin.js modEdition) with the others a click away in case
@@ -10364,26 +10387,26 @@ function renderAdmin() {
     const a = mu.auto;
     const by = (lead) => [el('p', { class: 'adm-note' }, ...lead), byHand(mu)];
     if (a?.state === 'soon') {
-      return el('p', { class: 'adm-note' }, el('strong', { text: 'Nothing to do. ' }),
-        `The server updates mcstats ${mu.current} to ${mu.latest} itself within a few minutes of a release, without a restart. If it hasn’t after 15 minutes, this page says why and how to do it by hand.`);
+      return el('p', { class: 'adm-note' }, el('strong', { text: LA('Nothing to do.') + ' ' }),
+        LA('The server updates mcstats {old} to {new} itself within a few minutes of a release, without a restart. If it hasn’t after 15 minutes, this page says why and how to do it by hand.', { old: mu.current, new: mu.latest }));
     }
     if (a?.state === 'live') {
-      return el('p', { class: 'adm-note' }, el('strong', { text: 'Updating now. ' }),
-        `The server downloaded mcstats ${mu.latest} and is starting it in place of ${mu.current}, without a restart. This page shows the new version once it reconnects.`);
+      return el('p', { class: 'adm-note' }, el('strong', { text: LA('Updating now.') + ' ' }),
+        LA('The server downloaded mcstats {new} and is starting it in place of {old}, without a restart. This page shows the new version once it reconnects.', { old: mu.current, new: mu.latest }));
     }
     if (a?.state === 'staged') {
-      return el('p', { class: 'adm-note' }, el('strong', { text: 'Ready. ' }),
-        `The server downloaded mcstats ${mu.latest} and put it in place of ${mu.current}. It starts the next time the server restarts`
-          + (a.restart === 'when_empty' ? ', which the mod does by itself once nobody has been on for 5 minutes. ' : '; nothing else to do. ')
-          + (a.note ? `It couldn’t start without a restart: ${a.note}. ` : ''),
-        el('span', { class: 'muted', text: `The old jar is kept beside it as a .jar.old file until then.` }));
+      return el('p', { class: 'adm-note' }, el('strong', { text: LA('Ready.') + ' ' }),
+        (a.restart === 'when_empty' ? LA('The server downloaded mcstats {new} and put it in place of {old}. It starts the next time the server restarts, which the mod does by itself once nobody has been on for 5 minutes.', { old: mu.current, new: mu.latest })
+          : LA('The server downloaded mcstats {new} and put it in place of {old}. It starts the next time the server restarts; nothing else to do.', { old: mu.current, new: mu.latest })) + ' '
+          + (a.note ? LA('It couldn’t start without a restart: {why}.', { why: a.note }) + ' ' : ''),
+        el('span', { class: 'muted', text: LA('The old jar is kept beside it as a .jar.old file until then.') }));
     }
-    if (a?.state === 'downloading') return by([`The server is downloading mcstats ${mu.latest} to update itself; once it’s in place it starts with the next restart. To do it by hand instead:`]);
-    if (a?.state === 'failed') return by([`The server couldn’t update itself${a.error ? `: ${a.error}` : ''}. It tries again later. To update it by hand:`]);
-    if (a?.state === 'manual') return by([`The server can’t update itself${a.error ? ` (${a.error})` : ''}. To update it:`]);
-    if (a?.state === 'off') return by(['Updating itself is switched on here, but the server’s config refuses it (', el('code', { text: 'auto_update=false' }), ' in mcstats-chat.properties). To update it:']);
-    if (!modUpdatesItself(mu.current)) return [byHand(mu), el('p', { class: 'adm-note muted', text: `From ${MOD_AUTO_FROM.join('.')} on, the mod can download new versions and start them itself, most of them without a restart, if you switch that on under Updates below.` })];
-    if (!d.mod_auto_update) return [byHand(mu), el('p', { class: 'adm-note muted', text: 'Or let the mod do it: switch on Updates below, and it downloads this version and the ones after it by itself.' })];
+    if (a?.state === 'downloading') return by([LA('The server is downloading mcstats {new} to update itself; once it’s in place it starts with the next restart. To do it by hand instead:', { new: mu.latest })]);
+    if (a?.state === 'failed') return by([a.error ? LA('The server couldn’t update itself: {why}. It tries again later. To update it by hand:', { why: a.error }) : LA('The server couldn’t update itself. It tries again later. To update it by hand:')]);
+    if (a?.state === 'manual') return by([a.error ? LA('The server can’t update itself ({why}). To update it:', { why: a.error }) : LA('The server can’t update itself. To update it:')]);
+    if (a?.state === 'off') return by([LA('Updating itself is switched on here, but the server’s config refuses it') + ' (', el('code', { text: 'auto_update=false' }), ' ' + LA('in mcstats-chat.properties).') + ' ' + LA('To update it:')]);
+    if (!modUpdatesItself(mu.current)) return [byHand(mu), el('p', { class: 'adm-note muted', text: LA('From {version} on, the mod can download new versions and start them itself, most of them without a restart, if you switch that on under Updates below.', { version: MOD_AUTO_FROM.join('.') }) })];
+    if (!d.mod_auto_update) return [byHand(mu), el('p', { class: 'adm-note muted', text: LA('Or let the mod do it: switch on Updates below, and it downloads this version and the ones after it by itself.') })];
     return byHand(mu);
   };
   const byHand = (mu) => {
@@ -10391,13 +10414,13 @@ function renderAdmin() {
     if (ed && mu.jar_url) {
       const others = Object.fromEntries(Object.entries(mu.jars || {}).filter(([e]) => e !== mu.edition));
       return el('p', { class: 'adm-note' },
-        'To update: ', el('a', { href: mu.jar_url, download: '', text: `download ${mu.jar}` }),
-        `, the ${ed.kind}${editionWhy(d.mod_edition || {})}. Put it in the server’s ${ed.folder} folder in place of the old ${ed.old} jar, and restart the server. The config file stays as it is. `,
-        el('span', { class: 'muted' }, `Not ${ed.name}? `, ...editionLinks(others)));
+        LA('To update:') + ' ', el('a', { href: mu.jar_url, download: '', text: LA('download {file}', { file: mu.jar }) }),
+        ', ' + LA('the {kind}{why}. Put it in the server’s {folder} folder in place of the old {old} jar, and restart the server. The config file stays as it is.', { kind: ed.kind, why: editionWhy(d.mod_edition || {}), folder: ed.folder, old: ed.old }) + ' ',
+        el('span', { class: 'muted' }, LA('Not {software}?', { software: ed.name }) + ' ', ...editionLinks(others)));
     }
     return el('p', { class: 'adm-note' },
-      'To update, download the jar for the server’s software: ', ...editionLinks(mu.jars),
-      '. Paper’s (for Paper, Purpur and Spigot) goes in the plugins folder; Fabric’s and Forge’s go in the mods folder. Put it in place of the old mcstats jar and restart the server; the config file stays as it is. A jar for other software won’t load.');
+      LA('To update, download the jar for the server’s software:') + ' ', ...editionLinks(mu.jars),
+      '. ' + LA('Paper’s (for Paper, Purpur and Spigot) goes in the plugins folder; Fabric’s and Forge’s go in the mods folder. Put it in place of the old mcstats jar and restart the server; the config file stays as it is. A jar for other software won’t load.'));
   };
 
   // a newer mod than the server runs (src/modupdate.js): what changed in each release since, and how to update
@@ -10411,18 +10434,18 @@ function renderAdmin() {
         el('h3', {},
           el('span', { text: r.version }),
           r.date ? el('span', { class: 'muted', text: ` · ${r.date}` }) : '',
-          r.urgent ? el('span', { class: 'adm-rule-tag hide', text: 'Urgent' }) : ''),
+          r.urgent ? el('span', { class: 'adm-rule-tag hide', text: LA('Urgent') }) : ''),
         ...(r.urgent_why ? [el('p', { class: 'adm-release-urgent', text: r.urgent_why })] : []),
         ...(r.summary ? [el('p', { class: 'adm-note', text: r.summary })] : []),
         ...r.changes.map((c) => el('div', {},
           el('h4', { text: c.section }),
           el('ul', { class: 'adm-release-list' }, ...c.items.map((it) => el('li', {},
             ...(it.title ? [el('strong', { text: `${it.title}. ` })] : []), it.text))))))));
-    const more = el('button', { class: 'btn adm-update-more', type: 'button', 'aria-expanded': String(!!admin.updateOpen), text: admin.updateOpen ? 'Show less' : 'Read more' });
+    const more = el('button', { class: 'btn adm-update-more', type: 'button', 'aria-expanded': String(!!admin.updateOpen), text: admin.updateOpen ? LA('Show less') : LA('Read more') });
     more.addEventListener('click', () => {
       admin.updateOpen = !admin.updateOpen;
       body.classList.toggle('short', !admin.updateOpen);
-      more.textContent = admin.updateOpen ? 'Show less' : 'Read more';
+      more.textContent = admin.updateOpen ? LA('Show less') : LA('Read more');
       more.setAttribute('aria-expanded', String(admin.updateOpen));
       if (!admin.updateOpen) body.closest('.adm-update')?.scrollIntoView({ block: 'nearest' });
     });
@@ -10433,9 +10456,9 @@ function renderAdmin() {
     });
     return el('section', { class: `card adm-card adm-update${mu.urgent ? ' urgent' : ''}` },
       el('div', { class: 'card-head' },
-        el('h2', { text: mu.auto?.state === 'live' || mu.auto?.state === 'soon' ? 'The server mod is updating'
-          : mu.auto?.state === 'staged' ? (mu.urgent ? 'Urgent server mod update: restart to start it' : 'A server mod update is ready')
-          : mu.urgent ? 'Urgent: update the server mod' : 'A newer server mod is out' }),
+        el('h2', { text: mu.auto?.state === 'live' || mu.auto?.state === 'soon' ? LA('The server mod is updating')
+          : mu.auto?.state === 'staged' ? (mu.urgent ? LA('Urgent server mod update: restart to start it') : LA('A server mod update is ready'))
+          : mu.urgent ? LA('Urgent: update the server mod') : LA('A newer server mod is out') }),
         el('span', { class: 'card-sub', text: `mcstats ${mu.current} → ${mu.latest}` })),
       ...(mu.urgent ? [el('ul', { class: 'adm-update-why' }, ...mu.urgent_why.map((w) => el('li', { text: w })))] : []),
       ...[updateHow(mu)].flat(),
@@ -10458,13 +10481,13 @@ function renderAdmin() {
 }
 
 // Chat log rules (src/chatrules.js): the kinds of line and ways to match, as the admin page names them.
-const RULE_KINDS = [['system', 'info'], ['server', 'server'], ['chat', 'chat'], ['say', '/say'], ['emote', '/me'],
-  ['join', 'join'], ['leave', 'leave'], ['death', 'death'], ['advancement', 'advancement']];
-const RULE_MATCHES = [['any', 'all of them'], ['exact', 'that say exactly'], ['starts', 'that start with'], ['contains', 'that contain'], ['ends', 'that end with']];
+const RULE_KINDS = [['system', LA('info messages')], ['server', LA('server messages')], ['chat', LA('chat messages')], ['say', LA('/say messages')], ['emote', LA('/me messages')],
+  ['join', LA('join messages')], ['leave', LA('leave messages')], ['death', LA('death messages')], ['advancement', LA('advancement messages')]];
+const RULE_MATCHES = [['any', LA('all of them')], ['exact', LA('that say exactly')], ['starts', LA('that start with')], ['contains', LA('that contain')], ['ends', LA('that end with')]];
 function ruleText(r, when) {
-  const kind = r.kind ? `${RULE_KINDS.find(([k]) => k === r.kind)?.[1] ?? r.kind} messages` : 'messages of every kind';
-  const what = r.match === 'any' ? `all ${kind}` : `${kind} ${RULE_MATCHES.find(([m]) => m === r.match)[1]} “${r.text}”`;
-  const span = r.from_ms && r.to_ms ? ` · ${when(r.from_ms)} to ${when(r.to_ms)}` : r.from_ms ? ` · from ${when(r.from_ms)}` : r.to_ms ? ` · until ${when(r.to_ms)}` : '';
+  const kind = r.kind ? RULE_KINDS.find(([k]) => k === r.kind)?.[1] ?? r.kind : LA('messages of every kind');
+  const what = r.match === 'any' ? LA('all {kind}', { kind }) : LA('{kind} {match} “{text}”', { kind, match: RULE_MATCHES.find(([m]) => m === r.match)[1], text: r.text });
+  const span = r.from_ms && r.to_ms ? ' · ' + LA('{from} to {to}', { from: when(r.from_ms), to: when(r.to_ms) }) : r.from_ms ? ' · ' + LA('from {when}', { when: when(r.from_ms) }) : r.to_ms ? ' · ' + LA('until {when}', { when: when(r.to_ms) }) : '';
   return what[0].toUpperCase() + what.slice(1) + span;
 }
 // The server's test, for taking newly hidden lines off the page at once.
@@ -10482,9 +10505,9 @@ function ruleMatches(r, m) {
 // line that was clicked (its kind, its exact text).
 function hideLikeThis(m, row, e) {
   const kindName = RULE_KINDS.find(([k]) => k === m.kind)?.[1] ?? m.kind;
-  const match = el('select', { 'aria-label': 'Which messages' });
-  for (const [v, text] of [['exact', 'With exactly this text'], ['starts', 'Starting with'], ['contains', 'Containing'], ['any', `Every ${kindName} message`]]) match.append(el('option', { value: v, text }));
-  const input = el('input', { type: 'text', maxlength: '300', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Text to match' });
+  const match = el('select', { 'aria-label': LA('Which messages') });
+  for (const [v, text] of [['exact', LA('With exactly this text')], ['starts', LA('Starting with')], ['contains', LA('Containing')], ['any', LA('Every one of the {kind}', { kind: kindName })]]) match.append(el('option', { value: v, text }));
+  const input = el('input', { type: 'text', maxlength: '300', spellcheck: 'false', autocomplete: 'off', 'aria-label': LA('Text to match') });
   input.value = m.text.slice(0, 300);
   match.addEventListener('change', () => { input.hidden = match.value === 'any'; if (!input.hidden) { input.focus(); input.select(); } });
   const onlyKind = el('input', { type: 'checkbox' }), past = el('input', { type: 'checkbox' });
@@ -10502,19 +10525,19 @@ function hideLikeThis(m, row, e) {
       toast(err.message, { error: true });
       return;
     }
-    toast(`${res.changed ? `Hid ${res.changed.toLocaleString()} ${res.changed === 1 ? 'message' : 'messages'}` : 'Rule added'} · change it under Chat log rules on the admin page`, { ms: 5000 });
+    toast(`${res.changed ? LAn(res.changed, 'Hid {n} message', 'Hid {n} messages') : LA('Rule added')} · ${LA('change it under Chat log rules on the admin page')}`, { ms: 5000 });
     admin.data = null; // the admin page reads the rules again
     const before = chat.messages.length;
     chat.messages = chat.messages.filter((x) => !ruleMatches(rule, x));
     if (chat.messages.length !== before && !$('#view-chat').hidden) renderChat();
   };
-  const ok = el('button', { type: 'button', class: 'ctx-primary', text: 'Hide' });
+  const ok = el('button', { type: 'button', class: 'ctx-primary', text: LA('Hide') });
   ok.addEventListener('click', go);
   input.addEventListener('keydown', (k) => { if (k.key === 'Enter') { k.preventDefault(); go(); } });
   adminMenu.replaceChildren(el('div', { class: 'ctx-attr ctx-rule' },
-    el('div', { class: 'ctx-label', text: 'Hide from the chat log' }), match, input,
-    el('label', { class: 'ctx-check' }, onlyKind, el('span', { text: `Only ${kindName} messages` })),
-    el('label', { class: 'ctx-check' }, past, el('span', { text: 'Also ones already in the log' })),
+    el('div', { class: 'ctx-label', text: LA('Hide from the chat log') }), match, input,
+    el('label', { class: 'ctx-check' }, onlyKind, el('span', { text: LA('Only {kind}', { kind: kindName }) })),
+    el('label', { class: 'ctx-check' }, past, el('span', { text: LA('Also ones already in the log') })),
     el('div', { class: 'ctx-row' }, ok)));
   row.classList.add('ctx-target');
   adminMenu.hidden = false;
@@ -10552,13 +10575,13 @@ document.addEventListener('contextmenu', (e) => {
     ...(row.dataset.death ? [
       (() => {
         const now = deathKiller(id);
-        const b = item(now.killer ? 'Attribute death · ' : 'Attribute death', () => attributeDeath(id, row, e));
+        const b = item(now.killer ? LA('Attribute death') + ' · ' : LA('Attribute death'), () => attributeDeath(id, row, e));
         if (now.killer) b.append(el('strong', { text: now.killer }));
         return b;
       })(),
-      item("Don't count in combat", () => adminRemove(id, 'death.uncount'))] : []),
-    ...(shown ? [item('Hide messages like this…', () => hideLikeThis(shown, row, e))] : []),
-    item('Delete message', () => adminRemove(id, 'chat.delete'), true));
+      item(LA("Don't count in combat"), () => adminRemove(id, 'death.uncount'))] : []),
+    ...(shown ? [item(LA('Hide messages like this…'), () => hideLikeThis(shown, row, e))] : []),
+    item(LA('Delete message'), () => adminRemove(id, 'chat.delete'), true));
   row.classList.add('ctx-target');
   adminMenu.hidden = false;
   const { width, height } = adminMenu.getBoundingClientRect();
@@ -10587,8 +10610,8 @@ function attributeDeath(id, row, e) {
   const now = deathKiller(id);
   const names = [...new Set(knownNames.values())].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const list = el('datalist', { id: 'attr-names' }, ...names.map((n) => el('option', { value: n })));
-  const input = el('input', { type: 'text', list: 'attr-names', placeholder: 'Player name', maxlength: '16',
-    spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Player who gets the kill' });
+  const input = el('input', { type: 'text', list: 'attr-names', placeholder: LA('Player name'), maxlength: '16',
+    spellcheck: 'false', autocomplete: 'off', 'aria-label': LA('Player who gets the kill') });
   const go = async (killer) => {
     if (killer !== null && !/^[A-Za-z0-9_]{1,16}$/.test(killer)) { input.focus(); input.select(); return; }
     closeAdminMenu();
@@ -10601,7 +10624,7 @@ function attributeDeath(id, row, e) {
       return;
     }
     const who = names.find((n) => n.toLowerCase() === (killer || '').toLowerCase()) || killer;
-    toast(killer ? `Counted as ${who}’s kill` : 'Cleared: no one gets the kill now');
+    toast(killer ? LA('Counted as {name}’s kill', { name: who }) : LA('Cleared: no one gets the kill now'));
     for (const d of combat.rows) if (d.id === id) { d.killer = who; if (who) d.mob = null; }
     const note = who && noteBox.checked ? 1 : 0;
     for (const m of deathLog.items) if (m.id === id) { m.killer = who; m.attr_note = note; if (who) m.mob = null; }
@@ -10611,24 +10634,25 @@ function attributeDeath(id, row, e) {
     if (!$('#view-combat').hidden) renderCombat();
     else if (state.playerData && !$('#view-player').hidden) renderPlayerCombat(state.playerData.name).catch(() => {});
   };
-  const ok = el('button', { type: 'button', class: 'ctx-primary', text: 'Attribute' });
+  const ok = el('button', { type: 'button', class: 'ctx-primary', text: LA('Attribute') });
   ok.addEventListener('click', () => go(input.value.trim()));
   input.addEventListener('keydown', (k) => { if (k.key === 'Enter') { k.preventDefault(); go(input.value.trim()); } });
   const noteBox = el('input', { type: 'checkbox' });
   noteBox.checked = !!now.note;
-  const updateNote = () => { noteText.textContent = `(by ${input.value.trim() || 'name'})`; };
+  // (the note the message gets, in the chat log's own language: L, as the chat log shows it)
+  const updateNote = () => { noteText.textContent = L('(by {name})', { name: input.value.trim() || LA('name') }); };
   const noteText = el('em', {});
   input.addEventListener('input', updateNote);
   // who has it now, with a button to take it away
   const current = now.killer ? el('div', { class: 'ctx-current' },
-    el('span', {}, 'Now: ', el('strong', { text: now.killer })),
-    (() => { const c = el('button', { type: 'button', class: 'danger', text: 'Clear' }); c.addEventListener('click', () => go(null)); return c; })())
+    el('span', {}, LA('Now:') + ' ', el('strong', { text: now.killer })),
+    (() => { const c = el('button', { type: 'button', class: 'danger', text: LA('Clear') }); c.addEventListener('click', () => go(null)); return c; })())
     : null;
   if (now.killer) input.value = now.killer;
   updateNote();
   adminMenu.replaceChildren(el('div', { class: 'ctx-attr' },
-    el('div', { class: 'ctx-label', text: 'Who gets the kill?' }), current, input, list,
-    el('label', { class: 'ctx-check' }, noteBox, el('span', {}, 'Show ', noteText, ' in the message')),
+    el('div', { class: 'ctx-label', text: LA('Who gets the kill?') }), current, input, list,
+    el('label', { class: 'ctx-check' }, noteBox, el('span', {}, LA('Show the note in the message:') + ' ', noteText)),
     el('div', { class: 'ctx-row' }, ok)));
   row.classList.add('ctx-target');
   adminMenu.hidden = false;
@@ -10647,7 +10671,7 @@ async function adminRemove(id, action) {
     toast(err.message, { error: true });
     return;
   }
-  toast(action === 'chat.delete' ? 'Deleted · restore it from the admin page' : 'Left out of Combat · undo it from the admin page');
+  toast(action === 'chat.delete' ? LA('Deleted · restore it from the admin page') : LA('Left out of Combat · undo it from the admin page'));
   combat.rows = combat.rows.filter((d) => d.id !== id);
   deathLog.items = deathLog.items.filter((m) => m.id !== id);
   if (action === 'chat.delete') {
@@ -10665,23 +10689,23 @@ async function adminRemove(id, action) {
 // every change takes effect in Discord straight away.
 const dsc = { data: null, busy: false, code: null, notice: null };
 const DSC_FEEDS = {
-  status: ['Status message', 'One message kept up to date: who’s on, and today at a glance.'],
-  events: ['Events', 'Joins and leaves, deaths, advancements, the server going up or down, new seasons.'],
-  chat: ['Chat', 'The game’s chat, posted as each player. Needs “Chat” shared.'],
-  digest: ['Daily summary', 'Yesterday on the server, once a day.'],
+  status: [LA('Status message'), LA('One message kept up to date: who’s on, and today at a glance.')],
+  events: [LA('Events'), LA('Joins and leaves, deaths, advancements, the server going up or down, new seasons.')],
+  chat: [LA('Chat'), LA('The game’s chat, posted as each player. Needs “Chat” shared.')],
+  digest: [LA('Daily summary'), LA('Yesterday on the server, once a day.')],
 };
 const DSC_SHARE = [
-  ['online', 'Who’s online', 'Always on: the least a linked server shares.'],
-  ['stats', 'Stats', 'Playtime, the leaderboard, player cards, when someone was last on.'],
-  ['deaths', 'Deaths and kills', 'Needs the mod.'],
-  ['advancements', 'Advancements', 'Needs the mod.'],
-  ['chat', 'Chat', 'The game’s chat in a Discord channel. Needs the mod.'],
-  ['joinlink', 'Join link', 'A Join button on /dashboard, so Discord members get in without the password.'],
+  ['online', LA('Who’s online'), LA('Always on: the least a linked server shares.')],
+  ['stats', LA('Stats'), LA('Playtime, the leaderboard, player cards, when someone was last on.')],
+  ['deaths', LA('Deaths and kills'), LA('Needs the mod.')],
+  ['advancements', LA('Advancements'), LA('Needs the mod.')],
+  ['chat', LA('Chat'), LA('The game’s chat in a Discord channel. Needs the mod.')],
+  ['joinlink', LA('Join link'), LA('A Join button on /dashboard, so Discord members get in without the password.')],
 ];
 const DSC_NOTICES = {
-  linked: 'Linked. Now pick a setup below.', cancelled: 'Not added: nothing changed.', expired: 'That took too long. Try Add to Discord again.',
-  not_owner: 'Only the server’s owners and admins can add the bot.', taken: 'That Discord server is already linked to another mcstats server. Unlink it there first.',
-  failed: 'Discord didn’t confirm the bot was added. Try again.', not_set_up: 'The Discord bot isn’t set up on this site yet.',
+  linked: LA('Linked. Now pick a setup below.'), cancelled: LA('Not added: nothing changed.'), expired: LA('That took too long. Try Add to Discord again.'),
+  not_owner: LA('Only the server’s owners and admins can add the bot.'), taken: LA('That Discord server is already linked to another mcstats server. Unlink it there first.'),
+  failed: LA('Discord didn’t confirm the bot was added. Try again.'), not_set_up: LA('The Discord bot isn’t set up on this site yet.'),
 };
 
 async function showDiscordAdmin() {
@@ -10693,7 +10717,7 @@ async function showDiscordAdmin() {
     if (r) setMe(r);
   }
   if (!site.admin || DUMMY) {
-    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? 'The sample data has no Discord.' : 'This page is only for admins.' }));
+    root.replaceChildren(el('div', { class: 'card empty', text: DUMMY ? L('The sample data has no Discord.') : L('This page is only for admins.') }));
     return;
   }
   // back from Discord's "Add app" screen (src/discord/install.js): say how it went, once
@@ -10703,7 +10727,7 @@ async function showDiscordAdmin() {
     q.delete('discord');
     history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
   }
-  if (!dsc.data) root.replaceChildren(el('div', { class: 'card empty', text: 'Loading…' }));
+  if (!dsc.data) root.replaceChildren(el('div', { class: 'card empty', text: L('Loading…') }));
   dsc.data = await api('/api/admin/discord');
   renderDiscordAdmin();
 }
@@ -10718,7 +10742,7 @@ async function dscPost(body) {
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body),
     });
     const r = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(r?.error || `the server answered ${res.status}`);
+    if (!res.ok) throw new Error(r?.error || LA('the server answered {status}', { status: res.status }));
     if (r.link !== undefined) dsc.data = r;
     if (r.notes?.length) toast(r.notes.join(' '), { error: true, ms: 8000 });
     return r;
@@ -10749,7 +10773,7 @@ function renderDiscordAdmin() {
   if (dsc.notice) cards.push(el('div', { class: 'card dsc-notice', role: 'status', text: dsc.notice }));
 
   if (!d.ready) {
-    cards.push(card('Discord', null, note('The Discord bot isn’t set up on this site yet. Its operator follows “Operator setup” in DISCORD.md.')));
+    cards.push(card('Discord', null, note(LA('The Discord bot isn’t set up on this site yet. Its operator follows “Operator setup” in DISCORD.md.'))));
     root.replaceChildren(...cards);
     return;
   }
@@ -10757,24 +10781,22 @@ function renderDiscordAdmin() {
   /* ---- not linked: the two ways in ---- */
   if (!d.link) {
     const kids = [
-      note('Bring this server into your Discord: commands like /online, /player and /top, a live status message, joins, deaths and '
-        + 'advancements as they happen, and the game’s chat in a channel if you like. Once it’s linked, owners and admins choose below what Discord may see.'),
+      note(LA('Bring this server into your Discord: commands like /online, /player and /top, a live status message, joins, deaths and advancements as they happen, and the game’s chat in a channel if you like. Once it’s linked, owners and admins choose below what Discord may see.')),
     ];
     if (d.owner) {
-      const add = el('a', { class: 'btn btn-primary', href: d.install_url, text: 'Add to Discord' });
+      const add = el('a', { class: 'btn btn-primary', href: d.install_url, text: LA('Add to Discord') });
       kids.push(el('div', { class: 'dsc-actions' }, add,
-        btn('Link with a code', async () => { const r = await dscPost({ action: 'code' }); if (r?.code) { dsc.code = r; renderDiscordAdmin(); } })));
-      kids.push(note('Add to Discord: pick your Discord server on Discord’s own screen and you’re back here, linked. '
-        + 'If someone else runs the Discord server, make a code and send them the command it shows.'));
+        btn(LA('Link with a code'), async () => { const r = await dscPost({ action: 'code' }); if (r?.code) { dsc.code = r; renderDiscordAdmin(); } })));
+      kids.push(note(LA('Add to Discord: pick your Discord server on Discord’s own screen and you’re back here, linked. If someone else runs the Discord server, make a code and send them the command it shows.')));
       if (dsc.code) {
         const cmd = el('code', { class: 'dsc-code', text: dsc.code.command });
-        kids.push(el('div', { class: 'site-field' }, el('span', { class: 'site-label', text: `Code (works once, for ${dsc.code.minutes} minutes)` }), cmd,
-          el('div', { class: 'dsc-actions' }, btn('Copy', () => navigator.clipboard?.writeText(dsc.code.command).then(() => toast('Copied.'))))));
+        kids.push(el('div', { class: 'site-field' }, el('span', { class: 'site-label', text: LA('Code (works once, for {n} minutes)', { n: dsc.code.minutes }) }), cmd,
+          el('div', { class: 'dsc-actions' }, btn(LA('Copy'), () => navigator.clipboard?.writeText(dsc.code.command).then(() => toast(LA('Copied.')))))));
       }
     } else {
-      kids.push(note('Only the server’s owners and admins can add the bot to a Discord server.'));
+      kids.push(note(LA('Only the server’s owners and admins can add the bot to a Discord server.')));
     }
-    cards.push(card('Discord', 'Not linked', ...kids));
+    cards.push(card('Discord', LA('Not linked'), ...kids));
     root.replaceChildren(...cards);
     return;
   }
@@ -10784,22 +10806,22 @@ function renderDiscordAdmin() {
   const chans = g.channels || [];
   const chanName = (id) => chans.find((c) => c.id === id)?.name;
   const health = [];
-  if (d.link.broken) health.push(el('p', { class: 'site-err', text: `Posting stopped: ${d.link.broken} Pick a setup again to start it.` }));
+  if (d.link.broken) health.push(el('p', { class: 'site-err', text: LA('Posting stopped: {why} Pick a setup again to start it.', { why: d.link.broken }) }));
   if (g.error) health.push(el('p', { class: 'site-err', text: g.error }));
-  health.push(note(d.mod.off ? 'The Minecraft server’s admin turned web chat off (web_chat=false in the mod’s config): chat and deaths still come, but /say can’t reach the game.'
-    : d.mod.linked ? `The Minecraft server’s mod is connected (${d.mod.version || 'version unknown'}).`
-    : d.has_mod ? 'The Minecraft server’s mod isn’t connected right now: chat, deaths and /say wait for it.'
-      : 'The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.'));
-  const linkedBy = d.link.linked_by ? ` by ${d.link.linked_by}` : '';
-  cards.push(card(`Discord · ${d.link.guild_name || 'linked'}`, `Linked ${fmt(d.link.linked_at, { month: 'short', day: 'numeric', year: 'numeric' })}${linkedBy}`,
+  health.push(note(d.mod.off ? LA('The Minecraft server’s admin turned web chat off (web_chat=false in the mod’s config): chat and deaths still come, but /say can’t reach the game.')
+    : d.mod.linked ? LA('The Minecraft server’s mod is connected ({version}).', { version: d.mod.version || LA('version unknown') })
+    : d.has_mod ? LA('The Minecraft server’s mod isn’t connected right now: chat, deaths and /say wait for it.')
+      : LA('The Minecraft server doesn’t run the mcstats mod: commands work, but there’s no chat, deaths or advancements.')));
+  const linkedOn = fmt(d.link.linked_at, { month: 'short', day: 'numeric', year: 'numeric' });
+  cards.push(card(`Discord · ${d.link.guild_name || LA('linked')}`, d.link.linked_by ? LA('Linked {when} by {who}', { when: linkedOn, who: d.link.linked_by }) : LA('Linked {when}', { when: linkedOn }),
     ...health,
     el('div', { class: 'dsc-actions' },
-      el('a', { class: 'btn', href: d.install_url, text: 'Add again (fix permissions)' }),
-      btn('Send a test', async () => {
+      el('a', { class: 'btn', href: d.install_url, text: LA('Add again (fix permissions)') }),
+      btn(LA('Send a test'), async () => {
         const r = await dscPost({ action: 'test' });
-        if (r?.results) toast(Object.entries(r.results).map(([f, v]) => `${DSC_FEEDS[f][0]}: ${v === 'ok' ? 'posted' : v}`).join(' · ') || 'No feeds to test.', { ms: 6000 });
+        if (r?.results) toast(Object.entries(r.results).map(([f, v]) => `${DSC_FEEDS[f][0]}: ${v === 'ok' ? LA('posted') : v}`).join(' · ') || LA('No feeds to test.'), { ms: 6000 });
       }),
-      d.owner ? btn('Unlink', () => { if (confirm('Unlink this Discord server? Its feeds stop and the bot’s webhooks and status message are deleted.')) dscPost({ action: 'unlink' }); }) : null)));
+      d.owner ? btn(LA('Unlink'), () => { if (confirm(LA('Unlink this Discord server? Its feeds stop and the bot’s webhooks and status message are deleted.'))) dscPost({ action: 'unlink' }); }) : null)));
 
   /* ---- what may be shared (owners and admins) ---- */
   const shareRows = DSC_SHARE.filter(([k]) => k !== 'joinlink' || (!d.public && d.has_join_link)).map(([k, label, hint]) => {
@@ -10808,19 +10830,19 @@ function renderDiscordAdmin() {
     box.addEventListener('change', () => dscPost({ action: 'share', share: { [k]: box.checked } }));
     return el('label', { class: 'dsc-check' }, box, el('span', {}, el('b', { text: label }), ' ', el('span', { class: 'site-hint', text: hint })));
   });
-  cards.push(card('Shared with Discord', d.owner ? 'The most Discord ever gets' : 'Only owners and admins can change this', ...shareRows));
+  cards.push(card(LA('Shared with Discord'), d.owner ? LA('The most Discord ever gets') : LA('Only owners and admins can change this'), ...shareRows));
 
   /* ---- setup: a preset and channels ---- */
   const pick = (feed, value) => {
-    const s = el('select', { class: 'adm-input', 'aria-label': `Channel for ${DSC_FEEDS[feed][0]}` },
-      el('option', { value: '', text: 'Off' }),
+    const s = el('select', { class: 'adm-input', 'aria-label': LA('Channel for {feed}', { feed: DSC_FEEDS[feed][0] }) },
+      el('option', { value: '', text: LA('Off') }),
       ...chans.map((c) => el('option', { value: c.id, text: `#${c.name}${c.parent ? ` (${c.parent})` : ''}${(feed === 'chat' ? c.missing_webhook : c.missing).length ? ' ⚠' : ''}` })));
     s.value = value || '';
     return s;
   };
   const sug = g.suggested || {};
-  const presetBox = el('select', { class: 'adm-input', 'aria-label': 'Setup' },
-    ...Object.entries(d.presets).map(([id, p]) => el('option', { value: id, text: p.label, disabled: p.needs.some((k) => !d.config.share[k]) ? '' : null })));
+  const presetBox = el('select', { class: 'adm-input', 'aria-label': LA('Setup') },
+    ...Object.entries(d.presets).map(([id, p]) => el('option', { value: id, text: LA(p.label), disabled: p.needs.some((k) => !d.config.share[k]) ? '' : null })));
   presetBox.value = d.feeds.chat ? 'bridge' : d.feeds.events ? 'community' : d.feeds.status ? 'status' : 'bridge';
   const statusPick = pick('status', d.feeds.status?.channel_id || sug.status);
   const eventsPick = pick('events', d.feeds.events?.channel_id || sug.events);
@@ -10834,30 +10856,30 @@ function renderDiscordAdmin() {
   };
   const field = (label, control) => el('div', { class: 'site-field' }, el('span', { class: 'site-label', text: label }), control);
   const fields = [
-    field('Setup', presetBox),
-    field('Status message and daily summary', statusPick),
-    field('Joins, deaths and advancements', eventsPick),
-    field('The game’s chat', chatPick),
-    el('label', { class: 'dsc-check' }, make, el('span', {}, el('b', { text: 'Make the channels for me' }), ' ',
-      el('span', { class: 'site-hint', text: g.can_make_channels ? 'A “Minecraft” category with the channels this setup uses.' : 'The bot needs Manage Channels: use “Add again” with it ticked on Discord’s screen.' }))),
-    el('div', { class: 'dsc-actions' }, btn('Save setup', () => dscPost({
+    field(LA('Setup'), presetBox),
+    field(LA('Status message and daily summary'), statusPick),
+    field(LA('Joins, deaths and advancements'), eventsPick),
+    field(LA('The game’s chat'), chatPick),
+    el('label', { class: 'dsc-check' }, make, el('span', {}, el('b', { text: LA('Make the channels for me') }), ' ',
+      el('span', { class: 'site-hint', text: g.can_make_channels ? LA('A “Minecraft” category with the channels this setup uses.') : LA('The bot needs Manage Channels: use “Add again” with it ticked on Discord’s screen.') }))),
+    el('div', { class: 'dsc-actions' }, btn(LA('Save setup'), () => dscPost({
       action: 'preset', preset: presetBox.value, make: make.checked,
       channels: { status: statusPick.value || null, events: eventsPick.value || null, chat: chatPick.value || null },
     }), true)),
   ];
   presetBox.addEventListener('change', shown);
-  cards.push(card('Setup', 'What the bot posts, and where', ...fields));
+  cards.push(card(LA('Setup'), LA('What the bot posts, and where'), ...fields));
   queueMicrotask(shown);
 
   /* ---- feeds as they are ---- */
   const feedRows = Object.keys(DSC_FEEDS).map((f) => {
     const x = d.feeds[f];
     const q = d.relay?.queued?.[f]?.n;
-    const state = !x ? 'Off'
-      : x.last_error ? `⚠ ${x.last_error}` : x.last_ok ? `Last post ${fmt(x.last_ok, { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' })}` : 'Nothing posted yet';
+    const state = !x ? LA('Off')
+      : x.last_error ? `⚠ ${x.last_error}` : x.last_ok ? LA('Last post {when}', { when: fmt(x.last_ok, { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' }) }) : LA('Nothing posted yet');
     const extra = [];
     if (x && f === 'events') {
-      for (const [k, label] of [['joins', 'joins'], ['deaths', 'deaths'], ['advancements', 'advancements'], ['server', 'up/down'], ['season', 'seasons']]) {
+      for (const [k, label] of [['joins', LA('joins')], ['deaths', LA('deaths')], ['advancements', LA('advancements')], ['server', LA('up/down')], ['season', LA('seasons')]]) {
         const box = el('input', { type: 'checkbox' });
         box.checked = x.options[k] !== false;
         box.addEventListener('change', () => dscPost({ action: 'feeds', feeds: { events: { channel_id: x.channel_id, options: { ...x.options, [k]: box.checked } } } }));
@@ -10865,18 +10887,18 @@ function renderDiscordAdmin() {
       }
     }
     if (x && f === 'digest') {
-      const hour = el('select', { class: 'adm-input dsc-hour', 'aria-label': 'Hour of the daily summary' },
+      const hour = el('select', { class: 'adm-input dsc-hour', 'aria-label': LA('Hour of the daily summary') },
         ...Array.from({ length: 24 }, (_, h) => el('option', { value: String(h), text: `${String(h).padStart(2, '0')}:00` })));
       hour.value = String(x.options.hour ?? 9);
       hour.addEventListener('change', () => dscPost({ action: 'feeds', feeds: { digest: { channel_id: x.channel_id, options: { hour: Number(hour.value) } } } }));
-      extra.push(el('span', { class: 'dsc-inline' }, 'at ', hour));
+      extra.push(el('span', { class: 'dsc-inline' }, LA('at') + ' ', hour));
     }
     return el('div', { class: 'dsc-feed' },
-      el('div', {}, el('b', { text: DSC_FEEDS[f][0] }), x ? ` → #${chanName(x.channel_id) || 'unknown channel'}` : '', el('div', { class: 'site-hint', text: DSC_FEEDS[f][1] })),
-      el('div', { class: 'dsc-feed-state' }, `${state}${q ? ` · ${q} waiting` : ''}`), extra.length ? el('div', { class: 'dsc-feed-opts' }, ...extra) : null);
+      el('div', {}, el('b', { text: DSC_FEEDS[f][0] }), x ? ` → #${chanName(x.channel_id) || LA('unknown channel')}` : '', el('div', { class: 'site-hint', text: DSC_FEEDS[f][1] })),
+      el('div', { class: 'dsc-feed-state' }, `${state}${q ? ` · ${LA('{n} waiting', { n: q })}` : ''}`), extra.length ? el('div', { class: 'dsc-feed-opts' }, ...extra) : null);
   });
-  if (d.relay?.dropped) feedRows.push(note(`${d.relay.dropped} posts were dropped while Discord couldn’t be reached.`));
-  cards.push(card('Feeds', null, ...feedRows));
+  if (d.relay?.dropped) feedRows.push(note(LAn(d.relay.dropped, '{n} post was dropped while Discord couldn’t be reached.', '{n} posts were dropped while Discord couldn’t be reached.')));
+  cards.push(card(LA('Feeds'), null, ...feedRows));
 
   /* ---- commands and /say ---- */
   const on = el('input', { type: 'checkbox' });
@@ -10885,22 +10907,22 @@ function renderDiscordAdmin() {
   const quiet = el('input', { type: 'checkbox' });
   quiet.checked = d.config.commands.ephemeral;
   quiet.addEventListener('change', () => dscPost({ action: 'commands', commands: { ephemeral: quiet.checked } }));
-  const sayBox = el('select', { class: 'adm-input', disabled: d.owner ? null : '', 'aria-label': 'Who may /say' },
-    el('option', { value: 'off', text: 'Nobody' }), el('option', { value: 'linked', text: 'Discord members linked to a player' }),
-    el('option', { value: 'anyone', text: 'Anyone (shown with a * in game; needs mod 2.4.0)' }));
+  const sayBox = el('select', { class: 'adm-input', disabled: d.owner ? null : '', 'aria-label': LA('Who may /say') },
+    el('option', { value: 'off', text: LA('Nobody') }), el('option', { value: 'linked', text: LA('Discord members linked to a player') }),
+    el('option', { value: 'anyone', text: LA('Anyone (shown with a * in game; needs mod 2.4.0)') }));
   sayBox.value = d.config.bridge.say;
   sayBox.addEventListener('change', () => dscPost({ action: 'bridge', bridge: { say: sayBox.value } }));
-  cards.push(card('Commands', null,
-    el('label', { class: 'dsc-check' }, on, el('span', {}, el('b', { text: 'Commands on' }), ' ', el('span', { class: 'site-hint', text: '/online, /server, /player, /top, /seen, /deaths, /dashboard, /me' }))),
-    el('label', { class: 'dsc-check' }, quiet, el('span', {}, el('b', { text: 'Answers only to whoever asked' }), ' ', el('span', { class: 'site-hint', text: 'Otherwise everyone in the channel sees them.' }))),
-    field('Who may send chat into the game with /say', sayBox)));
+  cards.push(card(LA('Commands'), null,
+    el('label', { class: 'dsc-check' }, on, el('span', {}, el('b', { text: LA('Commands on') }), ' ', el('span', { class: 'site-hint', text: '/online, /server, /player, /top, /seen, /deaths, /dashboard, /me' }))),
+    el('label', { class: 'dsc-check' }, quiet, el('span', {}, el('b', { text: LA('Answers only to whoever asked') }), ' ', el('span', { class: 'site-hint', text: LA('Otherwise everyone in the channel sees them.') }))),
+    field(LA('Who may send chat into the game with /say'), sayBox)));
 
   /* ---- linked players ---- */
   const players = (d.players || []).map((p) => el('div', { class: 'dsc-feed' },
-    el('div', {}, el('b', { text: p.name }), el('span', { class: 'site-hint', text: ` Discord user ${p.discord_id} · linked ${fmt(p.at, { month: 'short', day: 'numeric' })}` })),
-    btn('Unlink', () => dscPost({ action: 'player.unlink', discord_id: p.discord_id }))));
-  cards.push(card('Linked players', 'Discord members link themselves with /mcstats connect',
-    ...(players.length ? players : [note('Nobody yet.')])));
+    el('div', {}, el('b', { text: p.name }), el('span', { class: 'site-hint', text: ' ' + LA('Discord user {id} · linked {when}', { id: p.discord_id, when: fmt(p.at, { month: 'short', day: 'numeric' }) }) })),
+    btn(LA('Unlink'), () => dscPost({ action: 'player.unlink', discord_id: p.discord_id }))));
+  cards.push(card(LA('Linked players'), LA('Discord members link themselves with /mcstats connect'),
+    ...(players.length ? players : [note(LA('Nobody yet.'))])));
 
   root.replaceChildren(...cards);
 }
@@ -10920,75 +10942,75 @@ function renderDiscordAdmin() {
 // [tab, card, field (or null for the card itself), other words, options]. options: { label: what the list calls it when the page's own name isn't clear alone, find(box): where it is,
 // when finding the card and field by name isn't enough }
 const AFIND_ITEMS = [
-  ['players', 'Players', null, 'player list roster search players edit player'],
-  ['players', 'Players', 'Hidden players', 'hide hidden bots alts ignore excluded', { find: (box) => afindSeg(box, '.adm-plist-card', 'Hidden') }],
-  ['players', 'A player', 'Real name', 'irl actual name names', { find: afindPlayerField('Real name') }],
-  ['players', 'A player', 'Team', 'player team assign move team', { label: 'A player’s team', find: afindPlayerField('Team') }],
-  ['players', 'A player', 'Teams over time', 'team history switched changed teams before', { find: afindPlayerField('Teams over time') }],
-  ['players', 'A player', 'Chats from the website as them', 'email web chat sign in emails link email', { find: afindPlayerField('Chats from the website as them') }],
-  ['players', 'A player', 'Connected account', 'mcstats account linked account mcstats connect', { find: afindPlayerField('Connected account') }],
-  ['players', 'A player', 'Hide a player', 'hidden leave out exclude remove', { find: afindPlayerField('Hidden') }],
-  ['players', 'A player', 'Merge accounts', 'alt alias other accounts combine merged', { find: afindPlayerField('Other accounts', 'Merged') }],
-  ['teams', 'Teams come from', null, 'team source luckperms groups mmocore guilds classes roster'],
-  ['teams', 'Use teams for', null, 'team features'],
-  ['teams', 'Use teams for', 'Colour names by team', 'color colors name colour team colors'],
-  ['teams', 'Use teams for', 'Split Activity by team', 'by team share team charts'],
-  ['teams', 'Use teams for', 'Teams in Combat', 'team scoreboard kills chart'],
-  ['teams', 'Teams', null, 'add team create team rename team team color colour short name scoreboard team order delete team'],
-  ['teams', 'Roster', null, 'who is on which team members assign'],
-  ['layout', 'Layout', null, 'arrange order sections blocks width hide rearrange move page layout'],
-  ['layout', 'Look', null, 'theme appearance style colors'],
-  ['layout', 'Look', 'Accent color', 'colour theme color brand green blue custom hex'],
-  ['layout', 'Look', 'Tab style', 'tabs look line frame navigation style'],
-  ['layout', 'Look', 'Header', 'banner about the server icon at the top'],
-  ['layout', 'Look', 'Header backdrop', 'banner background header background icon art night'],
-  ['layout', 'Tabs', null, 'tab order navigation top bar menu order rename tab nav', { label: 'Top bar tabs' }],
-  ['server', 'Server', 'Name', 'server name title rename'],
-  ['server', 'Server', 'Icon', 'logo image picture avatar favicon upload'],
-  ['server', 'Server', 'Description', 'about bio motd text'],
-  ['server', 'Server', 'Time zone', 'timezone tz clock hours utc region'],
-  ['server', 'Server', 'Viewers’ time', 'local time own time zone viewer timezone'],
-  ['server', 'Server', 'Choosing a zone', 'time zone menu footer pick timezone viewers'],
-  ['server', 'Server', 'Address', 'url slug link web address domain path'],
-  ['server', 'Server', 'Language', 'translate translation english spanish french german chinese japanese locale'],
-  ['server', 'Who can see it', null, 'visibility privacy access'],
-  ['server', 'Who can see it', 'Stats', 'visibility public private hidden who can see access', { label: 'Private or public' }],
-  ['server', 'Who can see it', 'New join password', 'password join change password access'],
-  ['server', 'Who can see it', 'Search engines', 'google seo index indexable findable robots'],
-  ['server', 'Who can see it', 'Join link', 'invite link share link join url'],
-  ['server', 'Seasons', null, 'season reset archive wipe'],
-  ['server', 'Seasons', 'Start a new season', 'new season reset wipe fresh start', { find: (box) => afindText(afindCard(box, 'Seasons'), /^Start Season/) }],
-  ['server', 'Seasons', 'Before the data', 'data starts leaderboard range history before linked'],
-  ['extensions', 'Extensions', null, 'extension extensions add-on addon addons plugins features'],
-  ['discord', 'Discord', null, 'bot add to discord link discord guild invite bot'],
-  ['discord', 'Shared with Discord', null, 'privacy what discord sees share'],
-  ['discord', 'Setup', null, 'preset channels posts'],
-  ['discord', 'Setup', 'Status message and daily summary', 'status daily summary channel'],
-  ['discord', 'Setup', 'Joins, deaths and advancements', 'events feed channel joins deaths advancements'],
-  ['discord', 'Setup', 'The game’s chat', 'chat relay bridge channel'],
-  ['discord', 'Setup', 'Make the channels for me', 'create channels'],
-  ['discord', 'Feeds', null, 'channels feeds'],
-  ['discord', 'Commands', null, 'slash commands online top seen', { label: 'Discord commands' }],
-  ['discord', 'Commands', 'Commands on', 'slash commands enable'],
-  ['discord', 'Commands', 'Answers only to whoever asked', 'ephemeral private replies'],
-  ['discord', 'Commands', 'Who may send chat into the game with /say', 'say relay into game'],
-  ['discord', 'Linked players', null, 'discord link connect members'],
-  ['roles', 'Roles', null, 'members permissions owner admin access add member invite people users staff'],
-  ['moderation', 'Chat log rules', null, 'filter hide messages spam moderation chat filter rules block words'],
-  ['moderation', 'Deleted messages', null, 'restore message deleted chat removed'],
-  ['moderation', 'Left out of Combat', null, 'deaths excluded deaths count again kills ignore'],
-  ['mod', 'The mcstats mod', null, 'download install update jar fabric paper forge plugin version'],
-  ['mod', '/mcstats commands', null, 'commands in game switch off commands profile particles stats top link connect'],
-  ['mod', '/mcstats commands', 'On the Activity page', 'fold collapse closed in-game commands box', { label: 'In-game commands box' }],
-  ['mod', 'Updates', null, 'auto update automatic updates update itself new versions'],
-  ['mod', 'Updates', 'New versions', 'let the mod update itself auto update automatic', { label: 'Let the mod update itself' }],
-  ['mod', '/liveview commands', null, 'liveview keys access'],
-  ['data', 'Mod connection', null, 'key mod key token uploads websocket live link connected status'],
-  ['data', 'Mod connection', 'Test connection', 'check test ping', { find: (box) => afindText(afindCard(box, 'Mod connection'), /^Test connection/) }],
-  ['data', 'Missed checks', null, 'gaps fill gaps missing data backfill'],
-  ['analytics', 'Each day', null, 'visits views traffic'],
-  ['analytics', 'Pages', null, 'page views'],
-  ['analytics', 'Visitors', null, 'logins who visited'],
+  ['players', LA('Players'), null, 'player list roster search players edit player'],
+  ['players', LA('Players'), LA('Hidden players'), 'hide hidden bots alts ignore excluded', { find: (box) => afindSeg(box, '.adm-plist-card', LA('Hidden')) }],
+  ['players', LA('A player'), LA('Real name'), 'irl actual name names', { find: afindPlayerField(LA('Real name')) }],
+  ['players', LA('A player'), LA('Team'), 'player team assign move team', { label: LA('A player’s team'), find: afindPlayerField(LA('Team')) }],
+  ['players', LA('A player'), LA('Teams over time'), 'team history switched changed teams before', { find: afindPlayerField(LA('Teams over time')) }],
+  ['players', LA('A player'), LA('Chats from the website as them'), 'email web chat sign in emails link email', { find: afindPlayerField(LA('Chats from the website as them')) }],
+  ['players', LA('A player'), LA('Connected account'), 'mcstats account linked account mcstats connect', { find: afindPlayerField(LA('Connected account')) }],
+  ['players', LA('A player'), LA('Hide a player'), 'hidden leave out exclude remove', { find: afindPlayerField(LA('Hidden')) }],
+  ['players', LA('A player'), LA('Merge accounts'), 'alt alias other accounts combine merged', { find: afindPlayerField(LA('Other accounts'), LA('Merged')) }],
+  ['teams', LA('Teams come from'), null, 'team source luckperms groups mmocore guilds classes roster'],
+  ['teams', LA('Use teams for'), null, 'team features'],
+  ['teams', LA('Use teams for'), LA('Colour names by team'), 'color colors name colour team colors'],
+  ['teams', LA('Use teams for'), LA('Split Activity by team'), 'by team share team charts'],
+  ['teams', LA('Use teams for'), LA('Teams in Combat'), 'team scoreboard kills chart'],
+  ['teams', LA('Teams'), null, 'add team create team rename team team color colour short name scoreboard team order delete team'],
+  ['teams', LA('Roster'), null, 'who is on which team members assign'],
+  ['layout', LA('Layout'), null, 'arrange order sections blocks width hide rearrange move page layout'],
+  ['layout', LA('Look'), null, 'theme appearance style colors'],
+  ['layout', LA('Look'), LA('Accent color'), 'colour theme color brand green blue custom hex'],
+  ['layout', LA('Look'), LA('Tab style'), 'tabs look line frame navigation style'],
+  ['layout', LA('Look'), LA('Header'), 'banner about the server icon at the top'],
+  ['layout', LA('Look'), LA('Header backdrop'), 'banner background header background icon art night'],
+  ['layout', LA('Tabs'), null, 'tab order navigation top bar menu order rename tab nav', { label: LA('Top bar tabs') }],
+  ['server', LA('Server'), LA('Name'), 'server name title rename'],
+  ['server', LA('Server'), LA('Icon'), 'logo image picture avatar favicon upload'],
+  ['server', LA('Server'), LA('Description'), 'about bio motd text'],
+  ['server', LA('Server'), LA('Time zone'), 'timezone tz clock hours utc region'],
+  ['server', LA('Server'), LA('Viewers’ time'), 'local time own time zone viewer timezone'],
+  ['server', LA('Server'), LA('Choosing a zone'), 'time zone menu footer pick timezone viewers'],
+  ['server', LA('Server'), LA('Address'), 'url slug link web address domain path'],
+  ['server', LA('Server'), LA('Language'), 'translate translation english spanish french german chinese japanese locale'],
+  ['server', LA('Who can see it'), null, 'visibility privacy access'],
+  ['server', LA('Who can see it'), LA('Stats'), 'visibility public private hidden who can see access', { label: LA('Private or public') }],
+  ['server', LA('Who can see it'), LA('New join password'), 'password join change password access'],
+  ['server', LA('Who can see it'), LA('Search engines'), 'google seo index indexable findable robots'],
+  ['server', LA('Who can see it'), LA('Join link'), 'invite link share link join url'],
+  ['server', LA('Seasons'), null, 'season reset archive wipe'],
+  ['server', LA('Seasons'), LA('Start a new season'), 'new season reset wipe fresh start', { find: (box) => box.querySelector('[data-fk="sea:new"]') }],
+  ['server', LA('Seasons'), LA('Before the data'), 'data starts leaderboard range history before linked'],
+  ['extensions', LA('Extensions'), null, 'extension extensions add-on addon addons plugins features'],
+  ['discord', LA('Discord'), null, 'bot add to discord link discord guild invite bot'],
+  ['discord', LA('Shared with Discord'), null, 'privacy what discord sees share'],
+  ['discord', LA('Setup'), null, 'preset channels posts'],
+  ['discord', LA('Setup'), LA('Status message and daily summary'), 'status daily summary channel'],
+  ['discord', LA('Setup'), LA('Joins, deaths and advancements'), 'events feed channel joins deaths advancements'],
+  ['discord', LA('Setup'), LA('The game’s chat'), 'chat relay bridge channel'],
+  ['discord', LA('Setup'), LA('Make the channels for me'), 'create channels'],
+  ['discord', LA('Feeds'), null, 'channels feeds'],
+  ['discord', LA('Commands'), null, 'slash commands online top seen', { label: LA('Discord commands') }],
+  ['discord', LA('Commands'), LA('Commands on'), 'slash commands enable'],
+  ['discord', LA('Commands'), LA('Answers only to whoever asked'), 'ephemeral private replies'],
+  ['discord', LA('Commands'), LA('Who may send chat into the game with /say'), 'say relay into game'],
+  ['discord', LA('Linked players'), null, 'discord link connect members'],
+  ['roles', LA('Roles'), null, 'members permissions owner admin access add member invite people users staff'],
+  ['moderation', LA('Chat log rules'), null, 'filter hide messages spam moderation chat filter rules block words'],
+  ['moderation', LA('Deleted messages'), null, 'restore message deleted chat removed'],
+  ['moderation', LA('Left out of Combat'), null, 'deaths excluded deaths count again kills ignore'],
+  ['mod', LA('The mcstats mod'), null, 'download install update jar fabric paper forge plugin version'],
+  ['mod', LA('/mcstats commands'), null, 'commands in game switch off commands profile particles stats top link connect'],
+  ['mod', LA('/mcstats commands'), LA('On the Activity page'), 'fold collapse closed in-game commands box', { label: LA('In-game commands box') }],
+  ['mod', LA('Updates'), null, 'auto update automatic updates update itself new versions'],
+  ['mod', LA('Updates'), LA('New versions'), 'let the mod update itself auto update automatic', { label: LA('Let the mod update itself') }],
+  ['mod', LA('/liveview commands'), null, 'liveview keys access'],
+  ['data', LA('Mod connection'), null, 'key mod key token uploads websocket live link connected status'],
+  ['data', LA('Mod connection'), LA('Test connection'), 'check test ping', { find: (box) => afindText(afindCard(box, LA('Mod connection')), LA('Test connection')) }],
+  ['data', LA('Missed checks'), null, 'gaps fill gaps missing data backfill'],
+  ['analytics', LA('Each day'), null, 'visits views traffic'],
+  ['analytics', LA('Pages'), null, 'page views'],
+  ['analytics', LA('Visitors'), null, 'logins who visited'],
 ];
 
 // The list goes to the end of the page: inside the rail (sticky, so a layer of its own) the admin cards beside it
@@ -10998,9 +11020,10 @@ const afind = { open: false, items: [], matches: [], active: 0, srv: null, playe
 const AFIND_MAX = 30;
 $('#afind-kbd').textContent = isMac ? '⌘F' : 'Ctrl F';
 
-// Lowercased, without accents or punctuation, curly quotes made straight: what's compared.
+// Lowercased, without accents or punctuation, curly quotes made straight: what's compared. (Letters of any
+// script count, so the admin pages can be searched in the language they're shown in.)
 const afindNorm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'").toLowerCase()
-  .replace(/[^a-z0-9/'#]+/g, ' ').trim();
+  .replace(/[^\p{L}\p{M}\p{N}/'#]+/gu, ' ').trim();
 const afindTabName = (tab) => ADMIN_SECTIONS[tab]?.[1] || tab;
 const afindTabShown = (tab) => !document.getElementById(`adm-tab-${tab}`)?.hidden;
 
@@ -11060,9 +11083,9 @@ function afindLayout(page, id = null, tile = null) {
     const b = box.querySelector(`[data-fk="lay:page:${page}"]`);
     if (!b) return null;
     if (b.getAttribute('aria-pressed') !== 'true') { b.click(); return null; }
-    const card = afindCard(box, 'Layout');
+    const card = afindCard(box, LA('Layout'));
     if (id) return card.querySelector(`.lay-block[data-id="${CSS.escape(id)}"]`) || afindText(card, LAYOUT_PAGES[page].sections.find(([x]) => x === id)?.[1] || id) || card;
-    if (tile) return afindText(card, /^Number tiles/) || card;
+    if (tile) return card.querySelector('.lay-tiles-box') || card;
     return card;
   };
 }
@@ -11072,7 +11095,7 @@ function afindLayout(page, id = null, tile = null) {
 function afindBuild() {
   const out = [];
   for (const tab of Object.keys(ADMIN_SECTIONS)) {
-    if (afindTabShown(tab)) out.push(afindItem({ tab, label: afindTabName(tab), path: ['Admin'], kind: 'tab', words: 'section' }));
+    if (afindTabShown(tab)) out.push(afindItem({ tab, label: afindTabName(tab), path: [LA('Admin')], kind: 'tab', words: 'section' }));
   }
   for (const [tab, card, field, words, o = {}] of AFIND_ITEMS) {
     if (!afindTabShown(tab)) continue;
@@ -11083,25 +11106,25 @@ function afindBuild() {
   }
   // the layout: each page, its sections and its number tiles
   for (const [page, info] of Object.entries(LAYOUT_PAGES)) {
-    out.push(afindItem({ tab: 'layout', label: `${info.name} page`, path: ['Layout & UI', 'Layout'], kind: 'page', words: `${info.name} page layout arrange`, find: afindLayout(page) }));
+    out.push(afindItem({ tab: 'layout', label: LA('{page} page', { page: info.name }), path: [LA('Layout & UI'), LA('Layout')], kind: 'page', words: `${info.name} page layout arrange`, find: afindLayout(page) }));
     for (const [id, name, , , note] of info.sections) {
-      out.push(afindItem({ tab: 'layout', label: name, path: ['Layout & UI', 'Layout', info.name], words: 'section block width hide rename', hint: note || '', find: afindLayout(page, id) }));
+      out.push(afindItem({ tab: 'layout', label: name, path: [LA('Layout & UI'), LA('Layout'), info.name], words: 'section block width hide rename', hint: note || '', find: afindLayout(page, id) }));
     }
     for (const [id, name] of info.tiles || []) {
-      out.push(afindItem({ tab: 'layout', label: `${name} tile`, path: ['Layout & UI', 'Layout', info.name], words: `number tiles ${id}`, find: afindLayout(page, null, id) }));
+      out.push(afindItem({ tab: 'layout', label: LA('{name} tile', { name }), path: [LA('Layout & UI'), LA('Layout'), info.name], words: `number tiles ${id}`, find: afindLayout(page, null, id) }));
     }
   }
   // the server's extensions, and each one's settings
   const sd = srv.data || afind.srv;
   for (const a of sd?.known_extensions || []) {
-    out.push(afindItem({ tab: 'extensions', label: a.name, path: ['Extensions'], kind: 'extension', words: `extension addon ${a.id}`, hint: a.about || '',
+    out.push(afindItem({ tab: 'extensions', label: a.name, path: [LA('Extensions')], kind: 'extension', words: `extension addon ${a.id}`, hint: a.about || '',
       find: (box) => box.querySelector(`[data-fk="srv:extension:${CSS.escape(a.id)}"]`)?.closest('label') || null }));
   }
   for (const o of sd?.extension_options || []) {
     if (!(sd.extensions || []).includes(o.extension)) continue;
     const ext = sd.known_extensions?.find((a) => a.id === o.extension)?.name || o.extension;
     const fk = `srv:opt:${o.extension}.${o.key}`;
-    out.push(afindItem({ tab: 'extensions', label: o.name, path: ['Extensions', ext, ...(o.section ? [o.section] : [])], words: `${ext} extension`, hint: o.about || '',
+    out.push(afindItem({ tab: 'extensions', label: o.name, path: [LA('Extensions'), ext, ...(o.section ? [o.section] : [])], words: `${ext} extension`, hint: o.about || '',
       find: (box) => {
         const n = box.querySelector(`[data-fk="${CSS.escape(fk)}"], [data-fk^="${CSS.escape(fk)}:"]`);
         if (n) return n.closest('.adm-place, .site-field, label.srv-extension') || n;
@@ -11113,7 +11136,7 @@ function afindBuild() {
   }
   // this season's players
   for (const [name, team] of afindPeople(admin.data) || afind.players || []) {
-    out.push(afindItem({ tab: 'players', label: name, path: ['Players', ...(team ? [team] : [])], kind: 'player', words: realName(name) || '',
+    out.push(afindItem({ tab: 'players', label: name, path: [LA('Players'), ...(team ? [team] : [])], kind: 'player', words: realName(name) || '',
       hash: `#/admin/players/${encodeURIComponent(name)}`, find: (box) => box.querySelector('.adm-pedit:not(.adm-pedit-empty)') }));
   }
   // what the sections have drawn, as they were last seen: whatever isn't already here
@@ -11225,7 +11248,7 @@ function afindSearch(q) {
   scored.sort((a, b) => b[0] - a[0] || a[1].label.length - b[1].label.length);
   const seen = new Set();
   const list = scored.map(([, i]) => i).filter((i) => !seen.has(i.key) && seen.add(i.key)).slice(0, AFIND_MAX);
-  return { cap: list.length ? `${list.length}${list.length === AFIND_MAX ? '+' : ''} ${list.length === 1 ? 'result' : 'results'}` : '', list };
+  return { cap: !list.length ? '' : list.length === AFIND_MAX ? LA('{n}+ results', { n: num(list.length) }) : LAn(list.length, '{n} result', '{n} results'), list };
 }
 
 // Where each word typed is, marked.
@@ -11270,8 +11293,8 @@ function renderAfind() {
   afind.active = Math.min(afind.active, Math.max(0, list.length - 1));
   const capEl = $('#afind-cap');
   if (!list.length) {
-    capEl.replaceChildren(el('span', { class: 'afind-none' }, 'No settings match “', el('strong', { text: q.trim() }), '”. ',
-      afind.loading ? 'Still loading the extensions and players…' : 'Try another word for it, like “color” or “password”.'));
+    capEl.replaceChildren(el('span', { class: 'afind-none' }, LA('No settings match') + ' “', el('strong', { text: q.trim() }), '”. ',
+      afind.loading ? LA('Still loading the extensions and players…') : LA('Try another word for it, like “color” or “password”.')));
   } else capEl.textContent = cap;
   $('#afind-list').replaceChildren(...list.map((item, i) => {
     const glyph = item.kind === 'player' ? headImg(item.label, 18) : icon(AFIND_ICONS[item.kind] || AFIND_ICONS.setting, 14);
