@@ -598,6 +598,10 @@ tr.link:hover td { background: var(--hover); }
 /* the language menu before it, for every visitor */
 .foot-lang { display: inline-flex; align-items: center; margin-right: 14px; }
 .foot-lang-select { margin-left: 0; width: auto; max-width: 240px; font-size: inherit; color: var(--ink-2); field-sizing: content; }
+/* its globe has no text, so the button would sit on the globe's bottom edge, a little higher than the words beside
+   it: line it up by its words instead, with the globe centred on them */
+.foot-lang .mc-select.lang-pick { align-items: baseline; }
+.foot-lang .mc-select.lang-pick::before { align-self: center; }
 .foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .foot a:hover { color: var(--ink); }
 /* mcstats.live's mark at the start of the footer, its line underneath */

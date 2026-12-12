@@ -2636,7 +2636,8 @@ function tzPicker() {
   const mine = ownTz(), pick = tzPick();
   const select = el('select', { class: 'tile-select foot-tz-select', 'aria-label': L('Time zone') },
     el('option', { value: 'server', text: L('Server’s: {zone}', { zone: tzName(serverTz) }) }),
-    ...(mine ? [el('option', { value: 'auto', text: L('Mine: {zone}', { zone: tzName(mine) }) })] : []));
+    // the list says it's this browser's zone; the button, once it's picked, just names it
+    ...(mine ? [el('option', { value: 'auto', text: L('Mine: {zone}', { zone: tzName(mine) }), 'data-short': tzName(mine) })] : []));
   const regions = tzRegions(serverTz, ...(mine ? [mine] : []), ...(pick.includes('/') ? [pick] : []));
   for (const [region, zones] of Object.entries(regions)) {
     select.append(el('optgroup', { label: region }, ...zones.map((z) => el('option', { value: z, text: region === 'UTC' ? 'UTC' : tzLabel(z.slice(region.length + 1)) }))));

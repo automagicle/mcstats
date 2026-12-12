@@ -28,6 +28,7 @@ Nothing yet.
 
 ### Website
 
+- The footer's language menu lines up with the time zone beside it, and the time zone menu shows just your zone's name ("Los Angeles (PST)") once you've picked yours; the list still says which one is "Mine".
 - The admin pages are in every language too: Server, Layout & UI, Players, Teams, Roles, Discord, Mod and commands
   and the rest, for owners and admins who pick a language (or whose server is set to one). Searching the admin pages
   finds settings by their translated names. Liveview stays in English.
